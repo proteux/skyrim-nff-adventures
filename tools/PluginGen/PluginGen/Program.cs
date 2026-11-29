@@ -90,6 +90,28 @@ starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
 KeepSkinToneTintsOnly(starterNpc, skyrimMod);
 Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");
 
+// Persistent ACHR by Warmaiden's exterior door (Skyrim.esm 0x1DB52 @ 20808,-8112,-3524).
+// Quest givers belong in the ESP — do not PlaceActorAtMe / MoveTo on load (Precision / SKEE / SMP).
+var seraRef = new PlacedNpc(Key(0x810), SkyrimRelease.SkyrimSE);
+seraRef.Base.SetTo(starterNpc.FormKey);
+seraRef.Placement = new Placement
+{
+    Position = new P3Float(20928.9f, -8032.1f, -3524.5f),
+    Rotation = new P3Float(0f, 0f, 1.57f),
+};
+seraRef.MajorFlags |= PlacedNpc.MajorFlag.Persistent;
+var whiterunWorld = new Worldspace(SkyrimForm(0x1A26F), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "WhiterunWorld",
+};
+var whiterunTop = new Cell(SkyrimForm(0x1A270), SkyrimRelease.SkyrimSE)
+{
+    Flags = Cell.Flag.HasWater,
+};
+whiterunTop.Persistent.Add(seraRef);
+whiterunWorld.TopCell = whiterunTop;
+Console.WriteLine($"Sera ACHR {seraRef.FormKey} at Warmaiden door");
+
 // Priority 60 so TopLevel topics compete with follower frameworks (NFF uses high priorities too).
 var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
 {
@@ -165,7 +187,8 @@ var seraAlias = new QuestAlias
     Type = QuestAlias.TypeEnum.Reference,
     Flags = QuestAlias.Flag.AllowReserved | QuestAlias.Flag.AllowDead | QuestAlias.Flag.AllowDisabled,
 };
-seraAlias.UniqueActor.SetTo(starterNpc.FormKey);
+// Specific reference to the placed ACHR — UniqueActor fill alone won't track until she's loaded.
+seraAlias.ForcedReference.SetTo(seraRef.FormKey);
 quest.Aliases.Add(seraAlias);
 
 var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Board");
@@ -294,6 +317,7 @@ AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 
 mod.Npcs.Add(starterNpc);
+mod.Worldspaces.Add(whiterunWorld);
 mod.Quests.Add(quest);
 mod.MagicEffects.Add(openEffect);
 mod.Spells.Add(openPower);

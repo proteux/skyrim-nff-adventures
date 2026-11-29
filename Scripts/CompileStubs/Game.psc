@@ -9,3 +9,6 @@ ObjectReference Function GetCurrentCrosshairRef() global native
 Actor Function GetPlayer() global native
 
 Form Function GetForm(int aiFormID) global native
+
+; SKSE
+ObjectReference Function FindClosestReferenceOfTypeFromRef(Form arBaseObject, ObjectReference arCenter, float afRadius) global native

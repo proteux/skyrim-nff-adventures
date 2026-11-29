@@ -10,14 +10,12 @@ Bool Property SettledAtWarmaiden Auto
 
 Event OnInit()
 	RegisterForSingleUpdateGameTime(0.25)
-	EnsureGuildContact()
 	SyncTutorialFromNative()
+	; Player alias delays EnsureGuildContact — cache alias ref only, never spawn/MoveTo.
 EndEvent
 
 Function HandlePlayerLoad()
 	RegisterForSingleUpdateGameTime(0.25)
-	; Do not PlaceAtMe / MoveTo Sera during load thaw — that tears down 3D mid-frame and
-	; has crashed Precision. Player alias schedules EnsureGuildContact after a short delay.
 	SyncTutorialFromNative()
 EndFunction
 
@@ -28,62 +26,31 @@ Event OnUpdateGameTime()
 	RegisterForSingleUpdateGameTime(0.25)
 EndEvent
 
+; Sera is a persistent ACHR in NFFAdventures.esp (Warmaiden's door). Do not PlaceActorAtMe
+; or MoveTo on load — that tears down actor 3D mid-frame and crashes Precision / SKEE / SMP.
 Function EnsureGuildContact()
-	If !StarterNpcBase
-		Return
+	ReferenceAlias seraAlias = GetAlias(1) as ReferenceAlias
+	If seraAlias
+		Actor a = seraAlias.GetActorReference()
+		If a
+			StarterNpc = a
+		EndIf
 	EndIf
 
-	; Drop stale refs (deleted or wrong base). GetUniqueActor is FO4-only — not available here.
-	If StarterNpc
-		If StarterNpc.IsDeleted()
+	If StarterNpc && StarterNpcBase
+		ActorBase base = StarterNpc.GetActorBase()
+		If !base || base != StarterNpcBase
 			StarterNpc = None
-		Else
-			ActorBase base = StarterNpc.GetActorBase()
-			If !base || base != StarterNpcBase
-				StarterNpc = None
-			EndIf
-		EndIf
-	EndIf
-
-	ObjectReference spot = WarmaidenSpot()
-
-	If !StarterNpc && spot
-		; Prefer an already-loaded instance before spawning another Unique NPC.
-		ObjectReference[] nearby = spot.FindAllReferencesOfType(StarterNpcBase, 4096.0)
-		Int i = 0
-		While i < nearby.Length && !StarterNpc
-			StarterNpc = nearby[i] as Actor
-			i += 1
-		EndWhile
-	EndIf
-
-	If !StarterNpc
-		If spot
-			StarterNpc = spot.PlaceActorAtMe(StarterNpcBase) as Actor
-		Else
-			StarterNpc = Game.GetPlayer().PlaceActorAtMe(StarterNpcBase) as Actor
-		EndIf
-	EndIf
-
-	If StarterNpc && spot
-		; Re-home if never settled, or if we previously parked her on the wrong marker
-		; (Adrianne's Dragonsreach ACHR was mistakenly used as "Warmaiden's").
-		If !SettledAtWarmaiden || StarterNpc.GetDistance(spot) > 4096.0
-			StarterNpc.MoveTo(spot, 120.0, 80.0, 0.0)
-			SettledAtWarmaiden = True
 		EndIf
 	EndIf
 
 	If StarterNpc && !IntroTold && !TutorialDone && GetStage() < 10
 		IntroTold = True
+		SettledAtWarmaiden = True
+		EnsureObjective(0)
+	ElseIf StarterNpc && GetStage() < 10
 		EnsureObjective(0)
 	EndIf
-EndFunction
-
-ObjectReference Function WarmaidenSpot()
-	; Exterior door of Warmaiden's in WhiterunWorld (~20800, -8064, -3573).
-	; Not Adrianne's ACHR (0x1A67F) — that lives in Dragonsreach.
-	Return Game.GetForm(0x0001DB52) as ObjectReference
 EndFunction
 
 ; Dialogue intro finished: unlock board + power, advance to stage 10.

@@ -113,6 +113,8 @@ touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 
 # FaceGen: copy Training Dummy female head onto Sera (FormID 00000800).
+# Skip any nif that embeds HDT-SMP physics (e.g. Fontana Di Trevi hair) — Faster HDT-SMP
+# AVs in SkinnedMeshBody::internalUpdate when those FaceGen heads load.
 FACE_SRC_GEOM="$ROOT/../skyrim-training-dummy/Data/meshes/actors/character/FaceGenData/FaceGeom/PTX_TrainingDummy.esp/00000802.nif"
 FACE_SRC_TINT="$ROOT/../skyrim-training-dummy/Data/textures/actors/character/FaceGenData/FaceTint/PTX_TrainingDummy.esp/00000802.dds"
 # Prefer repo-staged copies under data/ when present.
@@ -122,11 +124,20 @@ FACE_SRC_TINT="$ROOT/../skyrim-training-dummy/Data/textures/actors/character/Fac
   && FACE_SRC_TINT="$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000800.dds"
 FACE_DST_GEOM="$DIST/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
 FACE_DST_TINT="$DIST/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
+facegen_has_smp() {
+  # Binary scan: RaceMenu FaceGen that baked SMP hair includes these markers.
+  grep -a -q -E 'hdtSSEPhysics|SMP_Fontana' "$1" 2>/dev/null
+}
 if [[ -f "$FACE_SRC_GEOM" && -f "$FACE_SRC_TINT" ]]; then
-  mkdir -p "$FACE_DST_GEOM" "$FACE_DST_TINT"
-  cp -f "$FACE_SRC_GEOM" "$FACE_DST_GEOM/00000800.nif"
-  cp -f "$FACE_SRC_TINT" "$FACE_DST_TINT/00000800.dds"
-  echo "Copied Training Dummy female FaceGen -> NFFAdventures 00000800"
+  if facegen_has_smp "$FACE_SRC_GEOM"; then
+    echo "Skipping FaceGen (embeds HDT-SMP physics) — Sera will use EncBandit head" >&2
+    rm -rf "$FACE_DST_GEOM" "$FACE_DST_TINT"
+  else
+    mkdir -p "$FACE_DST_GEOM" "$FACE_DST_TINT"
+    cp -f "$FACE_SRC_GEOM" "$FACE_DST_GEOM/00000800.nif"
+    cp -f "$FACE_SRC_TINT" "$FACE_DST_TINT/00000800.dds"
+    echo "Copied FaceGen -> NFFAdventures 00000800"
+  fi
 else
   echo "Warning: Training Dummy FaceGen not found — Sera will use EncBandit head" >&2
 fi
@@ -192,10 +203,15 @@ deploy_tree() {
   if [[ -d "$DIST/meshes" ]]; then
     mkdir -p "$dest/meshes"
     cp -a "$DIST/meshes/." "$dest/meshes/"
+  else
+    # Drop a previously installed SMP-laden Sera FaceGen if this build skipped it.
+    rm -rf "$dest/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
   fi
   if [[ -d "$DIST/textures" ]]; then
     mkdir -p "$dest/textures"
     cp -a "$DIST/textures/." "$dest/textures/"
+  else
+    rm -rf "$dest/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
   fi
 }
 
