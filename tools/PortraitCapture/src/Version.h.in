@@ -1,0 +1,5 @@
+#pragma once
+
+namespace nffa_portrait {
+    inline constexpr const char* kVersion = "@NFFA_VERSION@";
+}

@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Build NFF Adventures: mission DLL, portrait DLL, Papyrus, ESP, Magelight UI.
+# Usage: build.sh [live|package|test|esp|uninstall-live]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+TARGET="${1:-live}"
+if [[ -f "$ROOT/build.local.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$ROOT/build.local.sh"
+fi
+GAME="${SKYRIM_DIR:-/c/Program Files (x86)/Steam/steamapps/common/Skyrim Special Edition}"
+DATA="$GAME/Data"
+DIST="$ROOT/dist"
+if [[ -z "${VCPKG_ROOT:-}" ]] && command -v vcpkg > /dev/null; then
+  VCPKG_ROOT="$(dirname "$(command -v vcpkg)")"
+fi
+export VCPKG_ROOT="${VCPKG_ROOT:-}"
+
+case "$TARGET" in
+  uninstall-live)
+    rm -f "$DATA/SKSE/Plugins/NFFAdventures.dll" "$DATA/SKSE/Plugins/NFFAdventures.pdb" \
+      "$DATA/SKSE/Plugins/NFFAdventuresPortrait.dll" "$DATA/SKSE/Plugins/NFFAdventuresPortrait.pdb" \
+      "$DATA/SKSE/Plugins/NFFAdventuresPortrait.ini" \
+      "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
+      "$DATA/Scripts/NFFAdventures.pex" "$DATA/Scripts/nffa_"*.pex
+    rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
+    rm -rf "$DATA/Magelight/NFFAdventures"
+    echo "Removed NFF Adventures from $DATA"
+    exit 0
+    ;;
+  live|package|test|esp) ;;
+  *)
+    echo "Unknown target '$TARGET'" >&2
+    exit 1
+    ;;
+esac
+
+VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
+LIVE_DLL="$DATA/SKSE/Plugins/NFFAdventures.dll"
+
+skyrim_holds_dll() {
+  if MSYS_NO_PATHCONV=1 tasklist.exe /FI "IMAGENAME eq SkyrimSE.exe" /NH 2> /dev/null | grep -qi "SkyrimSE.exe"; then
+    return 0
+  fi
+  [[ -f "$LIVE_DLL" ]] && ! (: >> "$LIVE_DLL") 2> /dev/null
+}
+QUIT_MSG="Skyrim is running and has NFFAdventures.dll locked. Quit Skyrim to desktop, then rerun."
+
+build_esp() {
+  mkdir -p "$DIST/Seq"
+  (
+    cd "$ROOT/Tools/PluginGen/PluginGen"
+    export MSYS_NO_PATHCONV=1
+    dotnet run -c Release -- "$(cygpath -w "$DIST/NFFAdventures.esp")"
+  )
+}
+
+if [[ "$TARGET" == "esp" ]]; then
+  build_esp
+  exit 0
+fi
+
+if [[ "$TARGET" == "live" ]] && skyrim_holds_dll; then
+  echo "$QUIT_MSG" >&2
+  exit 2
+fi
+
+if [[ ! -x "$VCPKG_ROOT/vcpkg.exe" ]]; then
+  echo "vcpkg not found. Set VCPKG_ROOT in build.local.sh" >&2
+  exit 1
+fi
+
+tool_dir() { dirname "$(cygpath -u "$("$VCPKG_ROOT/vcpkg.exe" fetch "$1" 2>/dev/null | tail -1)")"; }
+command -v cmake > /dev/null || PATH="$(tool_dir cmake):$PATH"
+command -v ninja > /dev/null || PATH="$(tool_dir ninja):$PATH"
+export PATH
+
+export MSYS_NO_PATHCONV=1
+MSVC="$ROOT/tools/msvc.cmd"
+cd "$ROOT"
+"$MSVC" cmake --preset release
+"$MSVC" cmake --build --preset release
+"$MSVC" ctest --preset release --output-on-failure
+unset MSYS_NO_PATHCONV
+
+if [[ "$TARGET" == "test" ]]; then
+  echo "Built and tested $VERSION"
+  exit 0
+fi
+
+BUILD="$ROOT/build/release"
+rm -rf "$DIST"
+mkdir -p "$DIST/SKSE/Plugins" "$DIST/Scripts/Source" "$DIST/Seq" \
+  "$DIST/Magelight/NFFAdventures/views/board" \
+  "$DIST/Magelight/NFFAdventures/portraits" \
+  "$DIST/Magelight/NFFAdventures/dossiers"
+
+cp -f "$BUILD/NFFAdventures.dll" "$DIST/SKSE/Plugins/"
+cp -f "$BUILD/NFFAdventures.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
+cp -f "$BUILD/NFFAdventuresPortrait.dll" "$DIST/SKSE/Plugins/"
+cp -f "$BUILD/NFFAdventuresPortrait.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
+cp -f "$ROOT/data/SKSE/Plugins/NFFAdventuresPortrait.ini" "$DIST/SKSE/Plugins/"
+cp -f "$ROOT/data/Magelight/NFFAdventures/views/board/index.html" "$DIST/Magelight/NFFAdventures/views/board/"
+# Keep empty portrait dirs in the zip via .gitkeep
+touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
+touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
+
+build_esp
+
+COMPILER="$(cygpath -w "${PAPYRUS_COMPILER:-$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe}")"
+FLAGS=""
+for flg in "$DATA/Source/Scripts/TESV_Papyrus_Flags.flg" "$DATA/Scripts/Source/TESV_Papyrus_Flags.flg"; do
+  if [[ -f "$flg" ]]; then
+    FLAGS="$(cygpath -w "$flg")"
+    break
+  fi
+done
+if [[ -z "$FLAGS" ]]; then
+  echo "TESV_Papyrus_Flags.flg not found" >&2
+  exit 1
+fi
+
+INC="$(cygpath -w "$ROOT/Scripts/Source");$(cygpath -w "$ROOT/Scripts/CompileStubs")"
+OUT="$(cygpath -w "$DIST/Scripts")"
+SCRIPTS=(NFFAdventures nffa_MainQuest nffa_OpenEffect nffa_GuildContact nffa_ClaimFragment nffa_PlayerAlias)
+export MSYS_NO_PATHCONV=1
+for script in "${SCRIPTS[@]}"; do
+  "$COMPILER" "$script.psc" -f="$FLAGS" -i="$INC" -o="$OUT" -op
+done
+unset MSYS_NO_PATHCONV
+
+for script in "${SCRIPTS[@]}"; do
+  if [[ ! -f "$DIST/Scripts/$script.pex" ]]; then
+    echo "Missing $script.pex" >&2
+    exit 1
+  fi
+  cp -f "$ROOT/Scripts/Source/$script.psc" "$DIST/Scripts/Source/"
+done
+
+deploy_tree() {
+  local dest="$1"
+  mkdir -p "$dest/SKSE/Plugins" "$dest/Seq" "$dest/Scripts/Source" \
+    "$dest/Magelight/NFFAdventures/views/board" \
+    "$dest/Magelight/NFFAdventures/portraits" \
+    "$dest/Magelight/NFFAdventures/dossiers"
+  cp -f "$DIST/SKSE/Plugins/NFFAdventures.dll" "$dest/SKSE/Plugins/"
+  cp -f "$DIST/SKSE/Plugins/NFFAdventures.pdb" "$dest/SKSE/Plugins/" 2>/dev/null || true
+  cp -f "$DIST/SKSE/Plugins/NFFAdventuresPortrait.dll" "$dest/SKSE/Plugins/"
+  cp -f "$DIST/SKSE/Plugins/NFFAdventuresPortrait.pdb" "$dest/SKSE/Plugins/" 2>/dev/null || true
+  cp -f "$DIST/SKSE/Plugins/NFFAdventuresPortrait.ini" "$dest/SKSE/Plugins/"
+  cp -f "$DIST/NFFAdventures.esp" "$dest/"
+  cp -f "$DIST/Seq/NFFAdventures.seq" "$dest/Seq/"
+  cp -f "$DIST/Scripts/"*.pex "$dest/Scripts/"
+  cp -f "$DIST/Scripts/Source/"*.psc "$dest/Scripts/Source/"
+  cp -f "$DIST/Magelight/NFFAdventures/views/board/index.html" "$dest/Magelight/NFFAdventures/views/board/"
+  mkdir -p "$dest/Magelight/NFFAdventures/portraits" "$dest/Magelight/NFFAdventures/dossiers"
+}
+
+case "$TARGET" in
+  live)
+    if ! deploy_tree "$DATA"; then
+      echo "$QUIT_MSG" >&2
+      exit 2
+    fi
+    echo "Copied $VERSION into $DATA — restart Skyrim"
+    ;;
+  package)
+    PACKAGE="$DIST/package"
+    ZIP="$DIST/NFFAdventures-$VERSION.zip"
+    rm -rf "$PACKAGE" "$ZIP"
+    deploy_tree "$PACKAGE"
+    cp -f "$ROOT/README.md" "$PACKAGE/README.md"
+    "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -a -cf "$(cygpath -w "$ZIP")" -C "$(cygpath -w "$PACKAGE")" \
+      SKSE Scripts Seq Magelight NFFAdventures.esp README.md
+    echo "Packaged $ZIP"
+    ;;
+esac

@@ -1,0 +1,84 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace nffa::mission {
+    enum class Family : std::uint8_t { Combat, Stealth, Arcane, Dig, Social };
+
+    enum class FollowerStatus : std::uint8_t {
+        Available,
+        OnMission,
+        Busy,
+        HasLoot,
+        Injured,
+    };
+
+    struct SkillDemand {
+        std::uint32_t actorValue = 0;  // RE::ActorValue as uint
+        std::string label;
+        float minimum = 25.0f;
+    };
+
+    struct SupplyNeed {
+        std::uint32_t formId = 0;  // Skyrim.esm local id
+        std::string plugin = "Skyrim.esm";
+        std::string label;
+        std::int32_t count = 1;
+        std::int32_t goldEach = 10;  // buyout per missing unit
+    };
+
+    struct MissionOffer {
+        std::string id;
+        std::string title;
+        std::string zone;
+        Family family = Family::Combat;
+        int tier = 1;
+        float durationHours = 6.0f;
+        float requirement = 100.0f;
+        std::vector<SkillDemand> demands;
+        std::vector<SupplyNeed> supplies;
+        std::int32_t baseGold = 50;
+    };
+
+    struct StagedItem {
+        std::string plugin;
+        std::uint32_t localId = 0;
+        std::int32_t count = 1;
+    };
+
+    struct ActiveMission {
+        std::string id;
+        std::string offerId;
+        std::string title;
+        Family family = Family::Combat;
+        int tier = 1;
+        std::vector<std::uint32_t> memberFormIds;
+        float startGameDays = 0.0f;
+        float endGameDays = 0.0f;
+        float successChance = 0.5f;
+        std::int32_t goldSpent = 0;
+        bool completed = false;
+        bool success = false;
+        bool claimed = false;
+        bool recalled = false;
+        std::vector<StagedItem> loot;
+        std::int32_t goldLoot = 0;
+    };
+
+    struct InjuryRecord {
+        std::uint32_t formId = 0;
+        float restUntilGameDays = 0.0f;
+    };
+
+    struct ReportEntry {
+        std::string missionId;
+        std::string title;
+        bool success = false;
+        bool claimed = false;
+        float whenGameDays = 0.0f;
+        std::vector<std::uint32_t> members;
+        std::string summary;
+    };
+}

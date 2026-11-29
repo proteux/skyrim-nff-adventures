@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>NFF Adventures</title>
+<style>
+  :root { --bg:#1a1612; --panel:#2a241c; --ink:#f0e6d2; --muted:#a89880; --accent:#c4a35a; --bad:#a05040; --ok:#6a8f5a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.4 "Segoe UI", sans-serif; color:var(--ink); background:radial-gradient(ellipse at top, #2c2418, var(--bg)); height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:12px; align-items:center; padding:14px 18px; border-bottom:1px solid #3a3228; }
+  header h1 { margin:0; font-size:20px; letter-spacing:.04em; color:var(--accent); font-weight:600; }
+  header .meta { color:var(--muted); font-size:13px; }
+  nav { display:flex; gap:6px; margin-left:auto; }
+  nav button, .btn { background:var(--panel); color:var(--ink); border:1px solid #4a4030; padding:8px 12px; border-radius:4px; cursor:pointer; }
+  nav button.active, .btn.primary { border-color:var(--accent); color:var(--accent); }
+  nav button:hover, .btn:hover { background:#342c22; }
+  main { flex:1; overflow:auto; padding:16px 18px; display:grid; grid-template-columns:1.2fr .8fr; gap:16px; }
+  .panel { background:rgba(42,36,28,.92); border:1px solid #3a3228; border-radius:6px; padding:12px; min-height:200px; }
+  .panel h2 { margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+  .card { border:1px solid #3a3228; border-radius:6px; padding:10px; margin-bottom:8px; display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
+  .card.selected { border-color:var(--accent); background:#332b20; }
+  .card.disabled { opacity:.45; pointer-events:none; }
+  .card img, .ph { width:48px; height:48px; border-radius:50%; object-fit:cover; background:#111; flex:none; }
+  .ph { display:grid; place-items:center; color:var(--muted); font-size:11px; }
+  .tiny { color:var(--muted); font-size:12px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  #tab-settings, #tab-reports, #tab-active { display:none; }
+  #preview { margin-top:10px; padding:10px; border:1px dashed #4a4030; border-radius:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>NFF Adventures</h1>
+  <div class="meta" id="meta">Loading…</div>
+  <nav>
+    <button class="active" data-tab="board">Board</button>
+    <button data-tab="roster">Roster</button>
+    <button data-tab="active">Active</button>
+    <button data-tab="reports">Reports</button>
+    <button data-tab="settings">Settings</button>
+    <button id="btnClose">Close</button>
+  </nav>
+</header>
+<main>
+  <section class="panel" id="left">
+    <div id="tab-board">
+      <h2>Missions</h2>
+      <div id="offers"></div>
+    </div>
+    <div id="tab-roster"><h2>Roster</h2><div id="roster"></div></div>
+    <div id="tab-active"><h2>Active</h2><div id="active"></div></div>
+    <div id="tab-reports"><h2>Reports</h2><div id="reports"></div></div>
+    <div id="tab-settings">
+      <h2>Settings</h2>
+      <div class="row">
+        <button class="btn" id="btnChance">Toggle chance details</button>
+        <button class="btn" id="btnForceOk">Force-complete success</button>
+        <button class="btn" id="btnForceFail">Force-complete fail</button>
+        <button class="btn" id="btnReset">Reset all</button>
+      </div>
+      <p class="tiny">Economy values are fixed in this build. Portraits: F9 with NFFAdventuresPortrait.dll → Data/Magelight/NFFAdventures/portraits/&lt;formid&gt;.png</p>
+    </div>
+  </section>
+  <section class="panel" id="right">
+    <h2>Team (max 3)</h2>
+    <div id="team"></div>
+    <div id="preview" class="tiny">Select a mission and up to three available followers.</div>
+    <div class="row">
+      <button class="btn primary" id="btnStart">Start mission</button>
+      <button class="btn" id="btnSkip">Skip offer</button>
+      <button class="btn" id="btnClear">Clear team</button>
+    </div>
+  </section>
+</main>
+<script>
+const state = { data:null, offerId:null, members:[], preview:null, tab:'board', activeId:null };
+function call(cmd, arg) {
+  try {
+    if (window.magelight && typeof magelight.send === 'function') {
+      magelight.send('nffa', JSON.stringify({ cmd, a: arg == null ? '' : arg }));
+    }
+  } catch (e) { console.error(e); }
+}
+window.__nffa = {
+  setState(s) { state.data = s; render(); },
+  setPreview(p) { state.preview = p; renderPreview(); }
+};
+function portrait(hex) { return '../../portraits/' + hex + '.png'; }
+function render() {
+  const d = state.data; if (!d) return;
+  document.getElementById('meta').textContent = `v${d.version} · Rank ${d.orderRank} · NFF ${d.nffPresent ? 'ok' : 'missing'} · GM ${d.guildMasterId||0}`;
+  const offers = document.getElementById('offers'); offers.innerHTML = '';
+  (d.offers||[]).forEach(o => {
+    const el = document.createElement('div');
+    el.className = 'card' + (state.offerId===o.id?' selected':'');
+    el.innerHTML = `<div><strong>${o.title}</strong><div class="tiny">${o.zone} · ${o.family} · Tier ${o.tier} · ${o.durationHours}h · ${o.baseGold}g+</div>
+      <div class="tiny">Demands: ${(o.demands||[]).map(x=>x.label+' ≥ '+x.minimum).join(', ')||'—'}</div></div>`;
+    el.onclick = () => { state.offerId=o.id; preview(); render(); };
+    offers.appendChild(el);
+  });
+  const roster = document.getElementById('roster'); roster.innerHTML='';
+  (d.roster||[]).forEach(f => {
+    const disabled = f.status!=='Available';
+    const el = document.createElement('div');
+    el.className = 'card' + (state.members.includes(f.formId)?' selected':'') + (disabled?' disabled':'');
+    el.innerHTML = `<img src="${portrait(f.formIdHex)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/><div><strong>${f.name}</strong>${f.isGuildMaster?' ★':''}
+      <div class="tiny">Lv ${f.level} · gear ${Math.round(f.gearScore)} · ${f.status}${f.status==='Injured'?' ('+f.injuryHours.toFixed(1)+'h)':''}</div></div>`;
+    if (!disabled) el.onclick = () => toggleMember(f.formId);
+    if (d.tab !== 'x') {
+      el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
+    }
+    roster.appendChild(el);
+  });
+  // also show roster picks on board via team panel from full roster
+  const team = document.getElementById('team'); team.innerHTML='';
+  (d.roster||[]).filter(f=>state.members.includes(f.formId)).forEach(f=>{
+    const el=document.createElement('div'); el.className='card selected';
+    el.innerHTML=`<div><strong>${f.name}</strong><div class="tiny">Lv ${f.level}</div></div>`;
+    el.onclick=()=>toggleMember(f.formId); team.appendChild(el);
+  });
+  // quick-add available from board: list under team
+  const pick = document.createElement('div'); pick.className='tiny'; pick.textContent='Click Available roster entries (Roster tab) to fill the team. Right-click sets guild master.';
+  team.appendChild(pick);
+  const active = document.getElementById('active'); active.innerHTML='';
+  (d.active||[]).forEach(m=>{
+    const el=document.createElement('div'); el.className='card'+(state.activeId===m.id?' selected':'');
+    el.innerHTML=`<div><strong>${m.title}</strong><div class="tiny">${m.completed?(m.success?'Done — claim':'Failed'):'In progress · '+Math.round(m.chance)+'%'} · tier ${m.tier}</div></div>`;
+    el.onclick=()=>{ state.activeId=m.id; };
+    const row=document.createElement('div'); row.className='row';
+    if(!m.completed){ const b=document.createElement('button'); b.className='btn'; b.textContent='Recall'; b.onclick=(e)=>{e.stopPropagation(); call('recall', m.id);}; row.appendChild(b); }
+    el.appendChild(row); active.appendChild(el);
+  });
+  const reports=document.getElementById('reports'); reports.innerHTML='';
+  (d.reports||[]).slice().reverse().forEach(r=>{
+    const el=document.createElement('div'); el.className='card';
+    el.innerHTML=`<div><strong>${r.title}</strong><div class="tiny ${r.success?'ok':'bad'}">${r.summary}</div></div>`;
+    reports.appendChild(el);
+  });
+  renderPreview();
+}
+function renderPreview(){
+  const box=document.getElementById('preview');
+  const p=state.preview;
+  if(!p||p.error){ box.textContent = p&&p.error ? p.error : 'Select a mission and up to three available followers.'; return; }
+  const dem=(p.demands||[]).map(d=>`<span class="${d.met?'ok':'bad'}">${d.label} ≥ ${d.minimum} ${d.met?'✓':'✗'}</span>`).join(' · ');
+  box.innerHTML = `Success <strong>${Math.round(p.successChance)}%</strong> · power ${Math.round(p.teamPower)} · undersize ×${p.undersizeFactor} · gates ×${Number(p.gateFactor).toFixed(2)}<div class="tiny">${dem}</div>`;
+}
+function toggleMember(id){
+  const i=state.members.indexOf(id);
+  if(i>=0) state.members.splice(i,1); else if(state.members.length<3) state.members.push(id);
+  preview(); render();
+}
+function preview(){ if(state.offerId) call('preview', {offerId:state.offerId, members:state.members}); }
+document.querySelectorAll('nav button[data-tab]').forEach(b=>b.onclick=()=>{
+  state.tab=b.dataset.tab;
+  document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active', x===b));
+  ['board','roster','active','reports','settings'].forEach(t=>{
+    const el=document.getElementById('tab-'+t); if(el) el.style.display = t===state.tab?'block':'none';
+  });
+});
+document.getElementById('btnClose').onclick=()=>call('close','');
+document.getElementById('btnStart').onclick=()=>call('start',{offerId:state.offerId, members:state.members});
+document.getElementById('btnSkip').onclick=()=>{ if(state.offerId) call('skip', state.offerId); };
+document.getElementById('btnClear').onclick=()=>{ state.members=[]; preview(); render(); };
+document.getElementById('btnReset').onclick=()=>call('resetAll','');
+document.getElementById('btnChance').onclick=()=>call('setShowChance', state.data&&state.data.showChanceDetails?'0':'1');
+document.getElementById('btnForceOk').onclick=()=>state.activeId&&call('forceComplete',{id:state.activeId,success:true});
+document.getElementById('btnForceFail').onclick=()=>state.activeId&&call('forceComplete',{id:state.activeId,success:false});
+// Magelight may deliver messages differently; also poll refresh
+call('refresh','');
+setInterval(()=>call('refresh',''), 4000);
+</script>
+</body>
+</html>
