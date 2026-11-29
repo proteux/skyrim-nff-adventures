@@ -16,7 +16,7 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 1. Install the mod and Magelight UI.
 2. Talk to the Adventures guild contact (starter NPC) to finish the tutorial.
 3. Open the board (lesser power, or talk to a follower / Sera and pick **Let's see what missions are available.**).
-4. Optional: aim at a follower and press **F9** to capture their portrait (FormID PNG under `Data/Magelight/NFFAdventures/portraits/`).
+4. Portraits: Roster → **Capture** opens a free-cam booth (clone at your feet). Frame with RMB / wheel keys, **F9** to shoot, Retake/Accept in Magelight. Esc cancels. Live **F9** still grabs whoever is under the reticle.
 
 ## Build
 

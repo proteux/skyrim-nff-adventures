@@ -552,7 +552,7 @@ body::before {
               <button class="btn" id="btnForceFail">Force-complete selected (fail)</button>
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
-            <p class="hint">Portraits: aim at a follower, press F9 → Magelight/NFFAdventures/portraits/&lt;formid&gt;.jpg</p>
+            <p class="hint">Portraits: Roster → Capture opens a free-cam booth (F9 shoot, Esc cancel). Live F9 still grabs whoever is under the reticle.</p>
           </div>
         </div>
       </div>
@@ -691,7 +691,7 @@ function renderAvailStrip() {
   strip.innerHTML = '';
   const avail = (state.data?.roster || []).filter(f => f.status === 'Available');
   if (!avail.length) {
-    strip.innerHTML = '<span class="hint" style="margin:0;padding:4px 0">No available followers nearby — open Roster after dismissing party members.</span>';
+    strip.innerHTML = '<span class="hint" style="margin:0;padding:4px 0">No available followers — dismiss party members or check Roster.</span>';
     return;
   }
   avail.forEach(f => {
@@ -800,17 +800,22 @@ function renderRoster() {
       <div style="min-width:0;flex:1">
         <div class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</div>
         <div class="detail">Lv ${f.level} · gear ${Math.round(f.gearScore)}${f.status === 'Injured' ? ' · rest ' + f.injuryHours.toFixed(1) + 'h' : ''}</div>
+        <div class="row" style="margin-top:6px"><button type="button" class="btn capture" data-id="${f.formId}">Capture</button></div>
       </div>
       ${statusBadge(f.status)}`;
     if (!disabled) {
       el.onclick = () => toggleMember(f.formId);
       el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); } };
     }
+    el.querySelector('.capture')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      call('capturePortrait', String(f.formId));
+    });
     el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
     root.appendChild(el);
   });
   if (!(state.data?.roster || []).length) {
-    root.innerHTML = '<div class="loading">No stored followers in range</div>';
+    root.innerHTML = '<div class="loading">No NFF stored followers</div>';
   }
 }
 

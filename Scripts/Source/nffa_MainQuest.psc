@@ -65,7 +65,7 @@ EndFunction
 
 Function FinishTutorial()
 	If TutorialDone
-		NFFAdventures.OpenBoard()
+		OpenBoardFresh()
 		Return
 	EndIf
 
@@ -82,7 +82,7 @@ Function FinishTutorial()
 	EndIf
 	Debug.Notification("Adventures Board unlocked. Use the lesser power or ask a follower about missions.")
 	SetStage(10)
-	NFFAdventures.OpenBoard()
+	OpenBoardFresh()
 EndFunction
 
 Function MarkBoardTalk(Actor a)
@@ -93,9 +93,10 @@ EndFunction
 
 Function CacheFollowerChests()
 	MarkBoardTalk(StarterNpc)
+	NFFAdventures.BeginStoredRoster()
 
 	nwsFollowerSetsScript sets = Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
-	If !sets || !sets.nwsFFOutfitChestList || !sets.nwsFF_storedFac
+	If !sets || !sets.nwsFFOutfitChestList || !sets.nwsFF_storedFac || !sets.outfitActors
 		Return
 	EndIf
 
@@ -105,6 +106,7 @@ Function CacheFollowerChests()
 		Actor a = sets.outfitActors[i] as Actor
 		If a && a.IsInFaction(sets.nwsFF_storedFac)
 			MarkBoardTalk(a)
+			NFFAdventures.RegisterStoredFollower(a)
 			Int slot = a.GetFactionRank(sets.nwsFF_storedFac)
 			If slot >= 0
 				ObjectReference chest = sets.nwsFFOutfitChestList.GetAt(slot) as ObjectReference
@@ -113,4 +115,9 @@ Function CacheFollowerChests()
 		EndIf
 		i += 1
 	EndWhile
+EndFunction
+
+Function OpenBoardFresh()
+	CacheFollowerChests()
+	NFFAdventures.OpenBoard()
 EndFunction

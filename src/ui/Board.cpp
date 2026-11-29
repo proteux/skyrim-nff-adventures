@@ -6,6 +6,7 @@
 #include "mission/Catalog.h"
 #include "mission/Engine.h"
 #include "mission/Score.h"
+#include "portrait/Portrait.h"
 
 #include "magelight/MagelightUI_Mod.h"
 
@@ -196,6 +197,17 @@ namespace nffa::ui {
                 }
                 if (cmd == "close") {
                     CloseBoard();
+                    return;
+                }
+                if (cmd == "capturePortrait") {
+                    const auto s = payload.is_string() ? payload.get<std::string>() : payload.dump();
+                    const auto id = static_cast<std::uint32_t>(std::strtoul(s.c_str(), nullptr, 10));
+                    auto* actor = game::ActorByFormId(id);
+                    CloseBoard();
+                    std::string error;
+                    if (!portrait::BeginBooth(actor, error)) {
+                        Notify(error.empty() ? "Could not open portrait booth" : error);
+                    }
                     return;
                 }
             } catch (const std::exception& e) {

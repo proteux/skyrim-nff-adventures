@@ -4,6 +4,7 @@
 #include "game/Papyrus.h"
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
+#include "portrait/Portrait.h"
 #include "ui/Board.h"
 
 namespace {
@@ -25,13 +26,28 @@ namespace {
     }
 
     void OnMessage(SKSE::MessagingInterface::Message* msg) {
-        if (msg->type != SKSE::MessagingInterface::kDataLoaded) {
-            return;
+        switch (msg->type) {
+        case SKSE::MessagingInterface::kDataLoaded:
+            nffa::game::RegisterActivateSink();
+            nffa::ui::InitMagelight();
+            nffa::portrait::Init();
+            nffa::mission::Engine::Get().RefreshOffers(true);
+            logger::info("NFF Adventures {} data loaded (NFF {})", nffa::kVersion,
+                nffa::game::NffPresent() ? "yes" : "no");
+            break;
+        case SKSE::MessagingInterface::kPostPostLoad:
+            nffa::portrait::InitBodyApis();
+            break;
+        case SKSE::MessagingInterface::kSaveGame:
+            nffa::portrait::OnSaveGame();
+            break;
+        case SKSE::MessagingInterface::kPreLoadGame:
+        case SKSE::MessagingInterface::kNewGame:
+            nffa::portrait::OnLoadGame();
+            break;
+        default:
+            break;
         }
-        nffa::game::RegisterActivateSink();
-        nffa::ui::InitMagelight();
-        nffa::mission::Engine::Get().RefreshOffers(true);
-        logger::info("NFF Adventures {} data loaded (NFF {})", nffa::kVersion, nffa::game::NffPresent() ? "yes" : "no");
     }
 }
 

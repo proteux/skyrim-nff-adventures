@@ -60,6 +60,12 @@ namespace nffa::game {
             CacheNormalChest(actor, chest);
         }
 
+        void BeginStoredRosterNative(RE::StaticFunctionTag*) { BeginStoredRoster(); }
+
+        void RegisterStoredFollowerNative(RE::StaticFunctionTag*, RE::Actor* actor) {
+            RegisterStoredFollower(actor);
+        }
+
         void TickEngine(RE::StaticFunctionTag*) { mission::Engine::Get().Tick(); }
     }
 
@@ -76,6 +82,8 @@ namespace nffa::game {
         vm->RegisterFunction("NffIsPresent", "NFFAdventures", NffIsPresent);
         vm->RegisterFunction("GetNormalChest", "NFFAdventures", GetNormalChest);
         vm->RegisterFunction("CacheNormalChest", "NFFAdventures", CacheNormalChestNative);
+        vm->RegisterFunction("BeginStoredRoster", "NFFAdventures", BeginStoredRosterNative);
+        vm->RegisterFunction("RegisterStoredFollower", "NFFAdventures", RegisterStoredFollowerNative);
         vm->RegisterFunction("TickEngine", "NFFAdventures", TickEngine);
         return true;
     }

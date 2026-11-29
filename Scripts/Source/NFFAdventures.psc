@@ -9,4 +9,6 @@ Function NotifyFollowerReacquired(Actor akActor) Global Native
 Bool Function NffIsPresent() Global Native
 ObjectReference Function GetNormalChest(Actor akActor) Global Native
 Function CacheNormalChest(Actor akActor, ObjectReference akChest) Global Native
+Function BeginStoredRoster() Global Native
+Function RegisterStoredFollower(Actor akActor) Global Native
 Function TickEngine() Global Native

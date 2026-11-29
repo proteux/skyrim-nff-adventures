@@ -13,6 +13,9 @@ namespace nffa::game {
     int FollowerSlot(RE::Actor* actor);
     RE::TESObjectREFR* NormalOutfitChest(RE::Actor* actor);
     void CacheNormalChest(RE::Actor* actor, RE::TESObjectREFR* chest);
+    // Papyrus rebuilds from NFF outfitActors (not ProcessLists / nearby-only).
+    void BeginStoredRoster();
+    void RegisterStoredFollower(RE::Actor* actor);
     std::vector<RE::Actor*> EnumerateStoredFollowers();
     bool IsInPlayerParty(RE::Actor* actor);
     bool IsOnLotdDig(RE::Actor* actor);

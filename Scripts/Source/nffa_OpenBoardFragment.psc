@@ -7,6 +7,11 @@ Function Fragment_0(ObjectReference akSpeakerRef)
 	If MainQuest
 		MainQuest.FinishTutorial()
 	Else
-		NFFAdventures.OpenBoard()
+		nffa_MainQuest q = Game.GetFormFromFile(0x801, "NFFAdventures.esp") as nffa_MainQuest
+		If q
+			q.OpenBoardFresh()
+		Else
+			NFFAdventures.OpenBoard()
+		EndIf
 	EndIf
 EndFunction

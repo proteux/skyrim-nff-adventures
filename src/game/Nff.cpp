@@ -12,6 +12,8 @@ namespace nffa::game {
 
         std::mutex g_chestMx;
         std::unordered_map<std::uint32_t, RE::TESObjectREFR*> g_chests;
+        std::mutex g_rosterMx;
+        std::vector<std::uint32_t> g_roster;
     }
 
     bool NffPresent() {
@@ -68,24 +70,34 @@ namespace nffa::game {
         return nullptr;
     }
 
-    std::vector<RE::Actor*> EnumerateStoredFollowers() {
-        std::vector<RE::Actor*> out;
-        auto* fac = StoredFaction();
-        if (!fac) {
-            return out;
+    void BeginStoredRoster() {
+        std::lock_guard lock(g_rosterMx);
+        g_roster.clear();
+    }
+
+    void RegisterStoredFollower(RE::Actor* actor) {
+        if (!actor || !IsNffFollower(actor) || actor->IsDead()) {
+            return;
         }
-        if (auto* processes = RE::ProcessLists::GetSingleton()) {
-            auto consider = [&](RE::ActorHandle& handle) {
-                auto actor = handle.get();
-                if (actor && IsNffFollower(actor.get())) {
-                    out.push_back(actor.get());
-                }
-            };
-            for (auto& handle : processes->highActorHandles) {
-                consider(handle);
-            }
-            for (auto& handle : processes->middleHighActorHandles) {
-                consider(handle);
+        const auto id = actor->GetFormID();
+        std::lock_guard lock(g_rosterMx);
+        if (std::find(g_roster.begin(), g_roster.end(), id) == g_roster.end()) {
+            g_roster.push_back(id);
+        }
+    }
+
+    std::vector<RE::Actor*> EnumerateStoredFollowers() {
+        std::vector<std::uint32_t> ids;
+        {
+            std::lock_guard lock(g_rosterMx);
+            ids = g_roster;
+        }
+        std::vector<RE::Actor*> out;
+        out.reserve(ids.size());
+        for (auto id : ids) {
+            auto* actor = ActorByFormId(id);
+            if (actor && IsNffFollower(actor) && !actor->IsDead()) {
+                out.push_back(actor);
             }
         }
         return out;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build NFF Adventures: mission DLL, portrait DLL, Papyrus, ESP, Magelight UI.
+# Build NFF Adventures: SKSE DLL (missions + portraits), Papyrus, ESP, Magelight UI.
 # Usage: build.sh [live|package|test|esp|uninstall-live]
 set -euo pipefail
 
@@ -20,6 +20,7 @@ export VCPKG_ROOT="${VCPKG_ROOT:-}"
 case "$TARGET" in
   uninstall-live)
     rm -f "$DATA/SKSE/Plugins/NFFAdventures.dll" "$DATA/SKSE/Plugins/NFFAdventures.pdb" \
+      "$DATA/SKSE/Plugins/NFFAdventures.ini" \
       "$DATA/SKSE/Plugins/NFFAdventuresPortrait.dll" "$DATA/SKSE/Plugins/NFFAdventuresPortrait.pdb" \
       "$DATA/SKSE/Plugins/NFFAdventuresPortrait.ini" \
       "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
@@ -93,19 +94,21 @@ BUILD="$ROOT/build/release"
 rm -rf "$DIST"
 mkdir -p "$DIST/SKSE/Plugins" "$DIST/Scripts/Source" "$DIST/Seq" \
   "$DIST/Magelight/NFFAdventures/views/board" \
+  "$DIST/Magelight/NFFAdventures/views/booth" \
   "$DIST/Magelight/NFFAdventures/portraits" \
   "$DIST/Magelight/NFFAdventures/dossiers" \
   "$DIST/Magelight/NFFAdventures/assets"
 
 cp -f "$BUILD/NFFAdventures.dll" "$DIST/SKSE/Plugins/"
 cp -f "$BUILD/NFFAdventures.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
-cp -f "$BUILD/NFFAdventuresPortrait.dll" "$DIST/SKSE/Plugins/"
-cp -f "$BUILD/NFFAdventuresPortrait.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
-cp -f "$ROOT/data/SKSE/Plugins/NFFAdventuresPortrait.ini" "$DIST/SKSE/Plugins/"
+# Only seed INI when absent in the live tree (deploy_tree); always put a copy in dist for packaging.
+cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures.ini" "$DIST/SKSE/Plugins/"
 cp -f "$ROOT/data/Magelight/NFFAdventures/views/board/index.html" "$DIST/Magelight/NFFAdventures/views/board/"
+cp -f "$ROOT/data/Magelight/NFFAdventures/views/booth/"*.html "$DIST/Magelight/NFFAdventures/views/booth/"
 # Magelight art pack + prompt archive + local fonts
-cp -a "$ROOT/data/Magelight/NFFAdventures/assets/." "$DIST/Magelight/NFFAdventures/assets/"
-# Keep empty portrait dirs in the zip via .gitkeep
+if [[ -d "$ROOT/data/Magelight/NFFAdventures/assets" ]]; then
+  cp -a "$ROOT/data/Magelight/NFFAdventures/assets/." "$DIST/Magelight/NFFAdventures/assets/"
+fi
 touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 
@@ -164,20 +167,27 @@ deploy_tree() {
   local dest="$1"
   mkdir -p "$dest/SKSE/Plugins" "$dest/Seq" "$dest/Scripts/Source" \
     "$dest/Magelight/NFFAdventures/views/board" \
+    "$dest/Magelight/NFFAdventures/views/booth" \
     "$dest/Magelight/NFFAdventures/portraits" \
     "$dest/Magelight/NFFAdventures/dossiers" \
     "$dest/Magelight/NFFAdventures/assets"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures.dll" "$dest/SKSE/Plugins/"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures.pdb" "$dest/SKSE/Plugins/" 2>/dev/null || true
-  cp -f "$DIST/SKSE/Plugins/NFFAdventuresPortrait.dll" "$dest/SKSE/Plugins/"
-  cp -f "$DIST/SKSE/Plugins/NFFAdventuresPortrait.pdb" "$dest/SKSE/Plugins/" 2>/dev/null || true
-  cp -f "$DIST/SKSE/Plugins/NFFAdventuresPortrait.ini" "$dest/SKSE/Plugins/"
+  if [[ ! -f "$dest/SKSE/Plugins/NFFAdventures.ini" ]]; then
+    cp -f "$DIST/SKSE/Plugins/NFFAdventures.ini" "$dest/SKSE/Plugins/"
+  fi
+  # Drop legacy split portrait plugin if present
+  rm -f "$dest/SKSE/Plugins/NFFAdventuresPortrait.dll" "$dest/SKSE/Plugins/NFFAdventuresPortrait.pdb" \
+    "$dest/SKSE/Plugins/NFFAdventuresPortrait.ini"
   cp -f "$DIST/NFFAdventures.esp" "$dest/"
   cp -f "$DIST/Seq/NFFAdventures.seq" "$dest/Seq/"
   cp -f "$DIST/Scripts/"*.pex "$dest/Scripts/"
   cp -f "$DIST/Scripts/Source/"*.psc "$dest/Scripts/Source/"
   cp -f "$DIST/Magelight/NFFAdventures/views/board/index.html" "$dest/Magelight/NFFAdventures/views/board/"
-  cp -a "$DIST/Magelight/NFFAdventures/assets/." "$dest/Magelight/NFFAdventures/assets/"
+  cp -f "$DIST/Magelight/NFFAdventures/views/booth/"*.html "$dest/Magelight/NFFAdventures/views/booth/"
+  if [[ -d "$DIST/Magelight/NFFAdventures/assets" ]]; then
+    cp -a "$DIST/Magelight/NFFAdventures/assets/." "$dest/Magelight/NFFAdventures/assets/"
+  fi
   mkdir -p "$dest/Magelight/NFFAdventures/portraits" "$dest/Magelight/NFFAdventures/dossiers"
   if [[ -d "$DIST/meshes" ]]; then
     mkdir -p "$dest/meshes"
