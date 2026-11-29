@@ -71,6 +71,11 @@ namespace nffa::ui {
             j["guildMasterId"] = eng.GuildMasterId();
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["roster"] = RosterJson();
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* calendar = RE::Calendar::GetSingleton();
+            const float nowDays = calendar ? calendar->GetCurrentGameTime() : 0.0f;
+
             j["offers"] = nlohmann::json::array();
             for (const auto& o : eng.Offers()) {
                 nlohmann::json dem = nlohmann::json::array();
@@ -78,18 +83,38 @@ namespace nffa::ui {
                     dem.push_back({ { "label", d.label }, { "minimum", d.minimum } });
                 }
                 nlohmann::json sup = nlohmann::json::array();
+                std::int32_t estGold = o.baseGold;
                 for (const auto& s : o.supplies) {
-                    sup.push_back({ { "label", s.label }, { "count", s.count }, { "goldEach", s.goldEach } });
+                    std::int32_t have = 0;
+                    if (player && data) {
+                        if (auto* form = data->LookupForm(s.formId, s.plugin)) {
+                            if (auto* bound = form->As<RE::TESBoundObject>()) {
+                                have = player->GetItemCount(bound);
+                            }
+                        }
+                    }
+                    const std::int32_t missing = std::max(0, s.count - have);
+                    estGold += missing * s.goldEach;
+                    sup.push_back({ { "label", s.label }, { "count", s.count }, { "goldEach", s.goldEach },
+                        { "have", have }, { "missing", missing } });
                 }
                 j["offers"].push_back({ { "id", o.id }, { "title", o.title }, { "zone", o.zone },
                     { "family", mission::FamilyName(o.family) }, { "tier", o.tier }, { "durationHours", o.durationHours },
-                    { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "demands", dem }, { "supplies", sup } });
+                    { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "estGold", estGold },
+                    { "demands", dem }, { "supplies", sup } });
             }
             j["active"] = nlohmann::json::array();
             for (const auto& m : eng.Active()) {
+                const float span = std::max(0.0001f, m.endGameDays - m.startGameDays);
+                const float remainingHours =
+                    m.completed ? 0.0f : std::max(0.0f, (m.endGameDays - nowDays) * 24.0f);
+                const float progress = m.completed ? 1.0f
+                                                  : std::clamp((nowDays - m.startGameDays) / span, 0.0f, 1.0f);
                 j["active"].push_back({ { "id", m.id }, { "title", m.title }, { "tier", m.tier }, { "members", m.memberFormIds },
-                    { "endGameDays", m.endGameDays }, { "chance", m.successChance }, { "completed", m.completed },
-                    { "success", m.success }, { "claimed", m.claimed } });
+                    { "startGameDays", m.startGameDays }, { "endGameDays", m.endGameDays },
+                    { "durationHours", span * 24.0f }, { "remainingHours", remainingHours }, { "progress", progress },
+                    { "chance", m.successChance }, { "completed", m.completed }, { "success", m.success },
+                    { "claimed", m.claimed } });
             }
             j["reports"] = nlohmann::json::array();
             for (const auto& r : eng.Reports()) {
@@ -194,8 +219,13 @@ namespace nffa::ui {
             g_mod.v4()->RegisterJSListenerEx(
                 g_view, "nffa",
                 [](MAGELIGHT_API::ViewId, const char* arg, void*) { OnJs("nffa", arg); }, nullptr);
-            // F10 toggle
-            g_mod.v4()->BindHotkey(g_view, 0x44, MAGELIGHT_API::kHotkeyActionToggleUIMode);
+            // Rarely opened: don't pay the page load until the player asks.
+            if (g_mod.v4()->hostVersionNumber >= 3101 &&
+                g_mod.v4()->QueryCapability("loadonshow") == 1) {
+                g_mod.v4()->SetViewLoadOnShow(g_view, true);
+            }
+            // No BindHotkey: Magelight's toggle bypasses OpenBoard (tutorial gate
+            // + SendState). Open via the lesser power or Sera.
         }
         logger::info("Magelight board ready ({})", page);
         return true;
@@ -209,6 +239,12 @@ namespace nffa::ui {
         if (!mission::Engine::Get().TutorialDone()) {
             Notify("Talk to the guild contact to begin");
             return;
+        }
+        if (auto* ui = RE::UI::GetSingleton()) {
+            if (ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || ui->IsMenuOpen(RE::MainMenu::MENU_NAME)) {
+                logger::info("OpenBoard ignored — still on a load/main menu");
+                return;
+            }
         }
         if (g_mod.v4()) {
             g_mod.v4()->RequestUIMode(g_view, 0);

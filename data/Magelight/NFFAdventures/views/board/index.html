@@ -4,10 +4,32 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>NFF Adventures</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <style>
+@font-face {
+  font-family: "CinzelLocal";
+  src: url("../../assets/fonts/Cinzel-Medium.woff2") format("woff2");
+  font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "CinzelLocal";
+  src: url("../../assets/fonts/Cinzel-Bold.woff2") format("woff2");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "SourceSansLocal";
+  src: url("../../assets/fonts/SourceSans3-Regular.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "SourceSansLocal";
+  src: url("../../assets/fonts/SourceSans3-SemiBold.woff2") format("woff2");
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "SourceSansLocal";
+  src: url("../../assets/fonts/SourceSans3-Bold.woff2") format("woff2");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
 :root {
   --ink: #e8eef4;
   --muted: #8a9aab;
@@ -18,14 +40,13 @@
   --ok: #7cb88a;
   --bad: #d07060;
   --warn: #d4a84a;
-  --panel: rgba(14, 20, 28, 0.82);
-  --panel-solid: #121820;
+  --panel: rgba(14, 20, 28, 0.86);
   --line: rgba(126, 184, 212, 0.22);
   --line-strong: rgba(224, 161, 90, 0.55);
-  --glow: rgba(126, 184, 212, 0.12);
   --radius: 10px;
-  --font-display: "Cinzel", "Palatino Linotype", Georgia, serif;
-  --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  --font-display: "CinzelLocal", "Palatino Linotype", Georgia, serif;
+  --font-body: "SourceSansLocal", "Segoe UI", sans-serif;
+  --asset: ../../assets;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -33,12 +54,9 @@ body {
   font: 15px/1.45 var(--font-body);
   color: var(--ink);
   background:
-    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(40, 70, 95, 0.45), transparent 55%),
-    radial-gradient(ellipse 50% 40% at 100% 100%, rgba(90, 50, 30, 0.18), transparent 50%),
-    linear-gradient(165deg, #0a1018 0%, #0e1620 45%, #0b1219 100%);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+    linear-gradient(165deg, rgba(10,16,24,0.72) 0%, rgba(14,22,32,0.78) 45%, rgba(11,18,25,0.85) 100%),
+    url("../../assets/bg-vignette.jpg") center / cover no-repeat;
+  display: flex; flex-direction: column; overflow: hidden;
 }
 body::before {
   content: "";
@@ -59,28 +77,34 @@ body::before {
 @keyframes barFill { from { width: 0; } }
 @keyframes pulseSoft { 0%,100% { opacity: 1; } 50% { opacity: 0.72; } }
 
-/* —— Top bar —— */
+:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+}
+
 .top {
   display: flex; align-items: stretch; gap: 16px;
   margin-bottom: 14px;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 0;
 }
 .brand {
-  display: flex; flex-direction: column; justify-content: center;
-  min-width: 180px; padding-bottom: 10px;
+  display: flex; align-items: center; gap: 10px;
+  min-width: 220px; padding-bottom: 10px;
 }
+.brand .seal {
+  width: 44px; height: 44px; border-radius: 50%;
+  object-fit: cover; border: 1px solid var(--line);
+  box-shadow: 0 0 12px rgba(224,161,90,0.25);
+}
+.brand .text { display: flex; flex-direction: column; }
 .brand .mark {
   font: 700 11px/1 var(--font-display);
-  letter-spacing: 0.28em;
-  color: var(--frost);
-  text-transform: uppercase;
+  letter-spacing: 0.28em; color: var(--frost); text-transform: uppercase;
 }
 .brand h1 {
   margin: 4px 0 0;
   font: 700 22px/1.1 var(--font-display);
-  letter-spacing: 0.04em;
-  color: var(--ink);
+  letter-spacing: 0.04em; color: var(--ink);
 }
 .brand h1 span { color: var(--ember); font-weight: 500; }
 
@@ -116,6 +140,7 @@ body::before {
   padding: 6px 10px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--panel);
 }
+.status .pill img { width: 16px; height: 16px; object-fit: contain; border-radius: 3px; }
 .status .pill strong { color: var(--ember); font-weight: 600; }
 .btn-icon {
   appearance: none; width: 34px; height: 34px; border-radius: 8px;
@@ -125,15 +150,11 @@ body::before {
 }
 .btn-icon:hover { border-color: var(--ember); color: var(--ember); }
 
-/* —— Shell —— */
 .shell {
   flex: 1; min-height: 0;
   display: grid;
   grid-template-columns: 240px 1fr 300px;
   gap: 14px;
-}
-@media (max-width: 1100px) {
-  .shell { grid-template-columns: 200px 1fr 260px; }
 }
 
 .frame {
@@ -150,6 +171,16 @@ body::before {
   position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35);
 }
+.corner {
+  position: absolute; width: 28px; height: 28px; pointer-events: none; z-index: 2;
+  background: url("../../assets/frame-corner.jpg") center / contain no-repeat;
+  opacity: 0.7;
+}
+.corner.tl { top: 4px; left: 4px; }
+.corner.tr { top: 4px; right: 4px; transform: scaleX(-1); }
+.corner.bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+.corner.br { bottom: 4px; right: 4px; transform: scale(-1); }
+
 .frame-title {
   display: flex; align-items: baseline; justify-content: space-between;
   margin: 0 0 12px;
@@ -163,7 +194,6 @@ body::before {
 .scroll::-webkit-scrollbar { width: 6px; }
 .scroll::-webkit-scrollbar-thumb { background: rgba(126,184,212,0.25); border-radius: 4px; }
 
-/* —— Left rail —— */
 .stat-block { margin-bottom: 16px; }
 .stat-row {
   display: flex; justify-content: space-between; align-items: center;
@@ -171,7 +201,8 @@ body::before {
   font-size: 13px;
 }
 .stat-row:last-child { border-bottom: 0; }
-.stat-row .lbl { color: var(--muted); }
+.stat-row .lbl { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.stat-row .lbl img { width: 16px; height: 16px; border-radius: 3px; object-fit: cover; }
 .stat-row .val { color: var(--ink); font-weight: 600; }
 .stat-row .val.ember { color: var(--ember); }
 
@@ -179,30 +210,30 @@ body::before {
   border: 1px solid rgba(208,112,96,0.35);
   background: rgba(208,112,96,0.08);
   border-radius: 8px; padding: 10px; margin-top: 4px;
+  cursor: pointer; transition: border-color 0.2s;
 }
+.attn:hover { border-color: rgba(208,112,96,0.6); }
 .attn.empty {
   border-color: var(--line);
   background: rgba(126,184,212,0.04);
+  cursor: default;
 }
 .attn .tag {
   display: inline-block; font-size: 10px; font-weight: 700;
-  letter-spacing: 0.14em; color: var(--bad);
-  margin-bottom: 6px;
+  letter-spacing: 0.14em; color: var(--bad); margin-bottom: 6px;
 }
 .attn.empty .tag { color: var(--ok); }
 .attn p { margin: 0; font-size: 13px; color: var(--ink); }
 .attn .tiny { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.attn.pulse { animation: pulseSoft 1.8s ease-in-out infinite; }
 
-.slot-meter {
-  display: flex; gap: 6px; margin-top: 8px;
-}
+.slot-meter { display: flex; gap: 6px; margin-top: 8px; }
 .slot-meter i {
   flex: 1; height: 6px; border-radius: 3px;
   background: rgba(126,184,212,0.15);
 }
 .slot-meter i.on { background: var(--ember); box-shadow: 0 0 8px rgba(224,161,90,0.4); }
 
-/* —— Mission cards —— */
 .mission {
   display: grid; grid-template-columns: 1fr auto;
   gap: 8px 12px;
@@ -213,20 +244,17 @@ body::before {
   background: linear-gradient(135deg, rgba(18,28,38,0.9), rgba(12,18,26,0.7));
   cursor: pointer;
   transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
-  position: relative;
-  overflow: hidden;
+  position: relative; overflow: hidden;
 }
 .mission::before {
   content: "";
   position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
   background: var(--faint);
-  transition: background 0.2s;
 }
 .mission.family-Combat::before { background: #c07060; }
 .mission.family-Stealth::before { background: #6a8a9a; }
 .mission.family-Arcane::before { background: #8a7ac0; }
-.mission.family-Excavation::before,
-.mission.family-Dig::before { background: #b09050; }
+.mission.family-Excavation::before { background: #b09050; }
 .mission.family-Social::before { background: #70a080; }
 .mission:hover {
   border-color: rgba(126,184,212,0.4);
@@ -241,31 +269,26 @@ body::before {
 .mission.selected::before { background: var(--ember); }
 .mission h3 {
   margin: 0; grid-column: 1;
-  font: 600 15px/1.25 var(--font-body);
-  color: var(--ink);
+  font: 600 15px/1.25 var(--font-body); color: var(--ink);
 }
 .mission .meta {
   grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px;
   font-size: 12px; color: var(--muted);
 }
 .chip {
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 8px; border-radius: 999px;
   border: 1px solid var(--line); background: rgba(0,0,0,0.25);
   font-size: 11px; color: var(--muted);
 }
+.chip img { width: 14px; height: 14px; border-radius: 2px; object-fit: cover; }
 .chip.ember { border-color: rgba(224,161,90,0.4); color: var(--ember); }
 .mission .tier {
   grid-column: 2; grid-row: 1 / span 2;
-  align-self: center; text-align: center;
-  min-width: 48px;
+  align-self: center; text-align: center; min-width: 48px;
 }
-.mission .tier .n {
-  font: 700 22px/1 var(--font-display); color: var(--ember);
-}
-.mission .tier .l {
-  font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase;
-}
+.mission .tier .n { font: 700 22px/1 var(--font-display); color: var(--ember); }
+.mission .tier .l { font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase; }
 .demands {
   grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;
 }
@@ -276,7 +299,33 @@ body::before {
 .demand.met { background: rgba(124,184,138,0.15); color: var(--ok); }
 .demand.unmet { background: rgba(208,112,96,0.15); color: var(--bad); }
 
-/* —— Roster —— */
+.zone-thumb {
+  width: 100%; height: 72px; object-fit: cover; border-radius: 8px;
+  border: 1px solid var(--line); margin-bottom: 10px;
+  display: none;
+}
+.zone-thumb.show { display: block; }
+
+.avail-strip {
+  display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px;
+  margin-bottom: 8px; border-bottom: 1px solid rgba(126,184,212,0.12);
+}
+.avail-chip {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px 4px 4px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(0,0,0,0.25);
+  cursor: pointer; font-size: 12px; color: var(--ink);
+  transition: border-color 0.2s;
+}
+.avail-chip:hover, .avail-chip.on { border-color: var(--ember); }
+.avail-chip img, .avail-chip .ph {
+  width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
+}
+.avail-chip .ph {
+  display: grid; place-items: center; background: #0a1018;
+  font-size: 8px; color: var(--faint);
+}
+
 .follower {
   display: flex; gap: 10px; align-items: center;
   padding: 10px; margin-bottom: 8px;
@@ -310,7 +359,6 @@ body::before {
 .badge.injured, .badge.hasloot { color: var(--bad); background: rgba(208,112,96,0.12); }
 .badge.available { color: var(--ok); background: rgba(124,184,138,0.12); }
 
-/* —— Right: team —— */
 .team-wells {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   margin-bottom: 14px;
@@ -323,9 +371,7 @@ body::before {
   gap: 4px; cursor: pointer; transition: border-color 0.2s;
   overflow: hidden; position: relative;
 }
-.well.filled {
-  border-style: solid; border-color: var(--ember-dim);
-}
+.well.filled { border-style: solid; border-color: var(--ember-dim); }
 .well img, .well .ph {
   width: 100%; height: 100%; border-radius: 0; border: 0;
   position: absolute; inset: 0;
@@ -345,12 +391,8 @@ body::before {
   padding: 12px; margin-bottom: 12px;
   background: rgba(0,0,0,0.2);
 }
-.chance .big {
-  display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px;
-}
-.chance .pct {
-  font: 700 36px/1 var(--font-display); color: var(--ember);
-}
+.chance .big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.chance .pct { font: 700 36px/1 var(--font-display); color: var(--ember); }
 .chance .pct-label { font-size: 12px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
 .bar {
   height: 8px; border-radius: 4px; background: rgba(126,184,212,0.12);
@@ -384,16 +426,20 @@ body::before {
 }
 .btn.primary:hover { background: linear-gradient(180deg, rgba(224,161,90,0.4), rgba(224,161,90,0.18)); }
 .btn.ghost { color: var(--muted); }
-.btn.row { display: flex; gap: 8px; }
-.btn.row .btn { flex: 1; }
-
 .hint { font-size: 12px; color: var(--faint); margin: 8px 0 0; line-height: 1.4; }
 
-/* —— Active / reports —— */
-.progress-row { margin-top: 8px; }
-.progress-row .bar { margin-bottom: 0; }
-.report-ok { border-left: 3px solid var(--ok); }
-.report-bad { border-left: 3px solid var(--bad); }
+.empty-illust {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 24px 12px; text-align: center; color: var(--muted);
+}
+.empty-illust img {
+  width: min(100%, 280px); border-radius: 8px; border: 1px solid var(--line);
+  opacity: 0.9;
+}
+.empty-illust p { margin: 0; font-size: 13px; letter-spacing: 0.04em; }
+
+.center-pane { display: none; flex-direction: column; min-height: 0; }
+.center-pane.active { display: flex; }
 
 .settings-block { margin-bottom: 16px; }
 .settings-block p { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
@@ -415,22 +461,27 @@ body::before {
 }
 .toggle.on::after { transform: translateX(20px); background: var(--ember); }
 
-.center-pane { display: none; flex-direction: column; min-height: 0; }
-.center-pane.active { display: flex; }
-
 .loading {
   flex: 1; display: grid; place-items: center;
   color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase;
   font-size: 12px; animation: pulseSoft 1.6s ease-in-out infinite;
 }
+.cost-line {
+  font-size: 12px; color: var(--ember); margin-top: 6px;
+  display: flex; align-items: center; gap: 6px;
+}
+.cost-line img { width: 14px; height: 14px; border-radius: 2px; }
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
     <div class="brand">
-      <div class="mark">Follower Order</div>
-      <h1>Adventures <span>Board</span></h1>
+      <img class="seal" src="../../assets/seal-order.jpg" alt=""/>
+      <div class="text">
+        <div class="mark">Follower Order</div>
+        <h1>Adventures <span>Board</span></h1>
+      </div>
     </div>
     <nav class="tabs" id="tabs">
       <button class="tab active" data-tab="board"><span class="num">I</span>Board</button>
@@ -440,19 +491,19 @@ body::before {
       <button class="tab" data-tab="settings"><span class="num">V</span>Orders</button>
     </nav>
     <div class="status">
-      <span class="pill">Rank <strong id="statRank">—</strong></span>
+      <span class="pill"><img src="../../assets/icon-rank.jpg" alt=""/> Rank <strong id="statRank">—</strong></span>
       <span class="pill">Slots <strong id="statSlots">0/3</strong></span>
       <button class="btn-icon" id="btnClose" title="Close">✕</button>
     </div>
   </header>
 
   <div class="shell">
-    <!-- Left -->
     <aside class="frame" id="rail">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
       <div class="frame-title">The Order <span class="sub" id="railSub">—</span></div>
       <div class="stat-block">
-        <div class="stat-row"><span class="lbl">Order rank</span><span class="val ember" id="railRank">0</span></div>
-        <div class="stat-row"><span class="lbl">Successes</span><span class="val" id="railWins">—</span></div>
+        <div class="stat-row"><span class="lbl"><img src="../../assets/icon-rank.jpg" alt=""/> Order rank</span><span class="val ember" id="railRank">0</span></div>
+        <div class="stat-row"><span class="lbl">Successes</span><span class="val" id="railWins">0</span></div>
         <div class="stat-row"><span class="lbl">NFF</span><span class="val" id="railNff">—</span></div>
         <div class="stat-row"><span class="lbl">Concurrent</span><span class="val" id="railConc">0 / 3</span></div>
         <div class="slot-meter" id="slotMeter"><i></i><i></i><i></i></div>
@@ -465,10 +516,11 @@ body::before {
       <p class="hint" id="gmHint">Guild master: —</p>
     </aside>
 
-    <!-- Center -->
     <section class="frame" id="center">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
       <div id="pane-board" class="center-pane active">
         <div class="frame-title">Open contracts <span class="sub">6 offers · refresh every 4h</span></div>
+        <div class="avail-strip" id="availStrip" title="Click to assign to team"></div>
         <div class="scroll" id="offers"><div class="loading">Reading the board…</div></div>
       </div>
       <div id="pane-roster" class="center-pane">
@@ -490,7 +542,7 @@ body::before {
             <p>Economy, injury, and duration stay at code defaults in this build.</p>
             <div class="toggle-row">
               <span>Show success % details</span>
-              <div class="toggle" id="togChance" role="switch" aria-checked="false"></div>
+              <div class="toggle" id="togChance" role="switch" aria-checked="false" tabindex="0"></div>
             </div>
           </div>
           <div class="settings-block">
@@ -500,15 +552,16 @@ body::before {
               <button class="btn" id="btnForceFail">Force-complete selected (fail)</button>
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
-            <p class="hint">Portraits: aim at a follower, press F9 → <code>Magelight/NFFAdventures/portraits/&lt;formid&gt;.png</code></p>
+            <p class="hint">Portraits: aim at a follower, press F9 → Magelight/NFFAdventures/portraits/&lt;formid&gt;.jpg</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Right -->
     <aside class="frame" id="staging">
+      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
       <div class="frame-title">Staging <span class="sub">1–3 companions</span></div>
+      <img class="zone-thumb" id="zoneThumb" alt=""/>
       <div class="team-wells" id="wells">
         <div class="well" data-slot="0"><span class="empty-hint">+</span></div>
         <div class="well" data-slot="1"><span class="empty-hint">+</span></div>
@@ -520,7 +573,8 @@ body::before {
           <span class="pct-label">estimated<br/>success</span>
         </div>
         <div class="bar"><span id="chanceBar" style="width:0%"></span></div>
-        <div class="facts" id="chanceFacts">Select a contract and fill the wells from the Roster.</div>
+        <div class="facts" id="chanceFacts">Select a contract and fill the wells.</div>
+        <div class="cost-line" id="costLine" hidden><img src="../../assets/icon-gold.jpg" alt=""/> <span id="costText"></span></div>
       </div>
       <div class="actions">
         <button class="btn primary" id="btnStart">Dispatch team</button>
@@ -534,7 +588,29 @@ body::before {
   </div>
 </div>
 <script>
+const ASSET = '../../assets/';
 const state = { data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null };
+
+const ZONE_MAP = [
+  [/whiterun/i, 'zone-whiterun.jpg'],
+  [/riften/i, 'zone-riften.jpg'],
+  [/solitude|haafingar/i, 'zone-solitude.jpg'],
+  [/reach|markarth/i, 'zone-reach.jpg'],
+  [/winterhold/i, 'zone-winterhold.jpg'],
+  [/pale|dawnstar/i, 'zone-pale.jpg'],
+  [/eastmarch/i, 'zone-whiterun.jpg'],
+  [/falkreath/i, 'zone-reach.jpg'],
+  [/blackreach/i, 'zone-winterhold.jpg'],
+];
+
+const FAMILY_ICON = {
+  Combat: 'icon-combat.jpg',
+  Stealth: 'icon-stealth.jpg',
+  Arcane: 'icon-arcane.jpg',
+  Excavation: 'icon-dig.jpg',
+  Dig: 'icon-dig.jpg',
+  Social: 'icon-social.jpg',
+};
 
 function call(cmd, arg) {
   try {
@@ -553,41 +629,44 @@ function portrait(hex) { return '../../portraits/' + hex + '.png'; }
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+function zoneAsset(zone) {
+  for (const [re, file] of ZONE_MAP) if (re.test(zone || '')) return ASSET + file;
+  return ASSET + 'zone-whiterun.jpg';
+}
+function familyIcon(fam) { return ASSET + (FAMILY_ICON[fam] || 'icon-combat.jpg'); }
 
-function activeRunning() {
-  return (state.data?.active || []).filter(m => !m.completed);
-}
-function pendingClaims() {
-  return (state.data?.active || []).filter(m => m.completed && m.success && !m.claimed);
-}
-function injured() {
-  return (state.data?.roster || []).filter(f => f.status === 'Injured');
-}
+function activeRunning() { return (state.data?.active || []).filter(m => !m.completed); }
+function pendingClaims() { return (state.data?.active || []).filter(m => m.completed && m.success && !m.claimed); }
+function injured() { return (state.data?.roster || []).filter(f => f.status === 'Injured'); }
 function gmName() {
   const id = state.data?.guildMasterId;
   const f = (state.data?.roster || []).find(x => x.formId === id);
   return f ? f.name : (id ? ('#' + id.toString(16)) : '—');
 }
+function selectedOffer() { return (state.data?.offers || []).find(o => o.id === state.offerId); }
 
 function renderAttention() {
   const box = document.getElementById('attention');
   const claims = pendingClaims();
   const hurt = injured();
+  box.onclick = null;
+  box.classList.remove('pulse');
   if (!claims.length && !hurt.length) {
     box.className = 'attn empty';
     box.innerHTML = `<div class="tag">ALL CLEAR</div><p>No claims pending.</p><div class="tiny">Talk to a returned teammate or the guild master when loot is ready.</div>`;
     return;
   }
-  box.className = 'attn';
+  box.className = 'attn pulse';
   let html = '';
   if (claims.length) {
     html += `<div class="tag">UNCLAIMED</div><p>${claims.length} mission${claims.length>1?'s':''} await turn-in.</p>`;
-    html += `<div class="tiny">${claims.map(c => esc(c.title)).join(' · ')}</div>`;
+    html += `<div class="tiny">${claims.map(c => esc(c.title)).join(' · ')} — talk in world</div>`;
   }
   if (hurt.length) {
     html += `<div class="tag" style="margin-top:8px;color:var(--warn)">INJURED</div><p>${hurt.map(f => esc(f.name)).join(', ')} resting.</p>`;
   }
   box.innerHTML = html;
+  box.onclick = () => setTab(hurt.length && !claims.length ? 'roster' : 'reports');
 }
 
 function renderWells() {
@@ -598,7 +677,7 @@ function renderWells() {
     if (!f) {
       well.className = 'well';
       well.innerHTML = '<span class="empty-hint">+</span>';
-      well.onclick = () => { setTab('roster'); };
+      well.onclick = () => {};
       return;
     }
     well.className = 'well filled';
@@ -607,21 +686,53 @@ function renderWells() {
   });
 }
 
+function renderAvailStrip() {
+  const strip = document.getElementById('availStrip');
+  strip.innerHTML = '';
+  const avail = (state.data?.roster || []).filter(f => f.status === 'Available');
+  if (!avail.length) {
+    strip.innerHTML = '<span class="hint" style="margin:0;padding:4px 0">No available followers nearby — open Roster after dismissing party members.</span>';
+    return;
+  }
+  avail.forEach(f => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'avail-chip' + (state.members.includes(f.formId) ? ' on' : '');
+    el.innerHTML = `<img src="${portrait(f.formIdHex)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/><span>${esc(f.name)}</span>`;
+    el.onclick = () => toggleMember(f.formId);
+    strip.appendChild(el);
+  });
+}
+
 function renderChance() {
   const p = state.preview;
   const pctEl = document.getElementById('chancePct');
   const bar = document.getElementById('chanceBar');
   const facts = document.getElementById('chanceFacts');
+  const offer = selectedOffer();
+  const costLine = document.getElementById('costLine');
+  const costText = document.getElementById('costText');
+  const thumb = document.getElementById('zoneThumb');
+
+  if (offer) {
+    thumb.src = zoneAsset(offer.zone);
+    thumb.classList.add('show');
+    costLine.hidden = false;
+    costText.textContent = `Est. ${offer.estGold ?? offer.baseGold} gold after inventory`;
+  } else {
+    thumb.classList.remove('show');
+    costLine.hidden = true;
+  }
+
   if (!p || p.error) {
     pctEl.textContent = '—';
     bar.style.width = '0%';
-    facts.textContent = p && p.error ? p.error : 'Select a contract and fill the wells from the Roster.';
+    facts.textContent = p && p.error ? p.error : 'Select a contract and fill the wells.';
     return;
   }
   const pct = Math.round(p.successChance);
   pctEl.textContent = pct + '%';
   bar.style.width = pct + '%';
-  // retrigger animation
   bar.style.animation = 'none';
   void bar.offsetWidth;
   bar.style.animation = '';
@@ -638,7 +749,7 @@ function renderOffers() {
   const root = document.getElementById('offers');
   const offers = state.data?.offers || [];
   if (!offers.length) {
-    root.innerHTML = '<div class="loading">No contracts — wait for refresh</div>';
+    root.innerHTML = `<div class="empty-illust"><img src="${ASSET}empty-board.jpg" alt=""/><p>No open contracts — wait for the next refresh.</p></div>`;
     return;
   }
   root.innerHTML = '';
@@ -646,11 +757,10 @@ function renderOffers() {
   offers.forEach(o => {
     const el = document.createElement('article');
     el.className = 'mission family-' + (o.family || 'Combat') + (state.offerId === o.id ? ' selected' : '');
+    el.tabIndex = 0;
     const demHtml = (o.demands || []).map((d, i) => {
       let cls = 'demand';
-      if (state.offerId === o.id && demPreview && demPreview[i]) {
-        cls += demPreview[i].met ? ' met' : ' unmet';
-      }
+      if (state.offerId === o.id && demPreview && demPreview[i]) cls += demPreview[i].met ? ' met' : ' unmet';
       return `<span class="${cls}">${esc(d.label)} ≥ ${d.minimum}</span>`;
     }).join('');
     const supplies = (o.supplies || []).map(s => `${s.count}× ${s.label}`).join(', ');
@@ -659,13 +769,15 @@ function renderOffers() {
       <div class="tier"><div class="n">${o.tier}</div><div class="l">Tier</div></div>
       <div class="meta">
         <span class="chip ember">${esc(o.zone)}</span>
-        <span class="chip">${esc(o.family)}</span>
-        <span class="chip">${o.durationHours}h</span>
-        <span class="chip">${o.baseGold}g+</span>
-        ${supplies ? `<span class="chip">${esc(supplies)}</span>` : ''}
+        <span class="chip"><img src="${familyIcon(o.family)}" alt=""/>${esc(o.family)}</span>
+        <span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${o.durationHours}h</span>
+        <span class="chip"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g</span>
+        ${supplies ? `<span class="chip"><img src="${ASSET}icon-supply.jpg" alt=""/>${esc(supplies)}</span>` : ''}
       </div>
       <div class="demands">${demHtml}</div>`;
-    el.onclick = () => { state.offerId = o.id; preview(); render(); };
+    const pick = () => { state.offerId = o.id; preview(); render(); };
+    el.onclick = pick;
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
     root.appendChild(el);
   });
 }
@@ -682,6 +794,7 @@ function renderRoster() {
     const disabled = f.status !== 'Available';
     const el = document.createElement('div');
     el.className = 'follower' + (state.members.includes(f.formId) ? ' selected' : '') + (disabled ? ' disabled' : '');
+    el.tabIndex = disabled ? -1 : 0;
     el.innerHTML = `
       <img class="avatar" src="${portrait(f.formIdHex)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
       <div style="min-width:0;flex:1">
@@ -689,7 +802,10 @@ function renderRoster() {
         <div class="detail">Lv ${f.level} · gear ${Math.round(f.gearScore)}${f.status === 'Injured' ? ' · rest ' + f.injuryHours.toFixed(1) + 'h' : ''}</div>
       </div>
       ${statusBadge(f.status)}`;
-    if (!disabled) el.onclick = () => toggleMember(f.formId);
+    if (!disabled) {
+      el.onclick = () => toggleMember(f.formId);
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); } };
+    }
     el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
     root.appendChild(el);
   });
@@ -703,15 +819,18 @@ function renderActive() {
   root.innerHTML = '';
   const list = state.data?.active || [];
   if (!list.length) {
-    root.innerHTML = '<div class="loading">No teams in the field</div>';
+    root.innerHTML = `<div class="empty-illust"><img src="${ASSET}empty-field.jpg" alt=""/><p>No teams in the field.</p></div>`;
     return;
   }
   list.forEach(m => {
     const el = document.createElement('article');
     el.className = 'mission' + (state.activeId === m.id ? ' selected' : '');
+    el.tabIndex = 0;
     const status = m.completed
       ? (m.success ? (m.claimed ? 'Claimed' : 'Complete — claim in world') : 'Failed')
       : 'In progress';
+    const rem = m.completed ? '' : `${Number(m.remainingHours || 0).toFixed(1)}h left`;
+    const prog = Math.round((m.progress || 0) * 100);
     el.innerHTML = `
       <h3>${esc(m.title)}</h3>
       <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
@@ -719,14 +838,21 @@ function renderActive() {
         <span class="chip ember">Tier ${m.tier}</span>
         <span class="chip">${esc(status)}</span>
         <span class="chip">${(m.members||[]).length} companions</span>
-      </div>`;
+        ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${rem}</span>` : ''}
+      </div>
+      ${m.completed ? '' : `<div class="demands" style="width:100%"><div class="bar" style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
     if (!m.completed) {
       const row = document.createElement('div');
       row.className = 'demands';
       const b = document.createElement('button');
       b.className = 'btn';
       b.textContent = 'Recall (50% refund)';
-      b.onclick = (e) => { e.stopPropagation(); call('recall', m.id); };
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (confirm('Recall this team? Rewards are forfeited; 50% of spent gold is refunded.')) {
+          call('recall', m.id);
+        }
+      };
       row.appendChild(b);
       el.appendChild(row);
     }
@@ -769,9 +895,7 @@ function render() {
   document.getElementById('railNff').style.color = d.nffPresent ? 'var(--ok)' : 'var(--bad)';
   document.getElementById('railConc').textContent = running + ' / 3';
   document.getElementById('railWins').textContent = d.successes ?? 0;
-  document.querySelectorAll('#slotMeter i').forEach((i, idx) => {
-    i.classList.toggle('on', idx < running);
-  });
+  document.querySelectorAll('#slotMeter i').forEach((i, idx) => i.classList.toggle('on', idx < running));
   document.getElementById('gmHint').textContent = 'Guild master: ' + gmName() + ' · right-click roster to reassign';
 
   const tog = document.getElementById('togChance');
@@ -779,6 +903,7 @@ function render() {
   tog.setAttribute('aria-checked', d.showChanceDetails ? 'true' : 'false');
 
   renderAttention();
+  renderAvailStrip();
   renderOffers();
   renderRoster();
   renderActive();
@@ -786,7 +911,7 @@ function render() {
   renderWells();
   renderChance();
 
-  const offer = (d.offers || []).find(o => o.id === state.offerId);
+  const offer = selectedOffer();
   document.getElementById('offerHint').textContent = offer
     ? (offer.title + ' · ' + offer.zone + ' · ' + offer.durationHours + 'h')
     : 'No contract selected.';
@@ -825,6 +950,9 @@ document.getElementById('btnReset').onclick = () => {
 };
 document.getElementById('togChance').onclick = () => {
   call('setShowChance', state.data && state.data.showChanceDetails ? '0' : '1');
+};
+document.getElementById('togChance').onkeydown = (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.getElementById('togChance').click(); }
 };
 document.getElementById('btnForceOk').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: true });
 document.getElementById('btnForceFail').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: false });

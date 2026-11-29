@@ -3,6 +3,7 @@ Scriptname nffa_MainQuest extends Quest
 Spell Property OpenPower Auto
 ActorBase Property StarterNpcBase Auto
 Actor Property StarterNpc Auto
+Faction Property BoardTalkFac Auto
 Bool Property TutorialDone Auto
 Bool Property IntroTold Auto
 Bool Property SettledAtWarmaiden Auto
@@ -64,11 +65,7 @@ EndFunction
 
 Function FinishTutorial()
 	If TutorialDone
-		If NFFAdventures.CanClaimFromSpeaker(StarterNpc)
-			NFFAdventures.ClaimFromSpeaker(StarterNpc)
-		Else
-			NFFAdventures.OpenBoard()
-		EndIf
+		NFFAdventures.OpenBoard()
 		Return
 	EndIf
 
@@ -83,11 +80,20 @@ Function FinishTutorial()
 	If OpenPower && player && !player.HasSpell(OpenPower)
 		player.AddSpell(OpenPower, false)
 	EndIf
-	Debug.Notification("Adventures Board unlocked. Use the lesser power or talk to your guild master.")
+	Debug.Notification("Adventures Board unlocked. Use the lesser power or ask a follower about missions.")
 	SetStage(10)
+	NFFAdventures.OpenBoard()
+EndFunction
+
+Function MarkBoardTalk(Actor a)
+	If a && BoardTalkFac && !a.IsInFaction(BoardTalkFac)
+		a.AddToFaction(BoardTalkFac)
+	EndIf
 EndFunction
 
 Function CacheFollowerChests()
+	MarkBoardTalk(StarterNpc)
+
 	nwsFollowerSetsScript sets = Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
 	If !sets || !sets.nwsFFOutfitChestList || !sets.nwsFF_storedFac
 		Return
@@ -98,6 +104,7 @@ Function CacheFollowerChests()
 	While i < n
 		Actor a = sets.outfitActors[i] as Actor
 		If a && a.IsInFaction(sets.nwsFF_storedFac)
+			MarkBoardTalk(a)
 			Int slot = a.GetFactionRank(sets.nwsFF_storedFac)
 			If slot >= 0
 				ObjectReference chest = sets.nwsFFOutfitChestList.GetAt(slot) as ObjectReference

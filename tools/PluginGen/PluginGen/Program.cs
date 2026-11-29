@@ -25,6 +25,14 @@ FormKey SkyrimForm(uint id) => new(skyrimKey, id);
 
 using var skyrimMod = SkyrimMod.CreateFromBinaryOverlay(skyrimEsmPath, SkyrimRelease.SkyrimSE);
 
+// Soft-dep marker: Papyrus adds NFF stored followers at runtime; Sera has it on her base.
+var boardTalkFac = new Faction(Key(0x804), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_BoardTalkFac",
+    Name = "NFF Adventures Board Talk",
+};
+var boardTalkFacKey = boardTalkFac.FormKey;
+
 // Female EncBandit Nord — same base as Training Dummy females (RaceMenu FaceGen layered on).
 var template = skyrimMod.Npcs.FirstOrDefault(n => n.EditorID == "EncBandit01Melee1HNordF")
     ?? throw new InvalidOperationException("Missing EncBandit01Melee1HNordF in Skyrim.esm");
@@ -53,6 +61,11 @@ starterNpc.Factions.Add(new RankPlacement
     Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84E)), // PotentialFollowerFaction
     Rank = 0,
 });
+starterNpc.Factions.Add(new RankPlacement
+{
+    Faction = new FormLink<IFactionGetter>(boardTalkFacKey),
+    Rank = 0,
+});
 starterNpc.AIData ??= new AIData();
 starterNpc.AIData.Aggression = Aggression.Unaggressive;
 starterNpc.AIData.Confidence = Confidence.Average;
@@ -77,12 +90,13 @@ starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
 KeepSkinToneTintsOnly(starterNpc, skyrimMod);
 Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");
 
+// Priority 60 so TopLevel topics compete with follower frameworks (NFF uses high priorities too).
 var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
 {
     EditorID = "nffa_MainQuest",
     Name = "NFF Adventures",
     Flags = Quest.Flag.StartGameEnabled,
-    Priority = 55,
+    Priority = 60,
 };
 quest.Stages.Add(new QuestStage { Index = 0, Flags = QuestStage.Flag.StartUpStage });
 quest.Stages.Add(new QuestStage { Index = 10 });
@@ -101,9 +115,25 @@ var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Boar
 var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures Board",
     "Opens the NFF Adventures mission board (Magelight). Complete the tutorial with Sera first.", openEffect);
 
+var openBoardTopic = MakeTopic(Key(0x806), "nffa_OpenBoardTopic", "Let's see what missions are available.");
+var openBoardInfo = MakeInfo(Key(0x807), "nffa_OpenBoard_0", "Of course — here's the ledger.");
+openBoardTopic.Responses.Add(openBoardInfo);
+LinkResponseChain(openBoardTopic);
+
+var openBoardBranch = new DialogBranch(Key(0x805), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_OpenBoardBranch",
+    Quest = quest.ToLink(),
+    StartingTopic = openBoardTopic.ToNullableLink(),
+    Flags = DialogBranch.Flag.TopLevel,
+    Category = DialogBranch.CategoryType.Player,
+};
+openBoardTopic.Branch = openBoardBranch.ToNullableLink();
+
 var questLink = new FormLink<ISkyrimMajorRecordGetter>(quest.FormKey);
 var powerLink = new FormLink<ISkyrimMajorRecordGetter>(openPower.FormKey);
 var starterBaseLink = new FormLink<ISkyrimMajorRecordGetter>(starterNpc.FormKey);
+var boardTalkObjLink = new FormLink<ISkyrimMajorRecordGetter>(boardTalkFac.FormKey);
 
 quest.VirtualMachineAdapter = new QuestAdapter { Version = 5, ObjectFormat = 2 };
 quest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
@@ -114,6 +144,7 @@ quest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
     {
         new ScriptObjectProperty { Name = "OpenPower", Flags = ScriptProperty.Flag.Edited, Object = powerLink },
         new ScriptObjectProperty { Name = "StarterNpcBase", Flags = ScriptProperty.Flag.Edited, Object = starterBaseLink },
+        new ScriptObjectProperty { Name = "BoardTalkFac", Flags = ScriptProperty.Flag.Edited, Object = boardTalkObjLink },
     },
 });
 quest.VirtualMachineAdapter.Aliases.Add(new QuestFragmentAlias
@@ -151,10 +182,15 @@ starterNpc.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
     },
 });
 
+AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
+
 mod.Npcs.Add(starterNpc);
 mod.Quests.Add(quest);
 mod.MagicEffects.Add(openEffect);
 mod.Spells.Add(openPower);
+mod.Factions.Add(boardTalkFac);
+mod.DialogTopics.Add(openBoardTopic);
+mod.DialogBranches.Add(openBoardBranch);
 
 mod.ModHeader.Author = "white";
 mod.ModHeader.Description =
@@ -169,6 +205,9 @@ mod.WriteToBinary(outputPath, new BinaryWriteParameters
 {
     MastersListContent = MastersListContentOption.NoCheck,
 });
+// Mutagen omits null previous-info links and DIAL TIFC counts; NFF/CK always write both.
+InsertZeroPreviousInfo(outputPath);
+InsertTopicInfoCounts(outputPath);
 Console.WriteLine($"Wrote {outputPath}");
 
 var seqDir = Path.Combine(outputDir, "Seq");
@@ -183,6 +222,7 @@ Console.WriteLine($"Wrote {seqPath}");
 
 using var check = SkyrimMod.CreateFromBinaryOverlay(outputPath, SkyrimRelease.SkyrimSE);
 Console.WriteLine($"Flags {check.ModHeader.Flags} light {check.IsSmallMaster}");
+Console.WriteLine($"Topics {check.DialogTopics.Count} branches {check.DialogBranches.Count} factions {check.Factions.Count}");
 foreach (var record in check.EnumerateMajorRecords())
     Console.WriteLine($"  {record.FormKey.ID:X6} {record.EditorID}");
 
@@ -244,10 +284,255 @@ Spell MakePower(FormKey key, string editorId, string name, string description, M
         TargetType = TargetType.Self,
         ChargeTime = 1,
     };
+    // Duration 0: a timed script effect is written into the save and re-fires
+    // OnEffectStart on load (board popped open by itself, then crashed).
     sp.Effects.Add(new Effect
     {
         BaseEffect = fx.ToNullableLink(),
-        Data = new EffectData { Magnitude = 0, Area = 0, Duration = 2 },
+        Data = new EffectData { Magnitude = 0, Area = 0, Duration = 0 },
     });
     return sp;
+}
+
+DialogTopic MakeTopic(FormKey key, string editorId, string name)
+{
+    return new DialogTopic(key, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorId,
+        Name = name,
+        Quest = quest.ToNullableLink(),
+        Category = DialogTopic.CategoryEnum.Topic,
+        Subtype = DialogTopic.SubtypeEnum.Custom,
+        // SNAM. Subtype enum Custom alone writes zeros and crashes topic load.
+        SubtypeName = new RecordType("CUST"),
+        Priority = 50,
+    };
+}
+
+DialogResponses MakeInfo(FormKey key, string editorId, string text)
+{
+    var info = new DialogResponses(key, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorId,
+        Flags = new DialogResponseFlags
+        {
+            Flags = DialogResponses.Flag.ForceSubtitle | DialogResponses.Flag.NoLipFile,
+            ResetHours = 0,
+        },
+        FavorLevel = FavorLevel.None,
+    };
+    info.PreviousDialog.SetToNull();
+    info.Responses.Add(new DialogResponse
+    {
+        ResponseNumber = 1,
+        Emotion = Emotion.Neutral,
+        EmotionValue = 50,
+        Text = text,
+    });
+    info.Conditions.Add(InFaction(boardTalkFacKey));
+    return info;
+}
+
+void LinkResponseChain(DialogTopic topic)
+{
+    DialogResponses? prev = null;
+    foreach (var info in topic.Responses)
+    {
+        if (prev == null)
+            info.PreviousDialog.SetToNull();
+        else
+            info.PreviousDialog.SetTo(prev);
+        prev = info;
+    }
+}
+
+ConditionFloat InFaction(FormKey faction)
+{
+    var data = new GetInFactionConditionData { RunOnType = Condition.RunOnType.Subject };
+    data.Faction = new FormLinkOrIndex<IFactionGetter>(data, faction);
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.EqualTo,
+        ComparisonValue = 1,
+        Data = data,
+    };
+}
+
+void AttachTopicScript(DialogTopic topic, string scriptName, FormLink<ISkyrimMajorRecordGetter> questLink)
+{
+    foreach (var info in topic.Responses)
+    {
+        info.VirtualMachineAdapter = new DialogResponsesAdapter { Version = 5, ObjectFormat = 2 };
+        info.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
+        {
+            Name = scriptName,
+            Flags = ScriptEntry.Flag.Local,
+            Properties = new ExtendedList<ScriptProperty>
+            {
+                new ScriptObjectProperty { Name = "MainQuest", Flags = ScriptProperty.Flag.Edited, Object = questLink },
+            },
+        });
+        info.VirtualMachineAdapter.ScriptFragments = new ScriptFragments
+        {
+            ExtraBindDataVersion = 2,
+            FileName = scriptName,
+            OnEnd = new ScriptFragment
+            {
+                ExtraBindDataVersion = 1,
+                ScriptName = scriptName,
+                FragmentName = "Fragment_0",
+            },
+        };
+    }
+}
+
+void InsertZeroPreviousInfo(string path)
+{
+    var data = File.ReadAllBytes(path).ToList();
+    WalkRecords(data, 0, data.Count, PatchInfoPrevious);
+    File.WriteAllBytes(path, data.ToArray());
+}
+
+void InsertTopicInfoCounts(string path)
+{
+    var data = File.ReadAllBytes(path).ToList();
+    WalkRecords(data, 0, data.Count, PatchDialInfoCount);
+    File.WriteAllBytes(path, data.ToArray());
+}
+
+int WalkRecords(List<byte> data, int start, int end, Func<List<byte>, int, int, int> patch)
+{
+    var added = 0;
+    var i = start;
+    while (i + 24 <= end)
+    {
+        var type = System.Text.Encoding.ASCII.GetString(data.GetRange(i, 4).ToArray());
+        var size = BitConverter.ToInt32(data.GetRange(i + 4, 4).ToArray());
+        if (type == "GRUP")
+        {
+            var inner = WalkRecords(data, i + 24, i + size, patch);
+            if (inner > 0)
+            {
+                var newSize = BitConverter.GetBytes(size + inner);
+                for (var b = 0; b < 4; b++)
+                    data[i + 4 + b] = newSize[b];
+            }
+            added += inner;
+            end += inner;
+            i += size + inner;
+            continue;
+        }
+
+        var patched = patch(data, i, size);
+        if (patched > 0)
+        {
+            added += patched;
+            end += patched;
+            size += patched;
+        }
+        i += 24 + size;
+    }
+    return added;
+}
+
+int PatchInfoPrevious(List<byte> data, int recordStart, int size)
+{
+    var type = System.Text.Encoding.ASCII.GetString(data.GetRange(recordStart, 4).ToArray());
+    if (type != "INFO")
+        return 0;
+
+    var body = recordStart + 24;
+    var j = body;
+    var bodyEnd = body + size;
+    var insertAt = body;
+    var hasPrevious = false;
+    while (j + 6 <= bodyEnd)
+    {
+        var sub = System.Text.Encoding.ASCII.GetString(data.GetRange(j, 4).ToArray());
+        var subSize = BitConverter.ToUInt16(data.GetRange(j + 4, 2).ToArray());
+        if (sub == "ENAM")
+            insertAt = j + 6 + subSize;
+        if (sub == "PNAM")
+            hasPrevious = true;
+        j += 6 + subSize;
+    }
+    if (hasPrevious)
+        return 0;
+
+    byte[] previous = [0x50, 0x4E, 0x41, 0x4D, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00];
+    data.InsertRange(insertAt, previous);
+    var newSize = BitConverter.GetBytes(size + previous.Length);
+    for (var b = 0; b < 4; b++)
+        data[recordStart + 4 + b] = newSize[b];
+    return previous.Length;
+}
+
+int PatchDialInfoCount(List<byte> data, int recordStart, int size)
+{
+    var type = System.Text.Encoding.ASCII.GetString(data.GetRange(recordStart, 4).ToArray());
+    if (type != "DIAL")
+        return 0;
+
+    var body = recordStart + 24;
+    var j = body;
+    var bodyEnd = body + size;
+    var insertAt = bodyEnd;
+    var hasTifc = false;
+    while (j + 6 <= bodyEnd)
+    {
+        var sub = System.Text.Encoding.ASCII.GetString(data.GetRange(j, 4).ToArray());
+        var subSize = BitConverter.ToUInt16(data.GetRange(j + 4, 2).ToArray());
+        if (sub == "SNAM")
+            insertAt = j + 6 + subSize;
+        if (sub == "TIFC")
+            hasTifc = true;
+        j += 6 + subSize;
+    }
+    if (hasTifc)
+        return 0;
+
+    var afterDial = recordStart + 24 + size;
+    var infoCount = 0;
+    if (afterDial + 24 <= data.Count)
+    {
+        var nextType = System.Text.Encoding.ASCII.GetString(data.GetRange(afterDial, 4).ToArray());
+        if (nextType == "GRUP")
+        {
+            var grupSize = BitConverter.ToInt32(data.GetRange(afterDial + 4, 4).ToArray());
+            infoCount = CountInfos(data, afterDial + 24, afterDial + grupSize);
+        }
+    }
+
+    byte[] tifc =
+    [
+        0x54, 0x49, 0x46, 0x43,
+        0x04, 0x00,
+        ..BitConverter.GetBytes(infoCount),
+    ];
+    data.InsertRange(insertAt, tifc);
+    var newSize = BitConverter.GetBytes(size + tifc.Length);
+    for (var b = 0; b < 4; b++)
+        data[recordStart + 4 + b] = newSize[b];
+    return tifc.Length;
+}
+
+int CountInfos(List<byte> data, int start, int end)
+{
+    var count = 0;
+    var i = start;
+    while (i + 24 <= end)
+    {
+        var type = System.Text.Encoding.ASCII.GetString(data.GetRange(i, 4).ToArray());
+        var size = BitConverter.ToInt32(data.GetRange(i + 4, 4).ToArray());
+        if (type == "GRUP")
+        {
+            count += CountInfos(data, i + 24, i + size);
+            i += size;
+            continue;
+        }
+        if (type == "INFO")
+            count++;
+        i += 24 + size;
+    }
+    return count;
 }

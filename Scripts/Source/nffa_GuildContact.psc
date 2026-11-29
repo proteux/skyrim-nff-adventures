@@ -1,25 +1,6 @@
 Scriptname nffa_GuildContact extends Actor
 
+; Sera of the Ledger. Board open / tutorial run through dialogue (nffa_OpenBoardFragment).
+; Reward claims for returned teammates and the guild master are handled by the SKSE activate sink.
+
 nffa_MainQuest Property MainQuest Auto
-
-Event OnActivate(ObjectReference akActionRef)
-	If akActionRef != Game.GetPlayer()
-		Return
-	EndIf
-
-	If NFFAdventures.CanClaimFromSpeaker(Self)
-		NFFAdventures.ClaimFromSpeaker(Self)
-		Return
-	EndIf
-
-	If !NFFAdventures.NffIsPresent()
-		Debug.Notification("Nether's Follower Framework is required for NFF Adventures.")
-		Return
-	EndIf
-
-	If MainQuest
-		MainQuest.FinishTutorial()
-	Else
-		NFFAdventures.CompleteTutorial(Self)
-	EndIf
-EndEvent

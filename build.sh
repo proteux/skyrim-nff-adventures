@@ -94,7 +94,8 @@ rm -rf "$DIST"
 mkdir -p "$DIST/SKSE/Plugins" "$DIST/Scripts/Source" "$DIST/Seq" \
   "$DIST/Magelight/NFFAdventures/views/board" \
   "$DIST/Magelight/NFFAdventures/portraits" \
-  "$DIST/Magelight/NFFAdventures/dossiers"
+  "$DIST/Magelight/NFFAdventures/dossiers" \
+  "$DIST/Magelight/NFFAdventures/assets"
 
 cp -f "$BUILD/NFFAdventures.dll" "$DIST/SKSE/Plugins/"
 cp -f "$BUILD/NFFAdventures.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
@@ -102,6 +103,8 @@ cp -f "$BUILD/NFFAdventuresPortrait.dll" "$DIST/SKSE/Plugins/"
 cp -f "$BUILD/NFFAdventuresPortrait.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
 cp -f "$ROOT/data/SKSE/Plugins/NFFAdventuresPortrait.ini" "$DIST/SKSE/Plugins/"
 cp -f "$ROOT/data/Magelight/NFFAdventures/views/board/index.html" "$DIST/Magelight/NFFAdventures/views/board/"
+# Magelight art pack + prompt archive + local fonts
+cp -a "$ROOT/data/Magelight/NFFAdventures/assets/." "$DIST/Magelight/NFFAdventures/assets/"
 # Keep empty portrait dirs in the zip via .gitkeep
 touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
@@ -142,7 +145,7 @@ fi
 
 INC="$(cygpath -w "$ROOT/Scripts/Source");$(cygpath -w "$ROOT/Scripts/CompileStubs")"
 OUT="$(cygpath -w "$DIST/Scripts")"
-SCRIPTS=(NFFAdventures nffa_MainQuest nffa_OpenEffect nffa_GuildContact nffa_ClaimFragment nffa_PlayerAlias)
+SCRIPTS=(NFFAdventures nffa_MainQuest nffa_OpenEffect nffa_GuildContact nffa_ClaimFragment nffa_OpenBoardFragment nffa_PlayerAlias)
 export MSYS_NO_PATHCONV=1
 for script in "${SCRIPTS[@]}"; do
   "$COMPILER" "$script.psc" -f="$FLAGS" -i="$INC" -o="$OUT" -op
@@ -162,7 +165,8 @@ deploy_tree() {
   mkdir -p "$dest/SKSE/Plugins" "$dest/Seq" "$dest/Scripts/Source" \
     "$dest/Magelight/NFFAdventures/views/board" \
     "$dest/Magelight/NFFAdventures/portraits" \
-    "$dest/Magelight/NFFAdventures/dossiers"
+    "$dest/Magelight/NFFAdventures/dossiers" \
+    "$dest/Magelight/NFFAdventures/assets"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures.dll" "$dest/SKSE/Plugins/"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures.pdb" "$dest/SKSE/Plugins/" 2>/dev/null || true
   cp -f "$DIST/SKSE/Plugins/NFFAdventuresPortrait.dll" "$dest/SKSE/Plugins/"
@@ -173,6 +177,7 @@ deploy_tree() {
   cp -f "$DIST/Scripts/"*.pex "$dest/Scripts/"
   cp -f "$DIST/Scripts/Source/"*.psc "$dest/Scripts/Source/"
   cp -f "$DIST/Magelight/NFFAdventures/views/board/index.html" "$dest/Magelight/NFFAdventures/views/board/"
+  cp -a "$DIST/Magelight/NFFAdventures/assets/." "$dest/Magelight/NFFAdventures/assets/"
   mkdir -p "$dest/Magelight/NFFAdventures/portraits" "$dest/Magelight/NFFAdventures/dossiers"
   if [[ -d "$DIST/meshes" ]]; then
     mkdir -p "$dest/meshes"
