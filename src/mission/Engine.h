@@ -21,6 +21,7 @@ namespace nffa::mission {
         void SetStarterNpcId(std::uint32_t id);
 
         int OrderRank() const { return orderRank_; }
+        int Successes() const { return successes_; }
 
         const std::vector<MissionOffer>& Offers() const { return offers_; }
         void RefreshOffers(bool force = false);

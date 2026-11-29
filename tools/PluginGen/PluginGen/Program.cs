@@ -3,30 +3,70 @@ using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Binary.Parameters;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
+using Noggog;
 
 var outputPath = args.Length > 0
     ? args[0]
     : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "dist", "NFFAdventures.esp"));
 
+var skyrimData = Environment.GetEnvironmentVariable("SKYRIM_DIR");
+skyrimData = string.IsNullOrWhiteSpace(skyrimData)
+    ? @"C:\Program Files (x86)\Steam\steamapps\common\Skyrim Special Edition\Data"
+    : Path.Combine(skyrimData, "Data");
+var skyrimEsmPath = Path.Combine(skyrimData, "Skyrim.esm");
+if (!File.Exists(skyrimEsmPath))
+    throw new FileNotFoundException($"Skyrim.esm not found at {skyrimEsmPath}");
+
 var modKey = ModKey.FromFileName("NFFAdventures.esp");
 var skyrimKey = ModKey.FromFileName("Skyrim.esm");
-
 var mod = new SkyrimMod(modKey, SkyrimRelease.SkyrimSE);
 FormKey Key(uint id) => new(modKey, id);
 FormKey SkyrimForm(uint id) => new(skyrimKey, id);
 
-var starterNpc = new Npc(Key(0x800), SkyrimRelease.SkyrimSE)
+using var skyrimMod = SkyrimMod.CreateFromBinaryOverlay(skyrimEsmPath, SkyrimRelease.SkyrimSE);
+
+// Female EncBandit Nord — same base as Training Dummy females (RaceMenu FaceGen layered on).
+var template = skyrimMod.Npcs.FirstOrDefault(n => n.EditorID == "EncBandit01Melee1HNordF")
+    ?? throw new InvalidOperationException("Missing EncBandit01Melee1HNordF in Skyrim.esm");
+var starterNpc = template.Duplicate(Key(0x800));
+starterNpc.EditorID = "nffa_StarterNpc";
+starterNpc.Name = "Sera of the Ledger";
+starterNpc.Template.Clear();
+starterNpc.Configuration.TemplateFlags = 0;
+starterNpc.Configuration.Flags &= ~(NpcConfiguration.Flag.Respawn
+    | NpcConfiguration.Flag.Invulnerable
+    | NpcConfiguration.Flag.IsGhost
+    | NpcConfiguration.Flag.Summonable);
+starterNpc.Configuration.Flags |= NpcConfiguration.Flag.Female
+    | NpcConfiguration.Flag.Essential
+    | NpcConfiguration.Flag.Unique;
+starterNpc.Configuration.Level = new NpcLevel { Level = 10 };
+starterNpc.Configuration.CalcMinLevel = 0;
+starterNpc.Configuration.CalcMaxLevel = 0;
+starterNpc.Weight = 100f;
+starterNpc.Factions.Clear();
+starterNpc.Packages.Clear();
+starterNpc.Items?.Clear();
+starterNpc.VirtualMachineAdapter = null;
+starterNpc.Factions.Add(new RankPlacement
 {
-    EditorID = "nffa_StarterNpc",
-    Name = "Sera of the Ledger",
-    Configuration = new NpcConfiguration
-    {
-        Flags = NpcConfiguration.Flag.Essential | NpcConfiguration.Flag.Unique,
-        Level = new NpcLevel { Level = 15 },
-    },
-};
-// Nord race (default facegen-safe)
-starterNpc.Race.SetTo(SkyrimForm(0x013746)); // NordRace
+    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84E)), // PotentialFollowerFaction
+    Rank = 0,
+});
+starterNpc.AIData ??= new AIData();
+starterNpc.AIData.Aggression = Aggression.Unaggressive;
+starterNpc.AIData.Confidence = Confidence.Average;
+starterNpc.AIData.Assistance = Assistance.HelpsAllies;
+starterNpc.AIData.Mood = Mood.Neutral;
+
+var farmOutfit = skyrimMod.Outfits.FirstOrDefault(o => o.EditorID == "FarmClothes")
+    ?? skyrimMod.Outfits.FirstOrDefault(o => o.EditorID == "ClothesFarm")
+    ?? skyrimMod.Outfits.FirstOrDefault(o => (o.EditorID ?? "").Contains("Farm", StringComparison.OrdinalIgnoreCase));
+if (farmOutfit is null)
+    throw new InvalidOperationException("No Farm* outfit found in Skyrim.esm");
+starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
+KeepSkinToneTintsOnly(starterNpc, skyrimMod);
+Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");
 
 var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
 {
@@ -36,7 +76,7 @@ var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
     Priority = 55,
 };
 quest.Stages.Add(new QuestStage { Index = 0, Flags = QuestStage.Flag.StartUpStage });
-quest.Stages.Add(new QuestStage { Index = 10 }); // tutorial done
+quest.Stages.Add(new QuestStage { Index = 10 });
 
 var playerAlias = new QuestAlias
 {
@@ -45,7 +85,7 @@ var playerAlias = new QuestAlias
     Type = QuestAlias.TypeEnum.Reference,
     Flags = QuestAlias.Flag.AllowReserved,
 };
-playerAlias.ForcedReference.SetTo(SkyrimForm(0x14)); // PlayerRef
+playerAlias.ForcedReference.SetTo(SkyrimForm(0x14));
 quest.Aliases.Add(playerAlias);
 
 var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Board");
@@ -54,17 +94,17 @@ var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures Board",
 
 var questLink = new FormLink<ISkyrimMajorRecordGetter>(quest.FormKey);
 var powerLink = new FormLink<ISkyrimMajorRecordGetter>(openPower.FormKey);
-var starterLink = new FormLink<ISkyrimMajorRecordGetter>(starterNpc.FormKey);
+var starterBaseLink = new FormLink<ISkyrimMajorRecordGetter>(starterNpc.FormKey);
 
 quest.VirtualMachineAdapter = new QuestAdapter { Version = 5, ObjectFormat = 2 };
 quest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 {
     Name = "nffa_MainQuest",
     Flags = ScriptEntry.Flag.Local,
-    Properties = new Noggog.ExtendedList<ScriptProperty>
+    Properties = new ExtendedList<ScriptProperty>
     {
         new ScriptObjectProperty { Name = "OpenPower", Flags = ScriptProperty.Flag.Edited, Object = powerLink },
-        new ScriptObjectProperty { Name = "StarterNpcBase", Flags = ScriptProperty.Flag.Edited, Object = starterLink },
+        new ScriptObjectProperty { Name = "StarterNpcBase", Flags = ScriptProperty.Flag.Edited, Object = starterBaseLink },
     },
 });
 quest.VirtualMachineAdapter.Aliases.Add(new QuestFragmentAlias
@@ -78,13 +118,9 @@ quest.VirtualMachineAdapter.Aliases.Add(new QuestFragmentAlias
         Flags = ScriptProperty.Flag.Edited,
         Object = questLink,
     },
-    Scripts = new Noggog.ExtendedList<ScriptEntry>
+    Scripts = new ExtendedList<ScriptEntry>
     {
-        new ScriptEntry
-        {
-            Name = "nffa_PlayerAlias",
-            Flags = ScriptEntry.Flag.Local,
-        },
+        new ScriptEntry { Name = "nffa_PlayerAlias", Flags = ScriptEntry.Flag.Local },
     },
 });
 
@@ -100,7 +136,7 @@ starterNpc.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 {
     Name = "nffa_GuildContact",
     Flags = ScriptEntry.Flag.Local,
-    Properties = new Noggog.ExtendedList<ScriptProperty>
+    Properties = new ExtendedList<ScriptProperty>
     {
         new ScriptObjectProperty { Name = "MainQuest", Flags = ScriptProperty.Flag.Edited, Object = questLink },
     },
@@ -141,6 +177,24 @@ Console.WriteLine($"Flags {check.ModHeader.Flags} light {check.IsSmallMaster}");
 foreach (var record in check.EnumerateMajorRecords())
     Console.WriteLine($"  {record.FormKey.ID:X6} {record.EditorID}");
 
+void KeepSkinToneTintsOnly(Npc npc, ISkyrimModGetter skyrim)
+{
+    if (npc.TintLayers is not { Count: > 0 } layers)
+        return;
+    var race = skyrim.Races.FirstOrDefault(r => r.FormKey == npc.Race.FormKey);
+    if (race is null)
+        return;
+    var female = npc.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female);
+    var head = female ? race.HeadData?.Female : race.HeadData?.Male;
+    if (head is null)
+        return;
+    var skinIndexes = head.TintMasks
+        .Where(m => m.MaskType == TintAssets.TintMaskType.SkinTone && m.Index is not null)
+        .Select(m => m.Index!.Value)
+        .ToHashSet();
+    layers.RemoveAll(l => l.Index is not { } idx || !skinIndexes.Contains(idx));
+}
+
 MagicEffect MakePowerEffect(FormKey key, string editorId, string name)
 {
     return new MagicEffect(key, SkyrimRelease.SkyrimSE)
@@ -161,7 +215,7 @@ MagicEffect MakePowerEffect(FormKey key, string editorId, string name)
             Type = MagicEffectArchetype.TypeEnum.Script,
             ActorValue = ActorValue.None,
         },
-        Sounds = new Noggog.ExtendedList<MagicEffectSound>
+        Sounds = new ExtendedList<MagicEffectSound>
         {
             new() { Type = MagicEffect.SoundType.Charge, Sound = new FormLink<ISoundDescriptorGetter>(SkyrimForm(0x056622)) },
             new() { Type = MagicEffect.SoundType.Release, Sound = new FormLink<ISoundDescriptorGetter>(SkyrimForm(0x03F361)) },

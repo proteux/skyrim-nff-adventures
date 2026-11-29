@@ -106,6 +106,20 @@ cp -f "$ROOT/data/Magelight/NFFAdventures/views/board/index.html" "$DIST/Magelig
 touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 
+# FaceGen: copy Training Dummy female head onto Sera (FormID 00000800).
+FACE_SRC_GEOM="$ROOT/../skyrim-training-dummy/Data/meshes/actors/character/FaceGenData/FaceGeom/PTX_TrainingDummy.esp/00000802.nif"
+FACE_SRC_TINT="$ROOT/../skyrim-training-dummy/Data/textures/actors/character/FaceGenData/FaceTint/PTX_TrainingDummy.esp/00000802.dds"
+FACE_DST_GEOM="$DIST/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
+FACE_DST_TINT="$DIST/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
+if [[ -f "$FACE_SRC_GEOM" && -f "$FACE_SRC_TINT" ]]; then
+  mkdir -p "$FACE_DST_GEOM" "$FACE_DST_TINT"
+  cp -f "$FACE_SRC_GEOM" "$FACE_DST_GEOM/00000800.nif"
+  cp -f "$FACE_SRC_TINT" "$FACE_DST_TINT/00000800.dds"
+  echo "Copied Training Dummy female FaceGen -> NFFAdventures 00000800"
+else
+  echo "Warning: Training Dummy FaceGen not found at $FACE_SRC_GEOM — Sera will use EncBandit head" >&2
+fi
+
 build_esp
 
 COMPILER="$(cygpath -w "${PAPYRUS_COMPILER:-$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe}")"
@@ -155,6 +169,14 @@ deploy_tree() {
   cp -f "$DIST/Scripts/Source/"*.psc "$dest/Scripts/Source/"
   cp -f "$DIST/Magelight/NFFAdventures/views/board/index.html" "$dest/Magelight/NFFAdventures/views/board/"
   mkdir -p "$dest/Magelight/NFFAdventures/portraits" "$dest/Magelight/NFFAdventures/dossiers"
+  if [[ -d "$DIST/meshes" ]]; then
+    mkdir -p "$dest/meshes"
+    cp -a "$DIST/meshes/." "$dest/meshes/"
+  fi
+  if [[ -d "$DIST/textures" ]]; then
+    mkdir -p "$dest/textures"
+    cp -a "$DIST/textures/." "$dest/textures/"
+  fi
 }
 
 case "$TARGET" in
@@ -171,8 +193,11 @@ case "$TARGET" in
     rm -rf "$PACKAGE" "$ZIP"
     deploy_tree "$PACKAGE"
     cp -f "$ROOT/README.md" "$PACKAGE/README.md"
+    TAR_ARGS=(SKSE Scripts Seq Magelight NFFAdventures.esp README.md)
+    [[ -d "$PACKAGE/meshes" ]] && TAR_ARGS+=(meshes)
+    [[ -d "$PACKAGE/textures" ]] && TAR_ARGS+=(textures)
     "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -a -cf "$(cygpath -w "$ZIP")" -C "$(cygpath -w "$PACKAGE")" \
-      SKSE Scripts Seq Magelight NFFAdventures.esp README.md
+      "${TAR_ARGS[@]}"
     echo "Packaged $ZIP"
     ;;
 esac

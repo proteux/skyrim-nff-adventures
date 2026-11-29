@@ -67,6 +67,7 @@ namespace nffa::ui {
             j["tutorialDone"] = eng.TutorialDone();
             j["nffPresent"] = game::NffPresent();
             j["orderRank"] = eng.OrderRank();
+            j["successes"] = eng.Successes();
             j["guildMasterId"] = eng.GuildMasterId();
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["roster"] = RosterJson();

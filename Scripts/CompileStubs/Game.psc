@@ -7,3 +7,5 @@ ObjectReference Function GetDialogueTarget() global native
 ObjectReference Function GetCurrentCrosshairRef() global native
 
 Actor Function GetPlayer() global native
+
+Form Function GetForm(int aiFormID) global native

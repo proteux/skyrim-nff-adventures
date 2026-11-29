@@ -4,6 +4,8 @@ Spell Property OpenPower Auto
 ActorBase Property StarterNpcBase Auto
 Actor Property StarterNpc Auto
 Bool Property TutorialDone Auto
+Bool Property IntroTold Auto
+Bool Property SettledAtWarmaiden Auto
 
 Event OnInit()
 	RegisterForSingleUpdateGameTime(0.25)
@@ -22,18 +24,42 @@ Event OnUpdateGameTime()
 EndEvent
 
 Function EnsureGuildContact()
-	If StarterNpc
-		Return
-	EndIf
 	If !StarterNpcBase
 		Return
 	EndIf
-	Actor player = Game.GetPlayer()
-	StarterNpc = player.PlaceAtMe(StarterNpcBase, 1, true, false) as Actor
-	If StarterNpc
-		StarterNpc.MoveTo(player, 120.0, 0.0, 0.0)
-		Debug.Notification("Sera of the Ledger seeks a word — talk to her to begin Adventures.")
+
+	; Unique base: prefer the single living instance (fixes double PlaceAtMe).
+	Actor existing = StarterNpcBase.GetUniqueActor()
+	If existing
+		StarterNpc = existing
 	EndIf
+
+	If !StarterNpc
+		ObjectReference spot = WarmaidenSpot()
+		If spot
+			StarterNpc = spot.PlaceActorAtMe(StarterNpcBase) as Actor
+		Else
+			StarterNpc = Game.GetPlayer().PlaceActorAtMe(StarterNpcBase) as Actor
+		EndIf
+	EndIf
+
+	If StarterNpc && !SettledAtWarmaiden
+		ObjectReference spot = WarmaidenSpot()
+		If spot
+			StarterNpc.MoveTo(spot, 140.0, -90.0, 0.0)
+			SettledAtWarmaiden = True
+		EndIf
+	EndIf
+
+	If StarterNpc && !IntroTold && !TutorialDone
+		IntroTold = True
+		Debug.Notification("Sera of the Ledger is outside Warmaiden's in Whiterun — talk to her to begin Adventures.")
+	EndIf
+EndFunction
+
+ObjectReference Function WarmaidenSpot()
+	; Adrianne Avenicci's world ref — stands at Warmaiden's.
+	Return Game.GetForm(0x0001A67F) as ObjectReference
 EndFunction
 
 Function FinishTutorial()
@@ -62,7 +88,6 @@ Function FinishTutorial()
 EndFunction
 
 Function CacheFollowerChests()
-	; Soft: NFF quest script exposes Normal outfit chests by stored rank.
 	nwsFollowerSetsScript sets = Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
 	If !sets || !sets.nwsFFOutfitChestList || !sets.nwsFF_storedFac
 		Return

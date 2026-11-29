@@ -22,6 +22,8 @@ Function RemoveAllItems(ObjectReference akTransferTo = None, bool abKeepOwnershi
 
 ObjectReference Function PlaceAtMe(Form akFormToPlace, int aiCount = 1, bool abForcePersist = false, bool abInitiallyDisabled = false) native
 
+Actor Function PlaceActorAtMe(ActorBase akActorToPlace, int aiLevelMod = 4, EncounterZone akZone = None) native
+
 Function MoveTo(ObjectReference akTarget, float afXOffset = 0.0, float afYOffset = 0.0, float afZOffset = 0.0, bool abMatchRotation = true) native
 
 Function Disable(bool abFadeOut = false) native
