@@ -26,7 +26,7 @@ Event OnUpdateGameTime()
 	RegisterForSingleUpdateGameTime(0.25)
 EndEvent
 
-; Sera is a persistent ACHR in NFFAdventures.esp (Warmaiden's door). Do not PlaceActorAtMe
+; Sera is a persistent ACHR in the Bannered Mare (NFFAdventures.esp). Do not PlaceActorAtMe
 ; or MoveTo on load — that tears down actor 3D mid-frame and crashes Precision / SKEE / SMP.
 Function EnsureGuildContact()
 	ReferenceAlias seraAlias = GetAlias(1) as ReferenceAlias

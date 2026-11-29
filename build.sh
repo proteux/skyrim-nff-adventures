@@ -112,16 +112,16 @@ fi
 touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 
-# FaceGen: copy Training Dummy female head onto Sera (FormID 00000800).
+# FaceGen: copy Training Dummy female head onto Sera (FormID 00000820).
 # Skip any nif that embeds HDT-SMP physics (e.g. Fontana Di Trevi hair) — Faster HDT-SMP
 # AVs in SkinnedMeshBody::internalUpdate when those FaceGen heads load.
 FACE_SRC_GEOM="$ROOT/../skyrim-training-dummy/Data/meshes/actors/character/FaceGenData/FaceGeom/PTX_TrainingDummy.esp/00000802.nif"
 FACE_SRC_TINT="$ROOT/../skyrim-training-dummy/Data/textures/actors/character/FaceGenData/FaceTint/PTX_TrainingDummy.esp/00000802.dds"
-# Prefer repo-staged copies under data/ when present.
-[[ -f "$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000800.nif" ]] \
-  && FACE_SRC_GEOM="$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000800.nif"
-[[ -f "$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000800.dds" ]] \
-  && FACE_SRC_TINT="$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000800.dds"
+# Prefer repo-staged copies under data/ when present (new FormID 820, or legacy 800 rename).
+[[ -f "$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000820.nif" ]] \
+  && FACE_SRC_GEOM="$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000820.nif"
+[[ -f "$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000820.dds" ]] \
+  && FACE_SRC_TINT="$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000820.dds"
 FACE_DST_GEOM="$DIST/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
 FACE_DST_TINT="$DIST/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
 facegen_has_smp() {
@@ -134,9 +134,9 @@ if [[ -f "$FACE_SRC_GEOM" && -f "$FACE_SRC_TINT" ]]; then
     rm -rf "$FACE_DST_GEOM" "$FACE_DST_TINT"
   else
     mkdir -p "$FACE_DST_GEOM" "$FACE_DST_TINT"
-    cp -f "$FACE_SRC_GEOM" "$FACE_DST_GEOM/00000800.nif"
-    cp -f "$FACE_SRC_TINT" "$FACE_DST_TINT/00000800.dds"
-    echo "Copied FaceGen -> NFFAdventures 00000800"
+    cp -f "$FACE_SRC_GEOM" "$FACE_DST_GEOM/00000820.nif"
+    cp -f "$FACE_SRC_TINT" "$FACE_DST_TINT/00000820.dds"
+    echo "Copied FaceGen -> NFFAdventures 00000820"
   fi
 else
   echo "Warning: Training Dummy FaceGen not found — Sera will use EncBandit head" >&2

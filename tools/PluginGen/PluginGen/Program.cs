@@ -36,7 +36,8 @@ var boardTalkFacKey = boardTalkFac.FormKey;
 // Female EncBandit Nord — same base as Training Dummy females (RaceMenu FaceGen layered on).
 var template = skyrimMod.Npcs.FirstOrDefault(n => n.EditorID == "EncBandit01Melee1HNordF")
     ?? throw new InvalidOperationException("Missing EncBandit01Melee1HNordF in Skyrim.esm");
-var starterNpc = template.Duplicate(Key(0x800));
+// Fresh FormID so older PlaceActorAtMe unique instances from load-spawn experiments don't block her.
+var starterNpc = template.Duplicate(Key(0x820));
 starterNpc.EditorID = "nffa_StarterNpc";
 starterNpc.Name = "Sera of the Ledger";
 starterNpc.Template.Clear();
@@ -90,27 +91,37 @@ starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
 KeepSkinToneTintsOnly(starterNpc, skyrimMod);
 Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");
 
-// Persistent ACHR by Warmaiden's exterior door (Skyrim.esm 0x1DB52 @ 20808,-8112,-3524).
-// Quest givers belong in the ESP — do not PlaceActorAtMe / MoveTo on load (Precision / SKEE / SMP).
-var seraRef = new PlacedNpc(Key(0x810), SkyrimRelease.SkyrimSE);
+// Persistent ACHR inside the Bannered Mare (interior overrides are reliable; WhiterunWorld
+// TopCell ACHRs do not show up in the exterior). No PlaceActorAtMe / MoveTo on load.
+var seraRef = new PlacedNpc(Key(0x821), SkyrimRelease.SkyrimSE);
 seraRef.Base.SetTo(starterNpc.FormKey);
 seraRef.Placement = new Placement
 {
-    Position = new P3Float(20928.9f, -8032.1f, -3524.5f),
-    Rotation = new P3Float(0f, 0f, 1.57f),
+    // Common room, near the fire — clear of Hulda/Saadia spawn points.
+    Position = new P3Float(180f, 80f, 64f),
+    Rotation = new P3Float(0f, 0f, 3.14f),
 };
 seraRef.MajorFlags |= PlacedNpc.MajorFlag.Persistent;
-var whiterunWorld = new Worldspace(SkyrimForm(0x1A26F), SkyrimRelease.SkyrimSE)
+var banneredMare = new Cell(SkyrimForm(0x1605E), SkyrimRelease.SkyrimSE)
 {
-    EditorID = "WhiterunWorld",
+    EditorID = "WhiterunBanneredMare",
+    Flags = Cell.Flag.IsInteriorCell | Cell.Flag.PublicArea | Cell.Flag.ShowSky,
 };
-var whiterunTop = new Cell(SkyrimForm(0x1A270), SkyrimRelease.SkyrimSE)
+banneredMare.Persistent.Add(seraRef);
+// Interior block/subblock numbers from Skyrim.esm for 0x1605E.
+var banneredSub = new CellSubBlock
 {
-    Flags = Cell.Flag.HasWater,
+    BlockNumber = 0,
+    GroupType = GroupTypeEnum.InteriorCellSubBlock,
 };
-whiterunTop.Persistent.Add(seraRef);
-whiterunWorld.TopCell = whiterunTop;
-Console.WriteLine($"Sera ACHR {seraRef.FormKey} at Warmaiden door");
+banneredSub.Cells.Add(banneredMare);
+var banneredBlock = new CellBlock
+{
+    BlockNumber = 6,
+    GroupType = GroupTypeEnum.InteriorCellBlock,
+};
+banneredBlock.SubBlocks.Add(banneredSub);
+Console.WriteLine($"Sera ACHR {seraRef.FormKey} in Bannered Mare");
 
 // Priority 60 so TopLevel topics compete with follower frameworks (NFF uses high priorities too).
 var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
@@ -135,7 +146,7 @@ QuestStage MakeStage(ushort index, string journal, QuestStage.Flag? flags = null
 }
 
 quest.Stages.Add(MakeStage(0,
-    "Sera of the Ledger waits by the door of Warmaiden's in Whiterun. She wants to talk about putting my followers to work.",
+    "Sera of the Ledger is at the Bannered Mare in Whiterun. She wants to talk about putting my followers to work.",
     QuestStage.Flag.StartUpStage));
 quest.Stages.Add(MakeStage(10,
     "Sera unlocked the Adventures Board. I should open it with the lesser power, or by asking her (or any follower) about missions."));
@@ -150,7 +161,7 @@ quest.Stages.Add(MakeStage(40,
 var objMeet = new QuestObjective
 {
     Index = 0,
-    DisplayText = "Talk to Sera of the Ledger outside Warmaiden's",
+    DisplayText = "Talk to Sera of the Ledger at the Bannered Mare",
 };
 objMeet.Targets.Add(new QuestObjectiveTarget { AliasID = 1 });
 quest.Objectives.Add(objMeet);
@@ -317,7 +328,7 @@ AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 
 mod.Npcs.Add(starterNpc);
-mod.Worldspaces.Add(whiterunWorld);
+mod.Cells.Records.Add(banneredBlock);
 mod.Quests.Add(quest);
 mod.MagicEffects.Add(openEffect);
 mod.Spells.Add(openPower);
