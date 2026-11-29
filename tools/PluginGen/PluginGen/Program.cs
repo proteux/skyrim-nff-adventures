@@ -97,9 +97,56 @@ var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
     Name = "NFF Adventures",
     Flags = Quest.Flag.StartGameEnabled,
     Priority = 60,
+    NextAliasID = 2,
 };
-quest.Stages.Add(new QuestStage { Index = 0, Flags = QuestStage.Flag.StartUpStage });
-quest.Stages.Add(new QuestStage { Index = 10 });
+
+QuestStage MakeStage(ushort index, string journal, QuestStage.Flag? flags = null, bool completeQuest = false)
+{
+    var stage = new QuestStage { Index = index };
+    if (flags is { } f)
+        stage.Flags = f;
+    var entry = new QuestLogEntry { Entry = journal };
+    if (completeQuest)
+        entry.Flags = QuestLogEntry.Flag.CompleteQuest;
+    stage.LogEntries.Add(entry);
+    return stage;
+}
+
+quest.Stages.Add(MakeStage(0,
+    "Sera of the Ledger waits outside Warmaiden's in Whiterun. She wants to talk about putting my followers to work.",
+    QuestStage.Flag.StartUpStage));
+quest.Stages.Add(MakeStage(10,
+    "Sera unlocked the Adventures Board. I should open it with the lesser power, or by asking her (or any follower) about missions."));
+quest.Stages.Add(MakeStage(20,
+    "The board is open. I need to pick a contract, assign one to three available followers, and send them out."));
+quest.Stages.Add(MakeStage(30,
+    "A team is in the field — or already back. When they return, I should talk to a teammate or Sera to claim the rewards."));
+quest.Stages.Add(MakeStage(40,
+    "I've got the hang of the Order's ledger. On the Roster I can name any follower as guild master for turn-ins. The lesser power opens the board anytime.",
+    completeQuest: true));
+
+var objMeet = new QuestObjective
+{
+    Index = 0,
+    DisplayText = "Talk to Sera of the Ledger outside Warmaiden's",
+};
+objMeet.Targets.Add(new QuestObjectiveTarget { AliasID = 1 });
+quest.Objectives.Add(objMeet);
+quest.Objectives.Add(new QuestObjective
+{
+    Index = 10,
+    DisplayText = "Open the Adventures Board",
+});
+quest.Objectives.Add(new QuestObjective
+{
+    Index = 20,
+    DisplayText = "Start a mission with 1–3 followers",
+});
+quest.Objectives.Add(new QuestObjective
+{
+    Index = 30,
+    DisplayText = "Claim rewards from a returned teammate or Sera",
+});
 
 var playerAlias = new QuestAlias
 {
@@ -111,12 +158,52 @@ var playerAlias = new QuestAlias
 playerAlias.ForcedReference.SetTo(SkyrimForm(0x14));
 quest.Aliases.Add(playerAlias);
 
+var seraAlias = new QuestAlias
+{
+    Name = "SeraAlias",
+    ID = 1,
+    Type = QuestAlias.TypeEnum.Reference,
+    Flags = QuestAlias.Flag.AllowReserved | QuestAlias.Flag.AllowDead | QuestAlias.Flag.AllowDisabled,
+};
+seraAlias.UniqueActor.SetTo(starterNpc.FormKey);
+quest.Aliases.Add(seraAlias);
+
 var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Board");
 var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures Board",
-    "Opens the NFF Adventures mission board (Magelight). Complete the tutorial with Sera first.", openEffect);
+    "Opens the NFF Adventures mission board (Magelight). Talk to Sera of the Ledger first.", openEffect);
 
+var questKey = quest.FormKey;
+
+// Intro (stage 0 only, Sera): explains the system, then unlocks the board.
+var introTopic = MakeTopic(Key(0x809), "nffa_IntroTopic", "I hear you run a ledger for adventurers.");
+var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
+    "That I do. The Order sends followers on contracts while you handle the big threats.",
+    extraLines:
+    [
+        "Pick a job from the board, assign one to three available followers, pay the supplies, and wait.",
+        "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
+        "When they return, talk to a teammate — or to me — to claim the loot. Ready to look at the ledger?",
+    ]);
+introInfo.Conditions.Clear();
+introInfo.Conditions.Add(IsId(starterNpc.FormKey));
+introInfo.Conditions.Add(StageLessThan(questKey, 10));
+introTopic.Responses.Add(introInfo);
+LinkResponseChain(introTopic);
+
+var introBranch = new DialogBranch(Key(0x808), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_IntroBranch",
+    Quest = quest.ToLink(),
+    StartingTopic = introTopic.ToNullableLink(),
+    Flags = DialogBranch.Flag.TopLevel,
+    Category = DialogBranch.CategoryType.Player,
+};
+introTopic.Branch = introBranch.ToNullableLink();
+
+// Open board (after unlock): any BoardTalkFac actor.
 var openBoardTopic = MakeTopic(Key(0x806), "nffa_OpenBoardTopic", "Let's see what missions are available.");
 var openBoardInfo = MakeInfo(Key(0x807), "nffa_OpenBoard_0", "Of course — here's the ledger.");
+openBoardInfo.Conditions.Add(StageDone(questKey, 10));
 openBoardTopic.Responses.Add(openBoardInfo);
 LinkResponseChain(openBoardTopic);
 
@@ -129,6 +216,26 @@ var openBoardBranch = new DialogBranch(Key(0x805), SkyrimRelease.SkyrimSE)
     Category = DialogBranch.CategoryType.Player,
 };
 openBoardTopic.Branch = openBoardBranch.ToNullableLink();
+
+// Skip practice (Sera, stages 20–30).
+var skipTopic = MakeTopic(Key(0x80C), "nffa_SkipTopic", "I've got the idea — let's move on.");
+var skipInfo = MakeInfo(Key(0x80D), "nffa_Skip_0", "Fair enough. The board's yours whenever you need it.");
+skipInfo.Conditions.Clear();
+skipInfo.Conditions.Add(IsId(starterNpc.FormKey));
+skipInfo.Conditions.Add(StageDone(questKey, 20));
+skipInfo.Conditions.Add(StageLessThan(questKey, 40));
+skipTopic.Responses.Add(skipInfo);
+LinkResponseChain(skipTopic);
+
+var skipBranch = new DialogBranch(Key(0x80B), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_SkipBranch",
+    Quest = quest.ToLink(),
+    StartingTopic = skipTopic.ToNullableLink(),
+    Flags = DialogBranch.Flag.TopLevel,
+    Category = DialogBranch.CategoryType.Player,
+};
+skipTopic.Branch = skipBranch.ToNullableLink();
 
 var questLink = new FormLink<ISkyrimMajorRecordGetter>(quest.FormKey);
 var powerLink = new FormLink<ISkyrimMajorRecordGetter>(openPower.FormKey);
@@ -182,15 +289,21 @@ starterNpc.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
     },
 });
 
+AttachTopicScript(introTopic, "nffa_IntroFragment", questLink);
 AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
+AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 
 mod.Npcs.Add(starterNpc);
 mod.Quests.Add(quest);
 mod.MagicEffects.Add(openEffect);
 mod.Spells.Add(openPower);
 mod.Factions.Add(boardTalkFac);
+mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
+mod.DialogTopics.Add(skipTopic);
+mod.DialogBranches.Add(introBranch);
 mod.DialogBranches.Add(openBoardBranch);
+mod.DialogBranches.Add(skipBranch);
 
 mod.ModHeader.Author = "white";
 mod.ModHeader.Description =
@@ -309,7 +422,7 @@ DialogTopic MakeTopic(FormKey key, string editorId, string name)
     };
 }
 
-DialogResponses MakeInfo(FormKey key, string editorId, string text)
+DialogResponses MakeInfo(FormKey key, string editorId, string text, string[]? extraLines = null)
 {
     var info = new DialogResponses(key, SkyrimRelease.SkyrimSE)
     {
@@ -322,13 +435,27 @@ DialogResponses MakeInfo(FormKey key, string editorId, string text)
         FavorLevel = FavorLevel.None,
     };
     info.PreviousDialog.SetToNull();
+    byte responseNumber = 1;
     info.Responses.Add(new DialogResponse
     {
-        ResponseNumber = 1,
+        ResponseNumber = responseNumber++,
         Emotion = Emotion.Neutral,
         EmotionValue = 50,
         Text = text,
     });
+    if (extraLines is not null)
+    {
+        foreach (var line in extraLines)
+        {
+            info.Responses.Add(new DialogResponse
+            {
+                ResponseNumber = responseNumber++,
+                Emotion = Emotion.Neutral,
+                EmotionValue = 50,
+                Text = line,
+            });
+        }
+    }
     info.Conditions.Add(InFaction(boardTalkFacKey));
     return info;
 }
@@ -350,6 +477,46 @@ ConditionFloat InFaction(FormKey faction)
 {
     var data = new GetInFactionConditionData { RunOnType = Condition.RunOnType.Subject };
     data.Faction = new FormLinkOrIndex<IFactionGetter>(data, faction);
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.EqualTo,
+        ComparisonValue = 1,
+        Data = data,
+    };
+}
+
+ConditionFloat IsId(FormKey npc)
+{
+    var data = new GetIsIDConditionData { RunOnType = Condition.RunOnType.Subject };
+    data.Object = new FormLinkOrIndex<IReferenceableObjectGetter>(data, npc);
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.EqualTo,
+        ComparisonValue = 1,
+        Data = data,
+    };
+}
+
+ConditionFloat StageLessThan(FormKey questForm, float stage)
+{
+    var data = new GetStageConditionData { RunOnType = Condition.RunOnType.Subject };
+    data.Quest = new FormLinkOrIndex<IQuestGetter>(data, questForm);
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.LessThan,
+        ComparisonValue = stage,
+        Data = data,
+    };
+}
+
+ConditionFloat StageDone(FormKey questForm, int stage)
+{
+    var data = new GetStageDoneConditionData
+    {
+        RunOnType = Condition.RunOnType.Subject,
+        Stage = stage,
+    };
+    data.Quest = new FormLinkOrIndex<IQuestGetter>(data, questForm);
     return new ConditionFloat
     {
         CompareOperator = CompareOperator.EqualTo,

@@ -27,6 +27,7 @@ namespace nffa::mission {
         successes_ = 0;
         guildMasterId_ = starterNpcId_;
         tutorialDone_ = false;
+        tutorialStep_ = 0;
         nextRefreshDays_ = 0.0f;
         RefreshOffers(true);
     }
@@ -34,7 +35,23 @@ namespace nffa::mission {
     void Engine::SetTutorialDone(bool v) {
         tutorialDone_ = v;
         if (v) {
+            if (tutorialStep_ < 10) {
+                tutorialStep_ = 10;
+            }
             RefreshOffers(true);
+        }
+    }
+
+    void Engine::SetTutorialStep(int step) {
+        if (step < 0) {
+            step = 0;
+        }
+        if (step > 40) {
+            step = 40;
+        }
+        tutorialStep_ = step;
+        if (step >= 10) {
+            tutorialDone_ = true;
         }
     }
 
@@ -254,6 +271,9 @@ namespace nffa::mission {
 
         active_.push_back(std::move(m));
         SkipOffer(offerId);
+        if (tutorialStep_ == 20) {
+            tutorialStep_ = 30;
+        }
         return "ok";
     }
 
@@ -405,6 +425,9 @@ namespace nffa::mission {
         }
         std::erase_if(active_, [&](const ActiveMission& m) { return m.id == target->id; });
         Notify("Mission rewards claimed");
+        if (tutorialStep_ == 30) {
+            tutorialStep_ = 40;
+        }
         return "ok";
     }
 
@@ -425,6 +448,7 @@ namespace nffa::mission {
     nlohmann::json Engine::ToJson() const {
         nlohmann::json j;
         j["tutorialDone"] = tutorialDone_;
+        j["tutorialStep"] = tutorialStep_;
         j["guildMasterId"] = guildMasterId_;
         j["starterNpcId"] = starterNpcId_;
         j["orderRank"] = orderRank_;
@@ -449,6 +473,10 @@ namespace nffa::mission {
 
     void Engine::FromJson(const nlohmann::json& j) {
         tutorialDone_ = j.value("tutorialDone", false);
+        tutorialStep_ = j.value("tutorialStep", tutorialDone_ ? 40 : 0);
+        if (tutorialDone_ && tutorialStep_ < 10) {
+            tutorialStep_ = 40;
+        }
         guildMasterId_ = j.value("guildMasterId", 0u);
         starterNpcId_ = j.value("starterNpcId", 0u);
         orderRank_ = j.value("orderRank", 0);

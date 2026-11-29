@@ -427,6 +427,28 @@ body::before {
 .btn.primary:hover { background: linear-gradient(180deg, rgba(224,161,90,0.4), rgba(224,161,90,0.18)); }
 .btn.ghost { color: var(--muted); }
 .hint { font-size: 12px; color: var(--faint); margin: 8px 0 0; line-height: 1.4; }
+.coach {
+  display: none;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: rgba(224, 161, 90, 0.10);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+  animation: pulseSoft 2.4s ease-in-out infinite;
+}
+.coach.show { display: block; }
+.coach .tag {
+  display: inline-block;
+  font: 700 10px/1 var(--font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ember);
+  margin-bottom: 6px;
+}
+.coach p { margin: 0; }
 
 .empty-illust {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -496,6 +518,11 @@ body::before {
       <button class="btn-icon" id="btnClose" title="Close">✕</button>
     </div>
   </header>
+
+  <div class="coach" id="coach" hidden>
+    <div class="tag">Tutorial</div>
+    <p id="coachText"></p>
+  </div>
 
   <div class="shell">
     <aside class="frame" id="rail">
@@ -589,7 +616,14 @@ body::before {
 </div>
 <script>
 const ASSET = '../../assets/';
-const state = { data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null };
+const state = { data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null };
+
+// Keys are Engine tutorialStep after the prior objective is done:
+// 20 = board open, still need to start; 30 = need to claim.
+const COACH = {
+  20: 'Pick a mission, choose 1–3 available followers, then Start.',
+  30: 'When they return, talk to a teammate or Sera to claim your rewards.',
+};
 
 const ZONE_MAP = [
   [/whiterun/i, 'zone-whiterun.jpg'],
@@ -621,9 +655,40 @@ function call(cmd, arg) {
 }
 
 window.__nffa = {
-  setState(s) { state.data = s; render(); },
+  setState(s) {
+    state.data = s;
+    nudgeTutorialTab();
+    render();
+  },
   setPreview(p) { state.preview = p; renderChance(); }
 };
+
+function nudgeTutorialTab() {
+  const step = state.data?.tutorialStep;
+  if (step === 20 && state.coachedTab !== 20) {
+    state.coachedTab = 20;
+    setTab('board');
+  } else if (step === 30 && state.coachedTab !== 30) {
+    state.coachedTab = 30;
+    setTab('reports');
+  }
+}
+
+function renderCoach() {
+  const el = document.getElementById('coach');
+  const text = document.getElementById('coachText');
+  const step = state.data?.tutorialStep;
+  const msg = COACH[step];
+  if (!msg) {
+    el.hidden = true;
+    el.classList.remove('show');
+    text.textContent = '';
+    return;
+  }
+  text.textContent = msg;
+  el.hidden = false;
+  el.classList.add('show');
+}
 
 function portrait(hex) { return '../../portraits/' + hex + '.png'; }
 function esc(s) {
@@ -907,6 +972,7 @@ function render() {
   tog.classList.toggle('on', !!d.showChanceDetails);
   tog.setAttribute('aria-checked', d.showChanceDetails ? 'true' : 'false');
 
+  renderCoach();
   renderAttention();
   renderAvailStrip();
   renderOffers();

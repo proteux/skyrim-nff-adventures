@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "Version.h"
 #include "game/Nff.h"
+#include "game/TutorialNotify.h"
 #include "mission/Catalog.h"
 #include "mission/Engine.h"
 #include "mission/Score.h"
@@ -66,6 +67,7 @@ namespace nffa::ui {
             nlohmann::json j;
             j["version"] = nffa::kVersion;
             j["tutorialDone"] = eng.TutorialDone();
+            j["tutorialStep"] = eng.TutorialStep();
             j["nffPresent"] = game::NffPresent();
             j["orderRank"] = eng.OrderRank();
             j["successes"] = eng.Successes();
@@ -163,6 +165,8 @@ namespace nffa::ui {
                     const auto err = eng.StartMission(j.value("offerId", ""), j.value("members", std::vector<std::uint32_t>{}));
                     if (err != "ok") {
                         Notify(err);
+                    } else {
+                        game::NotifyMainQuest("OnFirstMissionStarted");
                     }
                     SendState();
                     return;
@@ -248,7 +252,8 @@ namespace nffa::ui {
             Notify("NFF Adventures UI unavailable (Magelight?)");
             return;
         }
-        if (!mission::Engine::Get().TutorialDone()) {
+        auto& eng = mission::Engine::Get();
+        if (!eng.TutorialDone()) {
             Notify("Talk to the guild contact to begin");
             return;
         }
@@ -261,6 +266,10 @@ namespace nffa::ui {
         if (g_mod.v4()) {
             g_mod.v4()->RequestUIMode(g_view, 0);
             g_mod.v4()->ShowView(g_view, true);
+        }
+        if (eng.TutorialStep() == 10) {
+            eng.SetTutorialStep(20);
+            game::NotifyMainQuest("OnBoardOpened");
         }
         SendState();
     }

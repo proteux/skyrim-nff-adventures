@@ -1,6 +1,7 @@
 #include "game/ActivateSink.h"
 
 #include "Debug.h"
+#include "game/TutorialNotify.h"
 #include "mission/Engine.h"
 
 namespace nffa::game {
@@ -36,7 +37,9 @@ namespace nffa::game {
                     }
                 }
                 if (can) {
-                    eng.ClaimForSpeaker(id);
+                    if (eng.ClaimForSpeaker(id) == "ok") {
+                        NotifyMainQuest("OnFirstClaim");
+                    }
                 }
                 return RE::BSEventNotifyControl::kContinue;
             }

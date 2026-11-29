@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "game/Nff.h"
 #include "game/Park.h"
+#include "game/TutorialNotify.h"
 #include "mission/Engine.h"
 #include "ui/Board.h"
 
@@ -13,19 +14,33 @@ namespace nffa::game {
         void CompleteTutorial(RE::StaticFunctionTag*, RE::Actor* starter) {
             auto& eng = mission::Engine::Get();
             eng.SetTutorialDone(true);
+            if (eng.TutorialStep() < 10) {
+                eng.SetTutorialStep(10);
+            }
             if (starter) {
                 const auto id = starter->GetFormID();
                 eng.SetStarterNpcId(id);
                 eng.SetGuildMasterId(id);
             }
-            Notify("NFF Adventures unlocked — open the board when ready");
         }
 
         bool ClaimFromSpeaker(RE::StaticFunctionTag*, RE::Actor* speaker) {
             if (!speaker) {
                 return false;
             }
-            return mission::Engine::Get().ClaimForSpeaker(speaker->GetFormID()) == "ok";
+            const bool ok = mission::Engine::Get().ClaimForSpeaker(speaker->GetFormID()) == "ok";
+            if (ok) {
+                NotifyMainQuest("OnFirstClaim");
+            }
+            return ok;
+        }
+
+        std::int32_t GetTutorialStep(RE::StaticFunctionTag*) {
+            return mission::Engine::Get().TutorialStep();
+        }
+
+        void SetTutorialStepNative(RE::StaticFunctionTag*, std::int32_t step) {
+            mission::Engine::Get().SetTutorialStep(step);
         }
 
         bool CanClaimFromSpeaker(RE::StaticFunctionTag*, RE::Actor* speaker) {
@@ -85,6 +100,8 @@ namespace nffa::game {
         vm->RegisterFunction("BeginStoredRoster", "NFFAdventures", BeginStoredRosterNative);
         vm->RegisterFunction("RegisterStoredFollower", "NFFAdventures", RegisterStoredFollowerNative);
         vm->RegisterFunction("TickEngine", "NFFAdventures", TickEngine);
+        vm->RegisterFunction("GetTutorialStep", "NFFAdventures", GetTutorialStep);
+        vm->RegisterFunction("SetTutorialStep", "NFFAdventures", SetTutorialStepNative);
         return true;
     }
 }

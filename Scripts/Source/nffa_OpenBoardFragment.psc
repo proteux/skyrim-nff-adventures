@@ -4,14 +4,13 @@ Scriptname nffa_OpenBoardFragment extends TopicInfo
 nffa_MainQuest Property MainQuest Auto
 
 Function Fragment_0(ObjectReference akSpeakerRef)
-	If MainQuest
-		MainQuest.FinishTutorial()
+	nffa_MainQuest q = MainQuest
+	If !q
+		q = Game.GetFormFromFile(0x801, "NFFAdventures.esp") as nffa_MainQuest
+	EndIf
+	If q
+		q.OpenBoardFresh()
 	Else
-		nffa_MainQuest q = Game.GetFormFromFile(0x801, "NFFAdventures.esp") as nffa_MainQuest
-		If q
-			q.OpenBoardFresh()
-		Else
-			NFFAdventures.OpenBoard()
-		EndIf
+		NFFAdventures.OpenBoard()
 	EndIf
 EndFunction

@@ -30,6 +30,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/Rewards.cpp
         src/game/Papyrus.cpp
         src/game/ActivateSink.cpp
+        src/game/TutorialNotify.cpp
         src/ui/Board.cpp
         src/mission/Score.cpp
         src/mission/Catalog.cpp

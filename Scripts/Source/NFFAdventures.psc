@@ -12,3 +12,5 @@ Function CacheNormalChest(Actor akActor, ObjectReference akChest) Global Native
 Function BeginStoredRoster() Global Native
 Function RegisterStoredFollower(Actor akActor) Global Native
 Function TickEngine() Global Native
+Int Function GetTutorialStep() Global Native
+Function SetTutorialStep(Int aiStep) Global Native

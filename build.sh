@@ -148,7 +148,7 @@ fi
 
 INC="$(cygpath -w "$ROOT/Scripts/Source");$(cygpath -w "$ROOT/Scripts/CompileStubs")"
 OUT="$(cygpath -w "$DIST/Scripts")"
-SCRIPTS=(NFFAdventures nffa_MainQuest nffa_OpenEffect nffa_GuildContact nffa_ClaimFragment nffa_OpenBoardFragment nffa_PlayerAlias)
+SCRIPTS=(NFFAdventures nffa_MainQuest nffa_OpenEffect nffa_GuildContact nffa_ClaimFragment nffa_OpenBoardFragment nffa_IntroFragment nffa_SkipFragment nffa_PlayerAlias)
 export MSYS_NO_PATHCONV=1
 for script in "${SCRIPTS[@]}"; do
   "$COMPILER" "$script.psc" -f="$FLAGS" -i="$INC" -o="$OUT" -op

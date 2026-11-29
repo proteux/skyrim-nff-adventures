@@ -15,6 +15,10 @@ namespace nffa::mission {
         bool TutorialDone() const { return tutorialDone_; }
         void SetTutorialDone(bool v);
 
+        // Journal tutorial progress: 0 meet Sera, 10 open board, 20 start mission, 30 claim, 40 done.
+        int TutorialStep() const { return tutorialStep_; }
+        void SetTutorialStep(int step);
+
         std::uint32_t GuildMasterId() const { return guildMasterId_; }
         void SetGuildMasterId(std::uint32_t id);
         std::uint32_t StarterNpcId() const { return starterNpcId_; }
@@ -59,6 +63,7 @@ namespace nffa::mission {
         std::int32_t ChargeSupplies(const MissionOffer& offer, std::int32_t& goldSpentOut);
 
         bool tutorialDone_ = false;
+        int tutorialStep_ = 0;
         std::uint32_t guildMasterId_ = 0;
         std::uint32_t starterNpcId_ = 0;
         int orderRank_ = 0;
