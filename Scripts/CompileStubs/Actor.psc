@@ -1,5 +1,7 @@
 Scriptname Actor extends ObjectReference Hidden
 
+ActorBase Function GetActorBase() native
+
 int Function GetFactionRank(Faction akFaction) native
 
 Function SetFactionRank(Faction akFaction, int aiRank) native

@@ -6,6 +6,9 @@ namespace nffa::portrait {
     void OnSaveGame();
     void OnLoadGame();
 
+    // Same cell/worldspace + 3D loaded (booth eligibility). Used to enable Roster Capture.
+    bool CanCaptureNearPlayer(RE::Actor* target);
+
     // Magelight Roster Capture → close board first, then call this.
     bool BeginBooth(RE::Actor* target, std::string& error);
 }

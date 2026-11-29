@@ -113,7 +113,7 @@ QuestStage MakeStage(ushort index, string journal, QuestStage.Flag? flags = null
 }
 
 quest.Stages.Add(MakeStage(0,
-    "Sera of the Ledger waits outside Warmaiden's in Whiterun. She wants to talk about putting my followers to work.",
+    "Sera of the Ledger waits by the door of Warmaiden's in Whiterun. She wants to talk about putting my followers to work.",
     QuestStage.Flag.StartUpStage));
 quest.Stages.Add(MakeStage(10,
     "Sera unlocked the Adventures Board. I should open it with the lesser power, or by asking her (or any follower) about missions."));

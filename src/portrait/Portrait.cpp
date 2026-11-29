@@ -26,6 +26,10 @@ namespace nffa::portrait {
 
     void OnLoadGame() { Booth::Get().Abandon(); }
 
+    bool CanCaptureNearPlayer(RE::Actor* target) {
+        return target && target->Is3DLoaded() && Booth::Get().CanBringToPlayer(target);
+    }
+
     bool BeginBooth(RE::Actor* target, std::string& error) {
         if (!target) {
             error = "No follower selected";

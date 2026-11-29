@@ -56,7 +56,8 @@ namespace nffa::ui {
                 arr.push_back({ { "formId", id }, { "formIdHex", std::format("{:08x}", id) }, { "name", name ? name : "" },
                     { "level", actor->GetLevel() }, { "gearScore", power.gear }, { "skillScore", power.skills },
                     { "status", status }, { "injuryHours", eng.InjuryRemainingHours(id) },
-                    { "isGuildMaster", eng.GuildMasterId() == id } });
+                    { "isGuildMaster", eng.GuildMasterId() == id },
+                    { "canCapture", portrait::CanCaptureNearPlayer(actor) } });
             }
             return arr;
         }
@@ -207,6 +208,10 @@ namespace nffa::ui {
                     const auto s = payload.is_string() ? payload.get<std::string>() : payload.dump();
                     const auto id = static_cast<std::uint32_t>(std::strtoul(s.c_str(), nullptr, 10));
                     auto* actor = game::ActorByFormId(id);
+                    if (!portrait::CanCaptureNearPlayer(actor)) {
+                        Notify("Follower must be in the same cell or worldspace");
+                        return;
+                    }
                     CloseBoard();
                     std::string error;
                     if (!portrait::BeginBooth(actor, error)) {

@@ -16,7 +16,8 @@ EndEvent
 
 Function HandlePlayerLoad()
 	RegisterForSingleUpdateGameTime(0.25)
-	EnsureGuildContact()
+	; Do not PlaceAtMe / MoveTo Sera during load thaw — that tears down 3D mid-frame and
+	; has crashed Precision. Player alias schedules EnsureGuildContact after a short delay.
 	SyncTutorialFromNative()
 EndFunction
 
@@ -32,14 +33,31 @@ Function EnsureGuildContact()
 		Return
 	EndIf
 
-	; Unique base: prefer the single living instance (fixes double PlaceAtMe).
-	Actor existing = StarterNpcBase.GetUniqueActor()
-	If existing
-		StarterNpc = existing
+	; Drop stale refs (deleted or wrong base). GetUniqueActor is FO4-only — not available here.
+	If StarterNpc
+		If StarterNpc.IsDeleted()
+			StarterNpc = None
+		Else
+			ActorBase base = StarterNpc.GetActorBase()
+			If !base || base != StarterNpcBase
+				StarterNpc = None
+			EndIf
+		EndIf
+	EndIf
+
+	ObjectReference spot = WarmaidenSpot()
+
+	If !StarterNpc && spot
+		; Prefer an already-loaded instance before spawning another Unique NPC.
+		ObjectReference[] nearby = spot.FindAllReferencesOfType(StarterNpcBase, 4096.0)
+		Int i = 0
+		While i < nearby.Length && !StarterNpc
+			StarterNpc = nearby[i] as Actor
+			i += 1
+		EndWhile
 	EndIf
 
 	If !StarterNpc
-		ObjectReference spot = WarmaidenSpot()
 		If spot
 			StarterNpc = spot.PlaceActorAtMe(StarterNpcBase) as Actor
 		Else
@@ -47,10 +65,11 @@ Function EnsureGuildContact()
 		EndIf
 	EndIf
 
-	If StarterNpc && !SettledAtWarmaiden
-		ObjectReference spot = WarmaidenSpot()
-		If spot
-			StarterNpc.MoveTo(spot, 140.0, -90.0, 0.0)
+	If StarterNpc && spot
+		; Re-home if never settled, or if we previously parked her on the wrong marker
+		; (Adrianne's Dragonsreach ACHR was mistakenly used as "Warmaiden's").
+		If !SettledAtWarmaiden || StarterNpc.GetDistance(spot) > 4096.0
+			StarterNpc.MoveTo(spot, 120.0, 80.0, 0.0)
 			SettledAtWarmaiden = True
 		EndIf
 	EndIf
@@ -62,8 +81,9 @@ Function EnsureGuildContact()
 EndFunction
 
 ObjectReference Function WarmaidenSpot()
-	; Adrianne Avenicci's world ref — stands at Warmaiden's.
-	Return Game.GetForm(0x0001A67F) as ObjectReference
+	; Exterior door of Warmaiden's in WhiterunWorld (~20800, -8064, -3573).
+	; Not Adrianne's ACHR (0x1A67F) — that lives in Dragonsreach.
+	Return Game.GetForm(0x0001DB52) as ObjectReference
 EndFunction
 
 ; Dialogue intro finished: unlock board + power, advance to stage 10.

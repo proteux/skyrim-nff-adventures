@@ -3,7 +3,7 @@ Scriptname Quest extends Form Hidden
 ; Form provides RegisterForCrosshairRef / OnCrosshairRefChange via SKSE.
 
 Function RegisterForSingleUpdateGameTime(float afInterval) native
-Function SetStage(int stage) native
+bool Function SetStage(int stage) native
 int Function GetStage() native
 bool Function IsObjectiveCompleted(int aiObjective) native
 bool Function IsObjectiveDisplayed(int aiObjective) native

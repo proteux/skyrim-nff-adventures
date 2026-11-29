@@ -35,6 +35,8 @@ namespace nffa::portrait {
 
         [[nodiscard]] bool IsCopy(RE::FormID id) const;
         [[nodiscard]] bool IsAnyCopy(const RE::Actor* actor) const;
+        // Same cell/worldspace, not mounted — used for Roster Capture enablement.
+        [[nodiscard]] bool CanBringToPlayer(const RE::Actor* target) const;
 
         void Orbit(float across, float down);
         void Pan(float across, float down);
@@ -76,7 +78,6 @@ namespace nffa::portrait {
 
         Booth() = default;
 
-        [[nodiscard]] bool CanBringToPlayer(const RE::Actor* target) const;
         bool SpawnCopy(RE::Actor* target, std::string& error);
         void PlaceCopyAtPlayer(RE::Actor* copy);
         void ForceFadeVisible(RE::Actor* copy);

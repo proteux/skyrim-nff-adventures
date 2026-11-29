@@ -26,6 +26,12 @@ Actor Function PlaceActorAtMe(ActorBase akActorToPlace, int aiLevelMod = 4, Enco
 
 Function MoveTo(ObjectReference akTarget, float afXOffset = 0.0, float afYOffset = 0.0, float afZOffset = 0.0, bool abMatchRotation = true) native
 
+float Function GetDistance(ObjectReference akOther) native
+
+bool Function IsDeleted() native
+
+ObjectReference[] Function FindAllReferencesOfType(Form akObjectToFind, float afRadius) native
+
 Function Disable(bool abFadeOut = false) native
 
 Function Enable(bool abFadeIn = false) native

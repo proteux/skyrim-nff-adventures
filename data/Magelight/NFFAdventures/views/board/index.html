@@ -579,7 +579,7 @@ body::before {
               <button class="btn" id="btnForceFail">Force-complete selected (fail)</button>
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
-            <p class="hint">Portraits: Roster → Capture opens a free-cam booth (F9 shoot, Esc cancel). Live F9 still grabs whoever is under the reticle.</p>
+            <p class="hint">Portraits: Roster → Capture (same cell/worldspace only) opens a free-cam booth. F9 shoot, Esc cancel. Live F9 still grabs under the reticle.</p>
           </div>
         </div>
       </div>
@@ -865,7 +865,7 @@ function renderRoster() {
       <div style="min-width:0;flex:1">
         <div class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</div>
         <div class="detail">Lv ${f.level} · gear ${Math.round(f.gearScore)}${f.status === 'Injured' ? ' · rest ' + f.injuryHours.toFixed(1) + 'h' : ''}</div>
-        <div class="row" style="margin-top:6px"><button type="button" class="btn capture" data-id="${f.formId}">Capture</button></div>
+        <div class="row" style="margin-top:6px"><button type="button" class="btn capture" data-id="${f.formId}" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Capture</button></div>
       </div>
       ${statusBadge(f.status)}`;
     if (!disabled) {
@@ -874,6 +874,7 @@ function renderRoster() {
     }
     el.querySelector('.capture')?.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (!f.canCapture) return;
       call('capturePortrait', String(f.formId));
     });
     el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
