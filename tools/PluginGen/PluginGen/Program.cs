@@ -59,11 +59,20 @@ starterNpc.AIData.Confidence = Confidence.Average;
 starterNpc.AIData.Assistance = Assistance.HelpsAllies;
 starterNpc.AIData.Mood = Mood.Neutral;
 
-var farmOutfit = skyrimMod.Outfits.FirstOrDefault(o => o.EditorID == "FarmClothes")
-    ?? skyrimMod.Outfits.FirstOrDefault(o => o.EditorID == "ClothesFarm")
-    ?? skyrimMod.Outfits.FirstOrDefault(o => (o.EditorID ?? "").Contains("Farm", StringComparison.OrdinalIgnoreCase));
+// Prefer the simplest farm outfits (poor civilian clothes).
+string[] farmPrefs =
+[
+    "FarmClothesOutfit01",
+    "FarmClothesOutfit02",
+    "FarmClothesOutfit03",
+    "ClothesFarm",
+];
+var farmOutfit = farmPrefs
+    .Select(id => skyrimMod.Outfits.FirstOrDefault(o => o.EditorID == id))
+    .FirstOrDefault(o => o is not null)
+    ?? skyrimMod.Outfits.FirstOrDefault(o => (o.EditorID ?? "").StartsWith("FarmClothesOutfit", StringComparison.OrdinalIgnoreCase));
 if (farmOutfit is null)
-    throw new InvalidOperationException("No Farm* outfit found in Skyrim.esm");
+    throw new InvalidOperationException("No FarmClothesOutfit* found in Skyrim.esm");
 starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
 KeepSkinToneTintsOnly(starterNpc, skyrimMod);
 Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");

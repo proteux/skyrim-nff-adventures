@@ -109,6 +109,11 @@ touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 # FaceGen: copy Training Dummy female head onto Sera (FormID 00000800).
 FACE_SRC_GEOM="$ROOT/../skyrim-training-dummy/Data/meshes/actors/character/FaceGenData/FaceGeom/PTX_TrainingDummy.esp/00000802.nif"
 FACE_SRC_TINT="$ROOT/../skyrim-training-dummy/Data/textures/actors/character/FaceGenData/FaceTint/PTX_TrainingDummy.esp/00000802.dds"
+# Prefer repo-staged copies under data/ when present.
+[[ -f "$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000800.nif" ]] \
+  && FACE_SRC_GEOM="$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000800.nif"
+[[ -f "$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000800.dds" ]] \
+  && FACE_SRC_TINT="$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000800.dds"
 FACE_DST_GEOM="$DIST/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
 FACE_DST_TINT="$DIST/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
 if [[ -f "$FACE_SRC_GEOM" && -f "$FACE_SRC_TINT" ]]; then
@@ -117,7 +122,7 @@ if [[ -f "$FACE_SRC_GEOM" && -f "$FACE_SRC_TINT" ]]; then
   cp -f "$FACE_SRC_TINT" "$FACE_DST_TINT/00000800.dds"
   echo "Copied Training Dummy female FaceGen -> NFFAdventures 00000800"
 else
-  echo "Warning: Training Dummy FaceGen not found at $FACE_SRC_GEOM — Sera will use EncBandit head" >&2
+  echo "Warning: Training Dummy FaceGen not found — Sera will use EncBandit head" >&2
 fi
 
 build_esp
