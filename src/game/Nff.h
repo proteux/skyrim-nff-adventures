@@ -22,5 +22,4 @@ namespace nffa::game {
     bool IsInPlayerParty(RE::Actor* actor);
     bool IsOnLotdDig(RE::Actor* actor);
     RE::Actor* ActorByFormId(std::uint32_t id);
-    bool IsStillValidGuildMaster(std::uint32_t formId);
 }

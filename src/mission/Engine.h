@@ -23,10 +23,13 @@ namespace nffa::mission {
         int TutorialStep() const;
         void SetTutorialStep(int step);
 
+        // Sera is always guild master; id matches StarterNpcId once tutorial binds her.
         std::uint32_t GuildMasterId() const;
-        void SetGuildMasterId(std::uint32_t id);
         std::uint32_t StarterNpcId() const;
         void SetStarterNpcId(std::uint32_t id);
+
+        bool TrackSera() const;
+        void SetTrackSera(bool v);
 
         int OrderRank() const;       // adventure level (from XP)
         int Successes() const;       // vanity win counter
@@ -83,11 +86,11 @@ namespace nffa::mission {
         std::string ActorKeyUnlocked(std::uint32_t formId) const;
         void ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
             const std::vector<std::uint32_t>& memberIds);
+        void ApplyTrackSera();
 
         mutable std::recursive_mutex mx_;
         bool tutorialDone_ = false;
         int tutorialStep_ = 0;
-        std::uint32_t guildMasterId_ = 0;
         std::uint32_t starterNpcId_ = 0;
         int orderRank_ = 0;
         int successes_ = 0;
@@ -100,6 +103,7 @@ namespace nffa::mission {
         std::vector<ReportEntry> reports_;
         std::vector<InjuryRecord> injuries_;
         bool showChanceDetails_ = false;
+        bool trackSera_ = false;
         mutation::Ledger mutations_;
     };
 }

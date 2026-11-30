@@ -12,43 +12,36 @@ namespace nffa::game {
             auto* data = RE::TESDataHandler::GetSingleton();
             return data ? data->LookupForm<RE::TESFaction>(kBoardTalkFac, kEsp) : nullptr;
         }
-
-        void StripIfNotGm(RE::TESFaction* fac, RE::Actor* actor, std::uint32_t guildMasterId) {
-            if (!fac || !actor) {
-                return;
-            }
-            if (actor->GetFormID() == guildMasterId) {
-                return;
-            }
-            if (actor->IsInFaction(fac)) {
-                actor->RemoveFromFaction(fac);
-            }
-        }
     }
 
-    void SyncBoardTalkToGuildMaster(std::uint32_t guildMasterId, std::uint32_t starterNpcId) {
+    void SyncBoardTalkToSera(std::uint32_t seraId) {
         auto* fac = BoardTalkFaction();
         if (!fac) {
             return;
         }
 
         for (auto* a : EnumerateStoredFollowers()) {
-            StripIfNotGm(fac, a, guildMasterId);
-        }
-        if (starterNpcId != 0 && starterNpcId != guildMasterId) {
-            StripIfNotGm(fac, ActorByFormId(starterNpcId), guildMasterId);
+            if (!a) {
+                continue;
+            }
+            if (seraId != 0 && a->GetFormID() == seraId) {
+                continue;
+            }
+            if (a->IsInFaction(fac)) {
+                a->RemoveFromFaction(fac);
+            }
         }
 
-        if (guildMasterId == 0) {
+        if (seraId == 0) {
             return;
         }
-        auto* gm = ActorByFormId(guildMasterId);
-        if (!gm) {
+        auto* sera = ActorByFormId(seraId);
+        if (!sera) {
             return;
         }
-        if (!gm->IsInFaction(fac)) {
-            gm->AddToFaction(fac, 0);
-            NFFA_DEBUG("BoardTalkFac granted to GM {:08X}", guildMasterId);
+        if (!sera->IsInFaction(fac)) {
+            sera->AddToFaction(fac, 0);
+            NFFA_DEBUG("BoardTalkFac granted to Sera {:08X}", seraId);
         }
     }
 }

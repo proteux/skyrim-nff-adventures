@@ -3,4 +3,6 @@
 namespace nffa::game {
     // Call nffa_MainQuest methods from the game thread after board/start/claim advances.
     void NotifyMainQuest(const char* functionName);
+    // Call nffa_TrackSera ShowTrack / HideTrack for the map marker.
+    void NotifyTrackSera(const char* functionName);
 }

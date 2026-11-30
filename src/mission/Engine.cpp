@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "game/BoardTalk.h"
+#include "game/TutorialNotify.h"
 #include "game/Depart.h"
 #include "game/Nff.h"
 #include "game/Park.h"
@@ -93,12 +94,33 @@ namespace nffa::mission {
 
     std::uint32_t Engine::GuildMasterId() const {
         std::lock_guard lock(mx_);
-        return guildMasterId_;
+        return starterNpcId_;
     }
 
     std::uint32_t Engine::StarterNpcId() const {
         std::lock_guard lock(mx_);
         return starterNpcId_;
+    }
+
+    bool Engine::TrackSera() const {
+        std::lock_guard lock(mx_);
+        return trackSera_;
+    }
+
+    void Engine::ApplyTrackSera() {
+        const bool on = trackSera_;
+        game::NotifyTrackSera(on ? "ShowTrack" : "HideTrack");
+    }
+
+    void Engine::SetTrackSera(bool v) {
+        {
+            std::lock_guard lock(mx_);
+            if (trackSera_ == v) {
+                return;
+            }
+            trackSera_ = v;
+        }
+        ApplyTrackSera();
     }
 
     int Engine::OrderRank() const {
@@ -163,7 +185,6 @@ namespace nffa::mission {
             orderRank_ = 0;
             successes_ = 0;
             adventureXp_ = 0;
-            guildMasterId_ = 0;
             starterNpcId_ = 0;
             tutorialDone_ = false;
             tutorialStep_ = 0;
@@ -171,6 +192,7 @@ namespace nffa::mission {
             poolSeed_ = 1;
             nextMissionSeq_ = 1;
             showChanceDetails_ = false;
+            trackSera_ = false;
             RefreshOffersUnlocked(true);
         }
         for (auto id : toReturn) {
@@ -178,6 +200,7 @@ namespace nffa::mission {
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
         game::ClearParked();
+        ApplyTrackSera();
     }
 
     void Engine::SetTutorialDone(bool v) {
@@ -205,63 +228,12 @@ namespace nffa::mission {
         }
     }
 
-    void Engine::SetGuildMasterId(std::uint32_t id) {
-        std::uint32_t starter = 0;
-        {
-            std::lock_guard lock(mx_);
-            if (id != 0 && id != guildMasterId_) {
-                auto* oldGm = game::ActorByFormId(guildMasterId_);
-                auto* newGm = game::ActorByFormId(id);
-                auto* data = RE::TESDataHandler::GetSingleton();
-                if (oldGm && newGm && data) {
-                    for (auto& m : active_) {
-                        if (!(m.completed && m.success && !m.claimed && m.haulDeposited)) {
-                            continue;
-                        }
-                        for (const auto& item : m.loot) {
-                            auto* form = data->LookupForm(item.localId, item.plugin);
-                            auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
-                            if (!bound) {
-                                continue;
-                            }
-                            std::int32_t have = 0;
-                            if (auto* changes = oldGm->GetInventoryChanges()) {
-                                have = changes->GetItemCount(bound);
-                            }
-                            const auto take = std::min(have, item.count);
-                            if (take <= 0) {
-                                continue;
-                            }
-                            oldGm->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-                            newGm->AddObjectToContainer(bound, nullptr, take, nullptr);
-                        }
-                    }
-                } else if (oldGm) {
-                    for (auto& m : active_) {
-                        if (m.completed && m.success && !m.claimed && m.haulDeposited) {
-                            game::LiquidateRemainingHaul(oldGm, m);
-                            m.haulDeposited = false;
-                        }
-                    }
-                }
-            }
-            guildMasterId_ = id;
-            starter = starterNpcId_;
-        }
-        game::SyncBoardTalkToGuildMaster(id, starter);
-    }
-
     void Engine::SetStarterNpcId(std::uint32_t id) {
-        std::uint32_t gm = 0;
         {
             std::lock_guard lock(mx_);
             starterNpcId_ = id;
-            if (guildMasterId_ == 0) {
-                guildMasterId_ = id;
-            }
-            gm = guildMasterId_;
         }
-        game::SyncBoardTalkToGuildMaster(gm, id);
+        game::SyncBoardTalkToSera(id);
     }
 
     void Engine::ClearInjuryIfDueUnlocked() {
@@ -725,7 +697,7 @@ namespace nffa::mission {
         }
 
         std::string summary =
-            success ? "Success — trade the haul with the guild master" : "Failure — team returned empty-handed";
+            success ? "Success — trade the haul with Sera" : "Failure — team returned empty-handed";
         if (!cryptic.empty()) {
             summary += " — ";
             summary += cryptic;
@@ -783,15 +755,6 @@ namespace nffa::mission {
         std::lock_guard lock(mx_);
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
-
-        if (guildMasterId_ != 0 && starterNpcId_ != 0 && guildMasterId_ != starterNpcId_) {
-            auto* gm = game::ActorByFormId(guildMasterId_);
-            if (!gm || !game::IsNffFollower(gm)) {
-                guildMasterId_ = starterNpcId_;
-                Notify("Guild master left NFF — Sera resumes the post");
-                game::SyncBoardTalkToGuildMaster(guildMasterId_, starterNpcId_);
-            }
-        }
 
         // Only a real party rejoin counts as recall. NFF packages / AI can drag parked
         // followers out of the hold — shove them back; do not forfeit the mission.
@@ -860,6 +823,10 @@ namespace nffa::mission {
             }
         }
         mutation::ReapplyAll(mutations_);
+        ApplyTrackSera();
+        if (auto seraId = StarterNpcId()) {
+            game::SyncBoardTalkToSera(seraId);
+        }
     }
 
     void Engine::OnFollowerActivated(std::uint32_t formId) {
@@ -931,8 +898,8 @@ namespace nffa::mission {
         ActiveMission* target = nullptr;
         {
             std::lock_guard lock(mx_);
-            if (speakerFormId != guildMasterId_) {
-                return "See the guild master for the haul";
+            if (speakerFormId == 0 || speakerFormId != starterNpcId_) {
+                return "See Sera for the haul";
             }
             for (auto& m : active_) {
                 if (m.completed && m.success && !m.claimed) {
@@ -943,9 +910,9 @@ namespace nffa::mission {
             if (!target) {
                 return "Nothing to claim";
             }
-            gm = game::ActorByFormId(guildMasterId_);
+            gm = game::ActorByFormId(starterNpcId_);
             if (!gm) {
-                return "Guild master missing";
+                return "Sera missing";
             }
             if (!target->haulDeposited) {
                 // Items only — gold stays virtual until sell/finalize.
@@ -960,8 +927,8 @@ namespace nffa::mission {
 
     std::string Engine::SellHaulRemainder(std::uint32_t speakerFormId) {
         std::lock_guard lock(mx_);
-        if (speakerFormId != guildMasterId_) {
-            return "See the guild master for the haul";
+        if (speakerFormId == 0 || speakerFormId != starterNpcId_) {
+            return "See Sera for the haul";
         }
         ActiveMission* target = nullptr;
         for (auto& m : active_) {
@@ -973,7 +940,7 @@ namespace nffa::mission {
         if (!target) {
             return "Nothing to claim";
         }
-        auto* gm = game::ActorByFormId(guildMasterId_);
+        auto* gm = game::ActorByFormId(starterNpcId_);
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return "No player";
@@ -1028,8 +995,8 @@ namespace nffa::mission {
         nlohmann::json j;
         j["tutorialDone"] = tutorialDone_;
         j["tutorialStep"] = tutorialStep_;
-        j["guildMaster"] = FormRefOrLegacy(guildMasterId_);
         j["starterNpc"] = FormRefOrLegacy(starterNpcId_);
+        j["guildMaster"] = FormRefOrLegacy(starterNpcId_);  // legacy key; always Sera
         j["orderRank"] = orderRank_;
         j["successes"] = successes_;
         j["adventureXp"] = adventureXp_;
@@ -1037,6 +1004,7 @@ namespace nffa::mission {
         j["poolSeed"] = poolSeed_;
         j["nextMissionSeq"] = nextMissionSeq_;
         j["showChanceDetails"] = showChanceDetails_;
+        j["trackSera"] = trackSera_;
         j["active"] = nlohmann::json::array();
         for (const auto& m : active_) {
             nlohmann::json members = nlohmann::json::array();
@@ -1094,15 +1062,18 @@ namespace nffa::mission {
         if (tutorialDone_ && tutorialStep_ < 10) {
             tutorialStep_ = 40;
         }
-        if (j.contains("guildMaster")) {
-            guildMasterId_ = parseId(j["guildMaster"]);
-        } else {
-            guildMasterId_ = j.value("guildMasterId", 0u);
-        }
         if (j.contains("starterNpc")) {
             starterNpcId_ = parseId(j["starterNpc"]);
         } else {
             starterNpcId_ = j.value("starterNpcId", 0u);
+        }
+        // Pre-Sera-only saves may only have guildMaster; prefer that when starter is unset.
+        if (starterNpcId_ == 0) {
+            if (j.contains("guildMaster")) {
+                starterNpcId_ = parseId(j["guildMaster"]);
+            } else {
+                starterNpcId_ = j.value("guildMasterId", 0u);
+            }
         }
         orderRank_ = j.value("orderRank", 0);
         successes_ = j.value("successes", 0);
@@ -1119,6 +1090,7 @@ namespace nffa::mission {
         poolSeed_ = j.value("poolSeed", 1u);
         nextMissionSeq_ = j.value("nextMissionSeq", 1u);
         showChanceDetails_ = j.value("showChanceDetails", false);
+        trackSera_ = j.value("trackSera", false);
         active_.clear();
         if (j.contains("active")) {
             for (const auto& a : j["active"]) {

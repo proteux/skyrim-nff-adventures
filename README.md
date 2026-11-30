@@ -2,7 +2,7 @@
 
 WoW-style mission board for [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) followers.
 
-Send teams of 1–3 followers on timed missions from a Magelight UI. Success depends on level, skills, and gear from their NFF Normal outfit chest. Contracts show Difficulty / Rarity stars and reward Types; hauls go to your **guild master** — trade to pick what you want, then sell the rest.
+Send teams of 1–3 followers on timed missions from a Magelight UI. Success depends on level, skills, and gear from their NFF Normal outfit chest. Contracts show Difficulty / Rarity stars and reward Types; hauls go to **Sera Halden** — trade to pick what you want, then sell the rest.
 
 ## Requirements
 
@@ -16,8 +16,8 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 
 1. Install the mod and Magelight UI.
 2. Talk to **Sera Halden** at the Bannered Mare in Whiterun — she walks you through the Order (journal quest).
-3. Open the board with the **Adventures Board** lesser power, or ask the guild master about missions.
-4. Start a mission, wait it out (or recall for a 50% refund), then talk to the guild master to trade the haul and sell the rest.
+3. Open the board with the **Adventures Board** lesser power, or ask Sera about missions.
+4. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera to trade the haul and sell the rest. History → **Track Sera on the map** puts a quest marker on her.
 5. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** to aim, **hold Space** to unpause (let pose/expression transition), **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Esc** to cancel, then Retake/Accept. The **Photograph** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
 
 ## Settings

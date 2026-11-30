@@ -17,7 +17,7 @@ Give NFF-stored followers something meaningful to do off-screen. Level in specif
 - Success hinges on **level, skills, and the gear in their NFF Normal outfit chest** — not pure RNG.
 - Rewards are claimed **in the world** by trading the haul with the guild master (then selling the rest), so the Order still feels present in Tamriel.
 
-Sera Halden at the Bannered Mare is the face of that system: she keeps the books, unlocks the Adventures Board power, and is the default contact for turn-ins. She is recruitable so you can move her (via NFF) if you want the Order's desk somewhere else. Any stored NFF follower can be named guild master later.
+Sera Halden at the Bannered Mare is the face of that system: she keeps the books, unlocks the Adventures Board power, and is the only contact for turn-ins. She is recruitable so you can move her (via NFF) if you want the Order's desk somewhere else. Magelight History can put a quest marker on her.
 
 ## Fantasy
 
@@ -42,7 +42,7 @@ Tone stays practical and Nordic — frost-blue, ember-gold, charcoal — muted w
 | Magelight war-table | Board / Roster / In the Field / Reports / History as command HQ |
 | NFF as truth | Stored followers and Normal outfit chests drive who can go and how strong they are |
 | Time and geography | Work duration plus map travel between members and the mission zone |
-| In-world claim | Guild master holds the haul; trade then sell remainder |
+| In-world claim | Sera holds the haul; trade then sell remainder |
 | Portrait identity | Face-framed booth capture; Magelight for Retake/Accept only |
 | Contemplative empty states | Bare table, fading footprints — quiet when nothing is afoot |
 | Discovery-first permanence | Scars, habits, gear, and relationships stick; board stays quiet; talk and look to find out |
@@ -66,6 +66,6 @@ Wildermyth-style **themes and relationships**: every return can change a followe
 
 ## North-star loop
 
-Meet Sera → open the board → pick a contract → stage 1–3 available followers → pay supplies → dispatch → wait (or recall) → trade haul with guild master → notice who came back different → grow Order rank → take harder contracts.
+Meet Sera → open the board → pick a contract → stage 1–3 available followers → pay supplies → dispatch → wait (or recall) → trade haul with Sera → notice who came back different → grow Order rank → take harder contracts.
 
 When that loop feels like running a small adventuring company instead of clicking a loot ATM, the mod is doing its job.

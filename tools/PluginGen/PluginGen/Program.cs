@@ -208,7 +208,7 @@ quest.Stages.Add(MakeStage(20,
 quest.Stages.Add(MakeStage(30,
     "A team is in the field — or already back. When they return, I should talk to the guild master to trade the haul and sell the rest."));
 quest.Stages.Add(MakeStage(40,
-    "I've got the hang of the Order's ledger. On the Roster I can name any follower as guild master for hauls. The lesser power opens the board anytime.",
+    "I've got the hang of the Order's ledger. Sera keeps the books for hauls. The lesser power opens the board anytime.",
     completeQuest: true));
 
 var objMeet = new QuestObjective
@@ -231,7 +231,7 @@ quest.Objectives.Add(new QuestObjective
 quest.Objectives.Add(new QuestObjective
 {
     Index = 30,
-    DisplayText = "Settle the haul with the guild master",
+    DisplayText = "Settle the haul with Sera",
 });
 
 var playerAlias = new QuestAlias
@@ -263,6 +263,39 @@ var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Photogr
 var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Photograph",
     "Photograph the target under your reticle, or snap the portrait booth.", portraitEffect);
 
+// Map-marker track for Sera — started/hidden from Magelight History toggle (not SEQ).
+var trackQuest = new Quest(Key(0x834), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_TrackSera",
+    Name = "Find Sera Halden",
+    Priority = 30,
+    NextAliasID = 1,
+};
+trackQuest.Stages.Add(MakeStage(0, "Sera Halden keeps the Order's books. Find her when you need to settle a haul.",
+    QuestStage.Flag.StartUpStage));
+var trackObj = new QuestObjective
+{
+    Index = 0,
+    DisplayText = "Find Sera Halden",
+};
+trackObj.Targets.Add(new QuestObjectiveTarget { AliasID = 0 });
+trackQuest.Objectives.Add(trackObj);
+var trackAlias = new QuestAlias
+{
+    Name = "SeraAlias",
+    ID = 0,
+    Type = QuestAlias.TypeEnum.Reference,
+    Flags = QuestAlias.Flag.AllowReserved | QuestAlias.Flag.AllowDead | QuestAlias.Flag.AllowDisabled,
+};
+trackAlias.ForcedReference.SetTo(seraRef.FormKey);
+trackQuest.Aliases.Add(trackAlias);
+trackQuest.VirtualMachineAdapter = new QuestAdapter { Version = 5, ObjectFormat = 2 };
+trackQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
+{
+    Name = "nffa_TrackSera",
+    Flags = ScriptEntry.Flag.Local,
+});
+
 var questKey = quest.FormKey;
 
 // Intro (stage 0 only, Sera): explains the system, then unlocks the board.
@@ -273,7 +306,7 @@ var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
     [
         "Pick a job from the board, assign one to three available followers, pay the supplies, and wait.",
         "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
-        "When they return, talk to me (or whoever you name guild master) to trade the haul, then sell what's left.",
+        "When they return, talk to me to trade the haul, then sell what's left.",
         "I'll grant you the Adventures Board power. Use it when you're ready to look at the ledger.",
     ]);
 // GetIsAliasRef (not GetIsID): ESL local FormIDs in GetIsID CTDAs often fail to match.
@@ -436,6 +469,7 @@ mod.Relationships.Add(seraPlayerRela);
 foreach (var block in interiorBlocks.OrderBy(kv => kv.Key).Select(kv => kv.Value))
     mod.Cells.Records.Add(block);
 mod.Quests.Add(quest);
+mod.Quests.Add(trackQuest);
 mod.MagicEffects.Add(openEffect);
 mod.MagicEffects.Add(portraitEffect);
 mod.Spells.Add(openPower);

@@ -26,7 +26,6 @@ namespace nffa::game {
                 }
                 if (starterId) {
                     eng.SetStarterNpcId(starterId);
-                    eng.SetGuildMasterId(starterId);
                 }
             });
         }
@@ -78,8 +77,7 @@ namespace nffa::game {
         }
 
         void SyncGuildMasterTalkNative(RE::StaticFunctionTag*) {
-            auto& eng = mission::Engine::Get();
-            SyncBoardTalkToGuildMaster(eng.GuildMasterId(), eng.StarterNpcId());
+            SyncBoardTalkToSera(mission::Engine::Get().StarterNpcId());
         }
 
         void TickEngine(RE::StaticFunctionTag*) {

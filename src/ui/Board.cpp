@@ -241,7 +241,6 @@ namespace nffa::ui {
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
                     { "equipment", EquipmentJson(actor, chest) },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
-                    { "isGuildMaster", eng.GuildMasterId() == id },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "portraitRev", portraitRev }, { "location", ActorPlaceName(actor) } };
                 PushVitals(row, actor);
@@ -296,6 +295,7 @@ namespace nffa::ui {
             j["tut"] = eng.TutorialStep();
             j["tutDone"] = eng.TutorialDone();
             j["chance"] = eng.ShowChanceDetails();
+            j["trackSera"] = eng.TrackSera();
             nlohmann::json offers = nlohmann::json::array();
             for (const auto& o : eng.Offers()) {
                 offers.push_back(o.id);
@@ -318,8 +318,8 @@ namespace nffa::ui {
                 if (!actor) {
                     continue;
                 }
-                roster.push_back({ { "id", actor->GetFormID() }, { "status", FollowerStatus(actor, missions) },
-                    { "gm", eng.GuildMasterId() == actor->GetFormID() } });
+                roster.push_back(
+                    { { "id", actor->GetFormID() }, { "status", FollowerStatus(actor, missions) } });
             }
             j["roster"] = std::move(roster);
             return j.dump();
@@ -343,7 +343,14 @@ namespace nffa::ui {
                 j["xpToNext"] = mission::XpToNextLevel(level);
             }
             j["guildMasterId"] = eng.GuildMasterId();
+            j["guildMasterName"] = "Sera Halden";
+            if (auto* sera = game::ActorByFormId(eng.GuildMasterId())) {
+                if (const char* n = sera->GetDisplayFullName(); n && n[0]) {
+                    j["guildMasterName"] = n;
+                }
+            }
             j["showChanceDetails"] = eng.ShowChanceDetails();
+            j["trackSera"] = eng.TrackSera();
 #ifdef NFFADVENTURES_DEBUG
             j["debugCommands"] = true;
             j["mutationsDebug"] = eng.MutationsDebugJson();
@@ -498,18 +505,6 @@ namespace nffa::ui {
 #endif
                 return;
             }
-            if (cmd == "setGuildMaster") {
-                const auto id = ParseFormId(req.text);
-                auto* actor = id ? game::ActorByFormId(id) : nullptr;
-                const bool valid = actor && (game::IsNffFollower(actor) || id == eng.StarterNpcId());
-                if (!valid) {
-                    Notify("Guild master must be an NFF follower");
-                    return;
-                }
-                eng.SetGuildMasterId(id);
-                SendState();
-                return;
-            }
             if (cmd == "resetAll") {
 #ifdef NFFADVENTURES_DEBUG
                 eng.ResetAll();
@@ -521,6 +516,11 @@ namespace nffa::ui {
             }
             if (cmd == "setShowChance") {
                 eng.SetShowChanceDetails(req.text == "1" || req.text == "true");
+                SendState();
+                return;
+            }
+            if (cmd == "setTrackSera") {
+                eng.SetTrackSera(req.text == "1" || req.text == "true");
                 SendState();
                 return;
             }
@@ -640,7 +640,10 @@ namespace nffa::ui {
             }
         }
         if (g_mod.v4()) {
-            g_mod.v4()->RequestUIMode(g_view, 0);
+            // Queue: Accept-after-portrait calls OpenBoard in the same tick as review
+            // ExitUIMode; without Queue, Magelight refuses ("held by NFFAdventuresBooth")
+            // and the board paints with uiMode=false — game looks hung.
+            g_mod.v4()->RequestUIMode(g_view, MAGELIGHT_API::kUIModeFlagQueue);
             g_mod.v4()->ShowView(g_view, true);
         }
         if (eng.TutorialStep() == 10) {

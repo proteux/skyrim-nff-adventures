@@ -41,7 +41,7 @@ namespace nffa::game {
                     if (isGm && anyHaul) {
                         mission::Engine::Get().OpenHaulForSpeaker(id);
                     } else if (memberHaul && !isGm) {
-                        Notify("See the guild master for the haul.");
+                        Notify("See Sera for the haul.");
                     }
                 });
                 return RE::BSEventNotifyControl::kContinue;

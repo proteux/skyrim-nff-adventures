@@ -135,23 +135,4 @@ namespace nffa::game {
         return form ? form->As<RE::Actor>() : nullptr;
     }
 
-    bool IsStillValidGuildMaster(std::uint32_t formId) {
-        if (formId == 0) {
-            return false;
-        }
-        auto* actor = ActorByFormId(formId);
-        if (!actor || actor->IsDead()) {
-            return false;
-        }
-        // Starter contact (non-NFF) is always valid while alive.
-        if (!NffPresent()) {
-            return true;
-        }
-        // Reassigned GM must remain an NFF stored follower; starter NPC is not in storedFac.
-        if (IsNffFollower(actor)) {
-            return true;
-        }
-        // Allow non-NFF starter (placed guild contact) as valid GM.
-        return !actor->IsPlayerRef();
-    }
 }

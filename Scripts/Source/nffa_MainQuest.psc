@@ -229,7 +229,7 @@ Function CacheFollowerChests()
 		EndIf
 		i += 1
 	EndWhile
-	; BoardTalkFac stays on the guild master only (open-board / haul dialog).
+	; BoardTalkFac stays on Sera only (open-board / haul dialog).
 	NFFAdventures.SyncGuildMasterTalk()
 EndFunction
 

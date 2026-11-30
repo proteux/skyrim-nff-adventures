@@ -1051,7 +1051,7 @@ body::before {
         <div class="tag">ALL CLEAR</div>
         <p>No claims pending.</p>
       </div>
-      <p class="hint" id="gmHint">Guild master: —</p>
+      <p class="hint" id="gmHint">Settle hauls with Sera Halden</p>
     </aside>
 
     <section class="frame" id="center">
@@ -1060,7 +1060,7 @@ body::before {
         <div class="scroll" id="offers"><div class="loading">Reading the board…</div></div>
       </div>
       <div id="pane-roster" class="center-pane">
-        <div class="frame-title">Followers <span class="sub">click to assign · right-click guild master</span></div>
+        <div class="frame-title">Followers <span class="sub">click to assign</span></div>
         <div class="roster-toolbar">
           <div class="field grow">
             <label for="rosterSearch">Search</label>
@@ -1148,6 +1148,11 @@ body::before {
               <span>Show success % details</span>
               <div class="toggle" id="togChance" role="switch" aria-checked="false" tabindex="0"></div>
             </div>
+            <div class="toggle-row">
+              <span>Track Sera on the map</span>
+              <div class="toggle" id="togTrackSera" role="switch" aria-checked="false" tabindex="0"
+                   title="Quest marker on Sera Halden"></div>
+            </div>
           </div>
           <div class="settings-block" id="mutationHistoryBlock" hidden>
             <div class="frame-title">Come back different</div>
@@ -1164,7 +1169,7 @@ body::before {
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
           </div>
-          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Settle hauls with the guild master: open trade, take what you want, then ask to sell the rest.</p>
+          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Settle hauls with Sera: open trade, take what you want, then ask to sell the rest. Track Sera puts a quest marker on her map location.</p>
         </div>
       </div>
     </section>
@@ -1493,9 +1498,7 @@ function activeRunning() { return (state.data?.active || []).filter(m => !m.comp
 function pendingClaims() { return (state.data?.active || []).filter(m => m.completed && m.success && !m.claimed); }
 function injured() { return (state.data?.roster || []).filter(f => f.status === 'Injured'); }
 function gmName() {
-  const id = state.data?.guildMasterId;
-  const f = (state.data?.roster || []).find(x => x.formId === id);
-  return f ? f.name : (id ? ('#' + id.toString(16)) : '—');
+  return state.data?.guildMasterName || 'Sera Halden';
 }
 function selectedOffer() { return (state.data?.offers || []).find(o => o.id === state.offerId); }
 
@@ -1507,14 +1510,14 @@ function renderAttention() {
   box.classList.remove('pulse');
   if (!claims.length && !hurt.length) {
     box.className = 'attn empty';
-    box.innerHTML = `<div class="tag">ALL CLEAR</div><p>No claims pending.</p><div class="tiny">Trade with the guild master when a haul is ready.</div>`;
+    box.innerHTML = `<div class="tag">ALL CLEAR</div><p>No claims pending.</p><div class="tiny">Trade with ${esc(gmName())} when a haul is ready.</div>`;
     return;
   }
   box.className = 'attn pulse';
   let html = '';
   if (claims.length) {
     html += `<div class="tag">UNCLAIMED</div><p>${claims.length} mission${claims.length>1?'s':''} await turn-in.</p>`;
-    html += `<div class="tiny">${claims.map(c => esc(c.title)).join(' · ')} — trade with guild master</div>`;
+    html += `<div class="tiny">${claims.map(c => esc(c.title)).join(' · ')} — trade with ${esc(gmName())}</div>`;
   }
   if (hurt.length) {
     html += `<div class="tag" style="margin-top:8px;color:var(--warn)">INJURED</div><p>${hurt.map(f => esc(f.name)).join(', ')} resting.</p>`;
@@ -2000,7 +2003,7 @@ function rosterCardSig(f) {
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
     })),
-    status: f.status, isGuildMaster: f.isGuildMaster,
+    status: f.status,
     location: f.location || '',
     health: Math.round(f.health || 0), healthMax: Math.round(f.healthMax || 0),
     stamina: Math.round(f.stamina || 0), staminaMax: Math.round(f.staminaMax || 0),
@@ -2032,7 +2035,6 @@ function bindRosterCard(el, f) {
       el.querySelectorAll('.card-pane').forEach(p => p.classList.toggle('on', p.dataset.cpane === next));
     };
   });
-  el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
 }
 
 function fillRosterCard(el, f) {
@@ -2048,7 +2050,7 @@ function fillRosterCard(el, f) {
   el.innerHTML = `
     <div class="body">
       <div class="head">
-        <h3 class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</h3>
+        <h3 class="name">${esc(f.name)}</h3>
         <div class="head-badges">
           <span class="spec"><img src="${familyIcon(specialty)}" alt=""/>${esc(specialty)}</span>
           ${statusBadge(f.status)}
@@ -2340,11 +2342,16 @@ function render() {
   document.getElementById('railConc').textContent = running + ' / 3';
   document.getElementById('railWins').textContent = d.successes ?? 0;
   document.querySelectorAll('#slotMeter i').forEach((i, idx) => i.classList.toggle('on', idx < running));
-  document.getElementById('gmHint').textContent = 'Guild master: ' + gmName() + ' · right-click roster to reassign';
+  document.getElementById('gmHint').textContent = 'Settle hauls with ' + gmName();
 
   const tog = document.getElementById('togChance');
   tog.classList.toggle('on', !!d.showChanceDetails);
   tog.setAttribute('aria-checked', d.showChanceDetails ? 'true' : 'false');
+  const togTrack = document.getElementById('togTrackSera');
+  if (togTrack) {
+    togTrack.classList.toggle('on', !!d.trackSera);
+    togTrack.setAttribute('aria-checked', d.trackSera ? 'true' : 'false');
+  }
   const dbg = document.getElementById('debugBlock');
   if (dbg) dbg.hidden = !d.debugCommands;
   const mutBlk = document.getElementById('mutationHistoryBlock');
@@ -2551,6 +2558,15 @@ document.getElementById('togChance').onclick = () => {
 document.getElementById('togChance').onkeydown = (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.getElementById('togChance').click(); }
 };
+(() => {
+  const tog = document.getElementById('togTrackSera');
+  if (!tog) return;
+  const flip = () => call('setTrackSera', state.data && state.data.trackSera ? '0' : '1');
+  tog.onclick = flip;
+  tog.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
+  };
+})();
 document.getElementById('btnForceOk').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: true });
 document.getElementById('btnForceFail').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: false });
 

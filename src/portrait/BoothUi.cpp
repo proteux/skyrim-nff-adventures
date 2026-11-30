@@ -50,8 +50,9 @@ namespace nffa::portrait {
             g_pendingName.clear();
             Notify(std::format("Portrait saved for {}", name));
             if (reopen) {
-                // Fresh SendState + cache-busted portrait URLs so the roster mugshot updates.
-                ui::OpenBoard();
+                // Defer one game task: ExitUIMode is async; OpenBoard uses kUIModeFlagQueue
+                // so Magelight hands UI mode to the board after Booth releases it.
+                game::RunOnGame([] { ui::OpenBoard(); });
             }
         }
 

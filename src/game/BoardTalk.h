@@ -3,6 +3,6 @@
 #include <cstdint>
 
 namespace nffa::game {
-    // Keep nffa_BoardTalkFac on the current guild master only (open-board / haul dialog).
-    void SyncBoardTalkToGuildMaster(std::uint32_t guildMasterId, std::uint32_t starterNpcId = 0);
+    // Keep nffa_BoardTalkFac on Sera only (open-board / haul dialog).
+    void SyncBoardTalkToSera(std::uint32_t seraId);
 }

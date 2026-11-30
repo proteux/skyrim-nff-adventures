@@ -5,42 +5,52 @@
 namespace nffa::game {
     namespace {
         constexpr RE::FormID kMainQuest = 0x801;
+        constexpr RE::FormID kTrackQuest = 0x834;
         constexpr const char* kEsp = "NFFAdventures.esp";
-        constexpr const char* kScript = "nffa_MainQuest";
+        constexpr const char* kMainScript = "nffa_MainQuest";
+        constexpr const char* kTrackScript = "nffa_TrackSera";
+
+        void NotifyQuest(RE::FormID questId, const char* script, const char* functionName) {
+            if (!functionName || !functionName[0] || !script || !script[0]) {
+                return;
+            }
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* quest = data ? data->LookupForm<RE::TESQuest>(questId, kEsp) : nullptr;
+            if (!quest) {
+                return;
+            }
+
+            // Dispatch on the Papyrus/task thread so we don't call VM mid-frame from UI/activate.
+            SKSE::GetTaskInterface()->AddTask(
+                [quest, scriptName = std::string(script), fn = std::string(functionName)]() {
+                    auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+                    if (!vm) {
+                        return;
+                    }
+                    auto handle = vm->GetObjectHandlePolicy()->GetHandleForObject(quest->GetFormType(), quest);
+                    if (!handle || handle == static_cast<RE::VMHandle>(0)) {
+                        logger::warn("QuestNotify: no handle for {} ({})", scriptName, fn);
+                        return;
+                    }
+                    RE::BSTSmartPointer<RE::BSScript::Object> object;
+                    if (!vm->FindBoundObject(handle, scriptName.c_str(), object) || !object) {
+                        logger::warn("QuestNotify: script {} not bound ({})", scriptName, fn);
+                        return;
+                    }
+                    auto args = RE::MakeFunctionArguments();
+                    auto callback = RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor>();
+                    if (!vm->DispatchMethodCall(object, fn.c_str(), args, callback)) {
+                        logger::warn("QuestNotify: DispatchMethodCall failed for {}.{}", scriptName, fn);
+                    }
+                });
+        }
     }
 
     void NotifyMainQuest(const char* functionName) {
-        if (!functionName || !functionName[0]) {
-            return;
-        }
-        auto* data = RE::TESDataHandler::GetSingleton();
-        auto* quest = data ? data->LookupForm<RE::TESQuest>(kMainQuest, kEsp) : nullptr;
-        auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-        if (!quest || !vm) {
-            return;
-        }
+        NotifyQuest(kMainQuest, kMainScript, functionName);
+    }
 
-        // Dispatch on the Papyrus/task thread so we don't call VM mid-frame from UI/activate.
-        SKSE::GetTaskInterface()->AddTask([quest, fn = std::string(functionName)]() {
-            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-            if (!vm) {
-                return;
-            }
-            auto handle = vm->GetObjectHandlePolicy()->GetHandleForObject(quest->GetFormType(), quest);
-            if (!handle || handle == static_cast<RE::VMHandle>(0)) {
-                logger::warn("TutorialNotify: no handle for main quest ({})", fn);
-                return;
-            }
-            RE::BSTSmartPointer<RE::BSScript::Object> object;
-            if (!vm->FindBoundObject(handle, kScript, object) || !object) {
-                logger::warn("TutorialNotify: script {} not bound ({})", kScript, fn);
-                return;
-            }
-            auto args = RE::MakeFunctionArguments();
-            auto callback = RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor>();
-            if (!vm->DispatchMethodCall(object, fn.c_str(), args, callback)) {
-                logger::warn("TutorialNotify: DispatchMethodCall failed for {}", fn);
-            }
-        });
+    void NotifyTrackSera(const char* functionName) {
+        NotifyQuest(kTrackQuest, kTrackScript, functionName);
     }
 }
