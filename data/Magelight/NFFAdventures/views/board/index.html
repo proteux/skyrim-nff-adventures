@@ -479,6 +479,13 @@ body::before {
   flex: 0 1 160px;
   max-width: 200px;
 }
+.roster-toolbar .field.field-nearby {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+.roster-toolbar .field.field-nearby .toggle {
+  margin-top: 2px;
+}
 .roster-toolbar .field label {
   font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--faint);
@@ -1028,6 +1035,12 @@ body::before {
               <option value="skill">Selected skill</option>
             </select>
           </div>
+          <div class="field field-nearby">
+            <label id="rosterNearbyLabel">Nearby</label>
+            <div class="toggle" id="rosterNearby" role="switch" aria-checked="false"
+                 aria-labelledby="rosterNearbyLabel" tabindex="0"
+                 title="Only followers you can photograph"></div>
+          </div>
         </div>
         <div class="roster-count" id="rosterCount"></div>
         <div class="scroll" id="roster"></div>
@@ -1100,7 +1113,7 @@ const ASSET = '../../assets/';
 const state = {
   data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
   chancePct: null,
-  roster: { q: '', status: '', specialty: '', skill: '', sort: 'name' },
+  roster: { q: '', status: '', specialty: '', skill: '', sort: 'name', nearby: false },
   cardTab: {}, // formId -> general|skills|equipment
 };
 
@@ -1281,7 +1294,8 @@ window.__nffa = {
       if ('location' in u) f.location = u.location;
     });
     patchActiveTimers();
-    patchRosterLive();
+    if (state.roster.nearby) renderRoster();
+    else patchRosterLive();
     patchChromeLive();
   },
   setPreview(p) {
@@ -1634,6 +1648,7 @@ function filteredRoster() {
   if (ui.status) list = list.filter(f => f.status === ui.status);
   if (ui.specialty) list = list.filter(f => f.specialty === ui.specialty);
   if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= 25);
+  if (ui.nearby) list = list.filter(f => !!f.canCapture);
 
   const sort = ui.sort || 'name';
   list.sort((a, b) => {
@@ -2025,6 +2040,19 @@ function setTab(tab) {
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 document.getElementById('btnClose').onclick = () => call('close', '');
 
+function syncRosterNearbyToggle() {
+  const tog = document.getElementById('rosterNearby');
+  if (!tog) return;
+  tog.classList.toggle('on', !!state.roster.nearby);
+  tog.setAttribute('aria-checked', state.roster.nearby ? 'true' : 'false');
+}
+
+function setRosterNearby(on) {
+  state.roster.nearby = !!on;
+  syncRosterNearbyToggle();
+  renderRoster();
+}
+
 function syncRosterFiltersFromDom(ev) {
   const prevSkill = state.roster.skill;
   state.roster.q = document.getElementById('rosterSearch').value || '';
@@ -2110,6 +2138,16 @@ document.getElementById('rosterSearch').addEventListener('input', syncRosterFilt
 ['rosterStatus', 'rosterSpecialty', 'rosterSkill', 'rosterSort'].forEach(id => {
   document.getElementById(id).addEventListener('change', syncRosterFiltersFromDom);
 });
+(() => {
+  const tog = document.getElementById('rosterNearby');
+  if (!tog) return;
+  const flip = () => setRosterNearby(!state.roster.nearby);
+  tog.addEventListener('click', flip);
+  tog.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
+  });
+  syncRosterNearbyToggle();
+})();
 document.getElementById('btnStart').onclick = () => {
   if (!state.offerId || state.members.length < 1) return;
   call('start', { offerId: state.offerId, members: state.members.slice() });

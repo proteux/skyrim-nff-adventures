@@ -49,7 +49,6 @@ Tone stays practical and Nordic — frost-blue, ember-gold, charcoal — muted w
 
 - Not a new follower framework or party AI replacement.
 - Not a LotD dig / museum questline substitute.
-- Not a runtime dependency on Sanguine's Trade or STPortraitCapture.
 - Not a full travel simulator — followers depart and park; the mission resolves on the timer.
 - Sera is the Order's contact, not a companion you recruit.
 

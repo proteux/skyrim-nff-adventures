@@ -8,3 +8,5 @@
 - missions should take longer as difficulty goes up
 - finishing a mission shouldn't plop everyone at your feet
 - Guild master: #fe0c6821 · right-click roster to reassign
+- track follower, the only way to change their gear is to go talk to them?
+- all followers have the "lets see what ..." dialog

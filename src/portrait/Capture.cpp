@@ -67,11 +67,12 @@ namespace nffa::portrait {
     }
 
     void Capture::RestoreMenus() {
-        if (menusWereShown_) {
-            if (auto* ui = RE::UI::GetSingleton()) {
-                ui->ShowMenus(true);
-            }
+        // Always show — Magelight review needs menus up for the cursor even if we
+        // captured while IsShowingMenus was already false.
+        if (auto* ui = RE::UI::GetSingleton()) {
+            ui->ShowMenus(true);
         }
+        menusWereShown_ = true;
     }
 
     void Capture::OnPresent(IDXGISwapChain* swapChain, UINT flags) {

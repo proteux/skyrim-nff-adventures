@@ -121,6 +121,15 @@ namespace nffa::portrait {
 
     void ShowReview(const std::string& stem, const std::string& name) {
         HideHints();
+        // Booth may still be tearing down on another task; drop it before UI mode.
+        Stage::Get().End();
+        if (auto* ui = RE::UI::GetSingleton()) {
+            ui->ShowMenus(true);
+        }
+        if (auto* map = RE::ControlMap::GetSingleton(); map && !map->IsMenuControlsEnabled()) {
+            map->ToggleControls(RE::UserEvents::USER_EVENT_FLAG::kMenu, true, false);
+        }
+
         g_pendingStem = stem;
         g_pendingName = name;
         if (!g_review || !g_mod.v4()) {
@@ -137,7 +146,8 @@ namespace nffa::portrait {
             "window.__nffaBooth && window.__nffaBooth.setReview && window.__nffaBooth.setReview({{name:{}, mugshot:{}, "
             "dossier:{}}})",
             nlohmann::json(name).dump(), nlohmann::json(portraitUrl).dump(), nlohmann::json(dossierUrl).dump());
-        g_mod.v4()->RequestUIMode(g_review, 0);
+        // Queue if something else still holds focus (board teardown race).
+        g_mod.v4()->RequestUIMode(g_review, MAGELIGHT_API::kUIModeFlagQueue);
         g_mod.v4()->ShowView(g_review, true);
         g_mod.v4()->InvokeJS(g_review, script.c_str());
     }
