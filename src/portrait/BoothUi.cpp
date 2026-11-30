@@ -104,9 +104,10 @@ namespace nffa::portrait {
             return;
         }
         g_hintsOpen = true;
+        nlohmann::json opts{ { "name", name }, { "mugshotFraction", Settings::Get().mugshotFraction } };
         const auto script = std::format(
-            "window.__nffaBoothHints && window.__nffaBoothHints.setName && window.__nffaBoothHints.setName({})",
-            nlohmann::json(name).dump());
+            "window.__nffaBoothHints && window.__nffaBoothHints.setGuide && window.__nffaBoothHints.setGuide({})",
+            opts.dump());
         g_mod.v4()->ShowView(g_hints, true);
         g_mod.v4()->InvokeJS(g_hints, script.c_str());
     }

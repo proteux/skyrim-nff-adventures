@@ -13,6 +13,7 @@ namespace nffa::portrait {
         constexpr float kHeadOfBody = 0.12F;     // approximate head size vs actor height
         constexpr float kMinDistance = 48.0F;
         constexpr float kMaxDistance = 280.0F;
+        constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
@@ -245,6 +246,7 @@ namespace nffa::portrait {
         const float headSize = height * kHeadOfBody;
         const float tanHalf = TanHalfFovHeight();
         float distance = (headSize * 0.5F) / std::max(0.05F, kHeadFill * tanHalf);
+        distance += kExtraDistance;
         distance = std::clamp(distance, kMinDistance, kMaxDistance);
 
         const float yaw = player->GetAngleZ();

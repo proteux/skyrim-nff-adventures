@@ -1,0 +1,10 @@
+- sera should be recruitable
+- sera should have a non stupid name
+- need to be able to promote somebody else to guild leader
+- all loot needs to go into the guild leader's inv and then trade with them to pick what you want
+  - dialog option to sell (distribute?) the rest
+- train in specific skills
+- the "in the field" UI sucks
+- missions should take longer as difficulty goes up
+- finishing a mission shouldn't plop everyone at your feet
+- Guild master: #fe0c6821 · right-click roster to reassign

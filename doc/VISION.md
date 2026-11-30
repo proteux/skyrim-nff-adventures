@@ -6,11 +6,11 @@ NFF Adventures is a Skyrim take on the **World of Warcraft garrison / mission-ta
 
 In Skyrim that fantasy lands on a real problem. With [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) you can keep a large roster — but most of them sit idle while you chase dragons. The board is how those people keep working **while you handle the big threats**.
 
-The UI and framing borrow the feel of a war-table ledger more than a vanilla quest menu: rotating contracts, order rank, field reports, dispatch language, and a quiet empty board when nothing is posted. Portrait mugshots and tall dossiers take a cue from the Sanguine's Trade Ledger pattern (reference only — this mod owns its own capture path and does not depend on ST at runtime).
+The UI and framing borrow the feel of a war-table ledger more than a vanilla quest menu: rotating contracts, order rank, field reports, dispatch language, and a quiet empty board when nothing is posted. Portrait mugshots and tall dossiers ensure you know who you're sending.
 
 ## Purpose
 
-Give NFF-stored followers something meaningful to do off-screen.
+Give NFF-stored followers something meaningful to do off-screen. Level in specific skills. Ensure gear is updated.
 
 - The player plans on a Magelight board.
 - Followers leave, work, and return on a timer shaped by travel and on-site hours.

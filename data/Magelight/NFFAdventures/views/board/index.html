@@ -468,13 +468,17 @@ body::before {
 .badge.available { color: var(--ok); background: rgba(124,184,138,0.12); }
 
 .roster-toolbar {
-  display: flex; flex-wrap: wrap; gap: 8px;
+  display: flex; flex-wrap: wrap; gap: 10px;
   margin: 0 0 12px; flex: none;
 }
 .roster-toolbar .field {
   display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  flex: 1 1 110px;
 }
-.roster-toolbar .field.grow { flex: 1 1 160px; }
+.roster-toolbar .field.grow {
+  flex: 0 1 160px;
+  max-width: 200px;
+}
 .roster-toolbar .field label {
   font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--faint);
@@ -963,7 +967,7 @@ body::before {
         <div class="scroll" id="offers"><div class="loading">Reading the board…</div></div>
       </div>
       <div id="pane-roster" class="center-pane">
-        <div class="frame-title">Stored followers <span class="sub">click to assign · right-click guild master</span></div>
+        <div class="frame-title">Followers <span class="sub">click to assign · right-click guild master</span></div>
         <div class="roster-toolbar">
           <div class="field grow">
             <label for="rosterSearch">Search</label>
@@ -1814,7 +1818,7 @@ function renderRoster() {
   }
 
   if (!all.length) {
-    root.innerHTML = '<div class="loading">No NFF stored followers</div>';
+    root.innerHTML = '<div class="loading">No followers</div>';
     return;
   }
   if (!list.length) {
