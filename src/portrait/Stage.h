@@ -105,6 +105,7 @@ namespace nffa::portrait {
         Pose pose_ = Pose::IdleStand;
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
+        int liveTicksSinceSmp_ = 0;
 
         RE::FormID targetId_ = 0;
         RE::FormID lastTargetId_ = 0;

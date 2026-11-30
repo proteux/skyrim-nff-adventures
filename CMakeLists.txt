@@ -61,6 +61,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/portrait/Input.cpp
         src/portrait/BodySync.cpp
         src/portrait/BoothUi.cpp
+        src/portrait/SmpPhysics.cpp
         src/portrait/Stage.cpp
         src/portrait/Portrait.cpp
         src/portrait/Stem.cpp
