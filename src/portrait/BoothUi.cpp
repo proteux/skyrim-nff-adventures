@@ -15,7 +15,9 @@
 namespace nffa::portrait {
     namespace {
         MAGELIGHT_API::MagelightMod g_mod;
+        MAGELIGHT_API::ViewId g_hints = 0;
         MAGELIGHT_API::ViewId g_review = 0;
+        bool g_hintsOpen = false;
         bool g_reviewOpen = false;
         bool g_reopenBoardAfterReview = false;
         std::string g_pendingStem;
@@ -77,6 +79,11 @@ namespace nffa::portrait {
             return false;
         }
 
+        // Click-through Hud only — never RequestUIMode (that + framing hung Present under HDT).
+        const auto hintsPath = AbsPath("views/booth/hints.html");
+        g_hints = g_mod.createView("hints", hintsPath.c_str(), MAGELIGHT_API::Layer::Hud,
+            { .fullscreen = true, .clickThrough = true, .startVisible = false });
+
         const auto reviewPath = AbsPath("views/booth/review.html");
         g_review = g_mod.createView("review", reviewPath.c_str(), MAGELIGHT_API::Layer::Panel,
             { .fullscreen = true, .clickThrough = false, .startVisible = false });
@@ -86,11 +93,33 @@ namespace nffa::portrait {
                 [](MAGELIGHT_API::ViewId, const char* arg, void*) { OnReviewJs(arg); }, nullptr);
         }
 
-        logger::info("Portrait Magelight review ready");
+        logger::info("Portrait Magelight hints+review ready");
         return g_review != 0;
     }
 
+    void ShowHints(const std::string& name) {
+        if (!g_hints || !g_mod.v4()) {
+            Notify(std::format("Portrait ready — mouse to aim, Enter/Photograph to shoot, Esc to cancel{}",
+                name.empty() ? "" : std::format(" ({})", name)));
+            return;
+        }
+        g_hintsOpen = true;
+        const auto script = std::format(
+            "window.__nffaBoothHints && window.__nffaBoothHints.setName && window.__nffaBoothHints.setName({})",
+            nlohmann::json(name).dump());
+        g_mod.v4()->ShowView(g_hints, true);
+        g_mod.v4()->InvokeJS(g_hints, script.c_str());
+    }
+
+    void HideHints() {
+        g_hintsOpen = false;
+        if (g_hints && g_mod.v4()) {
+            g_mod.v4()->ShowView(g_hints, false);
+        }
+    }
+
     void ShowReview(const std::string& stem, const std::string& name) {
+        HideHints();
         g_pendingStem = stem;
         g_pendingName = name;
         if (!g_review || !g_mod.v4()) {
@@ -146,7 +175,9 @@ namespace nffa::portrait {
     }
 
     void ResetBoothUi() {
+        HideHints();
         HideReview();
+        g_hintsOpen = false;
         g_reviewOpen = false;
         g_reopenBoardAfterReview = false;
         g_pendingStem.clear();

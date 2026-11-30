@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "Version.h"
 #include "game/Nff.h"
+#include "game/Park.h"
 #include "game/Task.h"
 #include "game/TutorialNotify.h"
 #include "mission/Catalog.h"
@@ -39,6 +40,46 @@ namespace nffa::ui {
             auto* owner = actor->AsActorValueOwner();
             // Match Score.cpp: ignore temporary fortify so roster skills aren't stuck at 100.
             return owner ? owner->GetPermanentActorValue(av) : 0.0f;
+        }
+
+        void PushVitals(nlohmann::json& row, RE::Actor* actor) {
+            using AV = RE::ActorValue;
+            auto* owner = actor ? actor->AsActorValueOwner() : nullptr;
+            const float health = owner ? owner->GetActorValue(AV::kHealth) : 0.0f;
+            const float stamina = owner ? owner->GetActorValue(AV::kStamina) : 0.0f;
+            const float magicka = owner ? owner->GetActorValue(AV::kMagicka) : 0.0f;
+            row["health"] = health;
+            row["healthMax"] = actor ? actor->GetActorValueMax(AV::kHealth) : 0.0f;
+            row["stamina"] = stamina;
+            row["staminaMax"] = actor ? actor->GetActorValueMax(AV::kStamina) : 0.0f;
+            row["magicka"] = magicka;
+            row["magickaMax"] = actor ? actor->GetActorValueMax(AV::kMagicka) : 0.0f;
+        }
+
+        // Hold-cell / mission park hides the real place; otherwise location → cell → worldspace.
+        std::string ActorPlaceName(RE::Actor* actor) {
+            if (!actor) {
+                return {};
+            }
+            if (game::IsInHoldingCell(actor) || game::IsParked(actor->GetFormID())) {
+                return {};
+            }
+            if (auto* loc = actor->GetCurrentLocation()) {
+                if (const char* n = loc->GetFullName(); n && n[0]) {
+                    return n;
+                }
+            }
+            if (auto* cell = actor->GetParentCell()) {
+                if (const char* n = cell->GetFullName(); n && n[0]) {
+                    return n;
+                }
+            }
+            if (auto* ws = actor->GetWorldspace()) {
+                if (const char* n = ws->GetFullName(); n && n[0]) {
+                    return n;
+                }
+            }
+            return {};
         }
 
         const char* PillarName(int pillar) {
@@ -192,7 +233,7 @@ namespace nffa::ui {
                         }
                     }
                 }
-                arr.push_back({ { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
+                nlohmann::json row = { { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
                     { "level", actor->GetLevel() }, { "gearScore", power.gear }, { "skillScore", power.skills },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
@@ -200,7 +241,9 @@ namespace nffa::ui {
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "isGuildMaster", eng.GuildMasterId() == id },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
-                    { "portraitRev", portraitRev } });
+                    { "portraitRev", portraitRev }, { "location", ActorPlaceName(actor) } };
+                PushVitals(row, actor);
+                arr.push_back(std::move(row));
             }
             return arr;
         }
@@ -217,7 +260,8 @@ namespace nffa::ui {
                 const auto id = actor->GetFormID();
                 arr.push_back({ { "formId", id }, { "status", FollowerStatus(actor, active) },
                     { "injuryHours", eng.InjuryRemainingHours(id) },
-                    { "canCapture", portrait::CanCaptureNearPlayer(actor) } });
+                    { "canCapture", portrait::CanCaptureNearPlayer(actor) },
+                    { "location", ActorPlaceName(actor) } });
             }
             return arr;
         }

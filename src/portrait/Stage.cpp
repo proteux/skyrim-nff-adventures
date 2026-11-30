@@ -16,10 +16,10 @@ namespace nffa::portrait {
         constexpr auto kCopy3DTimeout = 5s;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
+        // Keep looking so the player can fine-aim with the mouse; lock the rest.
         constexpr auto kLockFlags = static_cast<RE::ControlMap::UEFlag>(
-            static_cast<std::uint32_t>(UEFlag::kMovement) | static_cast<std::uint32_t>(UEFlag::kLooking) |
-            static_cast<std::uint32_t>(UEFlag::kActivate) | static_cast<std::uint32_t>(UEFlag::kFighting) |
-            static_cast<std::uint32_t>(UEFlag::kMenu));
+            static_cast<std::uint32_t>(UEFlag::kMovement) | static_cast<std::uint32_t>(UEFlag::kActivate) |
+            static_cast<std::uint32_t>(UEFlag::kFighting) | static_cast<std::uint32_t>(UEFlag::kMenu));
 
         float ActorHeight(RE::Actor* actor) {
             const float height = actor ? actor->GetHeight() : 0.0F;
@@ -225,7 +225,8 @@ namespace nffa::portrait {
         HideOthers();
         FrameFace();
         copyReady_ = true;
-        Notify("Portrait ready — Enter or Photograph to shoot, Esc to cancel");
+        const char* rawName = target->GetDisplayFullName();
+        ShowHints(rawName && rawName[0] ? rawName : "");
         logger::info("Portrait stage: copy {:08X} ready", copyId_);
     }
 
@@ -341,6 +342,7 @@ namespace nffa::portrait {
     }
 
     void Stage::LeaveScene() {
+        HideHints();
         ShowHidden();
         LockControls(false);
         if (auto* ui = RE::UI::GetSingleton()) {

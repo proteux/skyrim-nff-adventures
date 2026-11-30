@@ -1,0 +1,60 @@
+# NFF Adventures — Vision
+
+## Inspiration
+
+NFF Adventures is a Skyrim take on the **World of Warcraft garrison / mission-table** fantasy: pick contracts from a board, stage a small team, send them out, and come back later for results.
+
+In Skyrim that fantasy lands on a real problem. With [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) you can keep a large roster — but most of them sit idle while you chase dragons. The board is how those people keep working **while you handle the big threats**.
+
+The UI and framing borrow the feel of a war-table ledger more than a vanilla quest menu: rotating contracts, order rank, field reports, dispatch language, and a quiet empty board when nothing is posted. Portrait mugshots and tall dossiers take a cue from the Sanguine's Trade Ledger pattern (reference only — this mod owns its own capture path and does not depend on ST at runtime).
+
+## Purpose
+
+Give NFF-stored followers something meaningful to do off-screen.
+
+- The player plans on a Magelight board.
+- Followers leave, work, and return on a timer shaped by travel and on-site hours.
+- Success hinges on **level, skills, and the gear in their NFF Normal outfit chest** — not pure RNG.
+- Rewards are claimed **in the world** by talking to a returned teammate or the guild master, so the Order still feels present in Tamriel.
+
+Sera of the Ledger at the Bannered Mare is the face of that system: she keeps the books, unlocks the Adventures Board power, and is the default contact for turn-ins. She is not a recruitable follower. Any stored NFF follower can be named guild master later.
+
+## Fantasy
+
+You run — or advise — the **Follower Order**: a loose company that takes contracts across Skyrim's holds. The board is the Order's ledger. Contracts cover combat, stealth, arcane work, excavation, and social jobs. Order rank rises with success and opens harder tiers. The seal is a compass rose crossed with a torch: go out, bring light back.
+
+Tone stays practical and Nordic — frost-blue, ember-gold, charcoal — muted war-room elegance rather than carnival UI.
+
+## Goals
+
+1. **Roster investment pays off** — leveling, skilling, and outfitting NFF followers changes mission odds.
+2. **Parallel play** — up to three missions of 1–3 followers each, so the company works while the Dragonborn does main-story beats.
+3. **Fair, readable stakes** — estimated success before dispatch; undersize and unmet skill demands hurt; fail can injure; recall forfeits rewards for a partial gold refund.
+4. **World-facing payoff** — planning in Magelight, claiming by activation, not a clipboard Collect button.
+5. **Identity on the roster** — optional mugshot + dossier portraits so the board feels like *your* people.
+6. **Soft, polite integration** — ESP masters Skyrim only; NFF and LotD are soft deps. LotD, when present, sweetens gold on success; it is not required and does not replace digs.
+
+## Design pillars
+
+| Pillar | What it means in practice |
+|---|---|
+| Magelight war-table | Board / Roster / In the Field / Reports / Orders as command HQ |
+| NFF as truth | Stored followers and Normal outfit chests drive who can go and how strong they are |
+| Time and geography | Work duration plus map travel between members and the mission zone |
+| In-world claim | Teammate or guild master activation sinks rewards |
+| Portrait identity | Face-framed booth capture; Magelight for Retake/Accept only |
+| Contemplative empty states | Bare table, fading footprints — quiet when nothing is afoot |
+
+## Non-goals
+
+- Not a new follower framework or party AI replacement.
+- Not a LotD dig / museum questline substitute.
+- Not a runtime dependency on Sanguine's Trade or STPortraitCapture.
+- Not a full travel simulator — followers depart and park; the mission resolves on the timer.
+- Sera is the Order's contact, not a companion you recruit.
+
+## North-star loop
+
+Meet Sera → open the board → pick a contract → stage 1–3 available followers → pay supplies → dispatch → wait (or recall) → talk to claim → grow Order rank → take harder contracts.
+
+When that loop feels like running a small adventuring company instead of clicking a loot ATM, the mod is doing its job.

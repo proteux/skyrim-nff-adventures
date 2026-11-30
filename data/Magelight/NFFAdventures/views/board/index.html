@@ -522,20 +522,24 @@ body::before {
   border-top: 5px solid var(--muted);
 }
 .combo-menu {
-  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40;
+  position: absolute; left: 0; top: calc(100% + 4px); z-index: 40;
+  /* Grow to longest label so a vertical scrollbar never forces horiz clip/scroll. */
+  min-width: 100%; width: max-content; box-sizing: border-box;
   margin: 0; padding: 4px;
   list-style: none;
   background: #101820;
   border: 1px solid rgba(126,184,212,0.35);
   border-radius: 8px;
   box-shadow: 0 12px 28px rgba(0,0,0,0.55);
-  max-height: 220px; overflow: auto;
+  max-height: 220px; overflow-x: hidden; overflow-y: auto;
 }
+.combo-menu::-webkit-scrollbar { width: 6px; height: 0; }
+.combo-menu::-webkit-scrollbar-thumb { background: rgba(126,184,212,0.25); border-radius: 4px; }
 .combo-menu[hidden] { display: none; }
 .combo-menu li {
   padding: 8px 10px; border-radius: 6px;
   font: 600 12px/1.2 var(--font-body); color: var(--ink);
-  cursor: pointer;
+  cursor: pointer; white-space: nowrap;
 }
 .combo-menu li:hover { background: rgba(126,184,212,0.12); }
 .combo-menu li.on {
@@ -557,7 +561,7 @@ body::before {
   display: flex;
   flex-direction: column;
   /* Fixed footprint so switching General/Skills/Equipment does not resize the row */
-  height: 320px;
+  height: 380px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background:
@@ -578,14 +582,19 @@ body::before {
   box-shadow: 0 0 0 1px rgba(224,161,90,0.35), 0 8px 22px rgba(0,0,0,0.35);
 }
 .card.disabled { opacity: 0.55; cursor: default; }
+.card .shot-col {
+  display: flex; flex-direction: column; gap: 6px;
+  min-width: 0; min-height: 0;
+}
 .card .shot {
   position: relative;
   background: #070b10;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(126,184,212,0.12);
-  min-height: 0;
-  height: 100%;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  flex: none;
 }
 .card .shot img,
 .card .shot .ph {
@@ -601,14 +610,13 @@ body::before {
     radial-gradient(circle at 50% 35%, rgba(126,184,212,0.12), transparent 55%),
     #070b10;
 }
-.card .shot .capture {
-  position: absolute; left: 50%; bottom: 8px; z-index: 1;
-  transform: translateX(-50%);
-  padding: 7px 12px; font-size: 11px;
+.card .shot-col .capture {
+  width: 100%;
+  padding: 6px 8px; font-size: 10px;
   white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  flex: none;
 }
-.card .shot .capture:disabled { opacity: 0.45; }
+.card .shot-col .capture:disabled { opacity: 0.45; }
 .card .body {
   display: flex; flex-direction: column; gap: 8px;
   padding: 12px 14px 10px; min-width: 0; min-height: 0; flex: 1;
@@ -617,18 +625,35 @@ body::before {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
   flex: none;
 }
+.card .head-badges {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px;
+  flex: none;
+}
 .card .name {
   font: 700 16px/1.15 var(--font-display);
   letter-spacing: 0.03em; color: var(--ink);
   margin: 0;
 }
 .card .name .star { color: var(--ember); margin-left: 4px; }
+.card .spec {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 7px; border-radius: 999px;
+  background: rgba(8,12,18,0.82);
+  border: 1px solid rgba(126,184,212,0.25);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink);
+}
+.card .spec img {
+  width: 12px; height: 12px; border-radius: 2px; object-fit: cover;
+  border: 0; position: static;
+}
 .card .meta-line {
   display: flex; flex-wrap: wrap; gap: 6px 10px;
-  font-size: 12px; color: var(--muted);
+  font-size: 13px; color: var(--muted);
   flex: none;
 }
 .card .meta-line strong { color: var(--ink); font-weight: 600; }
+.card .meta-line [data-location] { color: var(--frost); }
 .card .card-tabs {
   display: flex; gap: 2px;
   margin: 0 -2px;
@@ -660,19 +685,19 @@ body::before {
 .card .card-pane.on { display: flex; flex-direction: column; gap: 8px; }
 .card .card-pane[data-cpane="general"].on {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: 128px 1fr;
   gap: 10px;
-  align-items: stretch;
+  align-items: start;
 }
 .card .general-main {
-  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0;
 }
 .card .families {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px;
+  display: flex; flex-direction: column; gap: 4px;
 }
 .card .fam {
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 5px 6px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; border-radius: 6px;
   background: rgba(126,184,212,0.06);
   border: 1px solid transparent;
 }
@@ -681,10 +706,28 @@ body::before {
   background: rgba(224,161,90,0.1);
 }
 .card .fam .k {
-  font-size: 8px; font-weight: 700; letter-spacing: 0.1em;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--faint);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.card .fam .v { font-size: 13px; font-weight: 700; color: var(--ink); }
+.card .fam .v { font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.card .vitals {
+  display: flex; flex-direction: column; gap: 5px;
+}
+.card .vital {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 8px;
+  align-items: center; font-size: 11px;
+}
+.card .vital .k { color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.card .vital .v { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .vital .bar {
+  grid-column: 1 / -1; height: 3px; margin: 0;
+  background: rgba(126,184,212,0.12); border-radius: 2px; overflow: hidden;
+}
+.card .vital .bar span { display: block; height: 100%; border-radius: 2px; }
+.card .vital.health .bar span { background: linear-gradient(90deg, var(--bad), var(--ember)); }
+.card .vital.stamina .bar span { background: linear-gradient(90deg, #4a8a5c, var(--ok)); }
+.card .vital.magicka .bar span { background: linear-gradient(90deg, #4a7a9a, var(--frost)); }
 .card .skills-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -729,23 +772,6 @@ body::before {
 .card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 1 / -1; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .equip-empty { font-size: 12px; color: var(--faint); margin: 4px 0 0; }
-.card .foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin-top: auto; padding-top: 2px; flex: none;
-}
-.card .foot .spec {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 7px; border-radius: 999px;
-  background: rgba(8,12,18,0.82);
-  border: 1px solid rgba(126,184,212,0.25);
-  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--ink);
-}
-.card .foot .spec img {
-  width: 12px; height: 12px; border-radius: 2px; object-fit: cover;
-  border: 0; position: static;
-}
-
 .team-wells {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   margin-bottom: 14px;
@@ -1028,7 +1054,7 @@ body::before {
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
           </div>
-          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
+          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
         </div>
       </div>
     </section>
@@ -1169,12 +1195,27 @@ function patchActiveTimers() {
   });
 }
 
+function patchLocation(el, location) {
+  const node = el.querySelector('[data-location]');
+  if (!node) return;
+  const text = (location || '').trim();
+  if (text) {
+    node.hidden = false;
+    node.textContent = text;
+  } else {
+    node.hidden = true;
+    node.textContent = '';
+  }
+}
+
 function patchRosterLive() {
   const roster = state.data?.roster || [];
   document.querySelectorAll('#roster .card[data-fid]').forEach(card => {
     const id = Number(card.getAttribute('data-fid'));
     const f = roster.find(x => x.formId === id);
     if (!f) return;
+    const disabled = f.status !== 'Available';
+    card.title = disabled ? 'Unavailable' : 'Click to stage';
     const btn = card.querySelector('.capture');
     if (btn) {
       btn.disabled = !f.canCapture;
@@ -1192,6 +1233,7 @@ function patchRosterLive() {
       if (f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
       else rest.closest('span')?.remove();
     }
+    patchLocation(card, f.location);
   });
 }
 
@@ -1232,6 +1274,7 @@ window.__nffa = {
       f.status = u.status;
       f.injuryHours = u.injuryHours;
       f.canCapture = u.canCapture;
+      if ('location' in u) f.location = u.location;
     });
     patchActiveTimers();
     patchRosterLive();
@@ -1279,6 +1322,22 @@ function renderCoach() {
 function portrait(hex, rev) {
   const q = rev ? ('?v=' + rev) : '';
   return '../../portraits/' + hex + '.png' + q;
+}
+function dossier(hex, rev) {
+  const q = rev ? ('?v=' + rev) : '';
+  return '../../dossiers/' + hex + '.png' + q;
+}
+function fallbackShot(img) {
+  const mug = img.dataset.mug;
+  if (mug && !String(img.currentSrc || img.src || '').includes('/portraits/')) {
+    img.onerror = () => { img.outerHTML = '<div class="ph">NPC</div>'; };
+    img.src = mug;
+    return;
+  }
+  img.outerHTML = '<div class="ph">NPC</div>';
+}
+function shotImgHtml(hex, rev) {
+  return `<img src="${esc(dossier(hex, rev))}" alt="" data-mug="${esc(portrait(hex, rev))}" onerror="fallbackShot(this)"/>`;
 }
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1589,6 +1648,29 @@ function filteredRoster() {
   return list;
 }
 
+function vitalPct(cur, max) {
+  const m = Number(max) || 0;
+  if (m <= 0) return 0;
+  return Math.max(0, Math.min(100, (Number(cur) || 0) / m * 100));
+}
+
+function vitalsHtml(f) {
+  const rows = [
+    ['health', 'Health', f.health, f.healthMax],
+    ['stamina', 'Stamina', f.stamina, f.staminaMax],
+    ['magicka', 'Magicka', f.magicka, f.magickaMax],
+  ];
+  return `<div class="vitals">${rows.map(([cls, label, cur, max]) => {
+    const c = Math.round(Number(cur) || 0);
+    const m = Math.round(Number(max) || 0);
+    return `<div class="vital ${cls}">
+      <span class="k">${label}</span>
+      <span class="v">${c}/${m}</span>
+      <div class="bar"><span style="width:${vitalPct(c, m)}%"></span></div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
 function rosterCardSig(f) {
   return JSON.stringify({
     formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
@@ -1599,6 +1681,10 @@ function rosterCardSig(f) {
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
     })),
     status: f.status, isGuildMaster: f.isGuildMaster,
+    location: f.location || '',
+    health: Math.round(f.health || 0), healthMax: Math.round(f.healthMax || 0),
+    stamina: Math.round(f.stamina || 0), staminaMax: Math.round(f.staminaMax || 0),
+    magicka: Math.round(f.magicka || 0), magickaMax: Math.round(f.magickaMax || 0),
     focusSkill: state.roster.skill || '',
   });
 }
@@ -1634,18 +1720,24 @@ function fillRosterCard(el, f) {
   const specialty = f.specialty || 'Combat';
   const tab = cardTabOf(f.formId);
   const focusSkill = state.roster.skill;
+  const loc = (f.location || '').trim();
   el.className = 'card' + (state.members.includes(f.formId) ? ' selected' : '') + (disabled ? ' disabled' : '');
   el.dataset.fid = String(f.formId);
   el.tabIndex = disabled ? -1 : 0;
+  el.title = disabled ? 'Unavailable' : 'Click to stage';
   el.innerHTML = `
     <div class="body">
       <div class="head">
         <h3 class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</h3>
-        ${statusBadge(f.status)}
+        <div class="head-badges">
+          <span class="spec"><img src="${familyIcon(specialty)}" alt=""/>${esc(specialty)}</span>
+          ${statusBadge(f.status)}
+        </div>
       </div>
       <div class="meta-line">
         <span>Lv <strong>${f.level}</strong></span>
         <span>Gear <strong>${Math.round(f.gearScore || 0)}</strong></span>
+        <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>
       <div class="card-tabs" role="tablist">
@@ -1654,17 +1746,18 @@ function fillRosterCard(el, f) {
         <button type="button" class="card-tab${tab === 'equipment' ? ' on' : ''}" data-ctab="equipment">Equipment</button>
       </div>
       <div class="card-pane${tab === 'general' ? ' on' : ''}" data-cpane="general">
-        <div class="shot">
-      <img src="${portrait(f.formIdHex, f.portraitRev)}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
-      <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
+        <div class="shot-col">
+          <div class="shot">${shotImgHtml(f.formIdHex, f.portraitRev)}</div>
+          <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
         </div>
         <div class="general-main">
           <div class="families">
             ${FAMILY_KEYS.map(k => {
               const on = specialty === k ? ' on' : '';
-              return `<div class="fam${on}"><span class="k">${esc(k.slice(0, 3))}</span><span class="v">${Math.round(familyOf(f, k))}</span></div>`;
+              return `<div class="fam${on}"><span class="k">${esc(k)}</span><span class="v">${Math.round(familyOf(f, k))}</span></div>`;
             }).join('')}
           </div>
+          ${vitalsHtml(f)}
         </div>
       </div>
       <div class="card-pane${tab === 'skills' ? ' on' : ''}" data-cpane="skills">
@@ -1672,10 +1765,6 @@ function fillRosterCard(el, f) {
       </div>
       <div class="card-pane${tab === 'equipment' ? ' on' : ''}" data-cpane="equipment">
         ${equipmentHtml(f)}
-      </div>
-      <div class="foot">
-        <span class="spec"><img src="${familyIcon(specialty)}" alt=""/>${esc(specialty)}</span>
-        ${disabled ? '<span class="hint" style="margin:0">Unavailable</span>' : '<span class="hint" style="margin:0">Click to stage</span>'}
       </div>
     </div>`;
   el.dataset.sig = rosterCardSig(f);
@@ -1687,6 +1776,7 @@ function updateRosterCard(el, f) {
   el.classList.toggle('selected', state.members.includes(f.formId));
   el.classList.toggle('disabled', disabled);
   el.tabIndex = disabled ? -1 : 0;
+  el.title = disabled ? 'Unavailable' : 'Click to stage';
   const sig = rosterCardSig(f);
   if (el.dataset.sig !== sig) {
     fillRosterCard(el, f);
@@ -1707,6 +1797,7 @@ function updateRosterCard(el, f) {
   }
   const rest = el.querySelector('[data-injury]');
   if (rest && f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
+  patchLocation(el, f.location);
   bindRosterCard(el, f);
 }
 
