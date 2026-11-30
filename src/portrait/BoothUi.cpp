@@ -5,6 +5,7 @@
 #include "game/Task.h"
 #include "portrait/Settings.h"
 #include "portrait/Writer.h"
+#include "ui/Board.h"
 
 #include "magelight/MagelightUI_Mod.h"
 
@@ -13,6 +14,7 @@ namespace nffa::portrait {
         MAGELIGHT_API::MagelightMod g_mod;
         MAGELIGHT_API::ViewId g_review = 0;
         bool g_reviewOpen = false;
+        bool g_reopenBoardAfterReview = false;
         std::string g_pendingStem;
         std::string g_pendingName;
 
@@ -36,10 +38,16 @@ namespace nffa::portrait {
 
         void AcceptPending() {
             const auto name = g_pendingName.empty() ? std::string("follower") : g_pendingName;
+            const bool reopen = g_reopenBoardAfterReview;
+            g_reopenBoardAfterReview = false;
             HideReview();
             g_pendingStem.clear();
             g_pendingName.clear();
             Notify(std::format("Portrait saved for {}", name));
+            if (reopen) {
+                // Fresh SendState + cache-busted portrait URLs so the roster mugshot updates.
+                ui::OpenBoard();
+            }
         }
 
         void OnReviewJs(const char* arg) {
@@ -117,6 +125,7 @@ namespace nffa::portrait {
     void Retake() {
         DeletePendingPngs();
         HideReview();
+        // Keep g_reopenBoardAfterReview — Accept after a later shot should still return to the journal.
         g_pendingStem.clear();
         g_pendingName.clear();
         Notify("Portrait discarded — Photograph again when ready");
@@ -125,7 +134,10 @@ namespace nffa::portrait {
     void ResetBoothUi() {
         HideReview();
         g_reviewOpen = false;
+        g_reopenBoardAfterReview = false;
         g_pendingStem.clear();
         g_pendingName.clear();
     }
+
+    void RequestReopenBoardAfterReview() { g_reopenBoardAfterReview = true; }
 }

@@ -1267,7 +1267,10 @@ function renderCoach() {
   el.classList.add('show');
 }
 
-function portrait(hex) { return '../../portraits/' + hex + '.png'; }
+function portrait(hex, rev) {
+  const q = rev ? ('?v=' + rev) : '';
+  return '../../portraits/' + hex + '.png' + q;
+}
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -1323,7 +1326,7 @@ function renderWells() {
       return;
     }
     well.className = 'well filled';
-    well.innerHTML = `<img src="${portrait(f.formIdHex)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/><div class="label">${esc(f.name)}</div>`;
+    well.innerHTML = `<img src="${portrait(f.formIdHex, f.portraitRev)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/><div class="label">${esc(f.name)}</div>`;
     well.onclick = () => toggleMember(f.formId);
   });
 }
@@ -1543,7 +1546,7 @@ function filteredRoster() {
 
 function rosterCardSig(f) {
   return JSON.stringify({
-    formIdHex: f.formIdHex, name: f.name, level: f.level,
+    formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
     gearScore: Math.round(f.gearScore || 0), skillScore: Math.round(f.skillScore || 0),
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
@@ -1607,8 +1610,8 @@ function fillRosterCard(el, f) {
       </div>
       <div class="card-pane${tab === 'general' ? ' on' : ''}" data-cpane="general">
         <div class="shot">
-          <img src="${portrait(f.formIdHex)}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
-          <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
+      <img src="${portrait(f.formIdHex, f.portraitRev)}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
+      <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
         </div>
         <div class="general-main">
           <div class="families">

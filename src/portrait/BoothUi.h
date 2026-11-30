@@ -8,4 +8,6 @@ namespace nffa::portrait {
     bool ReviewOpen();
     void Retake();        // delete pending PNGs and close review
     void ResetBoothUi();  // game load: hide review, clear state
+    // Roster Photograph closes the board first; Accept reopens it with fresh portraits.
+    void RequestReopenBoardAfterReview();
 }

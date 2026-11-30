@@ -9,6 +9,7 @@
 #include "mission/Engine.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
+#include "portrait/BoothUi.h"
 #include "portrait/Portrait.h"
 #include "portrait/Settings.h"
 #include "portrait/Stem.h"
@@ -177,6 +178,20 @@ namespace nffa::ui {
                 // Portrait file stem (model::FormRef stem); old runtime-hex PNGs are renamed on first sight.
                 const auto stem = portrait::StemFor(actor);
                 portrait::MigrateLegacyStem(portrait::Settings::Get().outputRoot, stem, portrait::LegacyStem(id));
+                // Magelight caches portrait PNGs by URL — bust with file mtime when present.
+                std::uint64_t portraitRev = 0;
+                {
+                    const auto png = portrait::Settings::Get().outputRoot / L"portraits" /
+                                     (std::wstring(stem.begin(), stem.end()) + L".png");
+                    std::error_code ec;
+                    if (std::filesystem::is_regular_file(png, ec)) {
+                        const auto ft = std::filesystem::last_write_time(png, ec);
+                        if (!ec) {
+                            portraitRev = static_cast<std::uint64_t>(
+                                ft.time_since_epoch().count());
+                        }
+                    }
+                }
                 arr.push_back({ { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
                     { "level", actor->GetLevel() }, { "gearScore", power.gear }, { "skillScore", power.skills },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
@@ -184,7 +199,8 @@ namespace nffa::ui {
                     { "equipment", EquipmentJson(actor, chest) },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "isGuildMaster", eng.GuildMasterId() == id },
-                    { "canCapture", portrait::CanCaptureNearPlayer(actor) } });
+                    { "canCapture", portrait::CanCaptureNearPlayer(actor) },
+                    { "portraitRev", portraitRev } });
             }
             return arr;
         }
@@ -465,6 +481,7 @@ namespace nffa::ui {
                 }
                 // Exit board UI mode first so MagelightFocus finishes tearing down before Present capture.
                 CloseBoard();
+                portrait::RequestReopenBoardAfterReview();
                 const RE::FormID formId = actor->GetFormID();
                 SKSE::GetTaskInterface()->AddTask([formId] {
                     auto* target = game::ActorByFormId(formId);
