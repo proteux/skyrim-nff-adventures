@@ -237,9 +237,9 @@ var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Boar
 var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures Board",
     "Opens the NFF Adventures mission board (Magelight). Talk to Sera of the Ledger first.", openEffect);
 
-var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Portrait Capture");
-var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Portrait Capture",
-    "Capture a portrait of the target under your reticle, or snap the booth.", portraitEffect);
+var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Photograph");
+var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Photograph",
+    "Photograph the target under your reticle, or snap the portrait booth.", portraitEffect);
 
 var questKey = quest.FormKey;
 
@@ -251,7 +251,8 @@ var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
     [
         "Pick a job from the board, assign one to three available followers, pay the supplies, and wait.",
         "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
-        "When they return, talk to a teammate — or to me — to claim the loot. Ready to look at the ledger?",
+        "When they return, talk to a teammate — or to me — to claim the loot.",
+        "I'll grant you the Adventures Board power. Use it when you're ready to look at the ledger.",
     ]);
 // GetIsAliasRef (not GetIsID): ESL local FormIDs in GetIsID CTDAs often fail to match.
 introInfo.Conditions.Clear();

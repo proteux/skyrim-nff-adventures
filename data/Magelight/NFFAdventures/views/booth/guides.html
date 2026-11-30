@@ -8,7 +8,7 @@
   canvas { position:fixed; inset:0; width:100%; height:100%; }
   .hint { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); color:#f0e6d2; font:13px/1.3 Segoe UI,sans-serif;
     text-shadow:0 1px 3px #000; opacity:.85; white-space:nowrap; }
-  /* View is not click-through (host side); only the Capture button takes the pointer. */
+  /* View is not click-through (host side); only the Photograph button takes the pointer. */
   #capture { position:fixed; left:50%; bottom:52px; transform:translateX(-50%); pointer-events:auto; cursor:pointer;
     background:#2a241c; color:#c4a35a; border:1px solid #c4a35a; padding:8px 22px; border-radius:4px;
     font:600 14px/1.2 Segoe UI,sans-serif; }
@@ -17,8 +17,8 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<button id="capture" type="button">Capture</button>
-<div class="hint">Capture button or Portrait Capture power · Esc cancel · RMB orbit · LMB+RMB height · MMB pan · +/- zoom · 0 reset</div>
+<button id="capture" type="button">Photograph</button>
+<div class="hint">Photograph button or Photograph power · Esc cancel · RMB orbit · LMB+RMB height · MMB pan · +/- zoom · 0 reset</div>
 <script>
 // Only elements with pointer-events:auto (the button) take the pointer; the rest passes through to the game.
 if (window.magelight && magelight.send) magelight.send('__hittest', 'content');

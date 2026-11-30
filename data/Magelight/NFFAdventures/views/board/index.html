@@ -70,7 +70,9 @@ body::before {
 .app {
   position: relative; z-index: 1;
   display: flex; flex-direction: column;
-  height: 100%; padding: 14px 18px 16px;
+  height: 100%;
+  /* Inset from the fullscreen Magelight surface — mostly full, not edge-flush. */
+  padding: clamp(24px, 4vh, 56px) clamp(28px, 4.5vw, 72px);
   animation: fadeIn 0.45s ease-out;
 }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -156,6 +158,10 @@ body::before {
   grid-template-columns: 240px 1fr 300px;
   gap: 14px;
 }
+.shell.no-staging {
+  grid-template-columns: 240px 1fr;
+}
+.shell.no-staging #staging { display: none; }
 
 .frame {
   background: var(--panel);
@@ -171,16 +177,6 @@ body::before {
   position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35);
 }
-.corner {
-  position: absolute; width: 28px; height: 28px; pointer-events: none; z-index: 2;
-  background: url("../../assets/frame-corner.jpg") center / contain no-repeat;
-  opacity: 0.7;
-}
-.corner.tl { top: 4px; left: 4px; }
-.corner.tr { top: 4px; right: 4px; transform: scaleX(-1); }
-.corner.bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
-.corner.br { bottom: 4px; right: 4px; transform: scale(-1); }
-
 .frame-title {
   display: flex; align-items: baseline; justify-content: space-between;
   margin: 0 0 12px;
@@ -300,42 +296,12 @@ body::before {
 .demand.unmet { background: rgba(208,112,96,0.15); color: var(--bad); }
 
 .zone-thumb {
-  width: 100%; height: 72px; object-fit: cover; border-radius: 8px;
+  width: 100%; height: 96px; object-fit: cover; border-radius: 8px;
   border: 1px solid var(--line); margin-bottom: 10px;
-  display: none;
+  display: none; flex: none;
 }
 .zone-thumb.show { display: block; }
 
-.avail-strip {
-  display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px;
-  margin-bottom: 8px; border-bottom: 1px solid rgba(126,184,212,0.12);
-}
-.avail-chip {
-  flex: none; display: flex; align-items: center; gap: 6px;
-  padding: 4px 8px 4px 4px; border-radius: 999px;
-  border: 1px solid var(--line); background: rgba(0,0,0,0.25);
-  cursor: pointer; font-size: 12px; color: var(--ink);
-  transition: border-color 0.2s;
-}
-.avail-chip:hover, .avail-chip.on { border-color: var(--ember); }
-.avail-chip img, .avail-chip .ph {
-  width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
-}
-.avail-chip .ph {
-  display: grid; place-items: center; background: #0a1018;
-  font-size: 8px; color: var(--faint);
-}
-
-.follower {
-  display: flex; gap: 10px; align-items: center;
-  padding: 10px; margin-bottom: 8px;
-  border-radius: 8px; border: 1px solid var(--line);
-  background: rgba(0,0,0,0.2); cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
-}
-.follower:hover:not(.disabled) { border-color: rgba(126,184,212,0.45); }
-.follower.selected { border-color: var(--ember); background: rgba(224,161,90,0.1); }
-.follower.disabled { opacity: 0.45; cursor: default; }
 .avatar, .ph {
   width: 44px; height: 44px; border-radius: 50%;
   object-fit: cover; flex: none;
@@ -346,18 +312,221 @@ body::before {
   display: grid; place-items: center;
   font-size: 10px; color: var(--faint); letter-spacing: 0.08em;
 }
-.follower .name { font-weight: 600; font-size: 14px; }
-.follower .name .star { color: var(--ember); margin-left: 4px; }
-.follower .detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .badge {
-  margin-left: auto; font-size: 10px; font-weight: 700;
+  font-size: 10px; font-weight: 700;
   letter-spacing: 0.1em; text-transform: uppercase;
   padding: 4px 8px; border-radius: 4px;
   background: rgba(126,184,212,0.1); color: var(--frost);
+  white-space: nowrap;
 }
 .badge.busy, .badge.onmission { color: var(--warn); background: rgba(212,168,74,0.12); }
 .badge.injured, .badge.hasloot { color: var(--bad); background: rgba(208,112,96,0.12); }
 .badge.available { color: var(--ok); background: rgba(124,184,138,0.12); }
+
+.roster-toolbar {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 0 0 12px; flex: none;
+}
+.roster-toolbar .field {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.roster-toolbar .field.grow { flex: 1 1 160px; }
+.roster-toolbar .field label {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--faint);
+}
+.roster-toolbar input {
+  appearance: none;
+  background-color: rgba(6, 10, 16, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font: 600 12px/1.2 var(--font-body);
+  padding: 8px 10px;
+  min-width: 0; width: 100%;
+}
+.roster-toolbar input:focus {
+  outline: none; border-color: var(--ember);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.25);
+}
+/* Native <select> popup is OS-chrome on Windows — hide it and use .combo instead. */
+.roster-toolbar select.combo-native {
+  position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
+}
+.combo { position: relative; min-width: 0; width: 100%; }
+.combo-btn {
+  appearance: none; width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: linear-gradient(180deg, rgba(18,26,36,0.98), rgba(8,12,18,0.98));
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font: 600 12px/1.2 var(--font-body);
+  padding: 8px 10px;
+  cursor: pointer; text-align: left;
+}
+.combo-btn:hover { border-color: rgba(126,184,212,0.45); }
+.combo.open .combo-btn,
+.combo-btn:focus-visible {
+  outline: none; border-color: var(--ember);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.25);
+}
+.combo-btn .chev {
+  width: 0; height: 0; flex: none;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--muted);
+}
+.combo-menu {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40;
+  margin: 0; padding: 4px;
+  list-style: none;
+  background: #101820;
+  border: 1px solid rgba(126,184,212,0.35);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+  max-height: 220px; overflow: auto;
+}
+.combo-menu[hidden] { display: none; }
+.combo-menu li {
+  padding: 8px 10px; border-radius: 6px;
+  font: 600 12px/1.2 var(--font-body); color: var(--ink);
+  cursor: pointer;
+}
+.combo-menu li:hover { background: rgba(126,184,212,0.12); }
+.combo-menu li.on {
+  background: rgba(224,161,90,0.16);
+  color: var(--ember);
+}
+.roster-count {
+  font-size: 11px; color: var(--faint); letter-spacing: 0.04em;
+  margin: -4px 0 10px; flex: none;
+}
+
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.card {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 0;
+  min-height: 168px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(145deg, rgba(224,161,90,0.06), transparent 42%),
+    rgba(0,0,0,0.28);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.card:hover:not(.disabled) {
+  border-color: rgba(126,184,212,0.5);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0,0,0,0.35);
+}
+.card.selected {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.35), 0 8px 22px rgba(0,0,0,0.35);
+}
+.card.disabled { opacity: 0.55; cursor: default; }
+.card .shot {
+  position: relative;
+  background: #070b10;
+  border-right: 1px solid rgba(126,184,212,0.12);
+  min-height: 168px;
+}
+.card .shot img,
+.card .shot .ph {
+  width: 100%; height: 100%;
+  border: 0; border-radius: 0;
+  object-fit: cover;
+  position: absolute; inset: 0;
+}
+.card .shot .ph {
+  font-size: 11px; letter-spacing: 0.16em;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(126,184,212,0.12), transparent 55%),
+    #070b10;
+}
+.card .shot .capture {
+  position: absolute; left: 50%; bottom: 8px; z-index: 1;
+  transform: translateX(-50%);
+  padding: 7px 12px; font-size: 11px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+}
+.card .shot .capture:disabled { opacity: 0.45; }
+.card .body {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 12px 10px; min-width: 0;
+}
+.card .head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+.card .name {
+  font: 700 15px/1.15 var(--font-display);
+  letter-spacing: 0.03em; color: var(--ink);
+  margin: 0;
+}
+.card .name .star { color: var(--ember); margin-left: 4px; }
+.card .meta-line {
+  display: flex; flex-wrap: wrap; gap: 6px 10px;
+  font-size: 12px; color: var(--muted);
+}
+.card .meta-line strong { color: var(--ink); font-weight: 600; }
+.card .families {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+}
+.card .fam {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 4px 5px; border-radius: 6px;
+  background: rgba(126,184,212,0.06);
+  border: 1px solid transparent;
+}
+.card .fam.on {
+  border-color: rgba(224,161,90,0.45);
+  background: rgba(224,161,90,0.1);
+}
+.card .fam .k {
+  font-size: 8px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--faint);
+}
+.card .fam .v { font-size: 12px; font-weight: 700; color: var(--ink); }
+.card .skills { display: flex; flex-direction: column; gap: 5px; }
+.card .skill-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 8px;
+  align-items: center; font-size: 11px;
+}
+.card .skill-row .lbl { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .skill-row .val { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .skill-row .bar {
+  grid-column: 1 / -1; height: 3px; margin: 0;
+  background: rgba(126,184,212,0.12);
+}
+.card .skill-row .bar span { background: linear-gradient(90deg, var(--frost), var(--ember)); }
+.card .skill-row.hot .lbl, .card .skill-row.hot .val { color: var(--ember); }
+.card .skill-row.hot .bar span { background: var(--ember); }
+.card .foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: auto; padding-top: 2px;
+}
+.card .foot .spec {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 7px; border-radius: 999px;
+  background: rgba(8,12,18,0.82);
+  border: 1px solid rgba(126,184,212,0.25);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink);
+}
+.card .foot .spec img {
+  width: 12px; height: 12px; border-radius: 2px; object-fit: cover;
+  border: 0; position: static;
+}
 
 .team-wells {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
@@ -407,7 +576,9 @@ body::before {
 .chance .facts { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .chance .facts strong { color: var(--ink); font-weight: 600; }
 
-.actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+/* Pack under chance — avoid a hollow gap above the buttons in the tall staging column. */
+.actions { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; flex: none; }
+#staging > .hint { margin-top: 10px; }
 .btn {
   appearance: none; cursor: pointer;
   font: 600 13px/1 var(--font-body);
@@ -526,7 +697,6 @@ body::before {
 
   <div class="shell">
     <aside class="frame" id="rail">
-      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
       <div class="frame-title">The Order <span class="sub" id="railSub">—</span></div>
       <div class="stat-block">
         <div class="stat-row"><span class="lbl"><img src="../../assets/icon-rank.jpg" alt=""/> Order rank</span><span class="val ember" id="railRank">0</span></div>
@@ -544,14 +714,73 @@ body::before {
     </aside>
 
     <section class="frame" id="center">
-      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
       <div id="pane-board" class="center-pane active">
-        <div class="frame-title">Open contracts <span class="sub">6 offers · refresh every 4h</span></div>
-        <div class="avail-strip" id="availStrip" title="Click to assign to team"></div>
+        <div class="frame-title">Open contracts <span class="sub" id="offersSub">refresh every 4h</span></div>
         <div class="scroll" id="offers"><div class="loading">Reading the board…</div></div>
       </div>
       <div id="pane-roster" class="center-pane">
         <div class="frame-title">Stored followers <span class="sub">click to assign · right-click guild master</span></div>
+        <div class="roster-toolbar">
+          <div class="field grow">
+            <label for="rosterSearch">Search</label>
+            <input id="rosterSearch" type="search" placeholder="Name…" autocomplete="off"/>
+          </div>
+          <div class="field">
+            <label for="rosterStatus">Status</label>
+            <select id="rosterStatus">
+              <option value="">All</option>
+              <option value="Available">Available</option>
+              <option value="OnMission">On mission</option>
+              <option value="Busy">Busy</option>
+              <option value="Injured">Injured</option>
+              <option value="HasLoot">Has loot</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rosterSpecialty">Specialty</label>
+            <select id="rosterSpecialty">
+              <option value="">All</option>
+              <option value="Combat">Combat</option>
+              <option value="Stealth">Stealth</option>
+              <option value="Arcane">Arcane</option>
+              <option value="Excavation">Excavation</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rosterSkill">Skill</label>
+            <select id="rosterSkill">
+              <option value="">Any</option>
+              <option value="OneHanded">One-handed</option>
+              <option value="TwoHanded">Two-handed</option>
+              <option value="Archery">Archery</option>
+              <option value="Block">Block</option>
+              <option value="HeavyArmor">Heavy Armor</option>
+              <option value="LightArmor">Light Armor</option>
+              <option value="Sneak">Sneak</option>
+              <option value="Pickpocket">Pickpocket</option>
+              <option value="Lockpicking">Lockpicking</option>
+              <option value="Destruction">Destruction</option>
+              <option value="Conjuration">Conjuration</option>
+              <option value="Alteration">Alteration</option>
+              <option value="Restoration">Restoration</option>
+              <option value="Smithing">Smithing</option>
+              <option value="Alchemy">Alchemy</option>
+              <option value="Enchanting">Enchanting</option>
+              <option value="Speech">Speech</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rosterSort">Sort</label>
+            <select id="rosterSort">
+              <option value="name">Name</option>
+              <option value="level">Level</option>
+              <option value="gear">Gear</option>
+              <option value="specialty">Specialty</option>
+              <option value="skill">Selected skill</option>
+            </select>
+          </div>
+        </div>
+        <div class="roster-count" id="rosterCount"></div>
         <div class="scroll" id="roster"></div>
       </div>
       <div id="pane-active" class="center-pane">
@@ -580,13 +809,12 @@ body::before {
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
           </div>
-          <p class="hint">Portraits: Roster → Capture (same cell/worldspace only) opens a free-cam booth. Use the booth's Capture button (or the Portrait Capture power) to shoot, Esc cancel. Outside the booth, Portrait Capture grabs whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
+          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a free-cam booth. Use the booth's Photograph button (or the Photograph power) to shoot, Esc cancel. Outside the booth, Photograph grabs whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
         </div>
       </div>
     </section>
 
     <aside class="frame" id="staging">
-      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
       <div class="frame-title">Staging <span class="sub">1–3 companions</span></div>
       <img class="zone-thumb" id="zoneThumb" alt=""/>
       <div class="team-wells" id="wells">
@@ -616,7 +844,20 @@ body::before {
 </div>
 <script>
 const ASSET = '../../assets/';
-const state = { data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null };
+const state = {
+  data: null, fp: '', offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
+  chancePct: null,
+  roster: { q: '', status: '', specialty: '', skill: '', sort: 'name' },
+};
+
+const SKILL_LABEL = {
+  OneHanded: 'One-handed', TwoHanded: 'Two-handed', Archery: 'Archery', Block: 'Block',
+  HeavyArmor: 'Heavy Armor', LightArmor: 'Light Armor', Sneak: 'Sneak', Pickpocket: 'Pickpocket',
+  Lockpicking: 'Lockpicking', Destruction: 'Destruction', Conjuration: 'Conjuration',
+  Alteration: 'Alteration', Restoration: 'Restoration', Smithing: 'Smithing', Alchemy: 'Alchemy',
+  Enchanting: 'Enchanting', Speech: 'Speech',
+};
+const FAMILY_KEYS = ['Combat', 'Stealth', 'Arcane', 'Excavation'];
 
 // Keys are Engine tutorialStep after the prior objective is done:
 // 20 = board open, still need to start; 30 = need to claim.
@@ -654,9 +895,86 @@ function call(cmd, arg) {
   } catch (e) { console.error(e); }
 }
 
+function roundMap(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  const out = {};
+  for (const k of Object.keys(obj)) out[k] = Math.round(Number(obj[k]) || 0);
+  return out;
+}
+
+// Fingerprint ignores ticking mission timers so polls don't rebuild the whole board.
+function stateFingerprint(s) {
+  if (!s) return '';
+  return JSON.stringify({
+    version: s.version,
+    tutorialDone: s.tutorialDone,
+    tutorialStep: s.tutorialStep,
+    nffPresent: s.nffPresent,
+    orderRank: s.orderRank,
+    successes: s.successes,
+    guildMasterId: s.guildMasterId,
+    showChanceDetails: s.showChanceDetails,
+    debugCommands: s.debugCommands,
+    offers: s.offers,
+    reports: s.reports,
+    roster: (s.roster || []).map(f => ({
+      formId: f.formId,
+      formIdHex: f.formIdHex,
+      name: f.name,
+      level: f.level,
+      gearScore: Math.round(f.gearScore || 0),
+      skillScore: Math.round(f.skillScore || 0),
+      pillar: f.pillar,
+      specialty: f.specialty,
+      families: roundMap(f.families),
+      skills: roundMap(f.skills),
+      status: f.status,
+      injuryHours: Math.round((f.injuryHours || 0) * 10),
+      isGuildMaster: f.isGuildMaster,
+      canCapture: f.canCapture,
+    })),
+    active: (s.active || []).map(m => ({
+      id: m.id,
+      title: m.title,
+      tier: m.tier,
+      members: m.members,
+      startGameDays: m.startGameDays,
+      endGameDays: m.endGameDays,
+      durationHours: Math.round((m.durationHours || 0) * 100),
+      chance: Math.round(m.chance || 0),
+      completed: m.completed,
+      success: m.success,
+      claimed: m.claimed,
+    })),
+  });
+}
+
+function patchLiveTimers() {
+  const list = state.data?.active || [];
+  const nodes = document.querySelectorAll('#active [data-mid]');
+  list.forEach(m => {
+    if (m.completed) return;
+    let el = null;
+    for (const n of nodes) {
+      if (n.getAttribute('data-mid') === String(m.id)) { el = n; break; }
+    }
+    if (!el) return;
+    const rem = el.querySelector('[data-rem]');
+    const bar = el.querySelector('[data-prog] > span');
+    if (rem) rem.textContent = Number(m.remainingHours || 0).toFixed(1) + 'h left';
+    if (bar) bar.style.width = Math.round((m.progress || 0) * 100) + '%';
+  });
+}
+
 window.__nffa = {
   setState(s) {
+    const fp = stateFingerprint(s);
     state.data = s;
+    if (fp === state.fp) {
+      patchLiveTimers();
+      return;
+    }
+    state.fp = fp;
     nudgeTutorialTab();
     render();
   },
@@ -751,24 +1069,6 @@ function renderWells() {
   });
 }
 
-function renderAvailStrip() {
-  const strip = document.getElementById('availStrip');
-  strip.innerHTML = '';
-  const avail = (state.data?.roster || []).filter(f => f.status === 'Available');
-  if (!avail.length) {
-    strip.innerHTML = '<span class="hint" style="margin:0;padding:4px 0">No available followers — dismiss party members or check Roster.</span>';
-    return;
-  }
-  avail.forEach(f => {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'avail-chip' + (state.members.includes(f.formId) ? ' on' : '');
-    el.innerHTML = `<img src="${portrait(f.formIdHex)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/><span>${esc(f.name)}</span>`;
-    el.onclick = () => toggleMember(f.formId);
-    strip.appendChild(el);
-  });
-}
-
 function renderChance() {
   const p = state.preview;
   const pctEl = document.getElementById('chancePct');
@@ -798,9 +1098,12 @@ function renderChance() {
   const pct = Math.round(p.successChance);
   pctEl.textContent = pct + '%';
   bar.style.width = pct + '%';
-  bar.style.animation = 'none';
-  void bar.offsetWidth;
-  bar.style.animation = '';
+  if (state.chancePct !== pct) {
+    state.chancePct = pct;
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = '';
+  }
   const dem = (p.demands || []).map(d =>
     `<span class="demand ${d.met ? 'met' : 'unmet'}">${esc(d.label)} ≥ ${d.minimum}</span>`
   ).join(' ');
@@ -852,22 +1155,120 @@ function statusBadge(status) {
   return `<span class="badge ${key}">${esc(status)}</span>`;
 }
 
+function skillOf(f, key) {
+  const v = f.skills && f.skills[key];
+  return typeof v === 'number' ? v : 0;
+}
+
+function familyOf(f, key) {
+  const v = f.families && f.families[key];
+  return typeof v === 'number' ? v : 0;
+}
+
+function topSkills(f, focusKey, n = 3) {
+  const entries = Object.keys(SKILL_LABEL).map(k => ({ k, v: skillOf(f, k) }));
+  entries.sort((a, b) => b.v - a.v || a.k.localeCompare(b.k));
+  if (focusKey && SKILL_LABEL[focusKey]) {
+    const rest = entries.filter(e => e.k !== focusKey);
+    return [{ k: focusKey, v: skillOf(f, focusKey) }, ...rest].slice(0, n);
+  }
+  return entries.slice(0, n);
+}
+
+function filteredRoster() {
+  const ui = state.roster;
+  const q = (ui.q || '').trim().toLowerCase();
+  let list = (state.data?.roster || []).slice();
+  if (q) list = list.filter(f => (f.name || '').toLowerCase().includes(q));
+  if (ui.status) list = list.filter(f => f.status === ui.status);
+  if (ui.specialty) list = list.filter(f => f.specialty === ui.specialty);
+  if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= 25);
+
+  const sort = ui.sort || 'name';
+  list.sort((a, b) => {
+    if (sort === 'level') return (b.level || 0) - (a.level || 0) || (a.name || '').localeCompare(b.name || '');
+    if (sort === 'gear') return (b.gearScore || 0) - (a.gearScore || 0) || (a.name || '').localeCompare(b.name || '');
+    if (sort === 'specialty') {
+      const sa = familyOf(a, a.specialty) || a.skillScore || 0;
+      const sb = familyOf(b, b.specialty) || b.skillScore || 0;
+      return sb - sa || (a.name || '').localeCompare(b.name || '');
+    }
+    if (sort === 'skill' && ui.skill) {
+      return skillOf(b, ui.skill) - skillOf(a, ui.skill) || (a.name || '').localeCompare(b.name || '');
+    }
+    return (a.name || '').localeCompare(b.name || '');
+  });
+  return list;
+}
+
 function renderRoster() {
   const root = document.getElementById('roster');
-  root.innerHTML = '';
-  (state.data?.roster || []).forEach(f => {
+  const count = document.getElementById('rosterCount');
+  const all = state.data?.roster || [];
+  const list = filteredRoster();
+  const focusSkill = state.roster.skill;
+
+  if (count) {
+    count.textContent = all.length
+      ? `${list.length} of ${all.length} shown · click to stage · right-click sets guild master`
+      : '';
+  }
+
+  if (!all.length) {
+    root.innerHTML = '<div class="loading">No NFF stored followers</div>';
+    return;
+  }
+  if (!list.length) {
+    root.innerHTML = '<div class="loading">No followers match these filters</div>';
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'roster-grid';
+  list.forEach(f => {
     const disabled = f.status !== 'Available';
-    const el = document.createElement('div');
-    el.className = 'follower' + (state.members.includes(f.formId) ? ' selected' : '') + (disabled ? ' disabled' : '');
+    const specialty = f.specialty || 'Combat';
+    const skills = topSkills(f, focusSkill, 3);
+    const el = document.createElement('article');
+    el.className = 'card' + (state.members.includes(f.formId) ? ' selected' : '') + (disabled ? ' disabled' : '');
     el.tabIndex = disabled ? -1 : 0;
     el.innerHTML = `
-      <img class="avatar" src="${portrait(f.formIdHex)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
-      <div style="min-width:0;flex:1">
-        <div class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</div>
-        <div class="detail">Lv ${f.level} · gear ${Math.round(f.gearScore)}${f.status === 'Injured' ? ' · rest ' + f.injuryHours.toFixed(1) + 'h' : ''}</div>
-        <div class="row" style="margin-top:6px"><button type="button" class="btn capture" data-id="${f.formId}" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Capture</button></div>
+      <div class="shot">
+        <img src="${portrait(f.formIdHex)}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
+        <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
       </div>
-      ${statusBadge(f.status)}`;
+      <div class="body">
+        <div class="head">
+          <h3 class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</h3>
+          ${statusBadge(f.status)}
+        </div>
+        <div class="meta-line">
+          <span>Lv <strong>${f.level}</strong></span>
+          <span>Gear <strong>${Math.round(f.gearScore || 0)}</strong></span>
+          ${f.status === 'Injured' ? `<span>Rest <strong>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
+        </div>
+        <div class="families">
+          ${FAMILY_KEYS.map(k => {
+            const on = specialty === k ? ' on' : '';
+            return `<div class="fam${on}"><span class="k">${esc(k.slice(0, 3))}</span><span class="v">${Math.round(familyOf(f, k))}</span></div>`;
+          }).join('')}
+        </div>
+        <div class="skills">
+          ${skills.map(s => {
+            const pct = Math.max(0, Math.min(100, s.v));
+            const hot = focusSkill && s.k === focusSkill ? ' hot' : '';
+            return `<div class="skill-row${hot}">
+              <span class="lbl">${esc(SKILL_LABEL[s.k] || s.k)}</span>
+              <span class="val">${Math.round(s.v)}</span>
+              <div class="bar"><span style="width:${pct}%"></span></div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="foot">
+          <span class="spec"><img src="${familyIcon(specialty)}" alt=""/>${esc(specialty)}</span>
+          ${disabled ? '<span class="hint" style="margin:0">Unavailable</span>' : '<span class="hint" style="margin:0">Click to stage</span>'}
+        </div>
+      </div>`;
     if (!disabled) {
       el.onclick = () => toggleMember(f.formId);
       el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); } };
@@ -878,11 +1279,10 @@ function renderRoster() {
       call('capturePortrait', String(f.formId));
     });
     el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
-    root.appendChild(el);
+    grid.appendChild(el);
   });
-  if (!(state.data?.roster || []).length) {
-    root.innerHTML = '<div class="loading">No NFF stored followers</div>';
-  }
+  root.innerHTML = '';
+  root.appendChild(grid);
 }
 
 function renderActive() {
@@ -896,6 +1296,7 @@ function renderActive() {
   list.forEach(m => {
     const el = document.createElement('article');
     el.className = 'mission' + (state.activeId === m.id ? ' selected' : '');
+    el.dataset.mid = m.id;
     el.tabIndex = 0;
     const status = m.completed
       ? (m.success ? (m.claimed ? 'Claimed' : 'Complete — claim in world') : 'Failed')
@@ -909,9 +1310,9 @@ function renderActive() {
         <span class="chip ember">Tier ${m.tier}</span>
         <span class="chip">${esc(status)}</span>
         <span class="chip">${(m.members||[]).length} companions</span>
-        ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${rem}</span>` : ''}
+        ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></span>` : ''}
       </div>
-      ${m.completed ? '' : `<div class="demands" style="width:100%"><div class="bar" style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
+      ${m.completed ? '' : `<div class="demands" style="width:100%"><div class="bar" data-prog style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
     if (!m.completed) {
       const row = document.createElement('div');
       row.className = 'demands';
@@ -977,13 +1378,16 @@ function render() {
 
   renderCoach();
   renderAttention();
-  renderAvailStrip();
   renderOffers();
   renderRoster();
   renderActive();
   renderReports();
   renderWells();
   renderChance();
+
+  const n = (d.offers || []).length;
+  document.getElementById('offersSub').textContent =
+    (n ? n + ' offer' + (n === 1 ? '' : 's') + ' · ' : '') + 'refresh every 4h';
 
   const offer = selectedOffer();
   document.getElementById('offerHint').textContent = offer
@@ -1003,22 +1407,120 @@ function preview() {
   if (state.offerId) call('preview', { offerId: state.offerId, members: state.members });
 }
 
+function clearStaging() {
+  state.offerId = null;
+  state.members = [];
+  state.preview = null;
+  state.chancePct = null;
+}
+
 function setTab(tab) {
   state.tab = tab;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
   document.querySelectorAll('.center-pane').forEach(p => {
     p.classList.toggle('active', p.id === 'pane-' + tab);
   });
+  const shell = document.querySelector('.shell');
+  if (shell) shell.classList.toggle('no-staging', tab !== 'board');
 }
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 document.getElementById('btnClose').onclick = () => call('close', '');
+
+function syncRosterFiltersFromDom(ev) {
+  const prevSkill = state.roster.skill;
+  state.roster.q = document.getElementById('rosterSearch').value || '';
+  state.roster.status = document.getElementById('rosterStatus').value || '';
+  state.roster.specialty = document.getElementById('rosterSpecialty').value || '';
+  state.roster.skill = document.getElementById('rosterSkill').value || '';
+  state.roster.sort = document.getElementById('rosterSort').value || 'name';
+  if (ev && ev.target && ev.target.id === 'rosterSkill' && state.roster.skill && state.roster.skill !== prevSkill) {
+    state.roster.sort = 'skill';
+    const sortSel = document.getElementById('rosterSort');
+    sortSel.value = 'skill';
+    sortSel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  renderRoster();
+}
+
+function closeAllCombos(except) {
+  document.querySelectorAll('.combo.open').forEach(c => {
+    if (c === except) return;
+    c.classList.remove('open');
+    const menu = c.querySelector('.combo-menu');
+    if (menu) menu.hidden = true;
+  });
+}
+
+function refreshComboLabel(combo, sel) {
+  const opt = sel.options[sel.selectedIndex];
+  const label = combo.querySelector('.combo-btn .combo-label');
+  if (label) label.textContent = opt ? opt.textContent : '';
+  combo.querySelectorAll('.combo-menu li').forEach(li => {
+    li.classList.toggle('on', li.dataset.value === sel.value);
+  });
+}
+
+function enhanceRosterSelects() {
+  document.querySelectorAll('.roster-toolbar select').forEach(sel => {
+    if (sel.dataset.enhanced) return;
+    sel.dataset.enhanced = '1';
+    sel.classList.add('combo-native');
+    const wrap = document.createElement('div');
+    wrap.className = 'combo';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'combo-btn';
+    btn.innerHTML = `<span class="combo-label"></span><span class="chev" aria-hidden="true"></span>`;
+    const menu = document.createElement('ul');
+    menu.className = 'combo-menu';
+    menu.hidden = true;
+    Array.from(sel.options).forEach(opt => {
+      const li = document.createElement('li');
+      li.dataset.value = opt.value;
+      li.textContent = opt.textContent;
+      li.onclick = (e) => {
+        e.stopPropagation();
+        sel.value = opt.value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        refreshComboLabel(wrap, sel);
+        closeAllCombos();
+      };
+      menu.appendChild(li);
+    });
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const opening = menu.hidden;
+      closeAllCombos();
+      if (opening) {
+        wrap.classList.add('open');
+        menu.hidden = false;
+      }
+    };
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+    wrap.appendChild(sel);
+    refreshComboLabel(wrap, sel);
+    sel.addEventListener('change', () => refreshComboLabel(wrap, sel));
+  });
+  document.addEventListener('click', () => closeAllCombos());
+}
+
+enhanceRosterSelects();
+document.getElementById('rosterSearch').addEventListener('input', syncRosterFiltersFromDom);
+['rosterStatus', 'rosterSpecialty', 'rosterSkill', 'rosterSort'].forEach(id => {
+  document.getElementById(id).addEventListener('change', syncRosterFiltersFromDom);
+});
 document.getElementById('btnStart').onclick = () => {
-  call('start', { offerId: state.offerId, members: state.members });
-  state.members = [];
+  if (!state.offerId || state.members.length < 1) return;
+  call('start', { offerId: state.offerId, members: state.members.slice() });
+  clearStaging();
+  setTab('active');
+  render();
 };
 document.getElementById('btnSkip').onclick = () => { if (state.offerId) call('skip', state.offerId); };
-document.getElementById('btnClear').onclick = () => { state.members = []; preview(); render(); };
+document.getElementById('btnClear').onclick = () => { clearStaging(); preview(); render(); };
 document.getElementById('btnReset').onclick = () => {
   if (confirm('Reset all Adventures state?')) call('resetAll', '');
 };
@@ -1032,7 +1534,7 @@ document.getElementById('btnForceOk').onclick = () => state.activeId && call('fo
 document.getElementById('btnForceFail').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: false });
 
 call('refresh', '');
-setInterval(() => call('refresh', ''), 4000);
+setInterval(() => call('refresh', ''), 8000);
 </script>
 </body>
 </html>

@@ -103,15 +103,12 @@ namespace nffa::mission {
         }
         std::shuffle(filtered.begin(), filtered.end(), rng);
 
+        // Unique offers only — at low order rank the filtered catalog is smaller
+        // than 6; padding with repeats made the board show the same contracts twice.
         std::vector<MissionOffer> pool;
         for (std::size_t i = 0; i < filtered.size() && pool.size() < 6; ++i) {
             auto o = filtered[i];
             o.id = std::format("{}-{}", o.id, seed ^ static_cast<std::uint32_t>(i * 2654435761u));
-            pool.push_back(std::move(o));
-        }
-        while (pool.size() < 6 && !filtered.empty()) {
-            auto o = filtered[pool.size() % filtered.size()];
-            o.id = std::format("fill-{}-{}", seed, pool.size());
             pool.push_back(std::move(o));
         }
         return pool;

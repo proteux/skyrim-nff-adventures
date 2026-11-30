@@ -59,10 +59,10 @@ Function EnsureGuildContact()
 	EndIf
 EndFunction
 
-; Dialogue intro finished: unlock board + power, advance to stage 10.
+; Dialogue intro finished: grant lesser powers + advance to stage 10. Does not open the board —
+; first use of the Adventures Board power (or asking about missions) does that and calls OnBoardOpened.
 Function BeginAdventures()
 	If TutorialDone || GetStage() >= 10
-		OpenBoardFresh()
 		Return
 	EndIf
 
@@ -84,16 +84,12 @@ Function BeginAdventures()
 	CompleteObjective(0)
 	SetStage(10)
 	EnsureObjective(10)
-	Debug.Notification("Adventures Board unlocked. Open it with the lesser power, or ask about missions.")
+	Debug.Notification("Adventures Board unlocked. Use the lesser power to open it.")
 EndFunction
 
-; Legacy name used by older fragments / mental model — open only after unlock.
+; Legacy name — unlock only; board opens via the power / open-board topic.
 Function FinishTutorial()
-	If !TutorialDone && GetStage() < 10
-		BeginAdventures()
-	Else
-		OpenBoardFresh()
-	EndIf
+	BeginAdventures()
 EndFunction
 
 Function SkipTutorialPractice()

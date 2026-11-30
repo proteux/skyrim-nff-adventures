@@ -31,6 +31,57 @@ namespace nffa::ui {
             return j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         }
 
+        float ActorSkill(RE::Actor* actor, RE::ActorValue av) {
+            return actor && actor->AsActorValueOwner() ? actor->AsActorValueOwner()->GetActorValue(av) : 0.0f;
+        }
+
+        const char* PillarName(int pillar) {
+            switch (pillar) {
+            case 1:
+                return "Stealth";
+            case 2:
+                return "Arcane";
+            case 3:
+                return "Excavation";
+            default:
+                return "Combat";
+            }
+        }
+
+        nlohmann::json SkillJson(RE::Actor* actor) {
+            using AV = RE::ActorValue;
+            return {
+                { "OneHanded", ActorSkill(actor, AV::kOneHanded) },
+                { "TwoHanded", ActorSkill(actor, AV::kTwoHanded) },
+                { "Archery", ActorSkill(actor, AV::kArchery) },
+                { "Block", ActorSkill(actor, AV::kBlock) },
+                { "HeavyArmor", ActorSkill(actor, AV::kHeavyArmor) },
+                { "LightArmor", ActorSkill(actor, AV::kLightArmor) },
+                { "Sneak", ActorSkill(actor, AV::kSneak) },
+                { "Pickpocket", ActorSkill(actor, AV::kPickpocket) },
+                { "Lockpicking", ActorSkill(actor, AV::kLockpicking) },
+                { "Destruction", ActorSkill(actor, AV::kDestruction) },
+                { "Conjuration", ActorSkill(actor, AV::kConjuration) },
+                { "Alteration", ActorSkill(actor, AV::kAlteration) },
+                { "Restoration", ActorSkill(actor, AV::kRestoration) },
+                { "Smithing", ActorSkill(actor, AV::kSmithing) },
+                { "Alchemy", ActorSkill(actor, AV::kAlchemy) },
+                { "Enchanting", ActorSkill(actor, AV::kEnchanting) },
+                { "Speech", ActorSkill(actor, AV::kSpeech) },
+            };
+        }
+
+        nlohmann::json FamilyJson(RE::Actor* actor) {
+            using F = mission::Family;
+            return {
+                { "Combat", mission::SkillScore(actor, F::Combat) },
+                { "Stealth", mission::SkillScore(actor, F::Stealth) },
+                { "Arcane", mission::SkillScore(actor, F::Arcane) },
+                { "Excavation", mission::SkillScore(actor, F::Dig) },
+                { "Social", mission::SkillScore(actor, F::Social) },
+            };
+        }
+
         nlohmann::json RosterJson() {
             nlohmann::json arr = nlohmann::json::array();
             auto& eng = mission::Engine::Get();
@@ -65,6 +116,8 @@ namespace nffa::ui {
                 portrait::MigrateLegacyStem(portrait::Settings::Get().outputRoot, stem, portrait::LegacyStem(id));
                 arr.push_back({ { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
                     { "level", actor->GetLevel() }, { "gearScore", power.gear }, { "skillScore", power.skills },
+                    { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
+                    { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
                     { "status", status }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "isGuildMaster", eng.GuildMasterId() == id },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) } });

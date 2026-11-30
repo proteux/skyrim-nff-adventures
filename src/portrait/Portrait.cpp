@@ -102,7 +102,7 @@ namespace nffa::portrait {
             return false;
         }
         ShowGuides();
-        Notify("Portrait booth — Capture button or Portrait Capture power to shoot, Esc to cancel, +/- zoom, 0 reset view");
+        Notify("Portrait booth — Photograph button or Photograph power to shoot, Esc to cancel, +/- zoom, 0 reset view");
         return true;
     }
 
