@@ -17,6 +17,49 @@ namespace nffa::portrait {
         constexpr auto kCopy3DTimeout = 5s;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
+        using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
+
+        struct PoseDef {
+            Pose pose;
+            const char* editorId;  // nullptr = IdleStand (stop + freeze)
+        };
+
+        constexpr PoseDef kPoses[] = {
+            { Pose::IdleStand, nullptr },
+            { Pose::IdleWarmHands, "IdleWarmHands" },
+            { Pose::IdleStudy, "IdleStudy" },
+            { Pose::IdleExamine, "IdleExamine" },
+            { Pose::IdleGetAttention, "IdleGetAttention" },
+            { Pose::IdleNervous, "IdleNervous" },
+            { Pose::IdleNoteRead, "IdleNoteRead" },
+        };
+
+        struct ExpressionDef {
+            Expression expression;
+            // FaceGen Mood index; Neutral clears override.
+            std::int32_t faceIdx;
+        };
+
+        constexpr ExpressionDef kExpressions[] = {
+            { Expression::Neutral, -1 },
+            { Expression::Happy, static_cast<std::int32_t>(FaceExpr::MoodHappy) },
+            { Expression::Anger, static_cast<std::int32_t>(FaceExpr::MoodAnger) },
+            { Expression::Fear, static_cast<std::int32_t>(FaceExpr::MoodFear) },
+            { Expression::Sad, static_cast<std::int32_t>(FaceExpr::MoodSad) },
+            { Expression::Surprise, static_cast<std::int32_t>(FaceExpr::MoodSurprise) },
+            { Expression::Puzzled, static_cast<std::int32_t>(FaceExpr::MoodPuzzled) },
+            { Expression::Disgusted, static_cast<std::int32_t>(FaceExpr::MoodDisgusted) },
+        };
+
+        template <typename E>
+        E CycleEnum(E current, int delta, std::uint8_t count) {
+            const int n = static_cast<int>(count);
+            int i = (static_cast<int>(current) + delta) % n;
+            if (i < 0) {
+                i += n;
+            }
+            return static_cast<E>(i);
+        }
         // Keep looking (fine-aim) and Menu (Magelight review needs a cursor). Esc is handled by InputSink.
         constexpr auto kLockFlags = static_cast<RE::ControlMap::UEFlag>(
             static_cast<std::uint32_t>(UEFlag::kMovement) | static_cast<std::uint32_t>(UEFlag::kActivate) |
@@ -92,6 +135,8 @@ namespace nffa::portrait {
         lastTargetId_ = targetId_;
         copyReady_ = false;
         pose_ = Pose::IdleStand;
+        expression_ = Expression::Neutral;
+        live_ = false;
 
         if (!SpawnCopy(real, error)) {
             target_.reset();
@@ -120,6 +165,9 @@ namespace nffa::portrait {
         targetId_ = 0;
         active_ = false;
         copyReady_ = false;
+        live_ = false;
+        expression_ = Expression::Neutral;
+        pose_ = Pose::IdleStand;
     }
 
     void Stage::Abandon() {
@@ -223,11 +271,11 @@ namespace nffa::portrait {
         CopyWornArmor(target, copy);
         PlaceCopyInFront(copy);
         ApplyPose();
+        ApplyExpression();
         HideOthers();
         FrameFace();
         copyReady_ = true;
-        const char* rawName = target->GetDisplayFullName();
-        ShowHints(rawName && rawName[0] ? rawName : "");
+        RefreshHints();
         logger::info("Portrait stage: copy {:08X} ready", copyId_);
     }
 
@@ -288,10 +336,127 @@ namespace nffa::portrait {
         }
     }
 
+    const char* Stage::PoseName(Pose pose) {
+        switch (pose) {
+        case Pose::IdleStand:
+            return "IdleStand";
+        case Pose::IdleWarmHands:
+            return "IdleWarmHands";
+        case Pose::IdleStudy:
+            return "IdleStudy";
+        case Pose::IdleExamine:
+            return "IdleExamine";
+        case Pose::IdleGetAttention:
+            return "IdleGetAttention";
+        case Pose::IdleNervous:
+            return "IdleNervous";
+        case Pose::IdleNoteRead:
+            return "IdleNoteRead";
+        default:
+            return "IdleStand";
+        }
+    }
+
+    const char* Stage::ExpressionName(Expression expression) {
+        switch (expression) {
+        case Expression::Neutral:
+            return "Neutral";
+        case Expression::Happy:
+            return "Happy";
+        case Expression::Anger:
+            return "Anger";
+        case Expression::Fear:
+            return "Fear";
+        case Expression::Sad:
+            return "Sad";
+        case Expression::Surprise:
+            return "Surprise";
+        case Expression::Puzzled:
+            return "Puzzled";
+        case Expression::Disgusted:
+            return "Disgusted";
+        default:
+            return "Neutral";
+        }
+    }
+
+    std::string Stage::TargetDisplayName() const {
+        auto* target = target_.get();
+        const char* rawName = target ? target->GetDisplayFullName() : nullptr;
+        return rawName && rawName[0] ? rawName : "";
+    }
+
+    void Stage::RefreshHints() {
+        if (!Ready()) {
+            return;
+        }
+        ShowHints(TargetDisplayName(), ExpressionName(expression_), PoseName(pose_), live_);
+    }
+
     void Stage::SetPose(Pose pose) {
         pose_ = pose;
         if (copyReady_) {
+            if (live_) {
+                ApplyPose();
+            }
+            RefreshHints();
+        }
+    }
+
+    void Stage::SetExpression(Expression expression) {
+        expression_ = expression;
+        if (copyReady_) {
+            ApplyExpression();
+            RefreshHints();
+        }
+    }
+
+    void Stage::CyclePose(int delta) {
+        if (!Ready()) {
+            return;
+        }
+        SetPose(CycleEnum(pose_, delta, static_cast<std::uint8_t>(Pose::Count)));
+    }
+
+    void Stage::CycleExpression(int delta) {
+        if (!Ready()) {
+            return;
+        }
+        SetExpression(CycleEnum(expression_, delta, static_cast<std::uint8_t>(Expression::Count)));
+    }
+
+    void Stage::SetLive(bool live) {
+        if (!Ready() || live_ == live) {
+            return;
+        }
+        live_ = live;
+        if (live_) {
             ApplyPose();
+            ApplyExpression();
+        } else {
+            FreezePoseAndReframe();
+        }
+        RefreshHints();
+    }
+
+    void Stage::ApplyExpression() {
+        auto* copy = copy_.get();
+        if (!copy) {
+            return;
+        }
+        std::int32_t faceIdx = -1;
+        for (const auto& def : kExpressions) {
+            if (def.expression == expression_) {
+                faceIdx = def.faceIdx;
+                break;
+            }
+        }
+        if (faceIdx < 0) {
+            copy->ClearExpressionOverride();
+            return;
+        }
+        if (auto* face = copy->GetFaceGenAnimationData()) {
+            face->SetExpressionOverride(static_cast<std::uint32_t>(faceIdx), 1.0F);
         }
     }
 
@@ -300,13 +465,63 @@ namespace nffa::portrait {
         if (!copy) {
             return;
         }
-        // IdleStand: AI already off. Future poses: play Idle.* / furniture anims on the clone here.
-        switch (pose_) {
-        case Pose::IdleStand:
-        default:
-            copy->EnableAI(false);
-            break;
+
+        const char* editorId = nullptr;
+        for (const auto& def : kPoses) {
+            if (def.pose == pose_) {
+                editorId = def.editorId;
+                break;
+            }
         }
+
+        auto* process = copy->GetActorRuntimeData().currentProcess;
+        if (!editorId) {
+            if (process) {
+                process->StopCurrentIdle(copy, true);
+            }
+            if (!live_) {
+                copy->EnableAI(false);
+                PlaceCopyInFront(copy);
+                FrameFace();
+            } else {
+                copy->EnableAI(true);
+            }
+            return;
+        }
+
+        auto* idle = RE::TESForm::LookupByEditorID<RE::TESIdleForm>(editorId);
+        if (!idle || !process) {
+            logger::warn("Portrait pose {}: idle form missing or no AI process", editorId);
+            if (process) {
+                process->StopCurrentIdle(copy, true);
+            }
+            if (!live_) {
+                copy->EnableAI(false);
+            }
+            return;
+        }
+
+        copy->EnableAI(true);
+        if (!process->PlayIdle(copy, idle, nullptr)) {
+            logger::warn("Portrait pose {}: PlayIdle failed", editorId);
+            if (!live_) {
+                copy->EnableAI(false);
+            }
+            return;
+        }
+        // Stay live until the player releases Space (SetLive(false)).
+    }
+
+    void Stage::FreezePoseAndReframe() {
+        auto* copy = copy_.get();
+        if (!copy || !active_ || !copyReady_) {
+            return;
+        }
+        live_ = false;
+        copy->EnableAI(false);
+        PlaceCopyInFront(copy);
+        FrameFace();
+        ApplyExpression();  // AI freeze can drop FaceGen override; re-apply
     }
 
     void Stage::FrameFace() {
@@ -420,6 +635,7 @@ namespace nffa::portrait {
         if (!copy) {
             return;
         }
+        copy->ClearExpressionOverride();
         disabledCopies_.push_back(copy);
         SKSE::GetTaskInterface()->AddTask([this, copy = std::move(copy)]() mutable {
             if (!copy || copy->IsDeleted()) {
@@ -461,6 +677,10 @@ namespace nffa::portrait {
                 Notify("Portrait clone is still loading");
             }
             return false;
+        }
+        if (live_) {
+            FreezePoseAndReframe();
+            RefreshHints();
         }
         auto* target = target_.get();
         if (!target) {

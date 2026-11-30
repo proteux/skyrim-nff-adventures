@@ -97,14 +97,19 @@ namespace nffa::portrait {
         return g_review != 0;
     }
 
-    void ShowHints(const std::string& name) {
+    void ShowHints(const std::string& name, const std::string& expression, const std::string& pose, bool live) {
         if (!g_hints || !g_mod.v4()) {
-            Notify(std::format("Portrait ready — mouse to aim, Enter/Photograph to shoot, Esc to cancel{}",
-                name.empty() ? "" : std::format(" ({})", name)));
+            if (!g_hintsOpen) {
+                Notify(std::format(
+                    "Portrait ready — hold Space live, [/] expression, ,/. pose, Enter shoot, Esc cancel{}",
+                    name.empty() ? "" : std::format(" ({})", name)));
+            }
+            g_hintsOpen = true;
             return;
         }
         g_hintsOpen = true;
-        nlohmann::json opts{ { "name", name }, { "mugshotFraction", Settings::Get().mugshotFraction } };
+        nlohmann::json opts{ { "name", name }, { "expression", expression }, { "pose", pose }, { "live", live },
+            { "mugshotFraction", Settings::Get().mugshotFraction } };
         const auto script = std::format(
             "window.__nffaBoothHints && window.__nffaBoothHints.setGuide && window.__nffaBoothHints.setGuide({})",
             opts.dump());

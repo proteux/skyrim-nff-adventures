@@ -1,13 +1,35 @@
 #pragma once
 
 namespace nffa::portrait {
-    // Future pose presets apply idle/anims on the clone only (no Magelight required).
+    // Standing idle presets on the clone only (no Magelight required).
     enum class Pose : std::uint8_t {
         IdleStand = 0,
+        IdleWarmHands,
+        IdleStudy,
+        IdleExamine,
+        IdleGetAttention,
+        IdleNervous,
+        IdleNoteRead,
+        Count
+    };
+
+    // FaceGen Mood* overrides on the clone.
+    enum class Expression : std::uint8_t {
+        Neutral = 0,
+        Happy,
+        Anger,
+        Fear,
+        Sad,
+        Surprise,
+        Puzzled,
+        Disgusted,
+        Count
     };
 
     // Clone-at-player portrait session: AI-off copy, first-person face frame (no free-cam),
     // Enter/Photograph = Take, Esc = Quit. Magelight is review-only after the grab.
+    // [ / ] cycle expression, , / . cycle pose while Ready.
+    // Hold Space = live (AI on so pose/expression can transition); release = freeze for the shot.
     class Stage {
     public:
         static Stage& Get();
@@ -21,6 +43,7 @@ namespace nffa::portrait {
 
         [[nodiscard]] bool Active() const { return active_; }
         [[nodiscard]] bool Ready() const { return active_ && copyReady_; }
+        [[nodiscard]] bool Live() const { return live_; }
         [[nodiscard]] RE::FormID TargetId() const { return targetId_; }
         [[nodiscard]] RE::FormID LastTargetId() const { return lastTargetId_; }
 
@@ -28,7 +51,18 @@ namespace nffa::portrait {
         void Quit();  // End + notify
 
         void SetPose(Pose pose);
+        void SetExpression(Expression expression);
+        void CyclePose(int delta);
+        void CycleExpression(int delta);
+        void SetLive(bool live);  // hold-Space unpause / release freeze
+
         [[nodiscard]] Pose CurrentPose() const { return pose_; }
+        [[nodiscard]] Expression CurrentExpression() const { return expression_; }
+
+        [[nodiscard]] static const char* PoseName(Pose pose);
+        [[nodiscard]] static const char* ExpressionName(Expression expression);
+
+        [[nodiscard]] std::string TargetDisplayName() const;
 
     private:
         Stage() = default;
@@ -43,6 +77,8 @@ namespace nffa::portrait {
         void FlushDisabledCopies();
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         void ApplyPose();
+        void ApplyExpression();
+        void FreezePoseAndReframe();
         void FrameFace();
         void EnterScene();
         void LeaveScene();
@@ -50,12 +86,15 @@ namespace nffa::portrait {
         void ShowHidden();
         void LockControls(bool on);
         void QueuePump();
+        void RefreshHints();
 
         bool active_ = false;
         bool copyReady_ = false;
         bool controlsLocked_ = false;
         bool wasFirstPerson_ = false;
+        bool live_ = false;
         Pose pose_ = Pose::IdleStand;
+        Expression expression_ = Expression::Neutral;
 
         RE::FormID targetId_ = 0;
         RE::FormID lastTargetId_ = 0;

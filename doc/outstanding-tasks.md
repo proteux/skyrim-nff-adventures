@@ -1,5 +1,6 @@
 - train in specific skills
 - the "in the field" UI sucks
+  - arrived, working, returning progress steps
 - missions should take longer as difficulty goes up
 - Guild master: #fe0c6821 · right-click roster to reassign
 - track follower, the only way to change their gear is to go talk to them?
