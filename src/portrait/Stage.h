@@ -26,10 +26,11 @@ namespace nffa::portrait {
         Count
     };
 
-    // Clone-at-player portrait session: AI-off copy, first-person face frame (no free-cam),
-    // Enter/Photograph = Take, Esc = Quit. Magelight is review-only after the grab.
-    // [ / ] cycle expression, , / . cycle pose while Ready.
-    // Hold Space = live (AI on so pose/expression can transition); release = freeze for the shot.
+    // Clone-at-player portrait session: AI-off copy, first-person (no free-cam),
+    // time frozen for the booth (OBody-style — clone can't walk). Subject is placed
+    // in front of the player and turned to face the camera; player look is left alone
+    // so they can pick the background. Hold Space = live (UpdateAnimation settle for
+    // pose/expression). Enter/Photograph = Take, Esc = Quit. Magelight is review-only.
     class Stage {
     public:
         static Stage& Get();
@@ -54,7 +55,7 @@ namespace nffa::portrait {
         void SetExpression(Expression expression);
         void CyclePose(int delta);
         void CycleExpression(int delta);
-        void SetLive(bool live);  // hold-Space unpause / release freeze
+        void SetLive(bool live);  // hold-Space: settle anim while frozen
 
         [[nodiscard]] Pose CurrentPose() const { return pose_; }
         [[nodiscard]] Expression CurrentExpression() const { return expression_; }
@@ -78,8 +79,10 @@ namespace nffa::portrait {
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         void ApplyPose();
         void ApplyExpression();
+        void SettleAnim();          // UpdateAnimation steps while time is frozen
+        void QueueBoothTick();      // keep subject framed; settle while live
         void FreezePoseAndReframe();
-        void FrameFace();
+        void FaceSubject();         // place clone in view + turn them to camera (don't rotate player)
         void EnterScene();
         void LeaveScene();
         void HideOthers();
@@ -92,6 +95,7 @@ namespace nffa::portrait {
         bool copyReady_ = false;
         bool controlsLocked_ = false;
         bool wasFirstPerson_ = false;
+        bool frozeTime_ = false;
         bool live_ = false;
         Pose pose_ = Pose::IdleStand;
         Expression expression_ = Expression::Neutral;
@@ -107,5 +111,6 @@ namespace nffa::portrait {
 
         std::chrono::steady_clock::time_point copyRequestedAt_{};
         std::uint32_t pumpGen_ = 0;
+        std::uint32_t boothGen_ = 0;
     };
 }

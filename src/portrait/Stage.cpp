@@ -15,6 +15,8 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
+        constexpr int kSettleSteps = 10;
+        constexpr float kSettleStep = 1.0F / 60.0F;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
         using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
@@ -80,20 +82,6 @@ namespace nffa::portrait {
             return 0.55F;
         }
 
-        RE::NiPoint3 HeadWorld(RE::Actor* actor) {
-            if (!actor) {
-                return {};
-            }
-            if (auto* root = actor->Get3D(false)) {
-                static const RE::BSFixedString headName("NPC Head [Head]");
-                if (auto* head = root->GetObjectByName(headName)) {
-                    return head->world.translate;
-                }
-            }
-            const auto pos = actor->GetPosition();
-            return { pos.x, pos.y, pos.z + ActorHeight(actor) * 0.90F };
-        }
-
         Job MakeJob(RE::Actor* actor) {
             const char* rawName = actor ? actor->GetDisplayFullName() : nullptr;
             const auto stem = StemFor(actor);
@@ -137,6 +125,7 @@ namespace nffa::portrait {
         pose_ = Pose::IdleStand;
         expression_ = Expression::Neutral;
         live_ = false;
+        ++boothGen_;
 
         if (!SpawnCopy(real, error)) {
             target_.reset();
@@ -154,6 +143,7 @@ namespace nffa::portrait {
 
     void Stage::End() {
         ++pumpGen_;
+        ++boothGen_;
         if (!active_ && !copy_) {
             FlushDisabledCopies();
             return;
@@ -272,9 +262,12 @@ namespace nffa::portrait {
         PlaceCopyInFront(copy);
         ApplyPose();
         ApplyExpression();
+        SettleAnim();
         HideOthers();
-        FrameFace();
+        FaceSubject();
         copyReady_ = true;
+        ++boothGen_;
+        QueueBoothTick();
         RefreshHints();
         logger::info("Portrait stage: copy {:08X} ready", copyId_);
     }
@@ -396,9 +389,9 @@ namespace nffa::portrait {
     void Stage::SetPose(Pose pose) {
         pose_ = pose;
         if (copyReady_) {
-            if (live_) {
-                ApplyPose();
-            }
+            ApplyPose();
+            SettleAnim();
+            ApplyExpression();
             RefreshHints();
         }
     }
@@ -407,6 +400,7 @@ namespace nffa::portrait {
         expression_ = expression;
         if (copyReady_) {
             ApplyExpression();
+            SettleAnim();
             RefreshHints();
         }
     }
@@ -433,6 +427,7 @@ namespace nffa::portrait {
         if (live_) {
             ApplyPose();
             ApplyExpression();
+            SettleAnim();
         } else {
             FreezePoseAndReframe();
         }
@@ -479,13 +474,7 @@ namespace nffa::portrait {
             if (process) {
                 process->StopCurrentIdle(copy, true);
             }
-            if (!live_) {
-                copy->EnableAI(false);
-                PlaceCopyInFront(copy);
-                FrameFace();
-            } else {
-                copy->EnableAI(true);
-            }
+            copy->EnableAI(false);
             return;
         }
 
@@ -495,21 +484,52 @@ namespace nffa::portrait {
             if (process) {
                 process->StopCurrentIdle(copy, true);
             }
-            if (!live_) {
-                copy->EnableAI(false);
-            }
+            copy->EnableAI(false);
             return;
         }
 
+        // Time is frozen for the booth — AI can't path, but PlayIdle still needs AI briefly.
         copy->EnableAI(true);
         if (!process->PlayIdle(copy, idle, nullptr)) {
             logger::warn("Portrait pose {}: PlayIdle failed", editorId);
-            if (!live_) {
-                copy->EnableAI(false);
-            }
+            copy->EnableAI(false);
             return;
         }
-        // Stay live until the player releases Space (SetLive(false)).
+        if (!live_) {
+            SettleAnim();
+            copy->EnableAI(false);
+        }
+    }
+
+    void Stage::SettleAnim() {
+        auto* copy = copy_.get();
+        if (!copy) {
+            return;
+        }
+        auto* root = copy->Get3D(false);
+        for (int i = 0; i < kSettleSteps; ++i) {
+            copy->UpdateAnimation(kSettleStep);
+        }
+        if (root) {
+            RE::NiUpdateData updateData;
+            root->Update(updateData);
+        }
+    }
+
+    void Stage::QueueBoothTick() {
+        const auto gen = boothGen_;
+        SKSE::GetTaskInterface()->AddTask([this, gen] {
+            if (gen != boothGen_ || !active_ || !copyReady_) {
+                return;
+            }
+            // Keep the subject in the player's current look so mouse aim picks the background.
+            FaceSubject();
+            if (live_) {
+                SettleAnim();
+                ApplyExpression();
+            }
+            QueueBoothTick();
+        });
     }
 
     void Stage::FreezePoseAndReframe() {
@@ -519,12 +539,13 @@ namespace nffa::portrait {
         }
         live_ = false;
         copy->EnableAI(false);
-        PlaceCopyInFront(copy);
-        FrameFace();
-        ApplyExpression();  // AI freeze can drop FaceGen override; re-apply
+        copy->StopMoving(0.0F);
+        FaceSubject();
+        ApplyExpression();
+        SettleAnim();
     }
 
-    void Stage::FrameFace() {
+    void Stage::FaceSubject() {
         auto* player = RE::PlayerCharacter::GetSingleton();
         auto* copy = copy_.get();
         auto* camera = RE::PlayerCamera::GetSingleton();
@@ -538,19 +559,22 @@ namespace nffa::portrait {
             wasFirstPerson_ = true;
         }
 
-        const auto eye = player->GetPosition() + RE::NiPoint3{ 0.0F, 0.0F, ActorHeight(player) * 0.90F };
-        const auto head = HeadWorld(copy);
-        const auto delta = head - eye;
-        const float horiz = std::hypot(delta.x, delta.y);
-        if (horiz > 1.0F) {
-            // Skyrim angles: X = pitch, Z = yaw.
-            player->SetAngle(RE::NiPoint3{ -std::atan2(delta.z, horiz), 0.0F, std::atan2(delta.x, delta.y) });
-        }
+        // Place the clone in the player's current view and turn *them* to face the camera.
+        // Do not rotate the player — they keep their look / background.
+        PlaceCopyInFront(copy);
         camera->Update();
     }
 
     void Stage::EnterScene() {
         LockControls(true);
+        // OBody-style: freeze time so AI packages can't walk the clone during settle.
+        if (auto* main = RE::Main::GetSingleton()) {
+            auto& data = main->GetRuntimeData();
+            if (!data.freezeTime) {
+                data.freezeTime = true;
+                frozeTime_ = true;
+            }
+        }
         if (auto* ui = RE::UI::GetSingleton()) {
             if (auto hud = ui->GetMenu(RE::HUDMenu::MENU_NAME); hud && hud->uiMovie && hud->uiMovie->GetVisible()) {
                 hud->uiMovie->SetVisible(false);
@@ -559,9 +583,17 @@ namespace nffa::portrait {
     }
 
     void Stage::LeaveScene() {
+        ++boothGen_;
+        live_ = false;
         HideHints();
         ShowHidden();
         LockControls(false);
+        if (frozeTime_) {
+            if (auto* main = RE::Main::GetSingleton()) {
+                main->GetRuntimeData().freezeTime = false;
+            }
+            frozeTime_ = false;
+        }
         if (auto* ui = RE::UI::GetSingleton()) {
             if (auto hud = ui->GetMenu(RE::HUDMenu::MENU_NAME); hud && hud->uiMovie) {
                 hud->uiMovie->SetVisible(true);
