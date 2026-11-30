@@ -451,15 +451,35 @@ body::before {
     rgba(0,0,0,0.28);
   flex: none;
 }
+.staged-mission .sm-kicker {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--ember);
+  margin: 0 0 4px;
+}
 .staged-mission .sm-title {
   font: 700 14px/1.25 var(--font-display);
   letter-spacing: 0.02em; color: var(--ink);
-  margin: 0 0 4px;
+  margin: 0 0 8px;
 }
 .staged-mission .sm-meta {
   font-size: 11px; color: var(--muted);
   letter-spacing: 0.02em;
 }
+.staged-mission .sm-shape { margin: 0 0 8px; }
+.staged-mission .sm-chips {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.staged-mission .sm-note {
+  margin: 8px 0 0;
+  font-size: 11px; color: var(--muted); line-height: 1.35;
+}
+.chance .xp-line {
+  margin-top: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: var(--muted);
+}
+.chance .xp-line strong { color: var(--ember); font-weight: 700; }
+.chance .xp-line[hidden] { display: none; }
 .zone-thumb {
   width: 100%; height: 96px; object-fit: cover; border-radius: 8px;
   border: 1px solid var(--line); margin-bottom: 10px;
@@ -488,12 +508,46 @@ body::before {
 .badge.injured, .badge.hasloot { color: var(--bad); background: rgba(208,112,96,0.12); }
 .badge.available { color: var(--ok); background: rgba(124,184,138,0.12); }
 
-.shape { margin: 0 0 10px; display: grid; gap: 4px; }
-.shape-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.shape { margin: 0 0 10px; display: grid; gap: 5px; }
+.shape-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .shape-l { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
-.shape-s { font-size: 13px; letter-spacing: 0.06em; color: var(--ember); }
+.shape-l .hint-inline {
+  display: block; font-size: 9px; letter-spacing: 0.04em; text-transform: none;
+  color: var(--faint); opacity: 0.85; margin-top: 1px; font-weight: 500;
+}
+.shape-s { font-size: 13px; letter-spacing: 0.06em; color: var(--ember); white-space: nowrap; }
+.shape-s .num {
+  display: inline-block; min-width: 1.6em; text-align: right;
+  font: 700 12px/1 var(--font-display); color: var(--ink); margin-right: 6px;
+}
 .shape-types { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .chip.type { color: var(--frost); background: rgba(126,184,212,0.1); }
+.chip.xp {
+  border-color: rgba(224,161,90,0.45);
+  color: var(--ember);
+  background: rgba(224,161,90,0.1);
+}
+.chip.long {
+  border-color: rgba(126,184,212,0.35);
+  color: var(--frost);
+}
+.offer.tier-cap {
+  box-shadow: inset 0 0 0 1px rgba(224,161,90,0.18);
+}
+.offer .hero .tier-badge.cap {
+  border-color: rgba(224,161,90,0.75);
+  background: rgba(40,28,12,0.92);
+}
+.offer .hero .tier-badge .cap-tag {
+  font-size: 7px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ember); margin-top: 2px;
+}
+.offer .body h3 .stem { display: block; }
+.offer .body h3 .zone-sub {
+  display: block; margin-top: 3px;
+  font: 600 11px/1.2 var(--font-body);
+  letter-spacing: 0.04em; color: var(--muted); text-transform: none;
+}
 
 .roster-toolbar {
   display: flex; flex-wrap: wrap; gap: 10px;
@@ -1118,8 +1172,11 @@ body::before {
     <aside class="frame" id="staging">
       <div class="frame-title">Staging <span class="sub" id="stagingSub">1–3 companions</span></div>
       <div class="staged-mission" id="stagedMission" hidden>
+        <div class="sm-kicker" id="stagedKicker"></div>
         <div class="sm-title" id="stagedTitle"></div>
-        <div class="sm-meta" id="stagedMeta"></div>
+        <div class="sm-shape" id="stagedShape"></div>
+        <div class="sm-chips" id="stagedChips"></div>
+        <p class="sm-note" id="stagedNote" hidden></p>
       </div>
       <img class="zone-thumb" id="zoneThumb" alt=""/>
       <div class="team-wells" id="wells">
@@ -1134,6 +1191,10 @@ body::before {
         </div>
         <div class="bar"><span id="chanceBar" style="width:0%"></span></div>
         <div class="facts" id="chanceFacts">Select a contract and fill the wells.</div>
+        <div class="xp-line" id="xpLine" hidden>
+          <span>Adventure XP on success</span>
+          <strong id="xpLineVal">—</strong>
+        </div>
         <div class="cost-line" id="costLine" hidden><img src="../../assets/icon-gold.jpg" alt=""/> <span id="costText"></span></div>
       </div>
       <div class="actions">
@@ -1487,6 +1548,8 @@ function renderChance() {
   const offer = selectedOffer();
   const costLine = document.getElementById('costLine');
   const costText = document.getElementById('costText');
+  const xpLine = document.getElementById('xpLine');
+  const xpLineVal = document.getElementById('xpLineVal');
   const thumb = document.getElementById('zoneThumb');
 
   if (offer) {
@@ -1494,9 +1557,16 @@ function renderChance() {
     thumb.classList.add('show');
     costLine.hidden = false;
     costText.textContent = `Est. ${offer.estGold ?? offer.baseGold} gold after inventory`;
+    if (xpLine && xpLineVal) {
+      xpLine.hidden = false;
+      const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
+      const xp = offerXpEstimate(offer, chance);
+      xpLineVal.textContent = chance == null ? xp.label : `${xp.label} (max ${xp.max})`;
+    }
   } else {
     thumb.classList.remove('show');
     costLine.hidden = true;
+    if (xpLine) xpLine.hidden = true;
   }
 
   if (!p || p.error) {
@@ -1523,41 +1593,102 @@ function renderChance() {
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${detail}`;
 }
 
+function maxTierUnlocked() {
+  const level = state.data?.orderRank ?? 0;
+  return Math.max(1, Math.min(5, 1 + Math.floor(level / 3)));
+}
+
+function nextTierUnlockLevel() {
+  const tier = maxTierUnlocked();
+  if (tier >= 5) return null;
+  return tier * 3; // levels 3,6,9,12 unlock T2–T5
+}
+
+function performanceFromChance(chance) {
+  return Math.max(0.2, Math.min(1, ((chance ?? 15) - 15) / 80));
+}
+
+function adventureXpFor(tier, difficulty, performance) {
+  const t = Math.max(1, Math.min(5, Math.round(tier || 1)));
+  const d = Math.max(1, Math.min(5, Math.round(difficulty || 1)));
+  const perf = Math.max(0.2, Math.min(1, performance ?? 1));
+  return Math.max(1, Math.floor((8 * t + 6 * d) * perf));
+}
+
+function offerXpEstimate(o, chance) {
+  const maxXp = adventureXpFor(o.tier, o.difficulty, 1);
+  if (chance == null) return { label: `up to ${maxXp} XP`, value: maxXp };
+  const est = adventureXpFor(o.tier, o.difficulty, performanceFromChance(chance));
+  return { label: `~${est} XP`, value: est, max: maxXp };
+}
+
+function formatHours(h) {
+  const total = Math.max(0, Math.round(Number(h) || 0));
+  if (total >= 48) {
+    const d = Math.floor(total / 24);
+    const rem = total % 24;
+    return rem ? `${d}d ${rem}h` : `${d}d`;
+  }
+  if (total >= 24) {
+    const d = Math.floor(total / 24);
+    const rem = total % 24;
+    return rem ? `${d}d ${rem}h` : `${d}d`;
+  }
+  return `${total}h`;
+}
+
+function offerTitleParts(o) {
+  const raw = o.title || '';
+  const split = raw.indexOf(' — ');
+  if (split > 0) {
+    return { stem: raw.slice(0, split), zone: raw.slice(split + 3) || o.zone || '' };
+  }
+  return { stem: raw, zone: o.zone || '' };
+}
+
 function offerDurationChip(o) {
   const selected = state.offerId === o.id;
   const p = state.preview;
   if (selected && p && !p.error && state.members.length > 0 && p.durationHours != null) {
-    return `${Math.round(p.durationHours)}h`;
+    return formatHours(p.durationHours) + ' total';
   }
-  const work = Math.round(o.workHours != null ? o.workHours : o.durationHours || 0);
-  return `${work}h work`;
+  const work = o.workHours != null ? o.workHours : o.durationHours || 0;
+  return `${formatHours(work)} work`;
 }
 
-function stagedDurationText(offer) {
+function offerDurationLong(o) {
+  const work = o.workHours != null ? o.workHours : o.durationHours || 0;
+  return work >= 18;
+}
+
+function stagedDurationParts(offer) {
   const p = state.preview;
   if (p && !p.error && state.members.length > 0 && p.durationHours != null) {
     const total = Math.round(p.durationHours);
     const travel = Math.round(p.travelHours || 0);
     const work = Math.round(p.workHours != null ? p.workHours : offer.durationHours || 0);
-    if (travel > 0) return `${total}h (${work}h work + ${travel}h travel)`;
-    return `${total}h`;
+    return {
+      chip: `${formatHours(total)} total`,
+      note: travel > 0
+        ? `${formatHours(work)} on site · ${formatHours(travel)} travel round-trip`
+        : `${formatHours(work)} on site`,
+    };
   }
   const work = Math.round(offer.workHours != null ? offer.workHours : offer.durationHours || 0);
-  return `${work}h work + travel`;
-}
-
-function updateStagedMeta() {
-  const offer = selectedOffer();
-  const meta = document.getElementById('stagedMeta');
-  if (!offer || !meta || document.getElementById('stagedMission')?.hidden) return;
-  const types = (offer.rewardTypes || []).join(' · ') || 'rewards';
-  meta.textContent =
-    `${offer.zone} · Tier ${offer.tier} · Diff ${stars(offer.difficulty)} · Rare ${stars(offer.rarity)} · ${types} · ${offer.estGold ?? offer.baseGold}g cost · ${stagedDurationText(offer)}`;
+  return {
+    chip: `${formatHours(work)} work`,
+    note: 'Travel added once a team is staged',
+  };
 }
 
 function stars(n) {
   const v = Math.max(0, Math.min(5, Math.round(n || 0)));
   return '★'.repeat(v) + '☆'.repeat(5 - v);
+}
+
+function starCell(n, title) {
+  const v = Math.max(0, Math.min(5, Math.round(n || 0)));
+  return `<span class="shape-s" title="${esc(title)}"><span class="num">${v}/5</span>${stars(v)}</span>`;
 }
 
 function rewardTypesHtml(o) {
@@ -1568,10 +1699,55 @@ function rewardTypesHtml(o) {
 
 function contractShapeHtml(o) {
   return `<div class="shape">
-      <div class="shape-row"><span class="shape-l">Difficulty</span><span class="shape-s" title="Within tier">${stars(o.difficulty)}</span></div>
-      <div class="shape-row"><span class="shape-l">Rarity</span><span class="shape-s" title="Loot ceiling">${stars(o.rarity)}</span></div>
+      <div class="shape-row">
+        <span class="shape-l">Difficulty<span class="hint-inline">harder · longer · more XP</span></span>
+        ${starCell(o.difficulty, 'Raises requirement, duration, and Adventure XP')}
+      </div>
+      <div class="shape-row">
+        <span class="shape-l">Rarity<span class="hint-inline">loot ceiling · supply cost</span></span>
+        ${starCell(o.rarity, 'Loot ceiling and dispatch cost')}
+      </div>
       <div class="shape-types">${rewardTypesHtml(o)}</div>
     </div>`;
+}
+
+function updateStagedMeta() {
+  const offer = selectedOffer();
+  const root = document.getElementById('stagedMission');
+  if (!offer || !root || root.hidden) return;
+
+  const parts = offerTitleParts(offer);
+  const kicker = document.getElementById('stagedKicker');
+  const title = document.getElementById('stagedTitle');
+  const shape = document.getElementById('stagedShape');
+  const chips = document.getElementById('stagedChips');
+  const note = document.getElementById('stagedNote');
+
+  const cap = maxTierUnlocked();
+  const isCap = offer.tier >= cap;
+  kicker.textContent = isCap
+    ? `${offer.family || 'Contract'} · Tier ${offer.tier} (your max)`
+    : `${offer.family || 'Contract'} · Tier ${offer.tier} of ${cap}`;
+  title.textContent = parts.stem || offer.title;
+
+  shape.innerHTML = contractShapeHtml(offer);
+
+  const dur = stagedDurationParts(offer);
+  const p = state.preview;
+  const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
+  const xp = offerXpEstimate(offer, chance);
+  const longCls = offerDurationLong(offer) || (p && p.durationHours >= 18) ? ' long' : '';
+
+  chips.innerHTML = `
+    <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
+    <span class="chip${longCls}" title="${esc(dur.note)}"><img src="${ASSET}icon-clock.jpg" alt=""/>${esc(dur.chip)}</span>
+    <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${offer.estGold ?? offer.baseGold}g cost</span>
+    <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
+
+  note.hidden = false;
+  note.textContent = dur.note + (chance == null
+    ? ' · XP scales with success odds'
+    : ` · up to ${xp.max ?? xp.value} XP at peak odds`);
 }
 
 function offerSig(o) {
@@ -1600,20 +1776,33 @@ function fillOfferCard(el, o) {
   }).join('');
   const supplies = (o.supplies || []).map(s => `${s.count}× ${s.label}`).join(', ');
   const family = o.family || 'Combat';
-  el.className = 'offer family-' + family + (selected ? ' selected' : '');
+  const parts = offerTitleParts(o);
+  const cap = maxTierUnlocked();
+  const isCap = o.tier >= cap;
+  const xp = offerXpEstimate(o, selected && state.preview && !state.preview.error && state.members.length
+    ? state.preview.successChance : null);
+  const long = offerDurationLong(o);
+  el.className = 'offer family-' + family
+    + (selected ? ' selected' : '')
+    + (isCap ? ' tier-cap' : '');
   el.tabIndex = 0;
   el.innerHTML = `
     <div class="hero">
       <img src="${zoneAsset(o.zone)}" alt=""/>
       <span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>
-      <div class="tier-badge"><div class="n">${o.tier}</div><div class="l">Tier</div></div>
-      <div class="zone-name">${esc(o.zone)}</div>
+      <div class="tier-badge${isCap ? ' cap' : ''}">
+        <div class="n">${o.tier}</div>
+        <div class="l">Tier</div>
+        ${isCap ? '<div class="cap-tag">max</div>' : ''}
+      </div>
+      <div class="zone-name">${esc(parts.zone || o.zone || '')}</div>
     </div>
     <div class="body">
-      <h3>${esc(o.title)}</h3>
+      <h3><span class="stem">${esc(parts.stem || o.title)}</span></h3>
       ${contractShapeHtml(o)}
       <div class="meta">
-        <span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${offerDurationChip(o)}</span>
+        <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
+        <span class="chip${long ? ' long' : ''}"><img src="${ASSET}icon-clock.jpg" alt=""/>${offerDurationChip(o)}</span>
         <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g cost</span>
         ${supplies ? `<span class="chip"><img src="${ASSET}icon-supply.jpg" alt=""/>${esc(supplies)}</span>` : ''}
       </div>
@@ -1642,10 +1831,18 @@ function updateOfferCard(el, o) {
       node.classList.remove('met', 'unmet');
     });
   }
-  const clockChip = el.querySelector('.body .meta .chip');
-  if (clockChip) {
-    const icon = clockChip.querySelector('img')?.outerHTML || '';
-    clockChip.innerHTML = `${icon}${offerDurationChip(o)}`;
+  const metaChips = el.querySelectorAll('.body .meta .chip');
+  // 0 = xp, 1 = clock (order from fillOfferCard)
+  if (metaChips[0]?.classList.contains('xp')) {
+    const xp = offerXpEstimate(o, selected && state.preview && !state.preview.error && state.members.length
+      ? state.preview.successChance : null);
+    metaChips[0].textContent = xp.label;
+  }
+  if (metaChips[1]) {
+    const icon = metaChips[1].querySelector('img')?.outerHTML || '';
+    metaChips[1].innerHTML = `${icon}${offerDurationChip(o)}`;
+    metaChips[1].classList.toggle('long', offerDurationLong(o)
+      || (selected && state.preview && !state.preview.error && (state.preview.durationHours || 0) >= 18));
   }
   const sig = offerSig(o);
   if (el.dataset.sig !== sig) fillOfferCard(el, o);
@@ -2118,18 +2315,25 @@ function render() {
   const d = state.data;
   if (!d) return;
 
-  document.getElementById('statRank').textContent = d.orderRank;
+  const maxTier = maxTierUnlocked();
+  document.getElementById('statRank').textContent = `${d.orderRank} · T${maxTier}`;
   const running = activeRunning().length;
   document.getElementById('statSlots').textContent = running + '/3';
   document.getElementById('railRank').textContent = d.orderRank;
-  document.getElementById('railSub').textContent = 'v' + d.version;
+  document.getElementById('railSub').textContent = 'v' + d.version + ' · Tier ' + maxTier;
   {
     const into = d.xpIntoLevel ?? 0;
     const need = Math.max(1, d.xpToNext ?? 40);
     const pct = Math.max(0, Math.min(100, (into / need) * 100));
     document.getElementById('xpFill').style.width = pct + '%';
-    document.getElementById('xpCaption').textContent = into + ' / ' + need + ' XP';
-    document.getElementById('xpMeter').title = 'Adventure XP (' + (d.adventureXp ?? 0) + ' total)';
+    const unlockAt = nextTierUnlockLevel();
+    const unlockHint = unlockAt == null
+      ? 'Max tier unlocked'
+      : `Tier ${maxTier + 1} at adventure ${unlockAt}`;
+    document.getElementById('xpCaption').textContent =
+      `${into} / ${need} XP · ${unlockHint}`;
+    document.getElementById('xpMeter').title =
+      `Adventure XP (${d.adventureXp ?? 0} total) · contracts up to Tier ${maxTier}`;
   }
   document.getElementById('railNff').textContent = d.nffPresent ? 'Present' : 'Missing';
   document.getElementById('railNff').style.color = d.nffPresent ? 'var(--ok)' : 'var(--bad)';
@@ -2157,22 +2361,26 @@ function render() {
   renderChance();
 
   const n = (d.offers || []).length;
+  const free = Math.max(0, 3 - running);
+  const slotHint = free === 0 ? 'slots full' : ('pick up to ' + free);
   document.getElementById('offersSub').textContent =
-    (n ? n + ' offer' + (n === 1 ? '' : 's') + ' · ' : '') + 'refresh every 4h';
+    (n ? n + ' offer' + (n === 1 ? '' : 's') + ' · ' + slotHint + ' · ' : '')
+    + 'refresh every 4h · Tier ≤ ' + maxTier;
 
   const offer = selectedOffer();
   const staged = document.getElementById('stagedMission');
   const stagingSub = document.getElementById('stagingSub');
   if (offer) {
     staged.hidden = false;
-    document.getElementById('stagedTitle').textContent = offer.title;
     updateStagedMeta();
     stagingSub.textContent = `${state.members.length}/3 companions`;
-    document.getElementById('offerHint').textContent = 'Click roster cards to fill the team.';
+    document.getElementById('offerHint').textContent =
+      'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, then dispatch.';
   } else {
     staged.hidden = true;
     stagingSub.textContent = '1–3 companions';
-    document.getElementById('offerHint').textContent = 'No contract selected.';
+    document.getElementById('offerHint').textContent =
+      'Select a contract — you can only run 3 at once, so prioritize.';
   }
   syncStagingVisibility();
 }
