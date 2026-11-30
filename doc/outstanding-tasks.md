@@ -1,6 +1,5 @@
-- sera should be recruitable
+- sera should be recruitable, this is how you move her to somewhere else
 - sera should have a non stupid name
-- need to be able to promote somebody else to guild leader
 - all loot needs to go into the guild leader's inv and then trade with them to pick what you want
   - dialog option to sell (distribute?) the rest
 - train in specific skills
