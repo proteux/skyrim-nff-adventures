@@ -81,8 +81,8 @@ namespace nffa::portrait {
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         void ApplyPose();
         void ApplyExpression();
-        void SettleAnim();  // UpdateAnimation steps while time is frozen
-        void BoothTick();   // reframe subject to look; settle while live
+        void SettleAnim(int steps);  // UpdateAnimation while frozen (burst vs live tick)
+        void BoothTick();            // reframe subject to look; settle while live
         void FreezePoseAndReframe();
         void FaceSubject(bool forcePlace);  // place clone in view (don't rotate player)
         void EnsureFirstPerson();

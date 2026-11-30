@@ -50,12 +50,41 @@ Function EnsureGuildContact()
 		EndIf
 	EndIf
 
+	If StarterNpc
+		EnsureSeraRecruitable(StarterNpc)
+	EndIf
+
 	If StarterNpc && !IntroTold && !TutorialDone && GetStage() < 10
 		IntroTold = True
 		SettledAtWarmaiden = True
 		EnsureObjective(0)
 	ElseIf StarterNpc && GetStage() < 10
 		EnsureObjective(0)
+	EndIf
+EndFunction
+
+; Patch actor-side faction/relationship so DialogueFollower / NFF show "Follow me"
+; (covers older saves that baked the swapped FormIDs, and softens missing RELA).
+Function EnsureSeraRecruitable(Actor sera)
+	If !sera
+		Return
+	EndIf
+	Faction pot = Game.GetFormFromFile(0x5C84D, "Skyrim.esm") as Faction ; PotentialFollowerFaction
+	Faction cur = Game.GetFormFromFile(0x5C84E, "Skyrim.esm") as Faction ; CurrentFollowerFaction
+	If pot && !sera.IsInFaction(pot)
+		sera.AddToFaction(pot)
+	EndIf
+	If cur
+		If !sera.IsInFaction(cur)
+			sera.AddToFaction(cur)
+		EndIf
+		If sera.GetFactionRank(cur) != -1
+			sera.SetFactionRank(cur, -1)
+		EndIf
+	EndIf
+	Actor player = Game.GetPlayer()
+	If player && sera.GetRelationshipRank(player) < 1
+		sera.SetRelationshipRank(player, 3) ; Ally
 	EndIf
 EndFunction
 

@@ -22,10 +22,12 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 1. Mission completes (`CompleteMissionUnlocked`) — not on recall.
 2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings.
-3. Each member rolls 0–2 mutations (weighted by family, tier, success/fail, offer tags).
+3. Each member has a low chance of 0–2 mutations (skewed weights: scars/trophies common, habits uncommon, rare themes scarce).
 4. World apply: morphs, chest gear, AV tweaks (once), vampire disease when safe.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
 6. On activate: pending hint lines + vice beg/take. On load: re-apply morphs/gear.
+
+Bonds (friend / rival / lover / married) are affinity bumps between party pairs — not catalog mutations.
 
 Offer tags (`undead`, `falmer`, `dwemer`, `nightlife`, `wilderness`, `cave`, `fire`, `daedra`, `divine`) live on `MissionOffer` / `ActiveMission` and bias the catalog.
 

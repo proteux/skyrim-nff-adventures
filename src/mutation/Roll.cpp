@@ -64,9 +64,9 @@ namespace nffa::mutation {
         std::mt19937 rng(ctx.rngSeed);
         std::uniform_real_distribution<float> uni(0.0f, 1.0f);
 
-        // Chance to get any mutation at all.
-        const float anyChance = ctx.success ? (0.35f + 0.06f * static_cast<float>(ctx.tier))
-                                            : (0.55f + 0.08f * static_cast<float>(ctx.tier));
+        // Chance to get any mutation at all — uncommon story beat, not every outing.
+        const float anyChance = ctx.success ? (0.06f + 0.03f * static_cast<float>(ctx.tier))
+                                            : (0.12f + 0.04f * static_cast<float>(ctx.tier));
         if (uni(rng) > anyChance) {
             return out;
         }
@@ -113,8 +113,8 @@ namespace nffa::mutation {
             state.pendingHints.push_back(CrypticHint(chosen));
             AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
 
-            // Diminishing chance of a second mut.
-            if (n + 1 < ctx.maxMuts && uni(rng) > 0.28f) {
+            // Second mut is rare even when the first lands.
+            if (n + 1 < ctx.maxMuts && uni(rng) > 0.12f) {
                 break;
             }
         }

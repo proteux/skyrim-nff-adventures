@@ -49,6 +49,10 @@ starterNpc.Configuration.Flags &= ~(NpcConfiguration.Flag.Respawn
 starterNpc.Configuration.Flags |= NpcConfiguration.Flag.Female
     | NpcConfiguration.Flag.Essential
     | NpcConfiguration.Flag.Unique;
+// Bandit template carries OppositeGenderAnims / loop flags — drop them for a normal woman.
+starterNpc.Configuration.Flags &= ~(NpcConfiguration.Flag.OppositeGenderAnims
+    | NpcConfiguration.Flag.LoopedScript
+    | NpcConfiguration.Flag.LoopedAudio);
 starterNpc.Configuration.Level = new NpcLevel { Level = 10 };
 starterNpc.Configuration.CalcMinLevel = 0;
 starterNpc.Configuration.CalcMaxLevel = 0;
@@ -57,7 +61,8 @@ starterNpc.Factions.Clear();
 starterNpc.Packages.Clear();
 starterNpc.Items?.Clear();
 starterNpc.VirtualMachineAdapter = null;
-// BoardTalkFac + vanilla follower factions so she can be recruited (NFF) and relocated.
+// BoardTalkFac + vanilla follower factions (same layout as Lydia) so DialogueFollower / NFF can hire her.
+// FormIDs: PotentialFollower 5C84D, CurrentFollower 5C84E (DismissedFollower is 5C84C — do not swap).
 starterNpc.Factions.Add(new RankPlacement
 {
     Faction = new FormLink<IFactionGetter>(boardTalkFacKey),
@@ -65,17 +70,17 @@ starterNpc.Factions.Add(new RankPlacement
 });
 starterNpc.Factions.Add(new RankPlacement
 {
-    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84E)), // PotentialFollowerFaction
+    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84D)), // PotentialFollowerFaction
     Rank = 0,
 });
 starterNpc.Factions.Add(new RankPlacement
 {
-    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84C)), // CurrentFollowerFaction
+    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84E)), // CurrentFollowerFaction
     Rank = -1,
 });
 starterNpc.Configuration.DispositionBase = 75;
-// Shared voice with DialogueFollower topics (bandit combat voice has none).
-starterNpc.Voice.SetTo(SkyrimForm(0x13AE6)); // FemaleNord
+// FemaleNord shares DialogueFollower "Follow me" topics (0x13AE6 is MaleNord).
+starterNpc.Voice.SetTo(SkyrimForm(0x13AE7)); // FemaleNord
 starterNpc.AIData ??= new AIData();
 starterNpc.AIData.Aggression = Aggression.Unaggressive;
 starterNpc.AIData.Confidence = Confidence.Average;

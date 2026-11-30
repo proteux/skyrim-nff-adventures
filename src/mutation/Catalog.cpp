@@ -84,50 +84,50 @@ namespace nffa::mutation {
             w.push_back({ id, weight, minTier, okS, okF, tag, bias });
         };
 
-        // Common scars / body — more on fail.
-        add(MutId::ScarFace, 3.0f, 1, true, true);
-        add(MutId::ScarBurn, 2.0f, 1, false, true, Tag::Fire, 3.f);
+        // Common light marks — most of what you actually see.
+        add(MutId::ScarFace, 4.0f, 1, true, true);
+        add(MutId::ScarBurn, 2.5f, 1, false, true, Tag::Fire, 3.f);
         add(MutId::ScarClaw, 2.5f, 1, false, true, Tag::Wilderness, 2.5f);
-        add(MutId::HairShift, 2.0f, 1, true, true);
-        add(MutId::BodyHeavy, 1.2f, 1, true, true);
-        add(MutId::BodyGaunt, 1.2f, 1, false, true);
-        add(MutId::BodyMuscle, 1.5f, 2, true, false);
-        add(MutId::TattooBrand, 1.5f, 2, true, true);
-        add(MutId::TattooRitual, 1.0f, 3, true, true, Tag::Daedra, 3.f);
-        add(MutId::MissingEye, 0.8f, 3, false, true);
-        add(MutId::Limp, 1.5f, 2, false, true);
+        add(MutId::HairShift, 3.0f, 1, true, true);
+        add(MutId::BodyHeavy, 1.0f, 1, true, true);
+        add(MutId::BodyGaunt, 1.0f, 1, false, true);
+        add(MutId::BodyMuscle, 1.2f, 2, true, false);
+        add(MutId::TattooBrand, 0.6f, 2, true, true);
+        add(MutId::TattooRitual, 0.25f, 3, true, true, Tag::Daedra, 3.f);
+        add(MutId::MissingEye, 0.3f, 3, false, true);
+        add(MutId::Limp, 0.9f, 2, false, true);
 
-        // Vices
-        add(MutId::SkoomaHabit, 1.2f, 2, true, true, Tag::Nightlife, 2.5f);
-        add(MutId::AlcoholHabit, 1.5f, 1, true, true);
-        add(MutId::GamblingItch, 1.2f, 2, true, true);
-        add(MutId::Insomnia, 1.0f, 2, false, true);
-        add(MutId::BloodThirst, 0.8f, 3, true, true, Tag::Undead, 3.f);
-        add(MutId::PhobiaCaves, 1.5f, 1, false, true, Tag::Cave, 3.f);
-        add(MutId::PhobiaFire, 1.2f, 1, false, true, Tag::Fire, 3.f);
-        add(MutId::PhobiaFalmer, 1.5f, 2, false, true, Tag::Falmer, 4.f);
-        add(MutId::PhobiaUndead, 1.5f, 2, false, true, Tag::Undead, 4.f);
-        add(MutId::ZealDivine, 0.8f, 2, true, false, Tag::Divine, 3.f);
-        add(MutId::ZealDaedra, 0.8f, 3, true, true, Tag::Daedra, 3.f);
+        // Vices — lasting habits; keep uncommon.
+        add(MutId::SkoomaHabit, 0.35f, 2, true, true, Tag::Nightlife, 2.5f);
+        add(MutId::AlcoholHabit, 0.55f, 1, true, true);
+        add(MutId::GamblingItch, 0.45f, 2, true, true);
+        add(MutId::Insomnia, 0.5f, 2, false, true);
+        add(MutId::BloodThirst, 0.25f, 3, true, true, Tag::Undead, 3.f);
+        add(MutId::PhobiaCaves, 0.9f, 1, false, true, Tag::Cave, 3.f);
+        add(MutId::PhobiaFire, 0.8f, 1, false, true, Tag::Fire, 3.f);
+        add(MutId::PhobiaFalmer, 0.7f, 2, false, true, Tag::Falmer, 4.f);
+        add(MutId::PhobiaUndead, 0.7f, 2, false, true, Tag::Undead, 4.f);
+        add(MutId::ZealDivine, 0.3f, 2, true, false, Tag::Divine, 3.f);
+        add(MutId::ZealDaedra, 0.3f, 3, true, true, Tag::Daedra, 3.f);
 
         // Gear / skills — success favors trophies.
-        add(MutId::TrophyWeapon, 3.0f, 1, true, false);
-        add(MutId::DamagedKit, 2.5f, 1, false, true);
-        add(MutId::CursedTrophy, 1.0f, 3, true, true, Tag::Daedra, 2.5f);
-        add(SkillQuirkFor(ctx.family), 2.5f, 1, true, false);
+        add(MutId::TrophyWeapon, 2.5f, 1, true, false);
+        add(MutId::DamagedKit, 2.0f, 1, false, true);
+        add(MutId::CursedTrophy, 0.35f, 3, true, true, Tag::Daedra, 2.5f);
+        add(SkillQuirkFor(ctx.family), 2.0f, 1, true, false);
 
-        // Rare themes
-        add(MutId::PaleEyes, 0.6f, 3, true, true, Tag::Undead, 2.f);
-        add(MutId::WereCosmetic, 0.5f, 3, true, true, Tag::Wilderness, 3.f);
-        add(MutId::VampireCosmetic, 0.5f, 4, true, true, Tag::Undead, 3.f);
-        add(MutId::VampireReal, 0.15f, 5, true, true, Tag::Undead, 4.f);
-        add(MutId::WereReal, 0.12f, 5, true, true, Tag::Wilderness, 4.f);
-        add(MutId::DraugrTouched, 0.7f, 3, true, true, Tag::Undead, 3.f);
-        add(MutId::FalmerScarred, 0.8f, 3, false, true, Tag::Falmer, 4.f);
-        add(MutId::DwemerScrap, 1.0f, 3, true, false, Tag::Dwemer, 4.f);
-        add(MutId::HagravenBargain, 0.5f, 4, true, true, Tag::Daedra, 2.f);
-        add(MutId::Frostbitten, 1.0f, 2, false, true, Tag::Wilderness, 2.f);
-        add(MutId::SprigganMark, 0.6f, 3, true, true, Tag::Wilderness, 3.f);
+        // Rare themes — once-in-a-campaign territory.
+        add(MutId::PaleEyes, 0.2f, 3, true, true, Tag::Undead, 2.f);
+        add(MutId::WereCosmetic, 0.12f, 3, true, true, Tag::Wilderness, 3.f);
+        add(MutId::VampireCosmetic, 0.12f, 4, true, true, Tag::Undead, 3.f);
+        add(MutId::VampireReal, 0.04f, 5, true, true, Tag::Undead, 4.f);
+        add(MutId::WereReal, 0.03f, 5, true, true, Tag::Wilderness, 4.f);
+        add(MutId::DraugrTouched, 0.18f, 3, true, true, Tag::Undead, 3.f);
+        add(MutId::FalmerScarred, 0.22f, 3, false, true, Tag::Falmer, 4.f);
+        add(MutId::DwemerScrap, 0.4f, 3, true, false, Tag::Dwemer, 4.f);
+        add(MutId::HagravenBargain, 0.1f, 4, true, true, Tag::Daedra, 2.f);
+        add(MutId::Frostbitten, 0.55f, 2, false, true, Tag::Wilderness, 2.f);
+        add(MutId::SprigganMark, 0.15f, 3, true, true, Tag::Wilderness, 3.f);
 
         // Filter by success/fail + tier; apply tag bias.
         std::vector<std::string> tags = ctx.offerTags;

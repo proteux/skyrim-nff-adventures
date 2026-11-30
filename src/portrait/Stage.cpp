@@ -15,7 +15,8 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
-        constexpr int kSettleSteps = 10;
+        constexpr int kSettleBurstSteps = 10;   // leave A-pose quickly after PlayIdle
+        constexpr int kLiveAnimSteps = 1;       // ~realtime while Space held (was burst-per-frame)
         constexpr float kSettleStep = 1.0F / 60.0F;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
@@ -264,7 +265,7 @@ namespace nffa::portrait {
         lastPlaceYaw_ = RE::PlayerCharacter::GetSingleton() ? RE::PlayerCharacter::GetSingleton()->GetAngleZ() : 0.0F;
         ApplyPose();
         ApplyExpression();
-        SettleAnim();
+        SettleAnim(kSettleBurstSteps);
         HideOthers();
         FaceSubject(true);
         copyReady_ = true;
@@ -392,7 +393,7 @@ namespace nffa::portrait {
         pose_ = pose;
         if (copyReady_) {
             ApplyPose();
-            SettleAnim();
+            SettleAnim(kSettleBurstSteps);
             ApplyExpression();
             RefreshHints();
         }
@@ -402,7 +403,7 @@ namespace nffa::portrait {
         expression_ = expression;
         if (copyReady_) {
             ApplyExpression();
-            SettleAnim();
+            SettleAnim(kSettleBurstSteps);
             RefreshHints();
         }
     }
@@ -430,7 +431,7 @@ namespace nffa::portrait {
             SetTimeFrozen(true);
             ApplyPose();
             ApplyExpression();
-            SettleAnim();
+            SettleAnim(kSettleBurstSteps);
         } else {
             FreezePoseAndReframe();
             SetTimeFrozen(false);
@@ -507,7 +508,7 @@ namespace nffa::portrait {
             return;
         }
         if (!live_) {
-            SettleAnim();
+            SettleAnim(kSettleBurstSteps);
             copy->EnableAI(false);
             if (!heldFreeze) {
                 SetTimeFrozen(false);
@@ -515,18 +516,18 @@ namespace nffa::portrait {
         }
     }
 
-    void Stage::SettleAnim() {
+    void Stage::SettleAnim(int steps) {
         auto* copy = copy_.get();
-        if (!copy) {
+        if (!copy || steps <= 0) {
             return;
         }
         auto* root = copy->Get3D(false);
-        for (int i = 0; i < kSettleSteps; ++i) {
+        for (int i = 0; i < steps; ++i) {
             copy->UpdateAnimation(kSettleStep);
         }
         if (root) {
             RE::NiUpdateData updateData;
-            updateData.time = kSettleStep;
+            updateData.time = kSettleStep * static_cast<float>(steps);
             root->Update(updateData);
         }
     }
@@ -549,7 +550,7 @@ namespace nffa::portrait {
         // Keep the subject in the player's current look so mouse aim picks the background.
         FaceSubject(false);
         if (live_) {
-            SettleAnim();
+            SettleAnim(kLiveAnimSteps);
             ApplyExpression();
         }
     }
@@ -564,7 +565,7 @@ namespace nffa::portrait {
         copy->StopMoving(0.0F);
         FaceSubject(true);
         ApplyExpression();
-        SettleAnim();
+        SettleAnim(kSettleBurstSteps);
     }
 
     void Stage::EnsureFirstPerson() {

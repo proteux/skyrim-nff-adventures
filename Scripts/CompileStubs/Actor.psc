@@ -12,6 +12,10 @@ Function AddToFaction(Faction akFaction) native
 
 Function RemoveFromFaction(Faction akFaction) native
 
+int Function GetRelationshipRank(Actor akOther) native
+
+Function SetRelationshipRank(Actor akOther, int aiRank) native
+
 bool Function IsInCombat() native
 
 bool Function IsDead() native
