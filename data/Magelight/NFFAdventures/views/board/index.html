@@ -1976,25 +1976,28 @@ function filteredRoster() {
   return list;
 }
 
-function vitalPct(cur, max) {
-  const m = Number(max) || 0;
-  if (m <= 0) return 0;
-  return Math.max(0, Math.min(100, (Number(cur) || 0) / m * 100));
+function vitalPct(part, total) {
+  const t = Number(total) || 0;
+  if (t <= 0) return 0;
+  return Math.max(0, Math.min(100, (Number(part) || 0) / t * 100));
 }
 
 function vitalsHtml(f) {
+  const h = Math.round(Number(f.health) || 0);
+  const s = Math.round(Number(f.stamina) || 0);
+  const m = Math.round(Number(f.magicka) || 0);
+  const total = h + s + m;
   const rows = [
-    ['health', 'Health', f.health, f.healthMax],
-    ['stamina', 'Stamina', f.stamina, f.staminaMax],
-    ['magicka', 'Magicka', f.magicka, f.magickaMax],
+    ['health', 'Health', h],
+    ['stamina', 'Stamina', s],
+    ['magicka', 'Magicka', m],
   ];
-  return `<div class="vitals">${rows.map(([cls, label, cur, max]) => {
-    const c = Math.round(Number(cur) || 0);
-    const m = Math.round(Number(max) || 0);
+  return `<div class="vitals">${rows.map(([cls, label, v]) => {
+    const pct = vitalPct(v, total);
     return `<div class="vital ${cls}">
       <span class="k">${label}</span>
-      <span class="v">${c}/${m}</span>
-      <div class="bar"><span style="width:${vitalPct(c, m)}%"></span></div>
+      <span class="v">${v} · ${Math.round(pct)}%</span>
+      <div class="bar"><span style="width:${pct}%"></span></div>
     </div>`;
   }).join('')}</div>`;
 }
@@ -2010,9 +2013,9 @@ function rosterCardSig(f) {
     })),
     status: f.status,
     location: f.location || '',
-    health: Math.round(f.health || 0), healthMax: Math.round(f.healthMax || 0),
-    stamina: Math.round(f.stamina || 0), staminaMax: Math.round(f.staminaMax || 0),
-    magicka: Math.round(f.magicka || 0), magickaMax: Math.round(f.magickaMax || 0),
+    health: Math.round(f.health || 0),
+    stamina: Math.round(f.stamina || 0),
+    magicka: Math.round(f.magicka || 0),
     focusSkill: state.roster.skill || '',
   });
 }

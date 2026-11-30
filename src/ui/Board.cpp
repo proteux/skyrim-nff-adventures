@@ -44,18 +44,12 @@ namespace nffa::ui {
             return owner ? owner->GetPermanentActorValue(av) : 0.0f;
         }
 
+        // Permanent pool sizes (not live fill) — board bars show each as a share of H+S+M.
         void PushVitals(nlohmann::json& row, RE::Actor* actor) {
             using AV = RE::ActorValue;
-            auto* owner = actor ? actor->AsActorValueOwner() : nullptr;
-            const float health = owner ? owner->GetActorValue(AV::kHealth) : 0.0f;
-            const float stamina = owner ? owner->GetActorValue(AV::kStamina) : 0.0f;
-            const float magicka = owner ? owner->GetActorValue(AV::kMagicka) : 0.0f;
-            row["health"] = health;
-            row["healthMax"] = actor ? actor->GetActorValueMax(AV::kHealth) : 0.0f;
-            row["stamina"] = stamina;
-            row["staminaMax"] = actor ? actor->GetActorValueMax(AV::kStamina) : 0.0f;
-            row["magicka"] = magicka;
-            row["magickaMax"] = actor ? actor->GetActorValueMax(AV::kMagicka) : 0.0f;
+            row["health"] = ActorSkill(actor, AV::kHealth);
+            row["stamina"] = ActorSkill(actor, AV::kStamina);
+            row["magicka"] = ActorSkill(actor, AV::kMagicka);
         }
 
         // Hold-cell / mission park hides the real place; otherwise location → cell → worldspace.
