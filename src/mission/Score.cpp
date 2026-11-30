@@ -153,7 +153,8 @@ namespace nffa::mission {
         TeamScore out;
         const std::size_t n = members.size();
         if (n == 0) {
-            out.successChance = 0.15f;
+            out.successChance = 0.0f;
+            out.undersizeFactor = UndersizeFactor(0);
             out.demandsMet.assign(offer.demands.size(), false);
             return out;
         }

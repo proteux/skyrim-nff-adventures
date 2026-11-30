@@ -34,7 +34,7 @@ int main() {
     using nffa::portrait::DossierRect;
     using nffa::portrait::MugshotRect;
 
-    CHECK(UndersizeFactor(0) == 0.45f);
+    CHECK(UndersizeFactor(0) == 0.0f);
     CHECK(UndersizeFactor(1) == 0.45f);
     CHECK(UndersizeFactor(2) == 0.72f);
     CHECK(UndersizeFactor(3) == 1.0f);

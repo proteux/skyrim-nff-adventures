@@ -2,7 +2,6 @@
 
 #include "Debug.h"
 #include "portrait/BodySync.h"
-#include "portrait/Booth.h"
 #include "portrait/BoothUi.h"
 #include "portrait/Capture.h"
 #include "portrait/Input.h"
@@ -14,6 +13,14 @@ namespace nffa::portrait {
         constexpr float kHeadPickRadius = 0.12f;
 
         RE::Actor* AsActor(RE::TESObjectREFR* ref) { return ref ? ref->As<RE::Actor>() : nullptr; }
+
+        bool IsInPlayersSpace(const RE::Actor* actor, const RE::PlayerCharacter* player) {
+            const auto* worldspace = actor->GetWorldspace();
+            if (worldspace != player->GetWorldspace()) {
+                return false;
+            }
+            return worldspace || actor->GetParentCell() == player->GetParentCell();
+        }
 
         RE::Actor* ActorWithHeadNearCentre() {
             auto* camera = RE::Main::WorldRootCamera();
@@ -61,11 +68,11 @@ namespace nffa::portrait {
         }
 
         // Stem is model::RefOf(actor).stem() (plugin_sanitized_000abc); legacy is the old runtime-hex name.
-        Job MakeJob(RE::Actor* actor, const char* fallbackName, bool fromBooth) {
+        Job MakeJob(RE::Actor* actor, const char* fallbackName, bool wantsReview) {
             const char* rawName = actor ? actor->GetDisplayFullName() : nullptr;
             const auto stem = StemFor(actor);
             return Job{ rawName && rawName[0] ? rawName : fallbackName, std::wstring(stem.begin(), stem.end()),
-                actor ? LegacyStem(actor->GetFormID()) : std::string{}, fromBooth };
+                actor ? LegacyStem(actor->GetFormID()) : std::string{}, wantsReview };
         }
     }
 
@@ -82,46 +89,49 @@ namespace nffa::portrait {
         InitBodySyncPostPostLoad();
     }
 
-    void OnSaveGame() { Booth::Get().OnSave(); }
+    void OnSaveGame() {}
 
-    void OnLoadGame() {
-        Booth::Get().Abandon();
-        ResetBoothUi();
-    }
+    void OnLoadGame() { ResetBoothUi(); }
 
     bool CanCaptureNearPlayer(RE::Actor* target) {
-        return target && target->Is3DLoaded() && Booth::Get().CanBringToPlayer(target);
+        const auto* player = RE::PlayerCharacter::GetSingleton();
+        return target && player && target != player && !player->IsOnMount() && target->Is3DLoaded() &&
+               IsInPlayersSpace(target, player);
     }
 
-    bool BeginBooth(RE::Actor* target, std::string& error) {
-        if (!target) {
+    bool CaptureActor(RE::Actor* actor, std::string& error) {
+        if (!actor) {
             error = "No follower selected";
             return false;
         }
-        if (!Booth::Get().Begin(target, error)) {
+        if (!CanCaptureNearPlayer(actor)) {
+            error = "Follower must be in the same cell or worldspace (dismount first)";
             return false;
         }
-        PumpBoothFrames();
-        ShowGuides();
-        Notify("Portrait booth — Photograph power or Enter to shoot, Esc cancel, RMB orbit, +/- zoom");
-        return true;
-    }
-
-    void ShootBoothCapture() {
-        auto& booth = Booth::Get();
+        if (ReviewOpen()) {
+            error = "Finish the current portrait review first";
+            return false;
+        }
         auto& capture = Capture::Get();
         capture.AbandonIfStuck();
-        if (!capture.Hooked() || capture.Busy() || !booth.active() || ReviewOpen()) {
-            return;
+        if (!capture.Hooked()) {
+            error = "NFF Adventures portrait is unavailable";
+            return false;
         }
-        const auto id = booth.targetId();
-        auto* real = id ? RE::TESForm::LookupByID<RE::Actor>(id) : nullptr;
-        capture.Request(MakeJob(real, "follower", true));
+        if (capture.Busy()) {
+            error = "Portrait capture already in progress";
+            return false;
+        }
+        if (!capture.Request(MakeJob(actor, "follower", true))) {
+            error = "Could not start portrait capture";
+            return false;
+        }
+        return true;
     }
 
     void ShootLiveCapture() {
         auto* ui = RE::UI::GetSingleton();
-        if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME)) {
+        if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME) || ReviewOpen()) {
             return;
         }
         auto& capture = Capture::Get();
@@ -138,14 +148,8 @@ namespace nffa::portrait {
             Notify("No target for an NFF Adventures portrait");
             return;
         }
-        capture.Request(MakeJob(actor, "", false));
+        capture.Request(MakeJob(actor, "", true));
     }
 
-    void CaptureFromPower() {
-        if (Booth::Get().active()) {
-            ShootBoothCapture();
-        } else {
-            ShootLiveCapture();
-        }
-    }
+    void CaptureFromPower() { ShootLiveCapture(); }
 }

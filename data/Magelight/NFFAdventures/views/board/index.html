@@ -549,16 +549,15 @@ body::before {
 
 .roster-grid {
   display: grid;
-  /* ~4–5 cards across typical Magelight widths */
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   align-content: start;
 }
 .card {
-  display: grid;
-  grid-template-columns: 132px 1fr;
-  gap: 0;
-  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  /* Fixed footprint so switching General/Skills/Equipment does not resize the row */
+  height: 320px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background:
@@ -582,8 +581,11 @@ body::before {
 .card .shot {
   position: relative;
   background: #070b10;
-  border-right: 1px solid rgba(126,184,212,0.12);
-  min-height: 280px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(126,184,212,0.12);
+  min-height: 0;
+  height: 100%;
 }
 .card .shot img,
 .card .shot .ph {
@@ -593,6 +595,7 @@ body::before {
   position: absolute; inset: 0;
 }
 .card .shot .ph {
+  display: flex; align-items: center; justify-content: center;
   font-size: 11px; letter-spacing: 0.16em;
   background:
     radial-gradient(circle at 50% 35%, rgba(126,184,212,0.12), transparent 55%),
@@ -608,10 +611,11 @@ body::before {
 .card .shot .capture:disabled { opacity: 0.45; }
 .card .body {
   display: flex; flex-direction: column; gap: 8px;
-  padding: 12px 14px 10px; min-width: 0; min-height: 0;
+  padding: 12px 14px 10px; min-width: 0; min-height: 0; flex: 1;
 }
 .card .head {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  flex: none;
 }
 .card .name {
   font: 700 16px/1.15 var(--font-display);
@@ -622,6 +626,7 @@ body::before {
 .card .meta-line {
   display: flex; flex-wrap: wrap; gap: 6px 10px;
   font-size: 12px; color: var(--muted);
+  flex: none;
 }
 .card .meta-line strong { color: var(--ink); font-weight: 600; }
 .card .card-tabs {
@@ -653,8 +658,17 @@ body::before {
   padding-right: 2px;
 }
 .card .card-pane.on { display: flex; flex-direction: column; gap: 8px; }
+.card .card-pane[data-cpane="general"].on {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+.card .general-main {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
 .card .families {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px;
 }
 .card .fam {
   display: flex; flex-direction: column; gap: 2px;
@@ -671,21 +685,34 @@ body::before {
   text-transform: uppercase; color: var(--faint);
 }
 .card .fam .v { font-size: 13px; font-weight: 700; color: var(--ink); }
-.card .skill-family { display: flex; flex-direction: column; gap: 4px; }
-.card .skill-family + .skill-family { margin-top: 6px; }
+.card .skills-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
+  gap: 8px 12px;
+  align-content: start;
+}
+.card .skill-family {
+  display: flex; flex-direction: column; gap: 3px;
+  min-width: 0;
+  padding: 6px 7px;
+  border-radius: 8px;
+  background: rgba(126,184,212,0.05);
+  border: 1px solid rgba(126,184,212,0.1);
+}
 .card .skill-family .fh {
   font-size: 9px; font-weight: 700; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--frost);
 }
-.card .skills { display: flex; flex-direction: column; gap: 4px; }
+.card .skills { display: flex; flex-direction: column; gap: 3px; }
 .card .skill-row {
-  display: grid; grid-template-columns: 1fr auto; gap: 3px 8px;
-  align-items: center; font-size: 11px;
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 6px;
+  align-items: center; font-size: 10px;
 }
 .card .skill-row .lbl { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .skill-row .val { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .skill-row .bar {
-  grid-column: 1 / -1; height: 3px; margin: 0;
+  grid-column: 1 / -1; height: 2px; margin: 0;
   background: rgba(126,184,212,0.12);
 }
 .card .skill-row .bar span { background: linear-gradient(90deg, var(--frost), var(--ember)); }
@@ -1001,7 +1028,7 @@ body::before {
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
           </div>
-          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a free-cam booth. Photograph power or Enter to shoot, Esc cancel. Outside the booth, Photograph grabs whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
+          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) shoots that follower as they stand, then Retake/Accept. Photograph power grabs whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
         </div>
       </div>
     </section>
@@ -1041,7 +1068,7 @@ body::before {
 <script>
 const ASSET = '../../assets/';
 const state = {
-  data: null, fp: '', offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
+  data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
   chancePct: null,
   roster: { q: '', status: '', specialty: '', skill: '', sort: 'name' },
   cardTab: {}, // formId -> general|skills|equipment
@@ -1105,86 +1132,44 @@ function roundMap(obj) {
   return out;
 }
 
-// Stable snapshot for "did anything meaningful change?" — excludes fields that
-// tick every poll (mission timers, injury countdown, canCapture 3D-load flicker).
-function stateFingerprint(s) {
-  if (!s) return '';
-  return JSON.stringify({
-    version: s.version,
-    tutorialDone: s.tutorialDone,
-    tutorialStep: s.tutorialStep,
-    nffPresent: s.nffPresent,
-    orderRank: s.orderRank,
-    successes: s.successes,
-    guildMasterId: s.guildMasterId,
-    showChanceDetails: s.showChanceDetails,
-    debugCommands: s.debugCommands,
-    offers: (s.offers || []).map(o => ({
-      id: o.id,
-      title: o.title,
-      zone: o.zone,
-      family: o.family,
-      tier: o.tier,
-      durationHours: Math.round(o.durationHours || 0),
-      baseGold: o.baseGold,
-      estGold: o.estGold,
-      requirement: o.requirement,
-      demands: o.demands,
-      supplies: (o.supplies || []).map(x => ({
-        label: x.label, count: x.count, goldEach: x.goldEach, have: x.have, missing: x.missing,
-      })),
-    })),
-    reports: s.reports,
-    roster: (s.roster || []).map(f => ({
-      formId: f.formId,
-      formIdHex: f.formIdHex,
-      name: f.name,
-      level: f.level,
-      gearScore: Math.round(f.gearScore || 0),
-      skillScore: Math.round(f.skillScore || 0),
-      pillar: f.pillar,
-      specialty: f.specialty,
-      families: roundMap(f.families),
-      skills: roundMap(f.skills),
-      equipment: (f.equipment || []).map(e => ({
-        name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
-      })),
-      status: f.status,
-      isGuildMaster: f.isGuildMaster,
-    })),
-    active: (s.active || []).map(m => ({
-      id: m.id,
-      title: m.title,
-      tier: m.tier,
-      members: m.members,
-      startGameDays: Math.round((m.startGameDays || 0) * 10000),
-      endGameDays: Math.round((m.endGameDays || 0) * 10000),
-      durationHours: Math.round((m.durationHours || 0) * 100),
-      chance: Math.round(m.chance || 0),
-      completed: m.completed,
-      success: m.success,
-      claimed: m.claimed,
-    })),
+// Reuse DOM nodes by key so portraits / zone art don't flash on full pushes.
+function reconcileKeyed(container, items, keyOf, build, update) {
+  const prev = new Map();
+  Array.from(container.children).forEach(el => {
+    const k = el.dataset.key;
+    if (k != null) prev.set(k, el);
   });
+  const seen = new Set();
+  items.forEach(item => {
+    const key = String(keyOf(item));
+    seen.add(key);
+    let el = prev.get(key);
+    if (el) {
+      update(el, item);
+      prev.delete(key);
+    } else {
+      el = build(item);
+      el.dataset.key = key;
+    }
+    container.appendChild(el);
+  });
+  prev.forEach(el => el.remove());
 }
 
-// Soft updates that should not rebuild the whole journal DOM.
-function patchLiveFields() {
+function patchActiveTimers() {
   const list = state.data?.active || [];
-  const nodes = document.querySelectorAll('#active [data-mid]');
-  list.forEach(m => {
-    if (m.completed) return;
-    let el = null;
-    for (const n of nodes) {
-      if (n.getAttribute('data-mid') === String(m.id)) { el = n; break; }
-    }
-    if (!el) return;
+  document.querySelectorAll('#active [data-mid]').forEach(el => {
+    const id = el.getAttribute('data-mid');
+    const m = list.find(x => String(x.id) === id);
+    if (!m || m.completed) return;
     const rem = el.querySelector('[data-rem]');
     const bar = el.querySelector('[data-prog] > span');
     if (rem) rem.textContent = Number(m.remainingHours || 0).toFixed(1) + 'h left';
     if (bar) bar.style.width = Math.round((m.progress || 0) * 100) + '%';
   });
+}
 
+function patchRosterLive() {
   const roster = state.data?.roster || [];
   document.querySelectorAll('#roster .card[data-fid]').forEach(card => {
     const id = Number(card.getAttribute('data-fid'));
@@ -1196,24 +1181,61 @@ function patchLiveFields() {
       if (f.canCapture) btn.removeAttribute('title');
       else btn.title = 'Must be in the same cell or worldspace (and loaded)';
     }
+    const badge = card.querySelector('.badge');
+    if (badge) {
+      const key = (f.status || '').toLowerCase().replace(/\s/g, '');
+      badge.className = 'badge ' + key;
+      badge.textContent = f.status || '';
+    }
     const rest = card.querySelector('[data-injury]');
-    if (rest && f.status === 'Injured') {
-      rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
+    if (rest) {
+      if (f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
+      else rest.closest('span')?.remove();
     }
   });
 }
 
+function patchChromeLive() {
+  const d = state.data;
+  if (!d) return;
+  const running = activeRunning().length;
+  document.getElementById('statSlots').textContent = running + '/3';
+  document.getElementById('railConc').textContent = running + ' / 3';
+  document.querySelectorAll('#slotMeter i').forEach((i, idx) => i.classList.toggle('on', idx < running));
+  renderAttention();
+}
+
 window.__nffa = {
+  // Full board snapshot — open + UI actions. C++ also escalates Tick→State on structure changes.
   setState(s) {
-    const fp = stateFingerprint(s);
     state.data = s;
-    if (fp === state.fp) {
-      patchLiveFields();
-      return;
-    }
-    state.fp = fp;
     nudgeTutorialTab();
     render();
+  },
+  // Slim while-open channel: timers, canCapture, injury hours, status mirrors.
+  setTick(t) {
+    if (!state.data || !t) return;
+    const activeBy = new Map((t.active || []).map(m => [String(m.id), m]));
+    (state.data.active || []).forEach(m => {
+      const u = activeBy.get(String(m.id));
+      if (!u) return;
+      m.remainingHours = u.remainingHours;
+      m.progress = u.progress;
+      m.completed = u.completed;
+      m.success = u.success;
+      m.claimed = u.claimed;
+    });
+    const liveBy = new Map((t.roster || []).map(f => [f.formId, f]));
+    (state.data.roster || []).forEach(f => {
+      const u = liveBy.get(f.formId);
+      if (!u) return;
+      f.status = u.status;
+      f.injuryHours = u.injuryHours;
+      f.canCapture = u.canCapture;
+    });
+    patchActiveTimers();
+    patchRosterLive();
+    patchChromeLive();
   },
   setPreview(p) { state.preview = p; renderChance(); }
 };
@@ -1350,6 +1372,77 @@ function renderChance() {
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${detail}`;
 }
 
+function offerSig(o) {
+  return JSON.stringify({
+    title: o.title, zone: o.zone, family: o.family, tier: o.tier,
+    durationHours: Math.round(o.durationHours || 0),
+    baseGold: o.baseGold, estGold: o.estGold,
+    demands: o.demands, supplies: o.supplies,
+  });
+}
+
+function bindOfferCard(el, o) {
+  const pick = () => { state.offerId = o.id; preview(); render(); };
+  el.onclick = pick;
+  el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+}
+
+function fillOfferCard(el, o) {
+  const selected = state.offerId === o.id;
+  const demPreview = state.preview && !state.preview.error ? state.preview.demands : null;
+  const demHtml = (o.demands || []).map((d, i) => {
+    let cls = 'demand';
+    if (selected && demPreview && demPreview[i]) cls += demPreview[i].met ? ' met' : ' unmet';
+    return `<span class="${cls}">${esc(d.label)} ≥ ${d.minimum}</span>`;
+  }).join('');
+  const supplies = (o.supplies || []).map(s => `${s.count}× ${s.label}`).join(', ');
+  const family = o.family || 'Combat';
+  el.className = 'offer family-' + family + (selected ? ' selected' : '');
+  el.tabIndex = 0;
+  el.innerHTML = `
+    <div class="hero">
+      <img src="${zoneAsset(o.zone)}" alt=""/>
+      <span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>
+      <div class="tier-badge"><div class="n">${o.tier}</div><div class="l">Tier</div></div>
+      <div class="zone-name">${esc(o.zone)}</div>
+    </div>
+    <div class="body">
+      <h3>${esc(o.title)}</h3>
+      <div class="meta">
+        <span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${o.durationHours}h</span>
+        <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g</span>
+        ${supplies ? `<span class="chip"><img src="${ASSET}icon-supply.jpg" alt=""/>${esc(supplies)}</span>` : ''}
+      </div>
+      ${demHtml ? `<div class="req-label">Requirements</div><div class="demands">${demHtml}</div>` : '<div class="req-label">No skill gates</div>'}
+      <div class="foot">
+        <span class="pick">${selected ? 'Selected for staging' : 'Click to stage'}</span>
+      </div>
+    </div>`;
+  el.dataset.sig = offerSig(o);
+  bindOfferCard(el, o);
+}
+
+function updateOfferCard(el, o) {
+  const selected = state.offerId === o.id;
+  el.classList.toggle('selected', selected);
+  const pick = el.querySelector('.pick');
+  if (pick) pick.textContent = selected ? 'Selected for staging' : 'Click to stage';
+  const demPreview = state.preview && !state.preview.error ? state.preview.demands : null;
+  if (selected && demPreview) {
+    el.querySelectorAll('.demands .demand').forEach((node, i) => {
+      node.classList.toggle('met', !!(demPreview[i] && demPreview[i].met));
+      node.classList.toggle('unmet', !!(demPreview[i] && !demPreview[i].met));
+    });
+  } else {
+    el.querySelectorAll('.demands .demand').forEach(node => {
+      node.classList.remove('met', 'unmet');
+    });
+  }
+  const sig = offerSig(o);
+  if (el.dataset.sig !== sig) fillOfferCard(el, o);
+  else bindOfferCard(el, o);
+}
+
 function renderOffers() {
   const root = document.getElementById('offers');
   const offers = state.data?.offers || [];
@@ -1357,47 +1450,16 @@ function renderOffers() {
     root.innerHTML = `<div class="empty-illust"><img src="${ASSET}empty-board.jpg" alt=""/><p>No open contracts — wait for the next refresh.</p></div>`;
     return;
   }
-  root.innerHTML = '';
-  const grid = document.createElement('div');
-  grid.className = 'offers-grid';
-  const demPreview = state.preview && !state.preview.error ? state.preview.demands : null;
-  offers.forEach(o => {
-    const selected = state.offerId === o.id;
-    const el = document.createElement('article');
-    el.className = 'offer family-' + (o.family || 'Combat') + (selected ? ' selected' : '');
-    el.tabIndex = 0;
-    const demHtml = (o.demands || []).map((d, i) => {
-      let cls = 'demand';
-      if (selected && demPreview && demPreview[i]) cls += demPreview[i].met ? ' met' : ' unmet';
-      return `<span class="${cls}">${esc(d.label)} ≥ ${d.minimum}</span>`;
-    }).join('');
-    const supplies = (o.supplies || []).map(s => `${s.count}× ${s.label}`).join(', ');
-    const family = o.family || 'Combat';
-    el.innerHTML = `
-      <div class="hero">
-        <img src="${zoneAsset(o.zone)}" alt=""/>
-        <span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>
-        <div class="tier-badge"><div class="n">${o.tier}</div><div class="l">Tier</div></div>
-        <div class="zone-name">${esc(o.zone)}</div>
-      </div>
-      <div class="body">
-        <h3>${esc(o.title)}</h3>
-        <div class="meta">
-          <span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${o.durationHours}h</span>
-          <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g</span>
-          ${supplies ? `<span class="chip"><img src="${ASSET}icon-supply.jpg" alt=""/>${esc(supplies)}</span>` : ''}
-        </div>
-        ${demHtml ? `<div class="req-label">Requirements</div><div class="demands">${demHtml}</div>` : '<div class="req-label">No skill gates</div>'}
-        <div class="foot">
-          <span class="pick">${selected ? 'Selected for staging' : 'Click to stage'}</span>
-        </div>
-      </div>`;
-    const pick = () => { state.offerId = o.id; preview(); render(); };
-    el.onclick = pick;
-    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
-    grid.appendChild(el);
-  });
-  root.appendChild(grid);
+  let grid = root.querySelector('.offers-grid');
+  if (!grid) {
+    root.innerHTML = '';
+    grid = document.createElement('div');
+    grid.className = 'offers-grid';
+    root.appendChild(grid);
+  }
+  reconcileKeyed(grid, offers, o => o.id,
+    o => { const el = document.createElement('article'); fillOfferCard(el, o); return el; },
+    updateOfferCard);
 }
 
 function statusBadge(status) {
@@ -1426,11 +1488,12 @@ function skillRowHtml(k, v, focusSkill) {
 }
 
 function allSkillsHtml(f, focusSkill) {
-  return FAMILY_KEYS.map(fam => {
+  const cells = FAMILY_KEYS.map(fam => {
     const keys = FAMILY_SKILLS[fam] || [];
     const rows = keys.map(k => skillRowHtml(k, skillOf(f, k), focusSkill)).join('');
     return `<div class="skill-family"><div class="fh">${esc(fam)}</div><div class="skills">${rows}</div></div>`;
   }).join('');
+  return `<div class="skills-grid">${cells}</div>`;
 }
 
 function equipmentHtml(f) {
@@ -1478,12 +1541,132 @@ function filteredRoster() {
   return list;
 }
 
+function rosterCardSig(f) {
+  return JSON.stringify({
+    formIdHex: f.formIdHex, name: f.name, level: f.level,
+    gearScore: Math.round(f.gearScore || 0), skillScore: Math.round(f.skillScore || 0),
+    pillar: f.pillar, specialty: f.specialty,
+    families: roundMap(f.families), skills: roundMap(f.skills),
+    equipment: (f.equipment || []).map(e => ({
+      name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
+    })),
+    status: f.status, isGuildMaster: f.isGuildMaster,
+    focusSkill: state.roster.skill || '',
+  });
+}
+
+function bindRosterCard(el, f) {
+  const disabled = f.status !== 'Available';
+  el.onclick = disabled ? null : () => toggleMember(f.formId);
+  el.onkeydown = disabled ? null : (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); }
+  };
+  const capture = el.querySelector('.capture');
+  if (capture) {
+    capture.onclick = (e) => {
+      e.stopPropagation();
+      if (!f.canCapture) return;
+      call('capturePortrait', String(f.formId));
+    };
+  }
+  el.querySelectorAll('.card-tab').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const next = btn.dataset.ctab || 'general';
+      state.cardTab[f.formId] = next;
+      el.querySelectorAll('.card-tab').forEach(t => t.classList.toggle('on', t.dataset.ctab === next));
+      el.querySelectorAll('.card-pane').forEach(p => p.classList.toggle('on', p.dataset.cpane === next));
+    };
+  });
+  el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
+}
+
+function fillRosterCard(el, f) {
+  const disabled = f.status !== 'Available';
+  const specialty = f.specialty || 'Combat';
+  const tab = cardTabOf(f.formId);
+  const focusSkill = state.roster.skill;
+  el.className = 'card' + (state.members.includes(f.formId) ? ' selected' : '') + (disabled ? ' disabled' : '');
+  el.dataset.fid = String(f.formId);
+  el.tabIndex = disabled ? -1 : 0;
+  el.innerHTML = `
+    <div class="body">
+      <div class="head">
+        <h3 class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</h3>
+        ${statusBadge(f.status)}
+      </div>
+      <div class="meta-line">
+        <span>Lv <strong>${f.level}</strong></span>
+        <span>Gear <strong>${Math.round(f.gearScore || 0)}</strong></span>
+        ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
+      </div>
+      <div class="card-tabs" role="tablist">
+        <button type="button" class="card-tab${tab === 'general' ? ' on' : ''}" data-ctab="general">General</button>
+        <button type="button" class="card-tab${tab === 'skills' ? ' on' : ''}" data-ctab="skills">Skills</button>
+        <button type="button" class="card-tab${tab === 'equipment' ? ' on' : ''}" data-ctab="equipment">Equipment</button>
+      </div>
+      <div class="card-pane${tab === 'general' ? ' on' : ''}" data-cpane="general">
+        <div class="shot">
+          <img src="${portrait(f.formIdHex)}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
+          <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
+        </div>
+        <div class="general-main">
+          <div class="families">
+            ${FAMILY_KEYS.map(k => {
+              const on = specialty === k ? ' on' : '';
+              return `<div class="fam${on}"><span class="k">${esc(k.slice(0, 3))}</span><span class="v">${Math.round(familyOf(f, k))}</span></div>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="card-pane${tab === 'skills' ? ' on' : ''}" data-cpane="skills">
+        ${allSkillsHtml(f, focusSkill)}
+      </div>
+      <div class="card-pane${tab === 'equipment' ? ' on' : ''}" data-cpane="equipment">
+        ${equipmentHtml(f)}
+      </div>
+      <div class="foot">
+        <span class="spec"><img src="${familyIcon(specialty)}" alt=""/>${esc(specialty)}</span>
+        ${disabled ? '<span class="hint" style="margin:0">Unavailable</span>' : '<span class="hint" style="margin:0">Click to stage</span>'}
+      </div>
+    </div>`;
+  el.dataset.sig = rosterCardSig(f);
+  bindRosterCard(el, f);
+}
+
+function updateRosterCard(el, f) {
+  const disabled = f.status !== 'Available';
+  el.classList.toggle('selected', state.members.includes(f.formId));
+  el.classList.toggle('disabled', disabled);
+  el.tabIndex = disabled ? -1 : 0;
+  const sig = rosterCardSig(f);
+  if (el.dataset.sig !== sig) {
+    fillRosterCard(el, f);
+    return;
+  }
+  // Soft live fields without rebuilding the portrait.
+  const btn = el.querySelector('.capture');
+  if (btn) {
+    btn.disabled = !f.canCapture;
+    if (f.canCapture) btn.removeAttribute('title');
+    else btn.title = 'Must be in the same cell or worldspace (and loaded)';
+  }
+  const badge = el.querySelector('.badge');
+  if (badge) {
+    const key = (f.status || '').toLowerCase().replace(/\s/g, '');
+    badge.className = 'badge ' + key;
+    badge.textContent = f.status || '';
+  }
+  const rest = el.querySelector('[data-injury]');
+  if (rest && f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
+  bindRosterCard(el, f);
+}
+
 function renderRoster() {
   const root = document.getElementById('roster');
   const count = document.getElementById('rosterCount');
   const all = state.data?.roster || [];
   const list = filteredRoster();
-  const focusSkill = state.roster.skill;
 
   if (count) {
     count.textContent = all.length
@@ -1500,126 +1683,91 @@ function renderRoster() {
     return;
   }
 
-  const grid = document.createElement('div');
-  grid.className = 'roster-grid';
-  list.forEach(f => {
-    const disabled = f.status !== 'Available';
-    const specialty = f.specialty || 'Combat';
-    const tab = cardTabOf(f.formId);
-    const el = document.createElement('article');
-    el.className = 'card' + (state.members.includes(f.formId) ? ' selected' : '') + (disabled ? ' disabled' : '');
-    el.dataset.fid = String(f.formId);
-    el.tabIndex = disabled ? -1 : 0;
-    el.innerHTML = `
-      <div class="shot">
-        <img src="${portrait(f.formIdHex)}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>
-        <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
-      </div>
-      <div class="body">
-        <div class="head">
-          <h3 class="name">${esc(f.name)}${f.isGuildMaster ? '<span class="star">★</span>' : ''}</h3>
-          ${statusBadge(f.status)}
-        </div>
-        <div class="meta-line">
-          <span>Lv <strong>${f.level}</strong></span>
-          <span>Gear <strong>${Math.round(f.gearScore || 0)}</strong></span>
-          ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
-        </div>
-        <div class="card-tabs" role="tablist">
-          <button type="button" class="card-tab${tab === 'general' ? ' on' : ''}" data-ctab="general">General</button>
-          <button type="button" class="card-tab${tab === 'skills' ? ' on' : ''}" data-ctab="skills">Skills</button>
-          <button type="button" class="card-tab${tab === 'equipment' ? ' on' : ''}" data-ctab="equipment">Equipment</button>
-        </div>
-        <div class="card-pane${tab === 'general' ? ' on' : ''}" data-cpane="general">
-          <div class="families">
-            ${FAMILY_KEYS.map(k => {
-              const on = specialty === k ? ' on' : '';
-              return `<div class="fam${on}"><span class="k">${esc(k.slice(0, 3))}</span><span class="v">${Math.round(familyOf(f, k))}</span></div>`;
-            }).join('')}
-          </div>
-        </div>
-        <div class="card-pane${tab === 'skills' ? ' on' : ''}" data-cpane="skills">
-          ${allSkillsHtml(f, focusSkill)}
-        </div>
-        <div class="card-pane${tab === 'equipment' ? ' on' : ''}" data-cpane="equipment">
-          ${equipmentHtml(f)}
-        </div>
-        <div class="foot">
-          <span class="spec"><img src="${familyIcon(specialty)}" alt=""/>${esc(specialty)}</span>
-          ${disabled ? '<span class="hint" style="margin:0">Unavailable</span>' : '<span class="hint" style="margin:0">Click to stage</span>'}
-        </div>
-      </div>`;
-    if (!disabled) {
-      el.onclick = () => toggleMember(f.formId);
-      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); } };
-    }
-    el.querySelector('.capture')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!f.canCapture) return;
-      call('capturePortrait', String(f.formId));
-    });
-    el.querySelectorAll('.card-tab').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const next = btn.dataset.ctab || 'general';
-        state.cardTab[f.formId] = next;
-        el.querySelectorAll('.card-tab').forEach(t => t.classList.toggle('on', t.dataset.ctab === next));
-        el.querySelectorAll('.card-pane').forEach(p => p.classList.toggle('on', p.dataset.cpane === next));
-      });
-    });
-    el.oncontextmenu = (e) => { e.preventDefault(); call('setGuildMaster', String(f.formId)); };
-    grid.appendChild(el);
+  let grid = root.querySelector('.roster-grid');
+  if (!grid) {
+    root.innerHTML = '';
+    grid = document.createElement('div');
+    grid.className = 'roster-grid';
+    root.appendChild(grid);
+  }
+  reconcileKeyed(grid, list, f => f.formId,
+    f => { const el = document.createElement('article'); fillRosterCard(el, f); return el; },
+    updateRosterCard);
+}
+
+function activeSig(m) {
+  return JSON.stringify({
+    title: m.title, tier: m.tier, members: m.members,
+    chance: Math.round(m.chance || 0),
+    completed: m.completed, success: m.success, claimed: m.claimed,
   });
-  root.innerHTML = '';
-  root.appendChild(grid);
+}
+
+function fillActiveCard(el, m) {
+  el.className = 'mission' + (state.activeId === m.id ? ' selected' : '');
+  el.dataset.mid = m.id;
+  el.tabIndex = 0;
+  const status = m.completed
+    ? (m.success ? (m.claimed ? 'Claimed' : 'Complete — claim in world') : 'Failed')
+    : 'In progress';
+  const rem = m.completed ? '' : `${Number(m.remainingHours || 0).toFixed(1)}h left`;
+  const prog = Math.round((m.progress || 0) * 100);
+  el.innerHTML = `
+    <h3>${esc(m.title)}</h3>
+    <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
+    <div class="meta">
+      <span class="chip ember">Tier ${m.tier}</span>
+      <span class="chip">${esc(status)}</span>
+      <span class="chip">${(m.members||[]).length} companions</span>
+      ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></span>` : ''}
+    </div>
+    ${m.completed ? '' : `<div class="demands" style="width:100%"><div class="bar" data-prog style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
+  if (!m.completed) {
+    const row = document.createElement('div');
+    row.className = 'demands';
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = 'Recall (50% refund)';
+    b.onclick = (e) => {
+      e.stopPropagation();
+      if (confirm('Recall this team? Rewards are forfeited; 50% of spent gold is refunded.')) {
+        call('recall', m.id);
+      }
+    };
+    row.appendChild(b);
+    el.appendChild(row);
+  }
+  el.dataset.sig = activeSig(m);
+  el.onclick = () => { state.activeId = m.id; render(); };
+}
+
+function updateActiveCard(el, m) {
+  el.classList.toggle('selected', state.activeId === m.id);
+  const sig = activeSig(m);
+  if (el.dataset.sig !== sig) {
+    fillActiveCard(el, m);
+    return;
+  }
+  if (!m.completed) {
+    const rem = el.querySelector('[data-rem]');
+    const bar = el.querySelector('[data-prog] > span');
+    if (rem) rem.textContent = Number(m.remainingHours || 0).toFixed(1) + 'h left';
+    if (bar) bar.style.width = Math.round((m.progress || 0) * 100) + '%';
+  }
+  el.onclick = () => { state.activeId = m.id; render(); };
 }
 
 function renderActive() {
   const root = document.getElementById('active');
-  root.innerHTML = '';
   const list = state.data?.active || [];
   if (!list.length) {
     root.innerHTML = `<div class="empty-illust"><img src="${ASSET}empty-field.jpg" alt=""/><p>No teams in the field.</p></div>`;
     return;
   }
-  list.forEach(m => {
-    const el = document.createElement('article');
-    el.className = 'mission' + (state.activeId === m.id ? ' selected' : '');
-    el.dataset.mid = m.id;
-    el.tabIndex = 0;
-    const status = m.completed
-      ? (m.success ? (m.claimed ? 'Claimed' : 'Complete — claim in world') : 'Failed')
-      : 'In progress';
-    const rem = m.completed ? '' : `${Number(m.remainingHours || 0).toFixed(1)}h left`;
-    const prog = Math.round((m.progress || 0) * 100);
-    el.innerHTML = `
-      <h3>${esc(m.title)}</h3>
-      <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
-      <div class="meta">
-        <span class="chip ember">Tier ${m.tier}</span>
-        <span class="chip">${esc(status)}</span>
-        <span class="chip">${(m.members||[]).length} companions</span>
-        ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></span>` : ''}
-      </div>
-      ${m.completed ? '' : `<div class="demands" style="width:100%"><div class="bar" data-prog style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
-    if (!m.completed) {
-      const row = document.createElement('div');
-      row.className = 'demands';
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.textContent = 'Recall (50% refund)';
-      b.onclick = (e) => {
-        e.stopPropagation();
-        if (confirm('Recall this team? Rewards are forfeited; 50% of spent gold is refunded.')) {
-          call('recall', m.id);
-        }
-      };
-      row.appendChild(b);
-      el.appendChild(row);
-    }
-    el.onclick = () => { state.activeId = m.id; render(); };
-    root.appendChild(el);
-  });
+  if (root.querySelector('.empty-illust')) root.innerHTML = '';
+  reconcileKeyed(root, list, m => m.id,
+    m => { const el = document.createElement('article'); fillActiveCard(el, m); return el; },
+    updateActiveCard);
 }
 
 function renderReports() {
@@ -1841,8 +1989,9 @@ document.getElementById('togChance').onkeydown = (e) => {
 document.getElementById('btnForceOk').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: true });
 document.getElementById('btnForceFail').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: false });
 
+// Full snapshot on open; slim tick while open (C++ escalates to setState on structure changes).
 call('refresh', '');
-setInterval(() => call('refresh', ''), 8000);
+setInterval(() => call('tick', ''), 2000);
 </script>
 </body>
 </html>

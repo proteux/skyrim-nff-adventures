@@ -3,9 +3,9 @@
 namespace nffa::portrait {
     struct Job {
         std::string name;
-        std::wstring slug;    // model::FormRef stem of the *real* actor (plugin_sanitized_000abc)
+        std::wstring slug;    // model::FormRef stem of the actor (plugin_sanitized_000abc)
         std::string legacy;   // old 8-hex runtime-FormID stem; renamed to slug when writing
-        bool fromBooth = false;
+        bool wantsReview = false;
     };
 
     class Capture {

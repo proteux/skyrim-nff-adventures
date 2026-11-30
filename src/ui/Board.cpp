@@ -135,6 +135,33 @@ namespace nffa::ui {
             return arr;
         }
 
+        std::string FollowerStatus(RE::Actor* actor, const std::vector<mission::ActiveMission>& active) {
+            if (!actor) {
+                return "Available";
+            }
+            auto& eng = mission::Engine::Get();
+            const auto id = actor->GetFormID();
+            if (eng.HasUnclaimedLoot(id)) {
+                return "HasLoot";
+            }
+            if (eng.IsInjured(id)) {
+                return "Injured";
+            }
+            if (game::IsInPlayerParty(actor) || game::IsOnLotdDig(actor)) {
+                return "Busy";
+            }
+            for (const auto& m : active) {
+                if (!m.completed) {
+                    for (auto mid : m.memberFormIds) {
+                        if (mid == id) {
+                            return "OnMission";
+                        }
+                    }
+                }
+            }
+            return "Available";
+        }
+
         nlohmann::json RosterJson() {
             nlohmann::json arr = nlohmann::json::array();
             auto& eng = mission::Engine::Get();
@@ -144,24 +171,6 @@ namespace nffa::ui {
                     continue;
                 }
                 const auto id = actor->GetFormID();
-                std::string status = "Available";
-                if (eng.HasUnclaimedLoot(id)) {
-                    status = "HasLoot";
-                } else if (eng.IsInjured(id)) {
-                    status = "Injured";
-                } else if (game::IsInPlayerParty(actor) || game::IsOnLotdDig(actor)) {
-                    status = "Busy";
-                } else {
-                    for (const auto& m : active) {
-                        if (!m.completed) {
-                            for (auto mid : m.memberFormIds) {
-                                if (mid == id) {
-                                    status = "OnMission";
-                                }
-                            }
-                        }
-                    }
-                }
                 auto* chest = game::NormalOutfitChest(actor);
                 const auto power = mission::ScoreMember(actor, mission::Family::Combat, chest);
                 const char* name = actor->GetDisplayFullName();
@@ -173,11 +182,85 @@ namespace nffa::ui {
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
                     { "equipment", EquipmentJson(actor, chest) },
-                    { "status", status }, { "injuryHours", eng.InjuryRemainingHours(id) },
+                    { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "isGuildMaster", eng.GuildMasterId() == id },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) } });
             }
             return arr;
+        }
+
+        // Live-only roster fields for the tick channel (no skills/equipment).
+        nlohmann::json RosterLiveJson() {
+            nlohmann::json arr = nlohmann::json::array();
+            auto& eng = mission::Engine::Get();
+            const auto active = eng.Active();
+            for (auto* actor : game::EnumerateStoredFollowers()) {
+                if (!actor) {
+                    continue;
+                }
+                const auto id = actor->GetFormID();
+                arr.push_back({ { "formId", id }, { "status", FollowerStatus(actor, active) },
+                    { "injuryHours", eng.InjuryRemainingHours(id) },
+                    { "canCapture", portrait::CanCaptureNearPlayer(actor) } });
+            }
+            return arr;
+        }
+
+        nlohmann::json ActiveJson(float nowDays) {
+            nlohmann::json arr = nlohmann::json::array();
+            for (const auto& m : mission::Engine::Get().Active()) {
+                const float span = std::max(0.0001f, m.endGameDays - m.startGameDays);
+                const float remainingHours =
+                    m.completed ? 0.0f : std::max(0.0f, (m.endGameDays - nowDays) * 24.0f);
+                const float progress = m.completed ? 1.0f
+                                                  : std::clamp((nowDays - m.startGameDays) / span, 0.0f, 1.0f);
+                arr.push_back({ { "id", m.id }, { "title", m.title }, { "tier", m.tier }, { "members", m.memberFormIds },
+                    { "startGameDays", m.startGameDays }, { "endGameDays", m.endGameDays },
+                    { "durationHours", span * 24.0f }, { "remainingHours", remainingHours }, { "progress", progress },
+                    { "chance", m.successChance }, { "completed", m.completed }, { "success", m.success },
+                    { "claimed", m.claimed } });
+            }
+            return arr;
+        }
+
+        // Digests board-structure changes (missions completing, offers rotating, status flips…).
+        // Excludes ticking timers / canCapture so the tick channel stays cheap.
+        std::string StructureKey() {
+            auto& eng = mission::Engine::Get();
+            nlohmann::json j;
+            j["rank"] = eng.OrderRank();
+            j["wins"] = eng.Successes();
+            j["gm"] = eng.GuildMasterId();
+            j["tut"] = eng.TutorialStep();
+            j["tutDone"] = eng.TutorialDone();
+            j["chance"] = eng.ShowChanceDetails();
+            nlohmann::json offers = nlohmann::json::array();
+            for (const auto& o : eng.Offers()) {
+                offers.push_back(o.id);
+            }
+            j["offers"] = std::move(offers);
+            nlohmann::json active = nlohmann::json::array();
+            for (const auto& m : eng.Active()) {
+                active.push_back({ { "id", m.id }, { "done", m.completed }, { "ok", m.success }, { "claimed", m.claimed },
+                    { "members", m.memberFormIds } });
+            }
+            j["active"] = std::move(active);
+            nlohmann::json reports = nlohmann::json::array();
+            for (const auto& r : eng.Reports()) {
+                reports.push_back({ { "id", r.missionId }, { "ok", r.success }, { "claimed", r.claimed } });
+            }
+            j["reports"] = std::move(reports);
+            const auto missions = eng.Active();
+            nlohmann::json roster = nlohmann::json::array();
+            for (auto* actor : game::EnumerateStoredFollowers()) {
+                if (!actor) {
+                    continue;
+                }
+                roster.push_back({ { "id", actor->GetFormID() }, { "status", FollowerStatus(actor, missions) },
+                    { "gm", eng.GuildMasterId() == actor->GetFormID() } });
+            }
+            j["roster"] = std::move(roster);
+            return j.dump();
         }
 
         nlohmann::json FullState() {
@@ -231,20 +314,7 @@ namespace nffa::ui {
                     { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "estGold", estGold },
                     { "demands", dem }, { "supplies", sup } });
             }
-            j["active"] = nlohmann::json::array();
-            const auto active = eng.Active();
-            for (const auto& m : active) {
-                const float span = std::max(0.0001f, m.endGameDays - m.startGameDays);
-                const float remainingHours =
-                    m.completed ? 0.0f : std::max(0.0f, (m.endGameDays - nowDays) * 24.0f);
-                const float progress = m.completed ? 1.0f
-                                                  : std::clamp((nowDays - m.startGameDays) / span, 0.0f, 1.0f);
-                j["active"].push_back({ { "id", m.id }, { "title", m.title }, { "tier", m.tier }, { "members", m.memberFormIds },
-                    { "startGameDays", m.startGameDays }, { "endGameDays", m.endGameDays },
-                    { "durationHours", span * 24.0f }, { "remainingHours", remainingHours }, { "progress", progress },
-                    { "chance", m.successChance }, { "completed", m.completed }, { "success", m.success },
-                    { "claimed", m.claimed } });
-            }
+            j["active"] = ActiveJson(nowDays);
             j["reports"] = nlohmann::json::array();
             const auto reports = eng.Reports();
             for (const auto& r : reports) {
@@ -254,12 +324,37 @@ namespace nffa::ui {
             return j;
         }
 
+        nlohmann::json TickState() {
+            auto* calendar = RE::Calendar::GetSingleton();
+            const float nowDays = calendar ? calendar->GetCurrentGameTime() : 0.0f;
+            nlohmann::json j;
+            j["active"] = ActiveJson(nowDays);
+            j["roster"] = RosterLiveJson();
+            return j;
+        }
+
         void SendState() {
             if (!g_view || !g_mod.v4()) {
                 return;
             }
             const auto dump = DumpJson(FullState());
             const auto script = std::format("window.__nffa && window.__nffa.setState && window.__nffa.setState({})", dump);
+            g_mod.v4()->InvokeJS(g_view, script.c_str());
+        }
+
+        // Cheap while-open updates. If Engine::Tick changes board structure, escalate to SendState.
+        void SendTick() {
+            if (!g_view || !g_mod.v4()) {
+                return;
+            }
+            const std::string before = StructureKey();
+            mission::Engine::Get().Tick();
+            if (StructureKey() != before) {
+                SendState();
+                return;
+            }
+            const auto dump = DumpJson(TickState());
+            const auto script = std::format("window.__nffa && window.__nffa.setTick && window.__nffa.setTick({})", dump);
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
@@ -283,6 +378,10 @@ namespace nffa::ui {
 
             if (cmd == "refresh") {
                 SendState();
+                return;
+            }
+            if (cmd == "tick") {
+                SendTick();
                 return;
             }
             if (cmd == "skip") {
@@ -364,8 +463,7 @@ namespace nffa::ui {
                     Notify("Follower must be in the same cell or worldspace");
                     return;
                 }
-                // Exit board UI mode first; opening free-cam + booth UI in the same tick races
-                // MagelightFocus teardown and has hung Present (HDT-SMP wait).
+                // Exit board UI mode first so MagelightFocus finishes tearing down before Present capture.
                 CloseBoard();
                 const RE::FormID formId = actor->GetFormID();
                 SKSE::GetTaskInterface()->AddTask([formId] {
@@ -375,8 +473,8 @@ namespace nffa::ui {
                         return;
                     }
                     std::string error;
-                    if (!portrait::BeginBooth(target, error)) {
-                        Notify(error.empty() ? "Could not open portrait booth" : error);
+                    if (!portrait::CaptureActor(target, error)) {
+                        Notify(error.empty() ? "Could not capture portrait" : error);
                     }
                 });
                 return;

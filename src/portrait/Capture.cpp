@@ -1,7 +1,6 @@
 #include "portrait/Capture.h"
 
 #include "Debug.h"
-#include "portrait/Booth.h"
 #include "portrait/BoothUi.h"
 #include "portrait/Settings.h"
 #include "portrait/Writer.h"
@@ -36,7 +35,8 @@ namespace nffa::portrait {
         }
         auto** vtable = *reinterpret_cast<void***>(swapChain);
         originalPresent = reinterpret_cast<PresentFn>(vtable[kPresentSlot]);
-        REL::safe_write(reinterpret_cast<std::uintptr_t>(&vtable[kPresentSlot]), reinterpret_cast<std::uintptr_t>(&HookedPresent));
+        REL::safe_write(reinterpret_cast<std::uintptr_t>(&vtable[kPresentSlot]),
+                        reinterpret_cast<std::uintptr_t>(&HookedPresent));
         hooked_ = true;
         logger::info("Hooked Present");
         return true;
@@ -47,10 +47,7 @@ namespace nffa::portrait {
         if (!hooked_ || !ui || Busy()) {
             return false;
         }
-        if (job.fromBooth) {
-            HideGuides();
-            HideReview();
-        }
+        HideReview();
         job_ = std::move(job);
         menusWereShown_ = ui->IsShowingMenus();
         ui->ShowMenus(false);
@@ -65,9 +62,6 @@ namespace nffa::portrait {
             logger::warn("Present never came for {}; giving up", job_.name);
             state_ = State::kIdle;
             RestoreMenus();
-            if (job_.fromBooth) {
-                ShowGuides();
-            }
         }
     }
 
@@ -108,23 +102,18 @@ namespace nffa::portrait {
         if (FAILED(hr)) {
             logger::error("Could not copy the frame for {}: 0x{:08X}", job.name, static_cast<std::uint32_t>(hr));
             Notify(std::format("NFF Adventures portrait failed for {}", job.name));
-            if (job.fromBooth) {
-                SKSE::GetTaskInterface()->AddTask([] { ShowGuides(); });
-            }
             return;
         }
         std::thread([job = std::move(job), image = std::move(image)]() mutable { SaveImages(job, *image); }).detach();
     }
 
     void Capture::OnSaveComplete(bool ok, const Job& job) {
-        if (!job.fromBooth) {
-            if (ok) {
-                Notify(std::format("Saved NFF Adventures portrait for {}", job.name));
-            }
+        if (!ok) {
+            Notify(std::format("NFF Adventures portrait failed for {}", job.name));
             return;
         }
-        if (!ok) {
-            ShowGuides();
+        if (!job.wantsReview) {
+            Notify(std::format("Saved NFF Adventures portrait for {}", job.name));
             return;
         }
         const std::string stem(job.slug.begin(), job.slug.end());

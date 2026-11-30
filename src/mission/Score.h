@@ -14,7 +14,7 @@ namespace nffa::mission {
 
     struct TeamScore {
         float teamPower = 0;
-        float successChance = 0.15f;
+        float successChance = 0.0f;
         std::vector<bool> demandsMet;
         float undersizeFactor = 1.0f;
         float gateFactor = 1.0f;

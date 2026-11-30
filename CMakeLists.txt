@@ -49,7 +49,6 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/portrait/Capture.cpp
         src/portrait/Writer.cpp
         src/portrait/Input.cpp
-        src/portrait/Booth.cpp
         src/portrait/BodySync.cpp
         src/portrait/BoothUi.cpp
         src/portrait/Portrait.cpp

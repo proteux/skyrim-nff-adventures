@@ -1,13 +1,11 @@
 #pragma once
 
 namespace nffa::portrait {
-    // Magelight crop-guide overlay (click-through) + post-shot Retake/Accept review.
+    // Magelight Retake/Accept review after a portrait save.
     bool InitBoothUi();
-    void ShowGuides();
-    void HideGuides();
     void ShowReview(const std::string& stem, const std::string& name);
-    void HideReview();  // ExitUIMode only if the review was open
+    void HideReview();
     bool ReviewOpen();
-    void Retake();  // delete pending PNGs, stay in booth with guides
-    void ResetBoothUi();  // game load: hide guides + review, clear review state
+    void Retake();        // delete pending PNGs and close review
+    void ResetBoothUi();  // game load: hide review, clear state
 }

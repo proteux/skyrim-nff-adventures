@@ -7,6 +7,9 @@
 namespace nffa::mission {
     // Pure formulas shared by Engine, Preview, and offline tests.
     inline float UndersizeFactor(std::size_t memberCount) {
+        if (memberCount == 0) {
+            return 0.0f;
+        }
         if (memberCount >= 3) {
             return 1.0f;
         }

@@ -1,20 +1,18 @@
 #pragma once
 
 namespace nffa::portrait {
-    void Init();           // kDataLoaded: settings, Present hook, input, booth Magelight
+    void Init();           // kDataLoaded: settings, Present hook, input, review Magelight
     void InitBodyApis();   // kPostPostLoad: SKEE / OBody soft
     void OnSaveGame();
-    void OnLoadGame();     // abandons the booth and resets the booth Magelight views
+    void OnLoadGame();     // reset Magelight review state
 
-    // Same cell/worldspace + 3D loaded (booth eligibility). Used to enable Roster Capture.
+    // Same cell/worldspace + 3D loaded. Used to enable Roster Photograph.
     bool CanCaptureNearPlayer(RE::Actor* target);
 
-    // Magelight Roster Capture → close board first, then call this.
-    bool BeginBooth(RE::Actor* target, std::string& error);
+    // Roster Photograph: capture this nearby follower as they stand (opens review when saved).
+    bool CaptureActor(RE::Actor* actor, std::string& error);
 
-    // Portrait Capture power / Papyrus entry. Game thread only.
-    // Booth active → ShootBoothCapture, otherwise ShootLiveCapture.
+    // Photograph power / Papyrus: reticle / console / head-near-centre, then review.
     void CaptureFromPower();
-    void ShootBoothCapture();  // booth: shoot the real follower's stem; review opens when saved
-    void ShootLiveCapture();   // reticle / console / head-near-centre target
+    void ShootLiveCapture();
 }

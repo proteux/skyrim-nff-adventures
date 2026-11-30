@@ -211,6 +211,7 @@ deploy_tree() {
   cp -f "$DIST/Scripts/Source/"*.psc "$dest/Scripts/Source/"
   cp -f "$DIST/Magelight/NFFAdventures/views/board/index.html" "$dest/Magelight/NFFAdventures/views/board/"
   cp -f "$DIST/Magelight/NFFAdventures/views/booth/"*.html "$dest/Magelight/NFFAdventures/views/booth/"
+  rm -f "$dest/Magelight/NFFAdventures/views/booth/guides.html"  # obsolete free-cam overlay
   if [[ -d "$DIST/Magelight/NFFAdventures/assets" ]]; then
     cp -a "$DIST/Magelight/NFFAdventures/assets/." "$dest/Magelight/NFFAdventures/assets/"
   fi

@@ -339,7 +339,9 @@ namespace nffa::mission {
                 team.gateFactor *= 0.35f;
             }
         }
-        team.successChance = SuccessChance(team.teamPower, team.gateFactor, offer->requirement);
+        // Empty roster is 0% — do not apply the SuccessChance floor (that is for underpowered teams).
+        team.successChance =
+            powers.empty() ? 0.0f : SuccessChance(team.teamPower, team.gateFactor, offer->requirement);
         j["teamPower"] = team.teamPower;
         j["successChance"] = team.successChance;
         j["undersizeFactor"] = team.undersizeFactor;
