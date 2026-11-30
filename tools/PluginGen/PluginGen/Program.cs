@@ -253,8 +253,9 @@ var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
         "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
         "When they return, talk to a teammate — or to me — to claim the loot. Ready to look at the ledger?",
     ]);
+// GetIsAliasRef (not GetIsID): ESL local FormIDs in GetIsID CTDAs often fail to match.
 introInfo.Conditions.Clear();
-introInfo.Conditions.Add(IsId(starterNpc.FormKey));
+introInfo.Conditions.Add(IsAlias(1)); // SeraAlias
 introInfo.Conditions.Add(StageLessThan(questKey, 10));
 introTopic.Responses.Add(introInfo);
 LinkResponseChain(introTopic);
@@ -290,7 +291,7 @@ openBoardTopic.Branch = openBoardBranch.ToNullableLink();
 var skipTopic = MakeTopic(Key(0x80C), "nffa_SkipTopic", "I've got the idea — let's move on.");
 var skipInfo = MakeInfo(Key(0x80D), "nffa_Skip_0", "Fair enough. The board's yours whenever you need it.");
 skipInfo.Conditions.Clear();
-skipInfo.Conditions.Add(IsId(starterNpc.FormKey));
+skipInfo.Conditions.Add(IsAlias(1)); // SeraAlias
 skipInfo.Conditions.Add(StageDone(questKey, 20));
 skipInfo.Conditions.Add(StageLessThan(questKey, 40));
 skipTopic.Responses.Add(skipInfo);
@@ -582,6 +583,21 @@ ConditionFloat IsId(FormKey npc)
 {
     var data = new GetIsIDConditionData { RunOnType = Condition.RunOnType.Subject };
     data.Object = new FormLinkOrIndex<IReferenceableObjectGetter>(data, npc);
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.EqualTo,
+        ComparisonValue = 1,
+        Data = data,
+    };
+}
+
+ConditionFloat IsAlias(int aliasIndex)
+{
+    var data = new GetIsAliasRefConditionData
+    {
+        RunOnType = Condition.RunOnType.Subject,
+        ReferenceAliasIndex = aliasIndex,
+    };
     return new ConditionFloat
     {
         CompareOperator = CompareOperator.EqualTo,

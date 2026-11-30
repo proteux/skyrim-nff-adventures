@@ -33,3 +33,6 @@ bool Function IsDeleted() native
 Function Disable(bool abFadeOut = false) native
 
 Function Enable(bool abFadeIn = false) native
+
+Event OnActivate(ObjectReference akActionRef)
+EndEvent
