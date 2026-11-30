@@ -57,11 +57,7 @@ starterNpc.Factions.Clear();
 starterNpc.Packages.Clear();
 starterNpc.Items?.Clear();
 starterNpc.VirtualMachineAdapter = null;
-starterNpc.Factions.Add(new RankPlacement
-{
-    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84E)), // PotentialFollowerFaction
-    Rank = 0,
-});
+// BoardTalkFac only — no PotentialFollowerFaction, so Sera is never recruitable as a follower.
 starterNpc.Factions.Add(new RankPlacement
 {
     Faction = new FormLink<IFactionGetter>(boardTalkFacKey),
@@ -102,26 +98,61 @@ seraRef.Placement = new Placement
     Rotation = new P3Float(0f, 0f, 3.14f),
 };
 seraRef.MajorFlags |= PlacedNpc.MajorFlag.Persistent;
-var banneredMare = new Cell(SkyrimForm(0x1605E), SkyrimRelease.SkyrimSE)
-{
-    EditorID = "WhiterunBanneredMare",
-    Flags = Cell.Flag.IsInteriorCell | Cell.Flag.PublicArea | Cell.Flag.ShowSky,
-};
+// The Bannered Mare override is a full copy of the Skyrim.esm CELL record (name, flags, lighting,
+// ownership, music, encounter zone, ...) so loading this plugin does not blank any of it.
+// Only the CELL itself is copied: the original's placed refs / navmesh stay in Skyrim.esm and are
+// not re-declared here; only Sera's persistent ACHR is added.
+var banneredMareKey = SkyrimForm(0x1605E);
+var (banneredMareOriginal, banneredBlockNumber, banneredSubBlockNumber) = FindInteriorCell(skyrimMod, banneredMareKey);
+var banneredMare = banneredMareOriginal.DeepCopy();
+banneredMare.Persistent.Clear();
+banneredMare.Temporary.Clear();
+banneredMare.NavigationMeshes.Clear();
 banneredMare.Persistent.Add(seraRef);
-// Interior block/subblock numbers from Skyrim.esm for 0x1605E.
-var banneredSub = new CellSubBlock
+Console.WriteLine($"Bannered Mare {banneredMare.FormKey} copied from Skyrim.esm (block {banneredBlockNumber}, sub-block {banneredSubBlockNumber})");
+
+// Interior cell groups, keyed by block then sub-block (last two decimal digits of the FormID, as the CK writes them).
+var interiorBlocks = new Dictionary<int, CellBlock>();
+var interiorSubBlocks = new Dictionary<(int Block, int Sub), CellSubBlock>();
+void AddInteriorCell(Cell cell, int blockNumber, int subBlockNumber)
 {
-    BlockNumber = 0,
-    GroupType = GroupTypeEnum.InteriorCellSubBlock,
-};
-banneredSub.Cells.Add(banneredMare);
-var banneredBlock = new CellBlock
-{
-    BlockNumber = 6,
-    GroupType = GroupTypeEnum.InteriorCellBlock,
-};
-banneredBlock.SubBlocks.Add(banneredSub);
+    if (!interiorBlocks.TryGetValue(blockNumber, out var block))
+    {
+        block = new CellBlock { BlockNumber = blockNumber, GroupType = GroupTypeEnum.InteriorCellBlock };
+        interiorBlocks[blockNumber] = block;
+    }
+    if (!interiorSubBlocks.TryGetValue((blockNumber, subBlockNumber), out var sub))
+    {
+        sub = new CellSubBlock { BlockNumber = subBlockNumber, GroupType = GroupTypeEnum.InteriorCellSubBlock };
+        interiorSubBlocks[(blockNumber, subBlockNumber)] = sub;
+        block.SubBlocks.Add(sub);
+    }
+    sub.Cells.Add(cell);
+}
+AddInteriorCell(banneredMare, banneredBlockNumber, banneredSubBlockNumber);
 Console.WriteLine($"Sera ACHR {seraRef.FormKey} in Bannered Mare");
+
+// Holding cell: an empty interior with one persistent XMarkerHeading. Papyrus/SKSE parks stored
+// followers at the marker (resolved by local id 0x831 in NFFAdventures.esp).
+var holdingCell = new Cell(Key(0x830), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_HoldingCell",
+    Name = "NFF Adventures Holding",
+    Flags = Cell.Flag.IsInteriorCell | Cell.Flag.CantTravelFromHere,
+};
+var holdingMarker = new PlacedObject(Key(0x831), SkyrimRelease.SkyrimSE);
+holdingMarker.Base.SetTo(SkyrimForm(0x34)); // XMarkerHeading
+holdingMarker.EditorID = "nffa_HoldingMarker";
+holdingMarker.Placement = new Placement
+{
+    Position = new P3Float(0f, 0f, 0f),
+    Rotation = new P3Float(0f, 0f, 0f),
+};
+holdingMarker.MajorRecordFlagsRaw |= 0x400; // Persistent
+holdingCell.Persistent.Add(holdingMarker);
+// 0x830 = 2096 decimal: block 6, sub-block 9.
+AddInteriorCell(holdingCell, 6, 9);
+Console.WriteLine($"Holding cell {holdingCell.FormKey} marker {holdingMarker.FormKey}");
 
 // Priority 60 so TopLevel topics compete with follower frameworks (NFF uses high priorities too).
 var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
@@ -206,6 +237,10 @@ var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Boar
 var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures Board",
     "Opens the NFF Adventures mission board (Magelight). Talk to Sera of the Ledger first.", openEffect);
 
+var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Portrait Capture");
+var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Portrait Capture",
+    "Capture a portrait of the target under your reticle, or snap the booth.", portraitEffect);
+
 var questKey = quest.FormKey;
 
 // Intro (stage 0 only, Sera): explains the system, then unlocks the board.
@@ -273,6 +308,7 @@ skipTopic.Branch = skipBranch.ToNullableLink();
 
 var questLink = new FormLink<ISkyrimMajorRecordGetter>(quest.FormKey);
 var powerLink = new FormLink<ISkyrimMajorRecordGetter>(openPower.FormKey);
+var portraitPowerLink = new FormLink<ISkyrimMajorRecordGetter>(portraitPower.FormKey);
 var starterBaseLink = new FormLink<ISkyrimMajorRecordGetter>(starterNpc.FormKey);
 var boardTalkObjLink = new FormLink<ISkyrimMajorRecordGetter>(boardTalkFac.FormKey);
 
@@ -284,6 +320,7 @@ quest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
     Properties = new ExtendedList<ScriptProperty>
     {
         new ScriptObjectProperty { Name = "OpenPower", Flags = ScriptProperty.Flag.Edited, Object = powerLink },
+        new ScriptObjectProperty { Name = "PortraitPower", Flags = ScriptProperty.Flag.Edited, Object = portraitPowerLink },
         new ScriptObjectProperty { Name = "StarterNpcBase", Flags = ScriptProperty.Flag.Edited, Object = starterBaseLink },
         new ScriptObjectProperty { Name = "BoardTalkFac", Flags = ScriptProperty.Flag.Edited, Object = boardTalkObjLink },
     },
@@ -312,6 +349,13 @@ openEffect.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
     Flags = ScriptEntry.Flag.Local,
 });
 
+portraitEffect.VirtualMachineAdapter = new VirtualMachineAdapter { Version = 5, ObjectFormat = 2 };
+portraitEffect.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
+{
+    Name = "nffa_PortraitEffect",
+    Flags = ScriptEntry.Flag.Local,
+});
+
 starterNpc.VirtualMachineAdapter = new VirtualMachineAdapter { Version = 5, ObjectFormat = 2 };
 starterNpc.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 {
@@ -328,10 +372,13 @@ AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 
 mod.Npcs.Add(starterNpc);
-mod.Cells.Records.Add(banneredBlock);
+foreach (var block in interiorBlocks.OrderBy(kv => kv.Key).Select(kv => kv.Value))
+    mod.Cells.Records.Add(block);
 mod.Quests.Add(quest);
 mod.MagicEffects.Add(openEffect);
+mod.MagicEffects.Add(portraitEffect);
 mod.Spells.Add(openPower);
+mod.Spells.Add(portraitPower);
 mod.Factions.Add(boardTalkFac);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
@@ -390,6 +437,17 @@ void KeepSkinToneTintsOnly(Npc npc, ISkyrimModGetter skyrim)
         .Select(m => m.Index!.Value)
         .ToHashSet();
     layers.RemoveAll(l => l.Index is not { } idx || !skinIndexes.Contains(idx));
+}
+
+// Finds an interior CELL in the Skyrim.esm overlay and the block / sub-block numbers it sits in.
+(ICellGetter Item, int Block, int SubBlock) FindInteriorCell(ISkyrimModGetter skyrim, FormKey cellKey)
+{
+    foreach (var block in skyrim.Cells.Records)
+        foreach (var sub in block.SubBlocks)
+            foreach (var cell in sub.Cells)
+                if (cell.FormKey == cellKey)
+                    return (cell, block.BlockNumber, sub.BlockNumber);
+    throw new InvalidOperationException($"Cell {cellKey} not found in Skyrim.esm");
 }
 
 MagicEffect MakePowerEffect(FormKey key, string editorId, string name)

@@ -4,12 +4,6 @@
 
 namespace nffa::game {
     namespace {
-        constexpr const char* kLotdEsp = "LegacyoftheDragonborn.esm";
-        // Soft LotD dig busy markers (explorer dig assignment factions / keywords when present).
-        constexpr RE::FormID kLotdDigFactionCandidates[] = {
-            0xAD3801,  // placeholder — LookupForm fails soft
-        };
-
         std::mutex g_chestMx;
         std::unordered_map<std::uint32_t, RE::TESObjectREFR*> g_chests;
         std::mutex g_rosterMx;
@@ -107,23 +101,8 @@ namespace nffa::game {
         return actor && actor->IsPlayerTeammate();
     }
 
-    bool IsOnLotdDig(RE::Actor* actor) {
-        if (!actor) {
-            return false;
-        }
-        auto* data = RE::TESDataHandler::GetSingleton();
-        if (!data || !data->LookupModByName(kLotdEsp)) {
-            return false;
-        }
-        for (auto local : kLotdDigFactionCandidates) {
-            if (auto* fac = data->LookupForm<RE::TESFaction>(local, kLotdEsp)) {
-                if (actor->IsInFaction(fac)) {
-                    return true;
-                }
-            }
-        }
-        // Soft keyword scan: editor IDs containing DigExplorer are unavailable without PO3;
-        // leave false unless faction matched.
+    bool IsOnLotdDig(RE::Actor*) {
+        // LotD dig faction FormIDs are not verified — leave soft-dep stub returning false.
         return false;
     }
 

@@ -19,6 +19,13 @@ option(NFFADVENTURES_DEBUG "Verbose NFF Adventures debug logging" OFF)
 
 configure_file(src/Version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/Version.h" @ONLY)
 
+# Pure logic shared with offline tests (no RE:: / SKSE).
+add_library(nffa_core STATIC
+    src/portrait/Crop.cpp
+)
+target_include_directories(nffa_core PUBLIC src)
+target_compile_features(nffa_core PUBLIC cxx_std_23)
+
 add_commonlibsse_plugin(${PROJECT_NAME}
     NAME "NFFAdventures"
     AUTHOR "white"
@@ -31,12 +38,13 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/Papyrus.cpp
         src/game/ActivateSink.cpp
         src/game/TutorialNotify.cpp
+        src/game/Task.cpp
+        src/model/FormRef.cpp
         src/ui/Board.cpp
         src/mission/Score.cpp
         src/mission/Catalog.cpp
         src/mission/Engine.cpp
         src/mission/Serialize.cpp
-        src/portrait/Crop.cpp
         src/portrait/Settings.cpp
         src/portrait/Capture.cpp
         src/portrait/Writer.cpp
@@ -45,9 +53,11 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/portrait/BodySync.cpp
         src/portrait/BoothUi.cpp
         src/portrait/Portrait.cpp
+        src/portrait/Stem.cpp
 )
 target_include_directories(${PROJECT_NAME} PRIVATE src include include/magelight "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(${PROJECT_NAME} PRIVATE
+    nffa_core
     nlohmann_json::nlohmann_json
     Microsoft::DirectXTex
     d3d11
@@ -62,5 +72,6 @@ endif()
 if(BUILD_TESTING)
     add_executable(nffa_tests tests/main.cpp)
     target_include_directories(nffa_tests PRIVATE src)
+    target_link_libraries(nffa_tests PRIVATE nffa_core nlohmann_json::nlohmann_json)
     add_test(NAME nffa_tests COMMAND nffa_tests)
 endif()

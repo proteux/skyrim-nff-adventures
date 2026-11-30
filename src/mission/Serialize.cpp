@@ -6,7 +6,8 @@
 namespace nffa::mission {
     namespace {
         constexpr std::uint32_t kType = 'NFFA';
-        constexpr std::uint32_t kVersion = 1;
+        constexpr std::uint32_t kVersion = 2;
+        constexpr std::uint32_t kMaxJsonBytes = 8u * 1024u * 1024u;
 
         void OnSave(SKSE::SerializationInterface* intf) {
             const auto json = Engine::Get().ToJson().dump();
@@ -26,8 +27,16 @@ namespace nffa::mission {
                 if (type != kType) {
                     continue;
                 }
+                if (version > kVersion) {
+                    logger::error("Cosave version {} newer than supported {}", version, kVersion);
+                    continue;
+                }
                 std::uint32_t len = 0;
                 if (length < sizeof(len) || !intf->ReadRecordData(&len, sizeof(len))) {
+                    continue;
+                }
+                if (len > kMaxJsonBytes || len > length - sizeof(len)) {
+                    logger::error("Cosave JSON length {} rejected", len);
                     continue;
                 }
                 std::string json(len, '\0');
@@ -35,7 +44,11 @@ namespace nffa::mission {
                     continue;
                 }
                 try {
-                    Engine::Get().FromJson(nlohmann::json::parse(json));
+                    auto parsed = nlohmann::json::parse(json);
+                    Engine::Get().FromJson(parsed);
+                    Engine::Get().ReconcileAfterLoad();
+                } catch (const std::exception& e) {
+                    logger::error("Failed to parse NFFAdventures cosave JSON: {}", e.what());
                 } catch (...) {
                     logger::error("Failed to parse NFFAdventures cosave JSON");
                 }

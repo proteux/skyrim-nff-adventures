@@ -14,53 +14,31 @@ namespace nffa::game {
             auto* data = RE::TESDataHandler::GetSingleton();
             return data && data->LookupModByName(kLotd) != nullptr;
         }
-
-        // Soft-resolve a LotD form by trying known local IDs; GiveStaged skips missing forms.
-        void AddLotdSoft(mission::ActiveMission& m, std::initializer_list<std::uint32_t> locals, std::int32_t count) {
-            auto* data = RE::TESDataHandler::GetSingleton();
-            if (!data) {
-                return;
-            }
-            for (auto local : locals) {
-                if (data->LookupForm(local, kLotd)) {
-                    Add(m, kLotd, local, count);
-                    return;
-                }
-            }
-        }
     }
 
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out) {
         out.goldLoot = 40 + tier * 35;
-        Add(out, "Skyrim.esm", 0x63B45, 1 + tier / 2);  // Amethyst
+        // Skyrim.esm gem locals verified against UESP.
+        Add(out, "Skyrim.esm", 0x63B46, 1 + tier / 2);  // Amethyst
         if (tier >= 2) {
-            Add(out, "Skyrim.esm", 0x63B46, 1);  // Garnet
+            Add(out, "Skyrim.esm", 0x63B45, 1);  // Garnet
         }
         if (tier >= 3) {
-            Add(out, "Skyrim.esm", 0x3AD60, 1);  // Daedra Heart
+            Add(out, "Skyrim.esm", 0x3AD5B, 1);  // Daedra Heart
             Add(out, "Skyrim.esm", 0x3AD63, 1);  // Ectoplasm
         }
         if (tier >= 4) {
             Add(out, "Skyrim.esm", 0x2E4F4, 1);  // Greater Soul Gem
-            Add(out, "Skyrim.esm", 0x63B47, 1);  // Ruby
+            Add(out, "Skyrim.esm", 0x63B42, 1);  // Ruby
         }
         if (tier >= 5) {
             out.goldLoot += 100;
-            Add(out, "Skyrim.esm", 0x63B42, 1);  // Diamond
+            Add(out, "Skyrim.esm", 0x63B47, 1);  // Diamond
         }
 
+        // LotD item FormIDs are not verified yet — gold bonus only when LotD is present.
         if (LotdPresent()) {
-            // Soft candidates — first matching FormID wins; missing IDs are skipped at give-time.
-            // Dig / archaeology flavoured extras scale with tier.
-            if (tier <= 2) {
-                AddLotdSoft(out, { 0x0AD380, 0x12C6A5, 0x005E63 }, 2);  // fragment-like
-            } else if (tier <= 4) {
-                AddLotdSoft(out, { 0x0AD380, 0x12C6A5, 0x005E63 }, 4);
-                AddLotdSoft(out, { 0x0AD381, 0x12C6A6, 0x0666C9 }, 1);  // keystone-like
-            } else {
-                AddLotdSoft(out, { 0x0AD381, 0x12C6A6 }, 2);
-                AddLotdSoft(out, { 0x0AD382, 0x05B6F2, 0x0A8468 }, 1);  // journal-like
-            }
+            out.goldLoot += 25 * tier;
         } else if (tier >= 3) {
             out.goldLoot += 50 * tier;
         }

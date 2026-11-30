@@ -3,11 +3,15 @@
 #include "Debug.h"
 #include "Version.h"
 #include "game/Nff.h"
+#include "game/Task.h"
 #include "game/TutorialNotify.h"
 #include "mission/Catalog.h"
 #include "mission/Engine.h"
 #include "mission/Score.h"
+#include "model/FormRef.h"
 #include "portrait/Portrait.h"
+#include "portrait/Settings.h"
+#include "portrait/Stem.h"
 
 #include "magelight/MagelightUI_Mod.h"
 
@@ -17,17 +21,20 @@ namespace nffa::ui {
         MAGELIGHT_API::ViewId g_view = 0;
 
         std::string PagePath() {
-            wchar_t buf[MAX_PATH]{};
-            GetModuleFileNameW(nullptr, buf, MAX_PATH);
-            auto p = std::filesystem::path(buf).parent_path() / L"Data" / L"Magelight" / L"NFFAdventures" / L"views" /
-                     L"board" / L"index.html";
+            auto p = portrait::GameDir() / L"Data" / L"Magelight" / L"NFFAdventures" / L"views" / L"board" /
+                     L"index.html";
             const auto u = p.u8string();
             return std::string(reinterpret_cast<const char*>(u.data()), u.size());
+        }
+
+        std::string DumpJson(const nlohmann::json& j) {
+            return j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         }
 
         nlohmann::json RosterJson() {
             nlohmann::json arr = nlohmann::json::array();
             auto& eng = mission::Engine::Get();
+            const auto active = eng.Active();
             for (auto* actor : game::EnumerateStoredFollowers()) {
                 if (!actor) {
                     continue;
@@ -41,7 +48,7 @@ namespace nffa::ui {
                 } else if (game::IsInPlayerParty(actor) || game::IsOnLotdDig(actor)) {
                     status = "Busy";
                 } else {
-                    for (const auto& m : eng.Active()) {
+                    for (const auto& m : active) {
                         if (!m.completed) {
                             for (auto mid : m.memberFormIds) {
                                 if (mid == id) {
@@ -53,7 +60,10 @@ namespace nffa::ui {
                 }
                 const auto power = mission::ScoreMember(actor, mission::Family::Combat, game::NormalOutfitChest(actor));
                 const char* name = actor->GetDisplayFullName();
-                arr.push_back({ { "formId", id }, { "formIdHex", std::format("{:08x}", id) }, { "name", name ? name : "" },
+                // Portrait file stem (model::FormRef stem); old runtime-hex PNGs are renamed on first sight.
+                const auto stem = portrait::StemFor(actor);
+                portrait::MigrateLegacyStem(portrait::Settings::Get().outputRoot, stem, portrait::LegacyStem(id));
+                arr.push_back({ { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
                     { "level", actor->GetLevel() }, { "gearScore", power.gear }, { "skillScore", power.skills },
                     { "status", status }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "isGuildMaster", eng.GuildMasterId() == id },
@@ -74,6 +84,11 @@ namespace nffa::ui {
             j["successes"] = eng.Successes();
             j["guildMasterId"] = eng.GuildMasterId();
             j["showChanceDetails"] = eng.ShowChanceDetails();
+#ifdef NFFADVENTURES_DEBUG
+            j["debugCommands"] = true;
+#else
+            j["debugCommands"] = false;
+#endif
             j["roster"] = RosterJson();
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* data = RE::TESDataHandler::GetSingleton();
@@ -81,7 +96,8 @@ namespace nffa::ui {
             const float nowDays = calendar ? calendar->GetCurrentGameTime() : 0.0f;
 
             j["offers"] = nlohmann::json::array();
-            for (const auto& o : eng.Offers()) {
+            const auto offers = eng.Offers();
+            for (const auto& o : offers) {
                 nlohmann::json dem = nlohmann::json::array();
                 for (const auto& d : o.demands) {
                     dem.push_back({ { "label", d.label }, { "minimum", d.minimum } });
@@ -108,7 +124,8 @@ namespace nffa::ui {
                     { "demands", dem }, { "supplies", sup } });
             }
             j["active"] = nlohmann::json::array();
-            for (const auto& m : eng.Active()) {
+            const auto active = eng.Active();
+            for (const auto& m : active) {
                 const float span = std::max(0.0001f, m.endGameDays - m.startGameDays);
                 const float remainingHours =
                     m.completed ? 0.0f : std::max(0.0f, (m.endGameDays - nowDays) * 24.0f);
@@ -121,7 +138,8 @@ namespace nffa::ui {
                     { "claimed", m.claimed } });
             }
             j["reports"] = nlohmann::json::array();
-            for (const auto& r : eng.Reports()) {
+            const auto reports = eng.Reports();
+            for (const auto& r : reports) {
                 j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
                     { "claimed", r.claimed }, { "summary", r.summary } });
             }
@@ -132,96 +150,156 @@ namespace nffa::ui {
             if (!g_view || !g_mod.v4()) {
                 return;
             }
-            const auto dump = FullState().dump();
+            const auto dump = DumpJson(FullState());
             const auto script = std::format("window.__nffa && window.__nffa.setState && window.__nffa.setState({})", dump);
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
-        void OnJs(const char* /*listener*/, const char* arg) {
+        // Everything parsed on the Magelight callback thread; all game access happens later.
+        struct Request {
+            std::string cmd;
+            std::string text;  // payload as plain string (offer id, form id, flag, ...)
+            std::string offerId;
+            std::vector<std::uint32_t> members;
+            std::string missionId;
+            bool success = true;
+        };
+
+        std::uint32_t ParseFormId(const std::string& s) {
+            return static_cast<std::uint32_t>(std::strtoul(s.c_str(), nullptr, 10));
+        }
+
+        void Handle(const Request& req) {
             auto& eng = mission::Engine::Get();
+            const auto& cmd = req.cmd;
+
+            if (cmd == "refresh") {
+                SendState();
+                return;
+            }
+            if (cmd == "skip") {
+                eng.SkipOffer(req.text);
+                SendState();
+                return;
+            }
+            if (cmd == "preview") {
+                auto preview = eng.PreviewTeam(req.offerId, req.members);
+                if (g_view && g_mod.v4()) {
+                    const auto script = std::format(
+                        "window.__nffa && window.__nffa.setPreview && window.__nffa.setPreview({})", DumpJson(preview));
+                    g_mod.v4()->InvokeJS(g_view, script.c_str());
+                }
+                return;
+            }
+            if (cmd == "start") {
+                const auto err = eng.StartMission(req.offerId, req.members);
+                if (err != "ok") {
+                    Notify(err);
+                } else {
+                    game::NotifyMainQuest("OnFirstMissionStarted");
+                }
+                SendState();
+                return;
+            }
+            if (cmd == "recall") {
+                eng.RecallMission(req.text);
+                SendState();
+                return;
+            }
+            if (cmd == "forceComplete") {
+#ifdef NFFADVENTURES_DEBUG
+                eng.ForceComplete(req.missionId, req.success);
+                SendState();
+#else
+                Notify("Debug commands disabled");
+#endif
+                return;
+            }
+            if (cmd == "setGuildMaster") {
+                const auto id = ParseFormId(req.text);
+                auto* actor = id ? game::ActorByFormId(id) : nullptr;
+                const bool valid = actor && (game::IsNffFollower(actor) || id == eng.StarterNpcId());
+                if (!valid) {
+                    Notify("Guild master must be an NFF follower");
+                    return;
+                }
+                eng.SetGuildMasterId(id);
+                SendState();
+                return;
+            }
+            if (cmd == "resetAll") {
+#ifdef NFFADVENTURES_DEBUG
+                eng.ResetAll();
+                SendState();
+#else
+                Notify("Debug commands disabled");
+#endif
+                return;
+            }
+            if (cmd == "setShowChance") {
+                eng.SetShowChanceDetails(req.text == "1" || req.text == "true");
+                SendState();
+                return;
+            }
+            if (cmd == "close") {
+                CloseBoard();
+                return;
+            }
+            if (cmd == "capturePortrait") {
+                const auto id = ParseFormId(req.text);
+                auto* actor = id ? game::ActorByFormId(id) : nullptr;
+                if (!actor || !game::IsNffFollower(actor)) {
+                    Notify("Not an NFF follower");
+                    return;
+                }
+                if (!portrait::CanCaptureNearPlayer(actor)) {
+                    Notify("Follower must be in the same cell or worldspace");
+                    return;
+                }
+                CloseBoard();
+                std::string error;
+                if (!portrait::BeginBooth(actor, error)) {
+                    Notify(error.empty() ? "Could not open portrait booth" : error);
+                }
+                return;
+            }
+        }
+
+        void OnJs(const char* /*listener*/, const char* arg) {
+            Request req;
             try {
                 nlohmann::json msg = nlohmann::json::parse(arg && arg[0] ? arg : "{}");
-                const std::string cmd = msg.value("cmd", msg.value("n", ""));
+                req.cmd = msg.value("cmd", msg.value("n", ""));
                 const auto payload = msg.contains("a") ? msg["a"] : msg.value("payload", nlohmann::json());
+                req.text = payload.is_string() ? payload.get<std::string>() : payload.dump();
 
-                if (cmd == "refresh") {
-                    SendState();
-                    return;
-                }
-                if (cmd == "skip") {
-                    eng.SkipOffer(payload.is_string() ? payload.get<std::string>() : payload.dump());
-                    SendState();
-                    return;
-                }
-                if (cmd == "preview") {
+                if (req.cmd == "preview" || req.cmd == "start" || req.cmd == "forceComplete") {
                     nlohmann::json j = payload.is_string() ? nlohmann::json::parse(payload.get<std::string>()) : payload;
-                    auto preview = eng.PreviewTeam(j.value("offerId", ""), j.value("members", std::vector<std::uint32_t>{}));
-                    const auto script =
-                        std::format("window.__nffa && window.__nffa.setPreview && window.__nffa.setPreview({})", preview.dump());
-                    g_mod.v4()->InvokeJS(g_view, script.c_str());
-                    return;
+                    req.offerId = j.value("offerId", "");
+                    req.members = j.value("members", std::vector<std::uint32_t>{});
+                    req.missionId = j.value("id", "");
+                    req.success = j.value("success", true);
                 }
-                if (cmd == "start") {
-                    nlohmann::json j = payload.is_string() ? nlohmann::json::parse(payload.get<std::string>()) : payload;
-                    const auto err = eng.StartMission(j.value("offerId", ""), j.value("members", std::vector<std::uint32_t>{}));
-                    if (err != "ok") {
-                        Notify(err);
-                    } else {
-                        game::NotifyMainQuest("OnFirstMissionStarted");
-                    }
-                    SendState();
-                    return;
-                }
-                if (cmd == "recall") {
-                    eng.RecallMission(payload.is_string() ? payload.get<std::string>() : "");
-                    SendState();
-                    return;
-                }
-                if (cmd == "forceComplete") {
-                    nlohmann::json j = payload.is_string() ? nlohmann::json::parse(payload.get<std::string>()) : payload;
-                    eng.ForceComplete(j.value("id", ""), j.value("success", true));
-                    SendState();
-                    return;
-                }
-                if (cmd == "setGuildMaster") {
-                    const auto s = payload.is_string() ? payload.get<std::string>() : payload.dump();
-                    eng.SetGuildMasterId(static_cast<std::uint32_t>(std::strtoul(s.c_str(), nullptr, 10)));
-                    SendState();
-                    return;
-                }
-                if (cmd == "resetAll") {
-                    eng.ResetAll();
-                    SendState();
-                    return;
-                }
-                if (cmd == "setShowChance") {
-                    const auto s = payload.is_string() ? payload.get<std::string>() : payload.dump();
-                    eng.SetShowChanceDetails(s == "1" || s == "true");
-                    SendState();
-                    return;
-                }
-                if (cmd == "close") {
-                    CloseBoard();
-                    return;
-                }
-                if (cmd == "capturePortrait") {
-                    const auto s = payload.is_string() ? payload.get<std::string>() : payload.dump();
-                    const auto id = static_cast<std::uint32_t>(std::strtoul(s.c_str(), nullptr, 10));
-                    auto* actor = game::ActorByFormId(id);
-                    if (!portrait::CanCaptureNearPlayer(actor)) {
-                        Notify("Follower must be in the same cell or worldspace");
-                        return;
-                    }
-                    CloseBoard();
-                    std::string error;
-                    if (!portrait::BeginBooth(actor, error)) {
-                        Notify(error.empty() ? "Could not open portrait booth" : error);
-                    }
-                    return;
+                if (req.cmd == "recall" && !payload.is_string()) {
+                    req.text.clear();
                 }
             } catch (const std::exception& e) {
                 logger::error("Board JS handler error: {}", e.what());
+                return;
             }
+            if (req.cmd.empty()) {
+                return;
+            }
+
+            game::PostFromMagelight(g_mod.v4(), [req]() {
+                try {
+                    Handle(req);
+                } catch (const std::exception& e) {
+                    logger::error("Board command '{}' failed: {}", req.cmd, e.what());
+                } catch (...) {
+                    logger::error("Board command '{}' failed", req.cmd);
+                }
+            });
         }
     }
 

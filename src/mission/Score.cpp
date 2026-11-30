@@ -1,6 +1,7 @@
 #include "mission/Score.h"
 
 #include "Debug.h"
+#include "mission/Chance.h"
 
 namespace nffa::mission {
     namespace {
@@ -153,18 +154,12 @@ namespace nffa::mission {
             pillars.insert(m.pillar);
         }
         const float diversity = pillars.size() > 1 ? 1.08f : 1.0f;
-        out.undersizeFactor = n >= 3 ? 1.0f : (n == 2 ? 0.72f : 0.45f);
+        out.undersizeFactor = UndersizeFactor(n);
         out.teamPower = sum * diversity * out.undersizeFactor;
 
         out.gateFactor = 1.0f;
-        out.demandsMet.reserve(offer.demands.size());
-        // Demand met flags filled by caller with real actors; here approximate from skills proxy.
-        for (std::size_t i = 0; i < offer.demands.size(); ++i) {
-            out.demandsMet.push_back(true);  // placeholder; Engine fills properly
-        }
-
-        const float raw = 40.0f + (out.teamPower - offer.requirement) / 8.0f;
-        out.successChance = std::clamp(raw, 15.0f, 95.0f);
+        out.demandsMet.assign(offer.demands.size(), false);  // Engine/Preview fill from DemandMet
+        out.successChance = SuccessChance(out.teamPower, out.gateFactor, offer.requirement);
         return out;
     }
 }

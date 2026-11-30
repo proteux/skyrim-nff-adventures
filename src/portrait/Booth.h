@@ -90,7 +90,9 @@ namespace nffa::portrait {
         void ResetCopyState();
         static void MarkClone(RE::Actor* copy);
         static void UnmarkClone(RE::Actor* copy);
-        void SweepMarkedClones();  // load/save: delete any actor tagged oc_preview_clone
+        // Load/save: disable + delete any clone still in the in-memory marked set (FormID -> base FormID).
+        // Nothing is persisted on the ref; the set only lives for the session.
+        void SweepMarkedClones();
 
         void EnterScene();
         void LeaveScene();

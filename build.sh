@@ -26,8 +26,10 @@ case "$TARGET" in
       "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
       "$DATA/Scripts/NFFAdventures.pex" "$DATA/Scripts/nffa_"*.pex
     rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
-    rm -rf "$DATA/Magelight/NFFAdventures"
-    echo "Removed NFF Adventures from $DATA"
+    # Keep player portraits/dossiers; only strip shipped views + assets.
+    rm -rf "$DATA/Magelight/NFFAdventures/views" "$DATA/Magelight/NFFAdventures/assets"
+    rm -f "$DATA/SKSE/Plugins/NFFAdventures/README.md"
+    echo "Removed NFF Adventures from $DATA (portraits/dossiers left in place)"
     exit 0
     ;;
   live|package|test|esp) ;;
@@ -159,7 +161,7 @@ fi
 
 INC="$(cygpath -w "$ROOT/Scripts/Source");$(cygpath -w "$ROOT/Scripts/CompileStubs")"
 OUT="$(cygpath -w "$DIST/Scripts")"
-SCRIPTS=(NFFAdventures nffa_MainQuest nffa_OpenEffect nffa_GuildContact nffa_ClaimFragment nffa_OpenBoardFragment nffa_IntroFragment nffa_SkipFragment nffa_PlayerAlias)
+SCRIPTS=(NFFAdventures nffa_MainQuest nffa_OpenEffect nffa_PortraitEffect nffa_GuildContact nffa_OpenBoardFragment nffa_IntroFragment nffa_SkipFragment nffa_PlayerAlias)
 export MSYS_NO_PATHCONV=1
 for script in "${SCRIPTS[@]}"; do
   "$COMPILER" "$script.psc" -f="$FLAGS" -i="$INC" -o="$OUT" -op
@@ -174,6 +176,14 @@ for script in "${SCRIPTS[@]}"; do
   cp -f "$ROOT/Scripts/Source/$script.psc" "$DIST/Scripts/Source/"
 done
 
+# Never ship CompileStubs .pex (compile-only).
+if compgen -G "$DIST/Scripts/StorageUtil.pex" > /dev/null || \
+   compgen -G "$DIST/Scripts/SKI_ConfigBase.pex" > /dev/null || \
+   compgen -G "$DIST/Scripts/ndnd_*.pex" > /dev/null; then
+  echo "Refusing to ship stub .pex files in dist/Scripts" >&2
+  exit 1
+fi
+
 deploy_tree() {
   local dest="$1"
   mkdir -p "$dest/SKSE/Plugins" "$dest/Seq" "$dest/Scripts/Source" \
@@ -183,10 +193,15 @@ deploy_tree() {
     "$dest/Magelight/NFFAdventures/dossiers" \
     "$dest/Magelight/NFFAdventures/assets"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures.dll" "$dest/SKSE/Plugins/"
-  cp -f "$DIST/SKSE/Plugins/NFFAdventures.pdb" "$dest/SKSE/Plugins/" 2>/dev/null || true
+  # PDB stays in dist for local debugging; not copied into package zips.
+  if [[ "$TARGET" == "live" ]]; then
+    cp -f "$DIST/SKSE/Plugins/NFFAdventures.pdb" "$dest/SKSE/Plugins/" 2>/dev/null || true
+  fi
   if [[ ! -f "$dest/SKSE/Plugins/NFFAdventures.ini" ]]; then
     cp -f "$DIST/SKSE/Plugins/NFFAdventures.ini" "$dest/SKSE/Plugins/"
   fi
+  mkdir -p "$dest/SKSE/Plugins/NFFAdventures"
+  cp -f "$ROOT/README.md" "$dest/SKSE/Plugins/NFFAdventures/README.md"
   # Drop legacy split portrait plugin if present
   rm -f "$dest/SKSE/Plugins/NFFAdventuresPortrait.dll" "$dest/SKSE/Plugins/NFFAdventuresPortrait.pdb" \
     "$dest/SKSE/Plugins/NFFAdventuresPortrait.ini"
@@ -228,8 +243,7 @@ case "$TARGET" in
     ZIP="$DIST/NFFAdventures-$VERSION.zip"
     rm -rf "$PACKAGE" "$ZIP"
     deploy_tree "$PACKAGE"
-    cp -f "$ROOT/README.md" "$PACKAGE/README.md"
-    TAR_ARGS=(SKSE Scripts Seq Magelight NFFAdventures.esp README.md)
+    TAR_ARGS=(SKSE Scripts Seq Magelight NFFAdventures.esp)
     [[ -d "$PACKAGE/meshes" ]] && TAR_ARGS+=(meshes)
     [[ -d "$PACKAGE/textures" ]] && TAR_ARGS+=(textures)
     "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -a -cf "$(cygpath -w "$ZIP")" -C "$(cygpath -w "$PACKAGE")" \

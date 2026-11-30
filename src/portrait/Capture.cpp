@@ -127,7 +127,7 @@ namespace nffa::portrait {
             ShowGuides();
             return;
         }
-        const std::string hex(job.slug.begin(), job.slug.end());
-        ShowReview(hex, job.name);
+        const std::string stem(job.slug.begin(), job.slug.end());
+        ShowReview(stem, job.name);
     }
 }

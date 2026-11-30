@@ -2,33 +2,54 @@
 
 WoW-style mission board for [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) followers.
 
-Send teams of 1–3 followers on timed missions from a Magelight UI. Success depends on level, skills, and gear from their NFF Normal outfit chest. Claim rewards by talking to a returned teammate or your guild master.
+Send teams of 1–3 followers on timed missions from a Magelight UI. Success depends on level, skills, and gear from their NFF Normal outfit chest. Claim rewards by **activating** a returned teammate or your guild master (Sera).
 
 ## Requirements
 
 - SKSE64 + Address Library
-- [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303)
+- [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 0.16.0+
 - Nether's Follower Framework 2.8.x+
-- Soft: [Legacy of the Dragonborn](https://www.nexusmods.com/skyrimspecialedition/mods/11802) for archaeology fragment/keystone/journal rewards
+- Soft: [Legacy of the Dragonborn](https://www.nexusmods.com/skyrimspecialedition/mods/11802) (gold bonus on success when present)
+- Soft for portraits: RaceMenu / SKEE BodyMorph, OBody NG (booth body sync)
 
 ## Quick start
 
 1. Install the mod and Magelight UI.
-2. Talk to Sera of the Ledger outside Warmaiden's — she walks you through the Order (journal quest).
-3. Open the board, start a mission, then claim rewards from a returned teammate or Sera. (Lesser power or **Let's see what missions are available.** also opens the board.)
-4. Portraits: Roster → **Capture** opens a free-cam booth (clone at your feet). Frame with RMB / wheel keys, **F9** to shoot, Retake/Accept in Magelight. Esc cancels. Live **F9** still grabs whoever is under the reticle.
+2. Talk to **Sera of the Ledger** at the Bannered Mare in Whiterun — she walks you through the Order (journal quest).
+3. Open the board with the **Adventures Board** lesser power, or ask Sera about missions.
+4. Start a mission, wait it out (or recall for a 50% refund), then activate a returned teammate or Sera to claim loot.
+5. Portraits: Roster → **Capture** opens a free-cam booth. Frame the shot, press the booth **Capture** button (or cast **Portrait Capture**), then Retake/Accept. Esc cancels. Outside the booth, **Portrait Capture** grabs whoever is under the reticle.
+
+## Settings
+
+`Data/SKSE/Plugins/NFFAdventures.ini` — `[Portrait]` keys:
+
+| Key | Default | Notes |
+|---|---|---|
+| HideFrames | 2 | Frames to hide HUD before capture |
+| OutputRoot | (empty) | Defaults to `Data/Magelight/NFFAdventures` |
+| MugshotFraction | 0.30 | Square crop as fraction of screen height |
+| MugshotSize | 256 | Output PNG size |
+| DossierWidth / DossierHeight | 800 / 1200 | Tall 2:3 art |
+
+Rebuilds do not overwrite an existing INI.
+
+## Logs
+
+`Documents/My Games/Skyrim Special Edition/SKSE/NFFAdventures.log`
 
 ## Build
 
 ```
-make live      # quit Skyrim first
+make live      # quit Skyrim first; runs tests
+make test
 make package
 ```
 
-Needs Visual Studio C++ tools and vcpkg (`VCPKG_ROOT`). Set `SKYRIM_DIR` if needed.
+Needs Visual Studio C++ tools and vcpkg (`VCPKG_ROOT`). Set `SKYRIM_DIR` if needed. Papyrus compiler defaults to Nemesis_Engine under `Data` (`PAPYRUS_COMPILER` override).
 
 ## Uninstall
 
-1. Magelight Settings → **Reset all** (clears cosave mission state), or load a save from before the mod.
-2. `make uninstall-live` (or remove `NFFAdventures.*`, `NFFAdventuresPortrait.*`, `Magelight/NFFAdventures/`, and related scripts from `Data`).
+1. Magelight Settings → **Reset all** only if you built with debug commands, or load a save from before the mod / clear cosave state by removing the plugin.
+2. `make uninstall-live` (removes DLL/ESP/scripts/views; leaves captured portraits/dossiers).
 3. Cosave data stops applying once the SKSE plugin is gone.

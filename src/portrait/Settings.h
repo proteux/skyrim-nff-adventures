@@ -2,7 +2,6 @@
 
 namespace nffa::portrait {
     struct Settings {
-        std::uint32_t hotkey = 0x43;  // F9
         int hideFrames = 2;
         // Default OutputRoot: Data/Magelight/NFFAdventures (set in Load when unset).
         std::filesystem::path outputRoot;

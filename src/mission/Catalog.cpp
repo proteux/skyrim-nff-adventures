@@ -8,11 +8,11 @@ namespace nffa::mission {
         using AV = RE::ActorValue;
 
         SupplyNeed Food() {
-            return { 0x64B3B, "Skyrim.esm", "Bread", 2, 5 };  // FoodBread
+            return { 0x65C97, "Skyrim.esm", "Bread", 2, 5 };  // FoodBread
         }
         SupplyNeed Lockpicks() { return { 0xA, "Skyrim.esm", "Lockpick", 5, 8 }; }
         SupplyNeed Arrows() { return { 0x1397D, "Skyrim.esm", "Iron Arrow", 20, 1 }; }
-        SupplyNeed SoulGem() { return { 0x2E4E4, "Skyrim.esm", "Petty Soul Gem", 1, 40 }; }
+        SupplyNeed SoulGem() { return { 0x2E4E2, "Skyrim.esm", "Petty Soul Gem", 1, 40 }; }
         SupplyNeed Ingot() { return { 0x5ACE4, "Skyrim.esm", "Iron Ingot", 2, 15 }; }
 
         MissionOffer Make(const char* id, const char* title, const char* zone, Family fam, int tier, float hours, float req,

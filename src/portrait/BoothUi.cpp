@@ -2,7 +2,9 @@
 
 #include "Debug.h"
 #include "Version.h"
+#include "game/Task.h"
 #include "portrait/Booth.h"
+#include "portrait/Portrait.h"
 #include "portrait/Settings.h"
 #include "portrait/Writer.h"
 
@@ -14,7 +16,7 @@ namespace nffa::portrait {
         MAGELIGHT_API::ViewId g_guides = 0;
         MAGELIGHT_API::ViewId g_review = 0;
         bool g_reviewOpen = false;
-        std::string g_pendingHex;
+        std::string g_pendingStem;  // model::FormRef stem of the shot awaiting Accept / Retake
         std::string g_pendingName;
 
         std::string AbsPath(const char* relativeUnderMod) {
@@ -24,65 +26,73 @@ namespace nffa::portrait {
         }
 
         void DeletePendingPngs() {
-            if (g_pendingHex.empty()) {
+            if (g_pendingStem.empty()) {
                 return;
             }
             const auto& root = Settings::Get().outputRoot;
-            const auto stem = std::wstring(g_pendingHex.begin(), g_pendingHex.end()) + L".png";
+            const auto file = std::wstring(g_pendingStem.begin(), g_pendingStem.end()) + L".png";
             std::error_code ec;
-            std::filesystem::remove(root / L"portraits" / stem, ec);
-            std::filesystem::remove(root / L"dossiers" / stem, ec);
-            logger::info("Booth review: deleted pending PNGs for {}", g_pendingHex);
+            std::filesystem::remove(root / L"portraits" / file, ec);
+            std::filesystem::remove(root / L"dossiers" / file, ec);
+            logger::info("Booth review: deleted pending PNGs for {}", g_pendingStem);
         }
 
-        void OnReviewJs(const char* arg) {
+        void AcceptPending() {
+            const auto name = g_pendingName.empty() ? std::string("follower") : g_pendingName;
+            HideReview();
+            HideGuides();
+            Booth::Get().End();
+            g_pendingStem.clear();
+            g_pendingName.clear();
+            Notify(std::format("Portrait saved for {}", name));
+        }
+
+        // Shared by the guides view (capture) and the review view (retake / accept). Runs on the Magelight
+        // page thread: parse here, then leave it before touching game state.
+        void OnBoothJs(const char* arg) {
+            std::string cmd;
             try {
                 auto msg = nlohmann::json::parse(arg && arg[0] ? arg : "{}");
-                const std::string cmd = msg.value("cmd", "");
-                if (cmd == "retake") {
-                    Retake();
-                    return;
-                }
-                if (cmd == "accept") {
-                    const auto name = g_pendingName.empty() ? std::string("follower") : g_pendingName;
-                    HideReview();
-                    HideGuides();
-                    Booth::Get().End();
-                    g_pendingHex.clear();
-                    g_pendingName.clear();
-                    Notify(std::format("Portrait saved for {}", name));
-                    return;
-                }
+                cmd = msg.value("cmd", "");
             } catch (const std::exception& e) {
-                logger::error("Booth review JS: {}", e.what());
+                logger::error("Booth JS: {}", e.what());
+                return;
+            }
+
+            if (cmd == "capture") {
+                game::PostFromMagelight(g_mod.v4(), [] { ShootBoothCapture(); });
+            } else if (cmd == "retake") {
+                game::PostFromMagelight(g_mod.v4(), [] { Retake(); });
+            } else if (cmd == "accept") {
+                game::PostFromMagelight(g_mod.v4(), [] { AcceptPending(); });
+            }
+        }
+
+        void RegisterBoothJs(MAGELIGHT_API::ViewId view) {
+            if (view && g_mod.v4()) {
+                g_mod.v4()->RegisterJSListenerEx(view, "nffaBooth",
+                    [](MAGELIGHT_API::ViewId, const char* arg, void*) { OnBoothJs(arg); }, nullptr);
             }
         }
     }
 
     bool InitBoothUi() {
-        if (!g_mod.acquire("NFFAdventuresBooth", "NFF Adventures Booth", 0, 16, 0)) {
-            // Same Magelight host; RegisterMod id must be unique — use secondary acquire via board's host?
-            // Magelight allows one mod id per process. Re-acquire fails if board already owns NFFAdventures.
-            // Instead attach views under a separate mod id.
-            logger::warn("Booth Magelight acquire failed — trying alternate id");
-        }
-        // Prefer sharing: if board already registered NFFAdventures, create views with a fresh mod id.
+        // Magelight allows one registration per mod id; the board owns "NFFAdventures", so booth views use their own.
         if (!g_mod.acquire("NFFAdventuresBooth", "NFF Adventures Booth", 0, 16, 0)) {
             logger::warn("Booth UI unavailable (Magelight)");
             return false;
         }
 
         const auto guidesPath = AbsPath("views/booth/guides.html");
+        // Not click-through so the Capture button works; the page passes the pointer through everywhere else.
         g_guides = g_mod.createView("guides", guidesPath.c_str(), MAGELIGHT_API::Layer::Hud,
-            { .fullscreen = true, .clickThrough = true, .startVisible = false });
+            { .fullscreen = true, .clickThrough = false, .startVisible = false });
         const auto reviewPath = AbsPath("views/booth/review.html");
         g_review = g_mod.createView("review", reviewPath.c_str(), MAGELIGHT_API::Layer::Panel,
             { .fullscreen = true, .clickThrough = false, .startVisible = false });
 
-        if (g_review && g_mod.v4()) {
-            g_mod.v4()->RegisterJSListenerEx(g_review, "nffaBooth",
-                [](MAGELIGHT_API::ViewId, const char* arg, void*) { OnReviewJs(arg); }, nullptr);
-        }
+        RegisterBoothJs(g_guides);
+        RegisterBoothJs(g_review);
         logger::info("Booth Magelight views ready");
         return g_guides != 0;
     }
@@ -106,20 +116,19 @@ namespace nffa::portrait {
         }
     }
 
-    void ShowReview(const std::string& formIdHex, const std::string& name) {
-        g_pendingHex = formIdHex;
+    void ShowReview(const std::string& stem, const std::string& name) {
+        g_pendingStem = stem;
         g_pendingName = name;
-        g_reviewOpen = true;
         HideGuides();
         if (!g_review || !g_mod.v4()) {
             // No Magelight review — accept immediately.
             Booth::Get().End();
             return;
         }
-        const auto portraitUrl = std::format("../../portraits/{}.png?t={}", formIdHex,
-            static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
-        const auto dossierUrl = std::format("../../dossiers/{}.png?t={}", formIdHex,
-            static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+        g_reviewOpen = true;
+        const auto stamp = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        const auto portraitUrl = std::format("../../portraits/{}.png?t={}", stem, stamp);
+        const auto dossierUrl = std::format("../../dossiers/{}.png?t={}", stem, stamp);
         const auto script = std::format(
             "window.__nffaBooth && window.__nffaBooth.setReview && window.__nffaBooth.setReview({{name:{}, mugshot:{}, "
             "dossier:{}}})",
@@ -130,9 +139,12 @@ namespace nffa::portrait {
     }
 
     void HideReview() {
+        const bool wasOpen = g_reviewOpen;
         g_reviewOpen = false;
         if (g_review && g_mod.v4()) {
-            g_mod.v4()->ExitUIMode();
+            if (wasOpen) {
+                g_mod.v4()->ExitUIMode();
+            }
             g_mod.v4()->ShowView(g_review, false);
         }
     }
@@ -143,5 +155,13 @@ namespace nffa::portrait {
         DeletePendingPngs();
         HideReview();
         ShowGuides();
+    }
+
+    void ResetBoothUi() {
+        HideGuides();
+        HideReview();
+        g_reviewOpen = false;
+        g_pendingStem.clear();
+        g_pendingName.clear();
     }
 }

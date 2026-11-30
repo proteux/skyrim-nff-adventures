@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "portrait/Crop.h"
 #include "portrait/Settings.h"
+#include "portrait/Stem.h"
 
 namespace nffa::portrait {
     namespace {
@@ -109,6 +110,9 @@ namespace nffa::portrait {
             const int width = static_cast<int>(image.width);
             const int height = static_cast<int>(image.height);
             const std::wstring file = job.slug + L".png";
+            std::string stem;  // ASCII by construction (sanitized plugin name + hex)
+            std::ranges::transform(job.slug, std::back_inserter(stem), [](wchar_t c) { return static_cast<char>(c); });
+            MigrateLegacyStem(settings.outputRoot, stem, job.legacy);
 
             error = SaveOne(image, MugshotRect(width, height, settings.mugshotFraction), settings.mugshotSize, settings.mugshotSize,
                 settings.outputRoot / L"portraits" / file);

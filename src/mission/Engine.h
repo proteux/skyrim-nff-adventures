@@ -1,7 +1,9 @@
 #pragma once
 
 #include "mission/Types.h"
+#include "model/FormRef.h"
 
+#include <mutex>
 #include <nlohmann/json.hpp>
 
 namespace nffa::mission {
@@ -10,30 +12,30 @@ namespace nffa::mission {
         static Engine& Get();
 
         void ResetAll();
-        void Tick();  // call periodically; completes due missions
+        void Tick();
+        void ReconcileAfterLoad();  // return stray parked followers; rebuild offers from seed
 
-        bool TutorialDone() const { return tutorialDone_; }
+        bool TutorialDone() const;
         void SetTutorialDone(bool v);
 
-        // Journal tutorial progress: 0 meet Sera, 10 open board, 20 start mission, 30 claim, 40 done.
-        int TutorialStep() const { return tutorialStep_; }
+        int TutorialStep() const;
         void SetTutorialStep(int step);
 
-        std::uint32_t GuildMasterId() const { return guildMasterId_; }
+        std::uint32_t GuildMasterId() const;
         void SetGuildMasterId(std::uint32_t id);
-        std::uint32_t StarterNpcId() const { return starterNpcId_; }
+        std::uint32_t StarterNpcId() const;
         void SetStarterNpcId(std::uint32_t id);
 
-        int OrderRank() const { return orderRank_; }
-        int Successes() const { return successes_; }
+        int OrderRank() const;
+        int Successes() const;
 
-        const std::vector<MissionOffer>& Offers() const { return offers_; }
+        std::vector<MissionOffer> Offers() const;
         void RefreshOffers(bool force = false);
         bool SkipOffer(const std::string& offerId);
 
-        const std::vector<ActiveMission>& Active() const { return active_; }
-        const std::vector<ReportEntry>& Reports() const { return reports_; }
-        const std::vector<InjuryRecord>& Injuries() const { return injuries_; }
+        std::vector<ActiveMission> Active() const;
+        std::vector<ReportEntry> Reports() const;
+        std::vector<InjuryRecord> Injuries() const;
 
         bool IsInjured(std::uint32_t formId) const;
         float InjuryRemainingHours(std::uint32_t formId) const;
@@ -45,23 +47,27 @@ namespace nffa::mission {
         std::string ForceComplete(const std::string& missionId, bool success);
         std::string ClaimForSpeaker(std::uint32_t speakerFormId);
 
-        void OnFollowerReacquired(std::uint32_t formId);  // NFF summon/home/dismiss → cancel
+        void OnFollowerReacquired(std::uint32_t formId);
 
         nlohmann::json ToJson() const;
         void FromJson(const nlohmann::json& j);
 
-        bool ShowChanceDetails() const { return showChanceDetails_; }
-        void SetShowChanceDetails(bool v) { showChanceDetails_ = v; }
+        bool ShowChanceDetails() const;
+        void SetShowChanceDetails(bool v);
 
     private:
         Engine() = default;
         float NowDays() const;
-        const MissionOffer* FindOffer(const std::string& id) const;
-        ActiveMission* FindActive(const std::string& id);
-        void CompleteMission(ActiveMission& m, bool success);
-        void ClearInjuryIfDue();
+        const MissionOffer* FindOfferUnlocked(const std::string& id) const;
+        ActiveMission* FindActiveUnlocked(const std::string& id);
+        void CompleteMissionUnlocked(ActiveMission& m, bool success);
+        void ClearInjuryIfDueUnlocked();
         std::int32_t ChargeSupplies(const MissionOffer& offer, std::int32_t& goldSpentOut);
+        void RefreshOffersUnlocked(bool force);
+        std::string RecallMissionUnlocked(const std::string& missionId);
+        nlohmann::json PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
 
+        mutable std::recursive_mutex mx_;
         bool tutorialDone_ = false;
         int tutorialStep_ = 0;
         std::uint32_t guildMasterId_ = 0;
@@ -70,6 +76,7 @@ namespace nffa::mission {
         int successes_ = 0;
         float nextRefreshDays_ = 0.0f;
         std::uint32_t poolSeed_ = 1;
+        std::uint32_t nextMissionSeq_ = 1;
         std::vector<MissionOffer> offers_;
         std::vector<ActiveMission> active_;
         std::vector<ReportEntry> reports_;

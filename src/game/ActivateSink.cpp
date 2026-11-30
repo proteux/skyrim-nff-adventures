@@ -1,6 +1,7 @@
 #include "game/ActivateSink.h"
 
 #include "Debug.h"
+#include "game/Task.h"
 #include "game/TutorialNotify.h"
 #include "mission/Engine.h"
 
@@ -29,7 +30,8 @@ namespace nffa::game {
                 const auto id = actor->GetFormID();
                 bool can = eng.HasUnclaimedLoot(id);
                 if (!can && id == eng.GuildMasterId()) {
-                    for (const auto& m : eng.Active()) {
+                    const auto active = eng.Active();
+                    for (const auto& m : active) {
                         if (m.completed && m.success && !m.claimed) {
                             can = true;
                             break;
@@ -37,9 +39,11 @@ namespace nffa::game {
                     }
                 }
                 if (can) {
-                    if (eng.ClaimForSpeaker(id) == "ok") {
-                        NotifyMainQuest("OnFirstClaim");
-                    }
+                    RunOnGame([id] {
+                        if (mission::Engine::Get().ClaimForSpeaker(id) == "ok") {
+                            NotifyMainQuest("OnFirstClaim");
+                        }
+                    });
                 }
                 return RE::BSEventNotifyControl::kContinue;
             }

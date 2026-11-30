@@ -24,7 +24,7 @@
             "binaryDir": "${sourceDir}/build/release",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-                "NFFADVENTURES_DEBUG": "ON"
+                "NFFADVENTURES_DEBUG": "OFF"
             }
         },
         {

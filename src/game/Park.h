@@ -1,9 +1,23 @@
 #pragma once
 
+#include "model/FormRef.h"
+
+#include <vector>
+
 namespace nffa::game {
-    void SetHoldingCellForm(RE::TESObjectCELL* cell);
+    void SetHoldMarker(RE::TESObjectREFR* marker);
+    RE::TESObjectREFR* HoldMarker();
     RE::TESObjectCELL* HoldingCell();
+
     bool ParkActor(RE::Actor* actor);
     bool ReturnActorToNffHome(RE::Actor* actor);
     bool IsParked(std::uint32_t formId);
+    bool IsInHoldingCell(RE::Actor* actor);
+
+    // Cosave helpers
+    std::vector<model::FormRef> ParkedRefs();
+    void RestoreParkedRefs(const std::vector<model::FormRef>& refs);
+    void ClearParked();
+    // Enable/return anyone still tracked as parked but not on an active mission.
+    void ReconcileParked(const std::vector<std::uint32_t>& stillOnMission);
 }

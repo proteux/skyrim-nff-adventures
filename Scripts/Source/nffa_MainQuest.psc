@@ -1,6 +1,7 @@
 Scriptname nffa_MainQuest extends Quest
 
 Spell Property OpenPower Auto
+Spell Property PortraitPower Auto
 ActorBase Property StarterNpcBase Auto
 Actor Property StarterNpc Auto
 Faction Property BoardTalkFac Auto
@@ -17,6 +18,11 @@ EndEvent
 Function HandlePlayerLoad()
 	RegisterForSingleUpdateGameTime(0.25)
 	SyncTutorialFromNative()
+	; Saves that unlocked the board before Portrait Capture existed.
+	Actor player = Game.GetPlayer()
+	If TutorialDone && PortraitPower && player && !player.HasSpell(PortraitPower)
+		player.AddSpell(PortraitPower, false)
+	EndIf
 EndFunction
 
 Event OnUpdateGameTime()
@@ -71,6 +77,9 @@ Function BeginAdventures()
 	Actor player = Game.GetPlayer()
 	If OpenPower && player && !player.HasSpell(OpenPower)
 		player.AddSpell(OpenPower, false)
+	EndIf
+	If PortraitPower && player && !player.HasSpell(PortraitPower)
+		player.AddSpell(PortraitPower, false)
 	EndIf
 	CompleteObjective(0)
 	SetStage(10)

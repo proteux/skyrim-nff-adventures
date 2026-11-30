@@ -5,9 +5,51 @@
 #include "game/Park.h"
 #include "game/Rewards.h"
 #include "mission/Catalog.h"
+#include "mission/Chance.h"
 #include "mission/Score.h"
+#include "model/FormRef.h"
 
 namespace nffa::mission {
+    namespace {
+        nlohmann::json FormRefOrLegacy(std::uint32_t runtimeId) {
+            auto ref = model::RefOfRuntimeId(runtimeId);
+            if (!ref.empty()) {
+                return ref;
+            }
+            return runtimeId;
+        }
+
+        std::uint32_t ParseMemberId(const nlohmann::json& j, SKSE::SerializationInterface* intf) {
+            if (j.is_object()) {
+                model::FormRef ref;
+                from_json(j, ref);
+                return model::ResolveRuntimeId(ref);
+            }
+            if (j.is_number_unsigned() || j.is_number_integer()) {
+                auto id = j.get<std::uint32_t>();
+                if (intf) {
+                    std::uint32_t resolved = id;
+                    if (intf->ResolveFormID(id, resolved)) {
+                        return resolved;
+                    }
+                }
+                return id;
+            }
+            return 0;
+        }
+
+        std::vector<std::uint32_t> DedupeIds(const std::vector<std::uint32_t>& in) {
+            std::vector<std::uint32_t> out;
+            std::unordered_set<std::uint32_t> seen;
+            for (auto id : in) {
+                if (id && seen.insert(id).second) {
+                    out.push_back(id);
+                }
+            }
+            return out;
+        }
+    }
+
     Engine& Engine::Get() {
         static Engine e;
         return e;
@@ -18,31 +60,110 @@ namespace nffa::mission {
         return calendar ? calendar->GetCurrentGameTime() : 0.0f;
     }
 
+    bool Engine::TutorialDone() const {
+        std::lock_guard lock(mx_);
+        return tutorialDone_;
+    }
+
+    int Engine::TutorialStep() const {
+        std::lock_guard lock(mx_);
+        return tutorialStep_;
+    }
+
+    std::uint32_t Engine::GuildMasterId() const {
+        std::lock_guard lock(mx_);
+        return guildMasterId_;
+    }
+
+    std::uint32_t Engine::StarterNpcId() const {
+        std::lock_guard lock(mx_);
+        return starterNpcId_;
+    }
+
+    int Engine::OrderRank() const {
+        std::lock_guard lock(mx_);
+        return orderRank_;
+    }
+
+    int Engine::Successes() const {
+        std::lock_guard lock(mx_);
+        return successes_;
+    }
+
+    std::vector<MissionOffer> Engine::Offers() const {
+        std::lock_guard lock(mx_);
+        return offers_;
+    }
+
+    std::vector<ActiveMission> Engine::Active() const {
+        std::lock_guard lock(mx_);
+        return active_;
+    }
+
+    std::vector<ReportEntry> Engine::Reports() const {
+        std::lock_guard lock(mx_);
+        return reports_;
+    }
+
+    std::vector<InjuryRecord> Engine::Injuries() const {
+        std::lock_guard lock(mx_);
+        return injuries_;
+    }
+
+    bool Engine::ShowChanceDetails() const {
+        std::lock_guard lock(mx_);
+        return showChanceDetails_;
+    }
+
+    void Engine::SetShowChanceDetails(bool v) {
+        std::lock_guard lock(mx_);
+        showChanceDetails_ = v;
+    }
+
     void Engine::ResetAll() {
-        active_.clear();
-        reports_.clear();
-        injuries_.clear();
-        offers_.clear();
-        orderRank_ = 0;
-        successes_ = 0;
-        guildMasterId_ = starterNpcId_;
-        tutorialDone_ = false;
-        tutorialStep_ = 0;
-        nextRefreshDays_ = 0.0f;
-        RefreshOffers(true);
+        std::vector<std::uint32_t> toReturn;
+        {
+            std::lock_guard lock(mx_);
+            for (const auto& m : active_) {
+                if (!m.completed) {
+                    toReturn.insert(toReturn.end(), m.memberFormIds.begin(), m.memberFormIds.end());
+                }
+            }
+            active_.clear();
+            reports_.clear();
+            injuries_.clear();
+            offers_.clear();
+            orderRank_ = 0;
+            successes_ = 0;
+            guildMasterId_ = 0;
+            starterNpcId_ = 0;
+            tutorialDone_ = false;
+            tutorialStep_ = 0;
+            nextRefreshDays_ = 0.0f;
+            poolSeed_ = 1;
+            nextMissionSeq_ = 1;
+            showChanceDetails_ = false;
+            RefreshOffersUnlocked(true);
+        }
+        for (auto id : toReturn) {
+            game::ReturnActorToNffHome(game::ActorByFormId(id));
+        }
+        game::ClearParked();
     }
 
     void Engine::SetTutorialDone(bool v) {
+        std::lock_guard lock(mx_);
         tutorialDone_ = v;
         if (v) {
             if (tutorialStep_ < 10) {
                 tutorialStep_ = 10;
             }
-            RefreshOffers(true);
+            RefreshOffersUnlocked(true);
         }
     }
 
     void Engine::SetTutorialStep(int step) {
+        std::lock_guard lock(mx_);
         if (step < 0) {
             step = 0;
         }
@@ -55,21 +176,26 @@ namespace nffa::mission {
         }
     }
 
-    void Engine::SetGuildMasterId(std::uint32_t id) { guildMasterId_ = id; }
+    void Engine::SetGuildMasterId(std::uint32_t id) {
+        std::lock_guard lock(mx_);
+        guildMasterId_ = id;
+    }
 
     void Engine::SetStarterNpcId(std::uint32_t id) {
+        std::lock_guard lock(mx_);
         starterNpcId_ = id;
         if (guildMasterId_ == 0) {
             guildMasterId_ = id;
         }
     }
 
-    void Engine::ClearInjuryIfDue() {
+    void Engine::ClearInjuryIfDueUnlocked() {
         const float now = NowDays();
         std::erase_if(injuries_, [&](const InjuryRecord& r) { return r.restUntilGameDays <= now; });
     }
 
     bool Engine::IsInjured(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
         const float now = NowDays();
         for (const auto& r : injuries_) {
             if (r.formId == formId && r.restUntilGameDays > now) {
@@ -80,6 +206,7 @@ namespace nffa::mission {
     }
 
     float Engine::InjuryRemainingHours(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
         const float now = NowDays();
         for (const auto& r : injuries_) {
             if (r.formId == formId && r.restUntilGameDays > now) {
@@ -90,6 +217,7 @@ namespace nffa::mission {
     }
 
     bool Engine::HasUnclaimedLoot(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
         for (const auto& m : active_) {
             if (m.completed && m.success && !m.claimed) {
                 for (auto id : m.memberFormIds) {
@@ -102,23 +230,37 @@ namespace nffa::mission {
         return false;
     }
 
-    void Engine::RefreshOffers(bool force) {
+    void Engine::RefreshOffersUnlocked(bool force) {
         const float now = NowDays();
         if (!force && now < nextRefreshDays_ && !offers_.empty()) {
             return;
         }
-        poolSeed_ = static_cast<std::uint32_t>(now * 1000.0f) ^ static_cast<std::uint32_t>(successes_ * 97);
+        if (force || poolSeed_ == 0) {
+            poolSeed_ = static_cast<std::uint32_t>(now * 1000.0f) ^ static_cast<std::uint32_t>(successes_ * 97);
+            if (poolSeed_ == 0) {
+                poolSeed_ = 1;
+            }
+        }
         offers_ = BuildPool(orderRank_, poolSeed_);
         nextRefreshDays_ = now + (4.0f / 24.0f);
     }
 
+    void Engine::RefreshOffers(bool force) {
+        std::lock_guard lock(mx_);
+        if (force) {
+            poolSeed_ = 0;  // force reseeds
+        }
+        RefreshOffersUnlocked(force);
+    }
+
     bool Engine::SkipOffer(const std::string& offerId) {
+        std::lock_guard lock(mx_);
         const auto before = offers_.size();
         std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
         return offers_.size() < before;
     }
 
-    const MissionOffer* Engine::FindOffer(const std::string& id) const {
+    const MissionOffer* Engine::FindOfferUnlocked(const std::string& id) const {
         for (const auto& o : offers_) {
             if (o.id == id) {
                 return &o;
@@ -127,7 +269,7 @@ namespace nffa::mission {
         return nullptr;
     }
 
-    ActiveMission* Engine::FindActive(const std::string& id) {
+    ActiveMission* Engine::FindActiveUnlocked(const std::string& id) {
         for (auto& m : active_) {
             if (m.id == id) {
                 return &m;
@@ -142,23 +284,28 @@ namespace nffa::mission {
         if (!player || !data) {
             return -1;
         }
+
+        struct Take {
+            RE::TESBoundObject* bound = nullptr;
+            std::int32_t count = 0;
+        };
+        std::vector<Take> takes;
         std::int32_t gold = offer.baseGold;
         for (const auto& need : offer.supplies) {
             auto* form = data->LookupForm(need.formId, need.plugin);
             auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
-            std::int32_t have = 0;
-            if (bound) {
-                have = player->GetItemCount(bound);
-            }
+            std::int32_t have = bound ? player->GetItemCount(bound) : 0;
             const std::int32_t take = std::min(have, need.count);
             if (bound && take > 0) {
-                player->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+                takes.push_back({ bound, take });
             }
-            const std::int32_t missing = need.count - take;
-            gold += missing * need.goldEach;
+            gold += (need.count - take) * need.goldEach;
         }
         if (player->GetGoldAmount() < gold) {
             return -1;
+        }
+        for (const auto& t : takes) {
+            player->RemoveItem(t.bound, t.count, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
         }
         if (gold > 0) {
             player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), gold, RE::ITEM_REMOVE_REASON::kRemove, nullptr,
@@ -168,9 +315,9 @@ namespace nffa::mission {
         return gold;
     }
 
-    nlohmann::json Engine::PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
+    nlohmann::json Engine::PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
         nlohmann::json j;
-        const auto* offer = FindOffer(offerId);
+        const auto* offer = FindOfferUnlocked(offerId);
         if (!offer) {
             j["error"] = "unknown offer";
             return j;
@@ -192,7 +339,7 @@ namespace nffa::mission {
                 team.gateFactor *= 0.35f;
             }
         }
-        team.successChance = std::clamp(40.0f + (team.teamPower * team.gateFactor - offer->requirement) / 8.0f, 15.0f, 95.0f);
+        team.successChance = SuccessChance(team.teamPower, team.gateFactor, offer->requirement);
         j["teamPower"] = team.teamPower;
         j["successChance"] = team.successChance;
         j["undersizeFactor"] = team.undersizeFactor;
@@ -205,79 +352,93 @@ namespace nffa::mission {
         return j;
     }
 
+    nlohmann::json Engine::PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
+        std::lock_guard lock(mx_);
+        return PreviewTeamUnlocked(offerId, memberIds);
+    }
+
     std::string Engine::StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
-        if (!tutorialDone_) {
-            return "Complete the tutorial first";
-        }
-        if (active_.size() >= 3) {
-            return "Already have 3 missions running";
-        }
-        if (memberIds.empty() || memberIds.size() > 3) {
-            return "Select 1 to 3 followers";
-        }
-        const auto* offer = FindOffer(offerId);
-        if (!offer) {
-            return "Mission not available";
-        }
-        for (auto id : memberIds) {
-            auto* a = game::ActorByFormId(id);
-            if (!a || !game::IsNffFollower(a)) {
-                return "Invalid follower";
+        auto unique = DedupeIds(memberIds);
+        std::vector<std::uint32_t> toPark;
+        ActiveMission staged;
+        {
+            std::lock_guard lock(mx_);
+            if (!tutorialDone_) {
+                return "Complete the tutorial first";
             }
-            if (game::IsInPlayerParty(a)) {
-                return "Dismiss followers from your party first";
+            if (active_.size() >= 3) {
+                return "Already have 3 missions running";
             }
-            if (IsInjured(id)) {
-                return "A follower is still resting";
+            if (unique.empty() || unique.size() > 3) {
+                return "Select 1 to 3 followers";
             }
-            if (HasUnclaimedLoot(id)) {
-                return "Claim prior rewards before sending again";
+            const auto* offer = FindOfferUnlocked(offerId);
+            if (!offer) {
+                return "Mission not available";
             }
-            if (game::IsOnLotdDig(a)) {
-                return "Follower is on a Legacy dig";
-            }
-            for (const auto& m : active_) {
-                if (!m.completed) {
-                    for (auto mid : m.memberFormIds) {
-                        if (mid == id) {
-                            return "Follower already on a mission";
+            const float now = NowDays();
+            for (auto id : unique) {
+                auto* a = game::ActorByFormId(id);
+                if (!a || !game::IsNffFollower(a)) {
+                    return "Invalid follower";
+                }
+                if (game::IsInPlayerParty(a)) {
+                    return "Dismiss followers from your party first";
+                }
+                for (const auto& r : injuries_) {
+                    if (r.formId == id && r.restUntilGameDays > now) {
+                        return "A follower is still resting";
+                    }
+                }
+                for (const auto& m : active_) {
+                    if (m.completed && m.success && !m.claimed) {
+                        for (auto mid : m.memberFormIds) {
+                            if (mid == id) {
+                                return "Claim prior rewards before sending again";
+                            }
+                        }
+                    }
+                    if (!m.completed) {
+                        for (auto mid : m.memberFormIds) {
+                            if (mid == id) {
+                                return "Follower already on a mission";
+                            }
                         }
                     }
                 }
             }
+
+            std::int32_t goldSpent = 0;
+            if (ChargeSupplies(*offer, goldSpent) < 0) {
+                return "Not enough gold/supplies";
+            }
+
+            auto preview = PreviewTeamUnlocked(offerId, unique);
+            staged.id = std::format("m-{}", nextMissionSeq_++);
+            staged.offerId = offer->id;
+            staged.title = offer->title;
+            staged.family = offer->family;
+            staged.tier = offer->tier;
+            staged.memberFormIds = unique;
+            staged.startGameDays = NowDays();
+            staged.endGameDays = staged.startGameDays + offer->durationHours / 24.0f;
+            staged.successChance = preview.value("successChance", 50.0f);
+            staged.goldSpent = goldSpent;
+
+            toPark = unique;
+            active_.push_back(staged);
+            std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
+            if (tutorialStep_ == 20) {
+                tutorialStep_ = 30;
+            }
         }
-
-        std::int32_t goldSpent = 0;
-        if (ChargeSupplies(*offer, goldSpent) < 0) {
-            return "Not enough gold/supplies";
-        }
-
-        auto preview = PreviewTeam(offerId, memberIds);
-        ActiveMission m;
-        m.id = std::format("m-{}", static_cast<std::uint32_t>(NowDays() * 1e6f) ^ poolSeed_);
-        m.offerId = offer->id;
-        m.title = offer->title;
-        m.family = offer->family;
-        m.tier = offer->tier;
-        m.memberFormIds = memberIds;
-        m.startGameDays = NowDays();
-        m.endGameDays = m.startGameDays + offer->durationHours / 24.0f;
-        m.successChance = preview.value("successChance", 50.0f);
-        m.goldSpent = goldSpent;
-
-        for (auto id : memberIds) {
+        for (auto id : toPark) {
             game::ParkActor(game::ActorByFormId(id));
-        }
-
-        active_.push_back(std::move(m));
-        SkipOffer(offerId);
-        if (tutorialStep_ == 20) {
-            tutorialStep_ = 30;
         }
         return "ok";
     }
 
-    void Engine::CompleteMission(ActiveMission& m, bool success) {
+    void Engine::CompleteMissionUnlocked(ActiveMission& m, bool success) {
         if (m.completed) {
             return;
         }
@@ -318,8 +479,8 @@ namespace nffa::mission {
         }
     }
 
-    std::string Engine::RecallMission(const std::string& missionId) {
-        auto* m = FindActive(missionId);
+    std::string Engine::RecallMissionUnlocked(const std::string& missionId) {
+        auto* m = FindActiveUnlocked(missionId);
         if (!m || m->completed) {
             return "Mission not running";
         }
@@ -331,32 +492,39 @@ namespace nffa::mission {
         m->goldLoot = 0;
 
         auto* player = RE::PlayerCharacter::GetSingleton();
-        const std::int32_t refund = m->goldSpent / 2;
+        const std::int32_t refund = RecallRefund(m->goldSpent);
         if (player && refund > 0) {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, refund, nullptr);
         }
         for (auto id : m->memberFormIds) {
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
-        reports_.push_back({ m->id, m->title, false, true, NowDays(), m->memberFormIds, "Recalled — rewards forfeited, 50% cost refunded" });
+        reports_.push_back(
+            { m->id, m->title, false, true, NowDays(), m->memberFormIds, "Recalled — rewards forfeited, 50% cost refunded" });
         Notify("Mission recalled");
         return "ok";
     }
 
+    std::string Engine::RecallMission(const std::string& missionId) {
+        std::lock_guard lock(mx_);
+        return RecallMissionUnlocked(missionId);
+    }
+
     std::string Engine::ForceComplete(const std::string& missionId, bool success) {
-        auto* m = FindActive(missionId);
+        std::lock_guard lock(mx_);
+        auto* m = FindActiveUnlocked(missionId);
         if (!m || m->completed) {
             return "Mission not running";
         }
-        CompleteMission(*m, success);
+        CompleteMissionUnlocked(*m, success);
         return "ok";
     }
 
     void Engine::Tick() {
-        ClearInjuryIfDue();
-        RefreshOffers(false);
+        std::lock_guard lock(mx_);
+        ClearInjuryIfDueUnlocked();
+        RefreshOffersUnlocked(false);
 
-        // Guild master left NFF → revert to starter contact.
         if (guildMasterId_ != 0 && starterNpcId_ != 0 && guildMasterId_ != starterNpcId_) {
             auto* gm = game::ActorByFormId(guildMasterId_);
             if (!gm || !game::IsNffFollower(gm)) {
@@ -365,7 +533,7 @@ namespace nffa::mission {
             }
         }
 
-        // NFF summon / dismiss / home of an On Mission member → recall penalty.
+        std::vector<std::string> recallIds;
         for (auto& m : active_) {
             if (m.completed) {
                 continue;
@@ -375,12 +543,16 @@ namespace nffa::mission {
                 if (!a) {
                     continue;
                 }
-                const bool pulledBack = game::IsInPlayerParty(a) || (game::IsParked(id) && !a->IsDisabled());
+                // Holding-cell park: pulled back if rejoined party or left the hold while still tracked.
+                const bool pulledBack = game::IsInPlayerParty(a) || (game::IsParked(id) && !game::IsInHoldingCell(a));
                 if (pulledBack) {
-                    RecallMission(m.id);
+                    recallIds.push_back(m.id);
                     break;
                 }
             }
+        }
+        for (const auto& id : recallIds) {
+            RecallMissionUnlocked(id);
         }
 
         const float now = NowDays();
@@ -389,14 +561,29 @@ namespace nffa::mission {
                 std::mt19937 rng(static_cast<std::uint32_t>(m.endGameDays * 1e5f));
                 std::uniform_real_distribution<float> dist(0.0f, 100.0f);
                 const bool success = dist(rng) <= m.successChance;
-                CompleteMission(m, success);
+                CompleteMissionUnlocked(m, success);
             }
         }
-        // Drop finished claimed missions from active — keep until claimed if success.
         std::erase_if(active_, [](const ActiveMission& m) { return m.completed && (m.claimed || m.recalled || !m.success); });
     }
 
+    void Engine::ReconcileAfterLoad() {
+        std::vector<std::uint32_t> onMission;
+        {
+            std::lock_guard lock(mx_);
+            for (const auto& m : active_) {
+                if (!m.completed) {
+                    onMission.insert(onMission.end(), m.memberFormIds.begin(), m.memberFormIds.end());
+                }
+            }
+            // Rebuild offer board from saved seed without reseeding.
+            offers_ = BuildPool(orderRank_, poolSeed_ ? poolSeed_ : 1);
+        }
+        game::ReconcileParked(onMission);
+    }
+
     std::string Engine::ClaimForSpeaker(std::uint32_t speakerFormId) {
+        std::lock_guard lock(mx_);
         ActiveMission* target = nullptr;
         for (auto& m : active_) {
             if (!(m.completed && m.success && !m.claimed)) {
@@ -416,14 +603,15 @@ namespace nffa::mission {
         if (!target) {
             return "Nothing to claim";
         }
+        const std::string claimId = target->id;
         game::GiveStagedToPlayer(*target);
         target->claimed = true;
         for (auto& r : reports_) {
-            if (r.missionId == target->id) {
+            if (r.missionId == claimId) {
                 r.claimed = true;
             }
         }
-        std::erase_if(active_, [&](const ActiveMission& m) { return m.id == target->id; });
+        std::erase_if(active_, [&](const ActiveMission& m) { return m.id == claimId; });
         Notify("Mission rewards claimed");
         if (tutorialStep_ == 30) {
             tutorialStep_ = 40;
@@ -432,13 +620,14 @@ namespace nffa::mission {
     }
 
     void Engine::OnFollowerReacquired(std::uint32_t formId) {
+        std::lock_guard lock(mx_);
         for (auto& m : active_) {
             if (m.completed) {
                 continue;
             }
             for (auto id : m.memberFormIds) {
                 if (id == formId) {
-                    RecallMission(m.id);
+                    RecallMissionUnlocked(m.id);
                     return;
                 }
             }
@@ -446,43 +635,83 @@ namespace nffa::mission {
     }
 
     nlohmann::json Engine::ToJson() const {
+        std::lock_guard lock(mx_);
         nlohmann::json j;
         j["tutorialDone"] = tutorialDone_;
         j["tutorialStep"] = tutorialStep_;
-        j["guildMasterId"] = guildMasterId_;
-        j["starterNpcId"] = starterNpcId_;
+        j["guildMaster"] = FormRefOrLegacy(guildMasterId_);
+        j["starterNpc"] = FormRefOrLegacy(starterNpcId_);
         j["orderRank"] = orderRank_;
         j["successes"] = successes_;
         j["nextRefreshDays"] = nextRefreshDays_;
         j["poolSeed"] = poolSeed_;
+        j["nextMissionSeq"] = nextMissionSeq_;
         j["showChanceDetails"] = showChanceDetails_;
         j["active"] = nlohmann::json::array();
         for (const auto& m : active_) {
+            nlohmann::json members = nlohmann::json::array();
+            for (auto id : m.memberFormIds) {
+                members.push_back(FormRefOrLegacy(id));
+            }
+            nlohmann::json loot = nlohmann::json::array();
+            for (const auto& item : m.loot) {
+                loot.push_back({ { "plugin", item.plugin }, { "formId", std::format("0x{:06X}", item.localId) },
+                    { "count", item.count } });
+            }
             j["active"].push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title },
-                { "family", static_cast<int>(m.family) }, { "tier", m.tier }, { "members", m.memberFormIds },
+                { "family", static_cast<int>(m.family) }, { "tier", m.tier }, { "members", members },
                 { "start", m.startGameDays }, { "end", m.endGameDays }, { "chance", m.successChance },
                 { "goldSpent", m.goldSpent }, { "completed", m.completed }, { "success", m.success },
-                { "claimed", m.claimed }, { "recalled", m.recalled }, { "goldLoot", m.goldLoot } });
+                { "claimed", m.claimed }, { "recalled", m.recalled }, { "goldLoot", m.goldLoot }, { "loot", loot } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
-            j["injuries"].push_back({ { "formId", r.formId }, { "until", r.restUntilGameDays } });
+            j["injuries"].push_back({ { "actor", FormRefOrLegacy(r.formId) }, { "until", r.restUntilGameDays } });
+        }
+        j["reports"] = nlohmann::json::array();
+        for (const auto& r : reports_) {
+            nlohmann::json members = nlohmann::json::array();
+            for (auto id : r.members) {
+                members.push_back(FormRefOrLegacy(id));
+            }
+            j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
+                { "claimed", r.claimed }, { "when", r.whenGameDays }, { "summary", r.summary }, { "members", members } });
+        }
+        j["parked"] = nlohmann::json::array();
+        for (const auto& ref : game::ParkedRefs()) {
+            j["parked"].push_back(ref);
         }
         return j;
     }
 
     void Engine::FromJson(const nlohmann::json& j) {
+        // SerializationInterface is only available inside the load callback; resolve without remap here,
+        // ReconcileAfterLoad + ResolveRuntimeId handle FormRefs. Legacy raw IDs use current load order.
+        auto parseId = [](const nlohmann::json& node) -> std::uint32_t {
+            return ParseMemberId(node, nullptr);
+        };
+
+        std::lock_guard lock(mx_);
         tutorialDone_ = j.value("tutorialDone", false);
         tutorialStep_ = j.value("tutorialStep", tutorialDone_ ? 40 : 0);
         if (tutorialDone_ && tutorialStep_ < 10) {
             tutorialStep_ = 40;
         }
-        guildMasterId_ = j.value("guildMasterId", 0u);
-        starterNpcId_ = j.value("starterNpcId", 0u);
+        if (j.contains("guildMaster")) {
+            guildMasterId_ = parseId(j["guildMaster"]);
+        } else {
+            guildMasterId_ = j.value("guildMasterId", 0u);
+        }
+        if (j.contains("starterNpc")) {
+            starterNpcId_ = parseId(j["starterNpc"]);
+        } else {
+            starterNpcId_ = j.value("starterNpcId", 0u);
+        }
         orderRank_ = j.value("orderRank", 0);
         successes_ = j.value("successes", 0);
         nextRefreshDays_ = j.value("nextRefreshDays", 0.0f);
         poolSeed_ = j.value("poolSeed", 1u);
+        nextMissionSeq_ = j.value("nextMissionSeq", 1u);
         showChanceDetails_ = j.value("showChanceDetails", false);
         active_.clear();
         if (j.contains("active")) {
@@ -493,7 +722,14 @@ namespace nffa::mission {
                 m.title = a.value("title", "");
                 m.family = static_cast<Family>(a.value("family", 0));
                 m.tier = a.value("tier", 1);
-                m.memberFormIds = a.value("members", std::vector<std::uint32_t>{});
+                m.memberFormIds.clear();
+                if (a.contains("members")) {
+                    for (const auto& mem : a["members"]) {
+                        if (auto id = parseId(mem)) {
+                            m.memberFormIds.push_back(id);
+                        }
+                    }
+                }
                 m.startGameDays = a.value("start", 0.0f);
                 m.endGameDays = a.value("end", 0.0f);
                 m.successChance = a.value("chance", 50.0f);
@@ -503,15 +739,69 @@ namespace nffa::mission {
                 m.claimed = a.value("claimed", false);
                 m.recalled = a.value("recalled", false);
                 m.goldLoot = a.value("goldLoot", 0);
+                m.loot.clear();
+                if (a.contains("loot")) {
+                    for (const auto& item : a["loot"]) {
+                        StagedItem s;
+                        s.plugin = item.value("plugin", "Skyrim.esm");
+                        if (item.contains("formId")) {
+                            if (item["formId"].is_string()) {
+                                s.localId = static_cast<std::uint32_t>(std::stoul(item["formId"].get<std::string>(), nullptr, 0)) &
+                                            0xFFFFFFu;
+                            } else {
+                                s.localId = item["formId"].get<std::uint32_t>() & 0xFFFFFFu;
+                            }
+                        }
+                        s.count = item.value("count", 1);
+                        m.loot.push_back(s);
+                    }
+                }
                 active_.push_back(std::move(m));
             }
         }
         injuries_.clear();
         if (j.contains("injuries")) {
             for (const auto& r : j["injuries"]) {
-                injuries_.push_back({ r.value("formId", 0u), r.value("until", 0.0f) });
+                std::uint32_t id = 0;
+                if (r.contains("actor")) {
+                    id = parseId(r["actor"]);
+                } else {
+                    id = r.value("formId", 0u);
+                }
+                injuries_.push_back({ id, r.value("until", 0.0f) });
             }
         }
-        RefreshOffers(true);
+        reports_.clear();
+        if (j.contains("reports")) {
+            for (const auto& r : j["reports"]) {
+                ReportEntry e;
+                e.missionId = r.value("missionId", "");
+                e.title = r.value("title", "");
+                e.success = r.value("success", false);
+                e.claimed = r.value("claimed", false);
+                e.whenGameDays = r.value("when", 0.0f);
+                e.summary = r.value("summary", "");
+                if (r.contains("members")) {
+                    for (const auto& mem : r["members"]) {
+                        if (auto id = parseId(mem)) {
+                            e.members.push_back(id);
+                        }
+                    }
+                }
+                reports_.push_back(std::move(e));
+            }
+        }
+        if (j.contains("parked")) {
+            std::vector<model::FormRef> parked;
+            for (const auto& p : j["parked"]) {
+                if (p.is_object()) {
+                    model::FormRef ref;
+                    from_json(p, ref);
+                    parked.push_back(ref);
+                }
+            }
+            game::RestoreParkedRefs(parked);
+        }
+        // Do not reseed — ReconcileAfterLoad rebuilds from poolSeed_.
     }
 }

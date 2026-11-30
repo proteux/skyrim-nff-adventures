@@ -572,15 +572,15 @@ body::before {
               <div class="toggle" id="togChance" role="switch" aria-checked="false" tabindex="0"></div>
             </div>
           </div>
-          <div class="settings-block">
+          <div class="settings-block" id="debugBlock" hidden>
             <div class="frame-title">Debug</div>
             <div class="actions" style="margin-top:0">
               <button class="btn" id="btnForceOk">Force-complete selected (success)</button>
               <button class="btn" id="btnForceFail">Force-complete selected (fail)</button>
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
-            <p class="hint">Portraits: Roster → Capture (same cell/worldspace only) opens a free-cam booth. F9 shoot, Esc cancel. Live F9 still grabs under the reticle.</p>
           </div>
+          <p class="hint">Portraits: Roster → Capture (same cell/worldspace only) opens a free-cam booth. Use the booth's Capture button (or the Portrait Capture power) to shoot, Esc cancel. Outside the booth, Portrait Capture grabs whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
         </div>
       </div>
     </section>
@@ -972,6 +972,8 @@ function render() {
   const tog = document.getElementById('togChance');
   tog.classList.toggle('on', !!d.showChanceDetails);
   tog.setAttribute('aria-checked', d.showChanceDetails ? 'true' : 'false');
+  const dbg = document.getElementById('debugBlock');
+  if (dbg) dbg.hidden = !d.debugCommands;
 
   renderCoach();
   renderAttention();

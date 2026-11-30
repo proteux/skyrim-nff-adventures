@@ -4,6 +4,8 @@
 #include "portrait/BodySync.h"
 
 #include <cmath>
+#include <mutex>
+#include <unordered_map>
 
 namespace nffa::portrait {
     namespace {
@@ -26,7 +28,12 @@ namespace nffa::portrait {
         constexpr auto kCopy3DTimeout = std::chrono::seconds{5};
         // OBody often assigns presets shortly after a new temp actor loads — re-sync once past that window.
         constexpr auto kBodyResyncDelay = std::chrono::milliseconds{400};
-        // Persists on the ref so Cancel/menu-close leaks can be swept after load.
+        // In-memory only: clone FormID -> its actor base FormID, so Cancel/menu-close leaks can be swept on
+        // save/load. Not persisted on the ref. The base is checked on sweep so a stale ID (a temp FormID reused
+        // after a load) is never mistaken for a clone.
+        std::mutex g_cloneLock;
+        std::unordered_map<RE::FormID, RE::FormID> g_clones;
+
         std::int64_t NowMs() {
             return std::chrono::duration_cast<std::chrono::milliseconds>(
                        std::chrono::steady_clock::now().time_since_epoch())
@@ -234,6 +241,7 @@ namespace nffa::portrait {
     void Booth::Abandon() {
         std::lock_guard lock{lock_};
         // Skip camera restore mid-load; still unhide and drop copy refs.
+        RemoveFaceLight();  // always: LeaveScene (which normally removes it) is skipped here
         ShowAll(hiddenActors_);
         ShowAll(hiddenOccluders_);
         RestoreBlur();
@@ -379,14 +387,47 @@ namespace nffa::portrait {
         }
     }
 
-    void Booth::MarkClone(RE::Actor*) {
-        // In-memory tracking only (no PapyrusUtil). disabledCopies_ / copyId_ cover cleanup.
+    void Booth::MarkClone(RE::Actor* copy) {
+        if (!copy) {
+            return;
+        }
+        auto* base = copy->GetActorBase();
+        std::lock_guard guard{g_cloneLock};
+        g_clones[copy->GetFormID()] = base ? base->GetFormID() : 0;
     }
 
-    void Booth::UnmarkClone(RE::Actor*) {}
+    void Booth::UnmarkClone(RE::Actor* copy) {
+        if (!copy) {
+            return;
+        }
+        std::lock_guard guard{g_cloneLock};
+        g_clones.erase(copy->GetFormID());
+    }
 
     void Booth::SweepMarkedClones() {
-        // No StorageUtil tags; FlushDisabledCopies handles pending deletes.
+        std::unordered_map<RE::FormID, RE::FormID> marked;
+        {
+            std::lock_guard guard{g_cloneLock};
+            marked.swap(g_clones);
+        }
+        std::size_t swept = 0;
+        for (const auto& [id, baseId] : marked) {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+            if (!actor || actor->IsDeleted() || actor->IsPlayerRef()) {
+                continue;
+            }
+            const auto* base = actor->GetActorBase();
+            if (!base || base->GetFormID() != baseId) {
+                continue;  // a different actor now owns this temp FormID
+            }
+            actor->Disable();
+            actor->SetDelete(true);
+            std::erase_if(disabledCopies_, [&](const auto& disabled) { return disabled.first.get() == actor; });
+            ++swept;
+        }
+        if (swept > 0) {
+            logger::info("Booth: swept {} marked clone(s)", swept);
+        }
     }
 
     void Booth::DeleteCopy() {

@@ -3,7 +3,8 @@
 namespace nffa::portrait {
     struct Job {
         std::string name;
-        std::wstring slug;  // 8 lowercase hex digits of the *real* actor FormID
+        std::wstring slug;    // model::FormRef stem of the *real* actor (plugin_sanitized_000abc)
+        std::string legacy;   // old 8-hex runtime-FormID stem; renamed to slug when writing
         bool fromBooth = false;
     };
 

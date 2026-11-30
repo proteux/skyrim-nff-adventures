@@ -29,7 +29,6 @@ namespace nffa::portrait {
             logger::warn("No settings at {}; using the defaults", path.string());
         }
 
-        hotkey = static_cast<std::uint32_t>(ini.GetLongValue(L"Portrait", L"Hotkey", static_cast<long>(hotkey)));
         hideFrames = std::clamp(static_cast<int>(ini.GetLongValue(L"Portrait", L"HideFrames", hideFrames)), 1, 30);
         const std::wstring root = ini.GetValue(L"Portrait", L"OutputRoot", L"");
         outputRoot = root.empty() ? GameDir() / "Data" / "Magelight" / "NFFAdventures" : std::filesystem::path(root);
@@ -39,7 +38,7 @@ namespace nffa::portrait {
         dossierWidth = std::clamp(static_cast<int>(ini.GetLongValue(L"Portrait", L"DossierWidth", dossierWidth)), 16, 8192);
         dossierHeight = std::clamp(static_cast<int>(ini.GetLongValue(L"Portrait", L"DossierHeight", dossierHeight)), 16, 8192);
 
-        logger::info("Portrait hotkey {}, hide frames {}, mugshot {} of height at {}px, dossier {}x{}", hotkey, hideFrames,
+        logger::info("Portrait hide frames {}, mugshot {} of height at {}px, dossier {}x{}", hideFrames,
             mugshotFraction, mugshotSize, dossierWidth, dossierHeight);
         logger::info("Portrait output {}", outputRoot.string());
     }
