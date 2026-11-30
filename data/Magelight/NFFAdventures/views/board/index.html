@@ -2032,8 +2032,10 @@ function renderMutationDebug() {
       el.style.marginBottom = '8px';
       const chip = e.kind === 'bond' ? 'Bond' : 'Mark';
       const ok = e.success ? 'Success' : 'Fail';
+      const when = e.whenLabel || (e.when != null ? ('day ' + Number(e.when).toFixed(2)) : '');
       el.innerHTML = `<h3 style="font-size:14px">${esc(e.who || '?')}</h3>
         <div class="meta" style="grid-column:1/-1">
+          ${when ? `<span class="chip">${esc(when)}</span>` : ''}
           <span class="chip">${chip}</span>
           <span class="chip">${ok}</span>
           <span class="chip">${esc(e.mission || '')}</span>

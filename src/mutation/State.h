@@ -65,6 +65,7 @@ namespace nffa::mutation {
     // Debug / History tab: one line per mutation or bond change (not shown when debug is off).
     struct HistoryEntry {
         float whenGameDays = 0.0f;
+        std::string whenLabel;  // in-game calendar stamp, e.g. "17 Last Seed, 14:22"
         std::string mission;
         bool success = false;
         std::string who;     // display name at event time
@@ -125,12 +126,13 @@ namespace nffa::mutation {
     };
 
     inline void to_json(nlohmann::json& j, const HistoryEntry& e) {
-        j = nlohmann::json{ { "when", e.whenGameDays }, { "mission", e.mission }, { "success", e.success },
-            { "who", e.who }, { "key", e.key }, { "kind", e.kind }, { "detail", e.detail } };
+        j = nlohmann::json{ { "when", e.whenGameDays }, { "whenLabel", e.whenLabel }, { "mission", e.mission },
+            { "success", e.success }, { "who", e.who }, { "key", e.key }, { "kind", e.kind }, { "detail", e.detail } };
     }
 
     inline void from_json(const nlohmann::json& j, HistoryEntry& e) {
         e.whenGameDays = j.value("when", 0.0f);
+        e.whenLabel = j.value("whenLabel", "");
         e.mission = j.value("mission", "");
         e.success = j.value("success", false);
         e.who = j.value("who", "");

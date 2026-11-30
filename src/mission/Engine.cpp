@@ -67,6 +67,19 @@ namespace nffa::mission {
         return calendar ? calendar->GetCurrentGameTime() : 0.0f;
     }
 
+    namespace {
+        std::string NowGameTimestamp() {
+            auto* cal = RE::Calendar::GetSingleton();
+            if (!cal) {
+                return {};
+            }
+            const int day = std::max(1, static_cast<int>(cal->GetDay()));
+            const int hour = static_cast<int>(cal->GetHour()) % 24;
+            const int minute = static_cast<int>(cal->GetMinutes()) % 60;
+            return std::format("{} {}, {:02d}:{:02d}", day, cal->GetMonthName(), hour, minute);
+        }
+    }
+
     bool Engine::TutorialDone() const {
         std::lock_guard lock(mx_);
         return tutorialDone_;
@@ -600,7 +613,8 @@ namespace nffa::mission {
                                                                                            : keys[i].c_str();
                     const char* nb = b && b->GetActorBase() && b->GetActorBase()->GetName() ? b->GetActorBase()->GetName()
                                                                                            : keys[j].c_str();
-                    mutations_.PushHistory({ NowDays(), m.title, success, std::format("{} + {}", na, nb), keys[i], "bond",
+                    mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, success,
+                        std::format("{} + {}", na, nb), keys[i], "bond",
                         std::format("{} Lv{}", mutation::RelKindName(bump.kind), bump.level) });
                 }
                 if (bump.kindChanged && bump.kind == mutation::RelKind::Married) {
@@ -655,7 +669,7 @@ namespace nffa::mission {
                     detail += mutation::MutIdName(rolled.applied[k]);
                 }
                 const char* who = actor && actor->GetDisplayFullName() ? actor->GetDisplayFullName() : key.c_str();
-                mutations_.PushHistory({ NowDays(), m.title, success, who, key, "mut", detail });
+                mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, success, who, key, "mut", detail });
             }
         }
 
