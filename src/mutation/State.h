@@ -62,9 +62,21 @@ namespace nffa::mutation {
         std::string edgeKey() const { return a + "|" + b; }
     };
 
+    // Debug / History tab: one line per mutation or bond change (not shown when debug is off).
+    struct HistoryEntry {
+        float whenGameDays = 0.0f;
+        std::string mission;
+        bool success = false;
+        std::string who;     // display name at event time
+        std::string key;     // FormRef key (optional for bonds)
+        std::string kind;    // "mut" | "bond"
+        std::string detail;  // e.g. "ScarFace, Limp" or "Mira + Lydia → Married"
+    };
+
     struct Ledger {
         std::unordered_map<std::string, FollowerState> followers;
         std::unordered_map<std::string, BondEdge> bonds;  // edgeKey -> edge
+        std::vector<HistoryEntry> history;               // newest at end; capped
 
         FollowerState& Ensure(const std::string& key) {
             auto& s = followers[key];
@@ -72,6 +84,14 @@ namespace nffa::mutation {
                 s.key = key;
             }
             return s;
+        }
+
+        void PushHistory(HistoryEntry e) {
+            history.push_back(std::move(e));
+            constexpr std::size_t kMax = 60;
+            if (history.size() > kMax) {
+                history.erase(history.begin(), history.begin() + static_cast<std::ptrdiff_t>(history.size() - kMax));
+            }
         }
 
         BondEdge* FindBond(const std::string& ka, const std::string& kb) {
@@ -100,8 +120,24 @@ namespace nffa::mutation {
         void clear() {
             followers.clear();
             bonds.clear();
+            history.clear();
         }
     };
+
+    inline void to_json(nlohmann::json& j, const HistoryEntry& e) {
+        j = nlohmann::json{ { "when", e.whenGameDays }, { "mission", e.mission }, { "success", e.success },
+            { "who", e.who }, { "key", e.key }, { "kind", e.kind }, { "detail", e.detail } };
+    }
+
+    inline void from_json(const nlohmann::json& j, HistoryEntry& e) {
+        e.whenGameDays = j.value("when", 0.0f);
+        e.mission = j.value("mission", "");
+        e.success = j.value("success", false);
+        e.who = j.value("who", "");
+        e.key = j.value("key", "");
+        e.kind = j.value("kind", "");
+        e.detail = j.value("detail", "");
+    }
 
     inline void to_json(nlohmann::json& j, const GearDelta& g) {
         j = nlohmann::json{ { "plugin", g.plugin }, { "formId", g.localId }, { "count", g.count },
@@ -185,6 +221,7 @@ namespace nffa::mutation {
         for (const auto& [_, e] : L.bonds) {
             j["bonds"].push_back(e);
         }
+        j["history"] = L.history;
         return j;
     }
 
@@ -209,6 +246,13 @@ namespace nffa::mutation {
                     e.b = c;
                     L.bonds[e.edgeKey()] = std::move(e);
                 }
+            }
+        }
+        if (j.contains("history")) {
+            for (const auto& h : j["history"]) {
+                HistoryEntry e;
+                from_json(h, e);
+                L.history.push_back(std::move(e));
             }
         }
     }

@@ -2,7 +2,6 @@
 
 #include "Debug.h"
 #include "game/Task.h"
-#include "game/TutorialNotify.h"
 #include "mission/Engine.h"
 
 namespace nffa::game {
@@ -28,20 +27,21 @@ namespace nffa::game {
                 }
                 auto& eng = mission::Engine::Get();
                 const auto id = actor->GetFormID();
-                bool can = eng.HasUnclaimedLoot(id);
-                if (!can && id == eng.GuildMasterId()) {
-                    const auto active = eng.Active();
-                    for (const auto& m : active) {
-                        if (m.completed && m.success && !m.claimed) {
-                            can = true;
-                            break;
-                        }
+                const bool isGm = id == eng.GuildMasterId();
+                bool anyHaul = false;
+                for (const auto& m : eng.Active()) {
+                    if (m.completed && m.success && !m.claimed) {
+                        anyHaul = true;
+                        break;
                     }
                 }
-                RunOnGame([id, can] {
+                const bool memberHaul = eng.HasUnclaimedLoot(id);
+                RunOnGame([id, isGm, anyHaul, memberHaul] {
                     mission::Engine::Get().OnFollowerActivated(id);
-                    if (can && mission::Engine::Get().ClaimForSpeaker(id) == "ok") {
-                        NotifyMainQuest("OnFirstClaim");
+                    if (isGm && anyHaul) {
+                        mission::Engine::Get().OpenHaulForSpeaker(id);
+                    } else if (memberHaul && !isGm) {
+                        Notify("See the guild master for the haul.");
                     }
                 });
                 return RE::BSEventNotifyControl::kContinue;
@@ -52,7 +52,7 @@ namespace nffa::game {
     void RegisterActivateSink() {
         if (auto* src = RE::ScriptEventSourceHolder::GetSingleton()) {
             src->AddEventSink<RE::TESActivateEvent>(&ActivateSink::Get());
-            logger::info("Activate claim sink registered");
+            logger::info("Activate haul sink registered");
         }
     }
 }

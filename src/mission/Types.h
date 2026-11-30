@@ -7,6 +7,8 @@
 namespace nffa::mission {
     enum class Family : std::uint8_t { Combat, Stealth, Arcane, Dig, Social };
 
+    enum class RewardType : std::uint8_t { Experience, Gear, Collectables, Crafting, Gold };
+
     enum class FollowerStatus : std::uint8_t {
         Available,
         OnMission,
@@ -43,6 +45,9 @@ namespace nffa::mission {
         std::int32_t baseGold = 50;
         // Soft tags bias mutation pools (undead, falmer, dwemer, nightlife, wilderness, cave, fire, daedra, divine).
         std::vector<std::string> tags;
+        int difficulty = 3;  // 1–5 within tier
+        int rarity = 3;      // 1–5 loot ceiling; also scales dispatch cost
+        std::vector<RewardType> rewardTypes;
     };
 
     struct StagedItem {
@@ -69,6 +74,10 @@ namespace nffa::mission {
         std::vector<StagedItem> loot;
         std::int32_t goldLoot = 0;
         std::vector<std::string> tags;  // copied from offer at start for mutation bias
+        int difficulty = 3;
+        int rarity = 3;
+        std::vector<RewardType> rewardTypes;
+        bool haulDeposited = false;
     };
 
     struct InjuryRecord {

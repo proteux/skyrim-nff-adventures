@@ -55,6 +55,14 @@ int main() {
     CHECK(RecallRefund(100) == 50);
     CHECK(RecallRefund(1) == 0);
 
+    CHECK(nffa::mission::PerformanceFromChance(15.0f) == 0.2f);
+    CHECK(nffa::mission::PerformanceFromChance(95.0f) == 1.0f);
+    CHECK(nffa::mission::PerformanceFromChance(55.0f) > 0.4f);
+    CHECK(nffa::mission::RarityCostFactor(1) == 0.75f);
+    CHECK(nffa::mission::RarityCostFactor(3) == 1.25f);
+    CHECK(nffa::mission::RarityCostFactor(5) == 1.75f);
+    CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Collectables)) == "Collectables");
+
     using nffa::mission::Distance2D;
     using nffa::mission::MissionHoursFromOneWays;
     using nffa::mission::OneWayHoursFromDistance;

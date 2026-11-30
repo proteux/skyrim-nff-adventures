@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mission/Types.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -25,4 +27,31 @@ namespace nffa::mission {
     }
 
     inline std::int32_t RecallRefund(std::int32_t goldSpent) { return goldSpent / 2; }
+
+    // Map success chance (15–95) to haul performance (0.2–1.0).
+    inline float PerformanceFromChance(float successChance) {
+        return std::clamp((successChance - 15.0f) / 80.0f, 0.2f, 1.0f);
+    }
+
+    // Rarity 1 → 0.75×, 3 → 1.25×, 5 → 1.75× applied to authored gold baseline.
+    inline float RarityCostFactor(int rarity) {
+        const int r = std::clamp(rarity, 1, 5);
+        return (2.0f + static_cast<float>(r)) / 4.0f;
+    }
+
+    inline const char* RewardTypeName(RewardType t) {
+        switch (t) {
+        case RewardType::Experience:
+            return "Experience";
+        case RewardType::Gear:
+            return "Gear";
+        case RewardType::Collectables:
+            return "Collectables";
+        case RewardType::Crafting:
+            return "Crafting";
+        case RewardType::Gold:
+            return "Gold";
+        }
+        return "Gold";
+    }
 }

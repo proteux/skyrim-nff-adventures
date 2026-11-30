@@ -2,11 +2,15 @@ Scriptname NFFAdventures Hidden
 
 Function OpenBoard() Global Native
 Function CompleteTutorial(Actor akStarter) Global Native
+Bool Function OpenHaul(Actor akSpeaker) Global Native
+Bool Function SellHaulRemainder(Actor akSpeaker) Global Native
 Bool Function ClaimFromSpeaker(Actor akSpeaker) Global Native
 Bool Function NffIsPresent() Global Native
 Function CacheNormalChest(Actor akActor, ObjectReference akChest) Global Native
+Function CacheHomeChest(Actor akActor, ObjectReference akChest) Global Native
 Function BeginStoredRoster() Global Native
 Function RegisterStoredFollower(Actor akActor) Global Native
+Function SyncGuildMasterTalk() Global Native
 Function TickEngine() Global Native
 Int Function GetTutorialStep() Global Native
 Function SetTutorialStep(Int aiStep) Global Native

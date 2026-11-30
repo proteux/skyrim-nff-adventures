@@ -180,13 +180,13 @@ quest.Stages.Add(MakeStage(0,
     "Sera of the Ledger is at the Bannered Mare in Whiterun. She wants to talk about putting my followers to work.",
     QuestStage.Flag.StartUpStage));
 quest.Stages.Add(MakeStage(10,
-    "Sera unlocked the Adventures Board. I should open it with the lesser power, or by asking her (or any follower) about missions."));
+    "Sera unlocked the Adventures Board. I should open it with the lesser power, or by asking the guild master about missions."));
 quest.Stages.Add(MakeStage(20,
     "The board is open. I need to pick a contract, assign one to three available followers, and send them out."));
 quest.Stages.Add(MakeStage(30,
-    "A team is in the field — or already back. When they return, I should talk to a teammate or Sera to claim the rewards."));
+    "A team is in the field — or already back. When they return, I should talk to the guild master to trade the haul and sell the rest."));
 quest.Stages.Add(MakeStage(40,
-    "I've got the hang of the Order's ledger. On the Roster I can name any follower as guild master for turn-ins. The lesser power opens the board anytime.",
+    "I've got the hang of the Order's ledger. On the Roster I can name any follower as guild master for hauls. The lesser power opens the board anytime.",
     completeQuest: true));
 
 var objMeet = new QuestObjective
@@ -209,7 +209,7 @@ quest.Objectives.Add(new QuestObjective
 quest.Objectives.Add(new QuestObjective
 {
     Index = 30,
-    DisplayText = "Claim rewards from a returned teammate or Sera",
+    DisplayText = "Settle the haul with the guild master",
 });
 
 var playerAlias = new QuestAlias
@@ -251,7 +251,7 @@ var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
     [
         "Pick a job from the board, assign one to three available followers, pay the supplies, and wait.",
         "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
-        "When they return, talk to a teammate — or to me — to claim the loot.",
+        "When they return, talk to me (or whoever you name guild master) to trade the haul, then sell what's left.",
         "I'll grant you the Adventures Board power. Use it when you're ready to look at the ledger.",
     ]);
 // GetIsAliasRef (not GetIsID): ESL local FormIDs in GetIsID CTDAs often fail to match.
@@ -271,7 +271,7 @@ var introBranch = new DialogBranch(Key(0x808), SkyrimRelease.SkyrimSE)
 };
 introTopic.Branch = introBranch.ToNullableLink();
 
-// Open board (after unlock): any BoardTalkFac actor.
+// Open board (after unlock): guild master only (BoardTalkFac synced at runtime).
 var openBoardTopic = MakeTopic(Key(0x806), "nffa_OpenBoardTopic", "Let's see what missions are available.");
 var openBoardInfo = MakeInfo(Key(0x807), "nffa_OpenBoard_0", "Of course — here's the ledger.");
 openBoardInfo.Conditions.Add(StageDone(questKey, 10));
@@ -287,6 +287,40 @@ var openBoardBranch = new DialogBranch(Key(0x805), SkyrimRelease.SkyrimSE)
     Category = DialogBranch.CategoryType.Player,
 };
 openBoardTopic.Branch = openBoardBranch.ToNullableLink();
+
+// Settle haul: deposit + open inventory (guild master / BoardTalkFac).
+var openHaulTopic = MakeTopic(Key(0x811), "nffa_OpenHaulTopic", "Let's settle the haul.");
+var openHaulInfo = MakeInfo(Key(0x812), "nffa_OpenHaul_0", "Here's what the team brought back. Take what you need.");
+openHaulInfo.Conditions.Add(StageDone(questKey, 10));
+openHaulTopic.Responses.Add(openHaulInfo);
+LinkResponseChain(openHaulTopic);
+
+var openHaulBranch = new DialogBranch(Key(0x810), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_OpenHaulBranch",
+    Quest = quest.ToLink(),
+    StartingTopic = openHaulTopic.ToNullableLink(),
+    Flags = DialogBranch.Flag.TopLevel,
+    Category = DialogBranch.CategoryType.Player,
+};
+openHaulTopic.Branch = openHaulBranch.ToNullableLink();
+
+// Sell remaining haul items for gold.
+var sellHaulTopic = MakeTopic(Key(0x814), "nffa_SellHaulTopic", "Sell the rest of the haul.");
+var sellHaulInfo = MakeInfo(Key(0x815), "nffa_SellHaul_0", "I'll convert what's left and settle the books.");
+sellHaulInfo.Conditions.Add(StageDone(questKey, 10));
+sellHaulTopic.Responses.Add(sellHaulInfo);
+LinkResponseChain(sellHaulTopic);
+
+var sellHaulBranch = new DialogBranch(Key(0x813), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_SellHaulBranch",
+    Quest = quest.ToLink(),
+    StartingTopic = sellHaulTopic.ToNullableLink(),
+    Flags = DialogBranch.Flag.TopLevel,
+    Category = DialogBranch.CategoryType.Player,
+};
+sellHaulTopic.Branch = sellHaulBranch.ToNullableLink();
 
 // Skip practice (Sera, stages 20–30).
 var skipTopic = MakeTopic(Key(0x80C), "nffa_SkipTopic", "I've got the idea — let's move on.");
@@ -371,6 +405,8 @@ starterNpc.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 
 AttachTopicScript(introTopic, "nffa_IntroFragment", questLink);
 AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
+AttachTopicScript(openHaulTopic, "nffa_OpenHaulFragment", questLink);
+AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 
 mod.Npcs.Add(starterNpc);
@@ -384,9 +420,13 @@ mod.Spells.Add(portraitPower);
 mod.Factions.Add(boardTalkFac);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
+mod.DialogTopics.Add(openHaulTopic);
+mod.DialogTopics.Add(sellHaulTopic);
 mod.DialogTopics.Add(skipTopic);
 mod.DialogBranches.Add(introBranch);
 mod.DialogBranches.Add(openBoardBranch);
+mod.DialogBranches.Add(openHaulBranch);
+mod.DialogBranches.Add(sellHaulBranch);
 mod.DialogBranches.Add(skipBranch);
 
 mod.ModHeader.Author = "white";

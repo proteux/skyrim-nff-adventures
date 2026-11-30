@@ -47,12 +47,20 @@ namespace nffa::mission {
         std::string StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
         std::string RecallMission(const std::string& missionId);
         std::string ForceComplete(const std::string& missionId, bool success);
+        // Deposit haul onto guild master and open their inventory (does not finalize claim).
+        std::string OpenHaulForSpeaker(std::uint32_t speakerFormId);
+        // Sell remaining staged haul on GM for gold and mark claimed.
+        std::string SellHaulRemainder(std::uint32_t speakerFormId);
+        // Legacy name — same as SellHaulRemainder.
         std::string ClaimForSpeaker(std::uint32_t speakerFormId);
 
         void OnFollowerReacquired(std::uint32_t formId);
 
         // Discovery-first mutations: activate for hints/vices (no Magelight ledger).
         void OnFollowerActivated(std::uint32_t formId);
+
+        // Debug History tab only — full ledger + event lines (names resolved when possible).
+        nlohmann::json MutationsDebugJson() const;
 
         nlohmann::json ToJson() const;
         void FromJson(const nlohmann::json& j);

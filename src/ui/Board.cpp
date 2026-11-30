@@ -7,6 +7,7 @@
 #include "game/Task.h"
 #include "game/TutorialNotify.h"
 #include "mission/Catalog.h"
+#include "mission/Chance.h"
 #include "mission/Engine.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
@@ -337,6 +338,7 @@ namespace nffa::ui {
             j["showChanceDetails"] = eng.ShowChanceDetails();
 #ifdef NFFADVENTURES_DEBUG
             j["debugCommands"] = true;
+            j["mutationsDebug"] = eng.MutationsDebugJson();
 #else
             j["debugCommands"] = false;
 #endif
@@ -369,10 +371,15 @@ namespace nffa::ui {
                     sup.push_back({ { "label", s.label }, { "count", s.count }, { "goldEach", s.goldEach },
                         { "have", have }, { "missing", missing } });
                 }
+                nlohmann::json types = nlohmann::json::array();
+                for (auto rt : o.rewardTypes) {
+                    types.push_back(mission::RewardTypeName(rt));
+                }
                 j["offers"].push_back({ { "id", o.id }, { "title", o.title }, { "zone", o.zone },
                     { "family", mission::FamilyName(o.family) }, { "tier", o.tier },
                     { "durationHours", o.durationHours }, { "workHours", o.durationHours },
                     { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "estGold", estGold },
+                    { "difficulty", o.difficulty }, { "rarity", o.rarity }, { "rewardTypes", types },
                     { "demands", dem }, { "supplies", sup } });
             }
             j["active"] = ActiveJson(nowDays);

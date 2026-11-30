@@ -202,18 +202,12 @@ Function CompleteObjective(Int index)
 	EndIf
 EndFunction
 
-Function MarkBoardTalk(Actor a)
-	If a && BoardTalkFac && !a.IsInFaction(BoardTalkFac)
-		a.AddToFaction(BoardTalkFac)
-	EndIf
-EndFunction
-
 Function CacheFollowerChests()
-	MarkBoardTalk(StarterNpc)
 	NFFAdventures.BeginStoredRoster()
 
 	nwsFollowerSetsScript sets = Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
 	If !sets || !sets.nwsFFOutfitChestList || !sets.nwsFF_storedFac || !sets.outfitActors
+		NFFAdventures.SyncGuildMasterTalk()
 		Return
 	EndIf
 
@@ -222,16 +216,21 @@ Function CacheFollowerChests()
 	While i < n
 		Actor a = sets.outfitActors[i] as Actor
 		If a && a.IsInFaction(sets.nwsFF_storedFac)
-			MarkBoardTalk(a)
 			NFFAdventures.RegisterStoredFollower(a)
 			Int slot = a.GetFactionRank(sets.nwsFF_storedFac)
 			If slot >= 0
 				ObjectReference chest = sets.nwsFFOutfitChestList.GetAt(slot) as ObjectReference
 				NFFAdventures.CacheNormalChest(a, chest)
+				If sets.nwsFFHomeChestList
+					ObjectReference home = sets.nwsFFHomeChestList.GetAt(slot) as ObjectReference
+					NFFAdventures.CacheHomeChest(a, home)
+				EndIf
 			EndIf
 		EndIf
 		i += 1
 	EndWhile
+	; BoardTalkFac stays on the guild master only (open-board / haul dialog).
+	NFFAdventures.SyncGuildMasterTalk()
 EndFunction
 
 Function OpenBoardFresh()

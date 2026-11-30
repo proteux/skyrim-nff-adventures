@@ -6,6 +6,7 @@ namespace nffa::game {
     namespace {
         std::mutex g_chestMx;
         std::unordered_map<std::uint32_t, RE::TESObjectREFR*> g_chests;
+        std::unordered_map<std::uint32_t, RE::TESObjectREFR*> g_homes;
         std::mutex g_rosterMx;
         std::vector<std::uint32_t> g_roster;
     }
@@ -59,6 +60,29 @@ namespace nffa::game {
         }
         std::lock_guard lock(g_chestMx);
         if (auto it = g_chests.find(actor->GetFormID()); it != g_chests.end()) {
+            return it->second;
+        }
+        return nullptr;
+    }
+
+    void CacheHomeChest(RE::Actor* actor, RE::TESObjectREFR* chest) {
+        if (!actor) {
+            return;
+        }
+        std::lock_guard lock(g_chestMx);
+        if (chest) {
+            g_homes[actor->GetFormID()] = chest;
+        } else {
+            g_homes.erase(actor->GetFormID());
+        }
+    }
+
+    RE::TESObjectREFR* HomeChest(RE::Actor* actor) {
+        if (!actor) {
+            return nullptr;
+        }
+        std::lock_guard lock(g_chestMx);
+        if (auto it = g_homes.find(actor->GetFormID()); it != g_homes.end()) {
             return it->second;
         }
         return nullptr;

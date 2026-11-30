@@ -1,6 +1,7 @@
 #include "mission/Engine.h"
 
 #include "Debug.h"
+#include "game/BoardTalk.h"
 #include "game/Depart.h"
 #include "game/Nff.h"
 #include "game/Park.h"
@@ -185,16 +186,62 @@ namespace nffa::mission {
     }
 
     void Engine::SetGuildMasterId(std::uint32_t id) {
-        std::lock_guard lock(mx_);
-        guildMasterId_ = id;
+        std::uint32_t starter = 0;
+        {
+            std::lock_guard lock(mx_);
+            if (id != 0 && id != guildMasterId_) {
+                auto* oldGm = game::ActorByFormId(guildMasterId_);
+                auto* newGm = game::ActorByFormId(id);
+                auto* data = RE::TESDataHandler::GetSingleton();
+                if (oldGm && newGm && data) {
+                    for (auto& m : active_) {
+                        if (!(m.completed && m.success && !m.claimed && m.haulDeposited)) {
+                            continue;
+                        }
+                        for (const auto& item : m.loot) {
+                            auto* form = data->LookupForm(item.localId, item.plugin);
+                            auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+                            if (!bound) {
+                                continue;
+                            }
+                            std::int32_t have = 0;
+                            if (auto* changes = oldGm->GetInventoryChanges()) {
+                                have = changes->GetItemCount(bound);
+                            }
+                            const auto take = std::min(have, item.count);
+                            if (take <= 0) {
+                                continue;
+                            }
+                            oldGm->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+                            newGm->AddObjectToContainer(bound, nullptr, take, nullptr);
+                        }
+                    }
+                } else if (oldGm) {
+                    for (auto& m : active_) {
+                        if (m.completed && m.success && !m.claimed && m.haulDeposited) {
+                            game::LiquidateRemainingHaul(oldGm, m);
+                            m.haulDeposited = false;
+                        }
+                    }
+                }
+            }
+            guildMasterId_ = id;
+            starter = starterNpcId_;
+        }
+        game::SyncBoardTalkToGuildMaster(id, starter);
     }
 
     void Engine::SetStarterNpcId(std::uint32_t id) {
-        std::lock_guard lock(mx_);
-        starterNpcId_ = id;
-        if (guildMasterId_ == 0) {
-            guildMasterId_ = id;
+        std::uint32_t gm = 0;
+        {
+            std::lock_guard lock(mx_);
+            starterNpcId_ = id;
+            if (guildMasterId_ == 0) {
+                guildMasterId_ = id;
+            }
+            gm = guildMasterId_;
         }
+        game::SyncBoardTalkToGuildMaster(gm, id);
     }
 
     void Engine::ClearInjuryIfDueUnlocked() {
@@ -465,6 +512,9 @@ namespace nffa::mission {
             staged.family = offer->family;
             staged.tier = offer->tier;
             staged.tags = offer->tags;
+            staged.difficulty = offer->difficulty;
+            staged.rarity = offer->rarity;
+            staged.rewardTypes = offer->rewardTypes;
             staged.memberFormIds = unique;
             staged.startGameDays = NowDays();
             staged.endGameDays = staged.startGameDays + totalHours / 24.0f;
@@ -545,6 +595,14 @@ namespace nffa::mission {
                 const bool preferRival = uni(bondRng) < 0.12f;
                 auto bump = mutation::BumpBond(mutations_, keys[i], keys[j], points, romanceOk,
                     mutation::HasRomance(mutations_, keys[i]), mutation::HasRomance(mutations_, keys[j]), preferRival);
+                if (bump.kindChanged || bump.levelChanged) {
+                    const char* na = a && a->GetActorBase() && a->GetActorBase()->GetName() ? a->GetActorBase()->GetName()
+                                                                                           : keys[i].c_str();
+                    const char* nb = b && b->GetActorBase() && b->GetActorBase()->GetName() ? b->GetActorBase()->GetName()
+                                                                                           : keys[j].c_str();
+                    mutations_.PushHistory({ NowDays(), m.title, success, std::format("{} + {}", na, nb), keys[i], "bond",
+                        std::format("{} Lv{}", mutation::RelKindName(bump.kind), bump.level) });
+                }
                 if (bump.kindChanged && bump.kind == mutation::RelKind::Married) {
                     mutation::GrantMarriageRings(a, b);
                     sa.pendingHints.push_back("They keep glancing at a new ring.");
@@ -587,23 +645,41 @@ namespace nffa::mission {
                 cryptic = rolled.reportFragment;
             }
             if (!rolled.applied.empty()) {
-                mutation::ApplyFollower(game::ActorByFormId(m.memberFormIds[mi]), st);
+                auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
+                mutation::ApplyFollower(actor, st);
+                std::string detail;
+                for (std::size_t k = 0; k < rolled.applied.size(); ++k) {
+                    if (k) {
+                        detail += ", ";
+                    }
+                    detail += mutation::MutIdName(rolled.applied[k]);
+                }
+                const char* who = actor && actor->GetDisplayFullName() ? actor->GetDisplayFullName() : key.c_str();
+                mutations_.PushHistory({ NowDays(), m.title, success, who, key, "mut", detail });
             }
         }
 
         if (success) {
-            game::BuildLootForSuccess(m.tier, m.family, m);
+            const float perf = PerformanceFromChance(m.successChance);
+            auto types = m.rewardTypes;
+            if (types.empty()) {
+                types = { RewardType::Gold, RewardType::Collectables, RewardType::Crafting };
+            }
+            game::BuildHaul(m.tier, m.rarity > 0 ? m.rarity : m.tier, types, perf, m.family, m);
             m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
-            for (auto id : m.memberFormIds) {
-                game::ApplySkillXp(game::ActorByFormId(id), m.family, m.tier);
+            const bool wantsXp =
+                std::find(types.begin(), types.end(), RewardType::Experience) != types.end() || types.empty();
+            if (wantsXp) {
+                for (auto id : m.memberFormIds) {
+                    game::ApplySkillXp(game::ActorByFormId(id), m.family, m.tier, perf);
+                }
             }
             ++successes_;
             orderRank_ = successes_ / 2;
             Notify(std::format("Mission complete: {}", m.title));
         } else {
             m.loot.clear();
-            m.goldLoot = std::max(0, m.goldSpent / 10);
-            m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
+            m.goldLoot = 0;
             const float restHours = 12.0f + static_cast<float>(m.tier) * 8.0f;
             std::mt19937 rng(static_cast<std::uint32_t>(NowDays() * 10000));
             std::uniform_real_distribution<float> dist(0.0f, 1.0f);
@@ -616,7 +692,7 @@ namespace nffa::mission {
         }
 
         std::string summary =
-            success ? "Success — claim rewards from a teammate or guild master" : "Failure — team returned empty-handed";
+            success ? "Success — trade the haul with the guild master" : "Failure — team returned empty-handed";
         if (!cryptic.empty()) {
             summary += " — ";
             summary += cryptic;
@@ -680,6 +756,7 @@ namespace nffa::mission {
             if (!gm || !game::IsNffFollower(gm)) {
                 guildMasterId_ = starterNpcId_;
                 Notify("Guild master left NFF — Sera resumes the post");
+                game::SyncBoardTalkToGuildMaster(guildMasterId_, starterNpcId_);
             }
         }
 
@@ -765,20 +842,97 @@ namespace nffa::mission {
         mutation::OnFollowerActivated(game::ActorByFormId(formId), &it->second, NowDays());
     }
 
-    std::string Engine::ClaimForSpeaker(std::uint32_t speakerFormId) {
+    nlohmann::json Engine::MutationsDebugJson() const {
         std::lock_guard lock(mx_);
-        ActiveMission* target = nullptr;
-        for (auto& m : active_) {
-            if (!(m.completed && m.success && !m.claimed)) {
+        auto resolveName = [](const std::string& key) -> std::string {
+            model::FormRef ref;
+            const auto colon = key.find(':');
+            if (colon == std::string::npos) {
+                return key;
+            }
+            ref.plugin = key.substr(0, colon);
+            try {
+                ref.localId = static_cast<std::uint32_t>(std::stoul(key.substr(colon + 1), nullptr, 16));
+            } catch (...) {
+                return key;
+            }
+            auto* form = model::Resolve(ref);
+            auto* actor = form ? form->As<RE::Actor>() : nullptr;
+            if (actor && actor->GetDisplayFullName() && actor->GetDisplayFullName()[0]) {
+                return actor->GetDisplayFullName();
+            }
+            return key;
+        };
+
+        nlohmann::json j;
+        j["history"] = nlohmann::json::array();
+        for (auto it = mutations_.history.rbegin(); it != mutations_.history.rend(); ++it) {
+            j["history"].push_back(*it);
+        }
+        j["followers"] = nlohmann::json::array();
+        for (const auto& [key, s] : mutations_.followers) {
+            if (s.muts.empty() && s.gear.empty()) {
                 continue;
             }
-            bool allowed = speakerFormId == guildMasterId_;
-            for (auto id : m.memberFormIds) {
-                if (id == speakerFormId) {
-                    allowed = true;
+            nlohmann::json muts = nlohmann::json::array();
+            for (auto id : s.muts) {
+                muts.push_back(mutation::MutIdName(id));
+            }
+            j["followers"].push_back({ { "key", key }, { "name", resolveName(key) }, { "muts", muts },
+                { "pendingHints", s.pendingHints.size() }, { "gear", s.gear.size() } });
+        }
+        j["bonds"] = nlohmann::json::array();
+        for (const auto& [_, e] : mutations_.bonds) {
+            if (e.kind == mutation::RelKind::None) {
+                continue;
+            }
+            j["bonds"].push_back({ { "a", resolveName(e.a) }, { "b", resolveName(e.b) },
+                { "kind", mutation::RelKindName(e.kind) }, { "level", e.level }, { "affinity", e.affinity },
+                { "locked", e.locked } });
+        }
+        return j;
+    }
+
+    std::string Engine::OpenHaulForSpeaker(std::uint32_t speakerFormId) {
+        RE::Actor* gm = nullptr;
+        ActiveMission* target = nullptr;
+        {
+            std::lock_guard lock(mx_);
+            if (speakerFormId != guildMasterId_) {
+                return "See the guild master for the haul";
+            }
+            for (auto& m : active_) {
+                if (m.completed && m.success && !m.claimed) {
+                    target = &m;
+                    break;
                 }
             }
-            if (allowed) {
+            if (!target) {
+                return "Nothing to claim";
+            }
+            gm = game::ActorByFormId(guildMasterId_);
+            if (!gm) {
+                return "Guild master missing";
+            }
+            if (!target->haulDeposited) {
+                // Items only — gold stays virtual until sell/finalize.
+                game::GiveStagedToActor(gm, *target, false);
+                target->haulDeposited = true;
+            }
+        }
+        game::OpenActorInventory(gm);
+        Notify("Haul ready — take what you want, then ask to sell the rest");
+        return "ok";
+    }
+
+    std::string Engine::SellHaulRemainder(std::uint32_t speakerFormId) {
+        std::lock_guard lock(mx_);
+        if (speakerFormId != guildMasterId_) {
+            return "See the guild master for the haul";
+        }
+        ActiveMission* target = nullptr;
+        for (auto& m : active_) {
+            if (m.completed && m.success && !m.claimed) {
                 target = &m;
                 break;
             }
@@ -786,8 +940,23 @@ namespace nffa::mission {
         if (!target) {
             return "Nothing to claim";
         }
+        auto* gm = game::ActorByFormId(guildMasterId_);
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return "No player";
+        }
+        if (!target->haulDeposited && gm) {
+            game::GiveStagedToActor(gm, *target, false);
+            target->haulDeposited = true;
+        }
+        std::int32_t gold = target->goldLoot;
+        if (gm) {
+            gold += game::LiquidateRemainingHaul(gm, *target);
+        }
+        if (gold > 0) {
+            player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, gold, nullptr);
+        }
         const std::string claimId = target->id;
-        game::GiveStagedToPlayer(*target);
         target->claimed = true;
         for (auto& r : reports_) {
             if (r.missionId == claimId) {
@@ -795,11 +964,15 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [&](const ActiveMission& m) { return m.id == claimId; });
-        Notify("Mission rewards claimed");
+        Notify(gold > 0 ? std::format("Haul settled — {} gold", gold) : "Haul settled");
         if (tutorialStep_ == 30) {
             tutorialStep_ = 40;
         }
         return "ok";
+    }
+
+    std::string Engine::ClaimForSpeaker(std::uint32_t speakerFormId) {
+        return SellHaulRemainder(speakerFormId);
     }
 
     void Engine::OnFollowerReacquired(std::uint32_t formId) {
@@ -841,12 +1014,17 @@ namespace nffa::mission {
                 loot.push_back({ { "plugin", item.plugin }, { "formId", std::format("0x{:06X}", item.localId) },
                     { "count", item.count } });
             }
+            nlohmann::json types = nlohmann::json::array();
+            for (auto rt : m.rewardTypes) {
+                types.push_back(static_cast<int>(rt));
+            }
             j["active"].push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title },
                 { "family", static_cast<int>(m.family) }, { "tier", m.tier }, { "members", members },
                 { "start", m.startGameDays }, { "end", m.endGameDays }, { "chance", m.successChance },
                 { "goldSpent", m.goldSpent }, { "completed", m.completed }, { "success", m.success },
                 { "claimed", m.claimed }, { "recalled", m.recalled }, { "goldLoot", m.goldLoot }, { "loot", loot },
-                { "tags", m.tags } });
+                { "tags", m.tags }, { "difficulty", m.difficulty }, { "rarity", m.rarity }, { "rewardTypes", types },
+                { "haulDeposited", m.haulDeposited } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -947,6 +1125,15 @@ namespace nffa::mission {
                         if (t.is_string()) {
                             m.tags.push_back(t.get<std::string>());
                         }
+                    }
+                }
+                m.difficulty = a.value("difficulty", 3);
+                m.rarity = a.value("rarity", m.tier);
+                m.haulDeposited = a.value("haulDeposited", false);
+                m.rewardTypes.clear();
+                if (a.contains("rewardTypes")) {
+                    for (const auto& t : a["rewardTypes"]) {
+                        m.rewardTypes.push_back(static_cast<RewardType>(t.get<int>()));
                     }
                 }
                 active_.push_back(std::move(m));

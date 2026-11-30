@@ -1,6 +1,7 @@
 #include "game/Park.h"
 
 #include "Debug.h"
+#include "game/Nff.h"
 
 namespace nffa::game {
     namespace {
@@ -67,18 +68,21 @@ namespace nffa::game {
             actor->Enable(false);
         }
         actor->EnableAI(true);
-        if (auto* player = RE::PlayerCharacter::GetSingleton()) {
-            // Drop them near the player so NFF home packages can reclaim; avoids leaving them in the hold cell.
-            if (IsInHoldingCell(actor) || actor->GetParentCell() != player->GetParentCell()) {
-                actor->MoveTo(player);
-            }
+        RE::TESObjectREFR* home = HomeChest(actor);
+        if (!home) {
+            home = NormalOutfitChest(actor);
+        }
+        if (home) {
+            actor->MoveTo(home);
+        } else {
+            logger::warn("No NFF home/outfit chest for {:08X} — package eval only", actor->GetFormID());
         }
         {
             std::lock_guard lock(g_parkMx);
             g_parked.erase(actor->GetFormID());
         }
         actor->EvaluatePackage(false, false);
-        NFFA_DEBUG("Returned {:08X} toward NFF home packages", actor->GetFormID());
+        NFFA_DEBUG("Returned {:08X} to NFF home", actor->GetFormID());
         return true;
     }
 

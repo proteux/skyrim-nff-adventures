@@ -1,6 +1,7 @@
 #include "game/Papyrus.h"
 
 #include "Debug.h"
+#include "game/BoardTalk.h"
 #include "game/Nff.h"
 #include "game/Park.h"
 #include "game/Task.h"
@@ -30,16 +31,26 @@ namespace nffa::game {
             });
         }
 
-        // Synchronous: Papyrus needs the result. Engine::ClaimForSpeaker takes its own mutex.
-        bool ClaimFromSpeaker(RE::StaticFunctionTag*, RE::Actor* speaker) {
+        bool OpenHaul(RE::StaticFunctionTag*, RE::Actor* speaker) {
             if (!speaker) {
                 return false;
             }
-            const bool ok = mission::Engine::Get().ClaimForSpeaker(speaker->GetFormID()) == "ok";
+            return mission::Engine::Get().OpenHaulForSpeaker(speaker->GetFormID()) == "ok";
+        }
+
+        bool SellHaulRemainder(RE::StaticFunctionTag*, RE::Actor* speaker) {
+            if (!speaker) {
+                return false;
+            }
+            const bool ok = mission::Engine::Get().SellHaulRemainder(speaker->GetFormID()) == "ok";
             if (ok) {
                 NotifyMainQuest("OnFirstClaim");
             }
             return ok;
+        }
+
+        bool ClaimFromSpeaker(RE::StaticFunctionTag*, RE::Actor* speaker) {
+            return SellHaulRemainder(nullptr, speaker);
         }
 
         std::int32_t GetTutorialStep(RE::StaticFunctionTag*) {
@@ -56,10 +67,19 @@ namespace nffa::game {
             CacheNormalChest(actor, chest);
         }
 
+        void CacheHomeChestNative(RE::StaticFunctionTag*, RE::Actor* actor, RE::TESObjectREFR* chest) {
+            CacheHomeChest(actor, chest);
+        }
+
         void BeginStoredRosterNative(RE::StaticFunctionTag*) { BeginStoredRoster(); }
 
         void RegisterStoredFollowerNative(RE::StaticFunctionTag*, RE::Actor* actor) {
             RegisterStoredFollower(actor);
+        }
+
+        void SyncGuildMasterTalkNative(RE::StaticFunctionTag*) {
+            auto& eng = mission::Engine::Get();
+            SyncBoardTalkToGuildMaster(eng.GuildMasterId(), eng.StarterNpcId());
         }
 
         void TickEngine(RE::StaticFunctionTag*) {
@@ -77,11 +97,15 @@ namespace nffa::game {
         }
         vm->RegisterFunction("OpenBoard", "NFFAdventures", OpenBoard);
         vm->RegisterFunction("CompleteTutorial", "NFFAdventures", CompleteTutorial);
+        vm->RegisterFunction("OpenHaul", "NFFAdventures", OpenHaul);
+        vm->RegisterFunction("SellHaulRemainder", "NFFAdventures", SellHaulRemainder);
         vm->RegisterFunction("ClaimFromSpeaker", "NFFAdventures", ClaimFromSpeaker);
         vm->RegisterFunction("NffIsPresent", "NFFAdventures", NffIsPresent);
         vm->RegisterFunction("CacheNormalChest", "NFFAdventures", CacheNormalChestNative);
+        vm->RegisterFunction("CacheHomeChest", "NFFAdventures", CacheHomeChestNative);
         vm->RegisterFunction("BeginStoredRoster", "NFFAdventures", BeginStoredRosterNative);
         vm->RegisterFunction("RegisterStoredFollower", "NFFAdventures", RegisterStoredFollowerNative);
+        vm->RegisterFunction("SyncGuildMasterTalk", "NFFAdventures", SyncGuildMasterTalkNative);
         vm->RegisterFunction("TickEngine", "NFFAdventures", TickEngine);
         vm->RegisterFunction("GetTutorialStep", "NFFAdventures", GetTutorialStep);
         vm->RegisterFunction("SetTutorialStep", "NFFAdventures", SetTutorialStepNative);

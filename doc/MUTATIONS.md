@@ -43,7 +43,7 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 
 ## Non-goals (for now)
 
-- Magelight trait / bond panels.
+- Magelight trait / bond panels for players (History tab shows them only when `NFFADVENTURES_DEBUG` is ON).
 - Talk-before-rejoin gates or pet bring-home.
 - Magic Tattoos Framework (basic SKEE morphs + hints instead).
 - Auto portrait re-capture after visual change.
