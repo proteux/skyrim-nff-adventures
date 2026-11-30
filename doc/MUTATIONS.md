@@ -1,0 +1,49 @@
+# Wildermyth-style follower mutations
+
+Discovery-first permanent changes for NFF Adventures. Followers can come back from missions *different*, and those changes stick. The Magelight board does **not** list traits, scars, or relationships — the player finds out by looking, talking, and sending them out again.
+
+## Intent
+
+- Roguelike / lite permanence inspired by Wildermyth themes + relationships.
+- Drop-in for other load orders: ESP still masters `Skyrim.esm` only; optional mods are soft-probed.
+- Missing soft-deps skip visuals/APIs but keep mission math, cryptic report lines, and activate hints.
+
+## What can change
+
+| Category | Examples | Soft-dep |
+|---|---|---|
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/hair/tattoos mostly via activate hints for now | SKEE BodyMorph / RaceMenu |
+| Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
+| Gear / skills | Trophy weapons, damaged kit, cursed trophy, family skill quirks | NFF Normal chest when present |
+| Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
+| Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbite, spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |
+
+## How it runs
+
+1. Mission completes (`CompleteMissionUnlocked`) — not on recall.
+2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings.
+3. Each member rolls 0–2 mutations (weighted by family, tier, success/fail, offer tags).
+4. World apply: morphs, chest gear, AV tweaks (once), vampire disease when safe.
+5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
+6. On activate: pending hint lines + vice beg/take. On load: re-apply morphs/gear.
+
+Offer tags (`undead`, `falmer`, `dwemer`, `nightlife`, `wilderness`, `cave`, `fire`, `daedra`, `divine`) live on `MissionOffer` / `ActiveMission` and bias the catalog.
+
+## Persistence
+
+SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower state + bond graph. Internal only — not a player-facing ledger UI.
+
+## Extending
+
+- Add a `MutId` + name in `src/mutation/Ids.h`.
+- Weight it in `Catalog.cpp` `BuildWeights`; hint in `CrypticHint`.
+- Conflict rules in `Conflicts`.
+- Mission effect in `ScoreMods.cpp`; world effect in `Apply.cpp`.
+- Pure logic stays in `nffa_core` + `tests/main.cpp`. Keep ESP free of hard masters.
+
+## Non-goals (for now)
+
+- Magelight trait / bond panels.
+- Talk-before-rejoin gates or pet bring-home.
+- Magic Tattoos Framework (basic SKEE morphs + hints instead).
+- Auto portrait re-capture after visual change.

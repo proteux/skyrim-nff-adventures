@@ -1,0 +1,215 @@
+#pragma once
+
+#include "mutation/Ids.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+namespace nffa::mutation {
+    struct GearDelta {
+        std::string plugin = "Skyrim.esm";
+        std::uint32_t localId = 0;
+        std::int32_t count = 1;
+        bool removeInstead = false;  // damaged kit
+        bool cursed = false;
+    };
+
+    struct FollowerState {
+        std::string key;  // FormRef::key()
+        std::vector<MutId> muts;
+        std::vector<GearDelta> gear;
+        std::vector<std::string> pendingHints;  // shown once on activate, then cleared
+        bool needsApply = false;
+        bool attractionToMen = true;
+        bool attractionToWomen = true;
+        float withdrawalUntilDays = 0.0f;  // vice rest-like penalty
+
+        bool Has(MutId id) const {
+            return std::find(muts.begin(), muts.end(), id) != muts.end();
+        }
+
+        bool Add(MutId id) {
+            if (id == MutId::None || Has(id)) {
+                return false;
+            }
+            muts.push_back(id);
+            needsApply = true;
+            return true;
+        }
+    };
+
+    struct BondEdge {
+        std::string a;  // FormRef keys, canonical a < b lexicographically for undirected
+        std::string b;
+        float affinity = 0.0f;
+        RelKind kind = RelKind::None;
+        int level = 0;  // 1..5
+        bool locked = false;  // married / locked romance
+
+        static std::pair<std::string, std::string> Canon(std::string x, std::string y) {
+            if (y < x) {
+                std::swap(x, y);
+            }
+            return { std::move(x), std::move(y) };
+        }
+
+        std::string edgeKey() const { return a + "|" + b; }
+    };
+
+    struct Ledger {
+        std::unordered_map<std::string, FollowerState> followers;
+        std::unordered_map<std::string, BondEdge> bonds;  // edgeKey -> edge
+
+        FollowerState& Ensure(const std::string& key) {
+            auto& s = followers[key];
+            if (s.key.empty()) {
+                s.key = key;
+            }
+            return s;
+        }
+
+        BondEdge* FindBond(const std::string& ka, const std::string& kb) {
+            auto [a, b] = BondEdge::Canon(ka, kb);
+            auto it = bonds.find(a + "|" + b);
+            return it == bonds.end() ? nullptr : &it->second;
+        }
+
+        const BondEdge* FindBond(const std::string& ka, const std::string& kb) const {
+            auto [a, b] = BondEdge::Canon(ka, kb);
+            auto it = bonds.find(a + "|" + b);
+            return it == bonds.end() ? nullptr : &it->second;
+        }
+
+        BondEdge& EnsureBond(const std::string& ka, const std::string& kb) {
+            auto [a, b] = BondEdge::Canon(ka, kb);
+            const std::string ek = a + "|" + b;
+            auto& e = bonds[ek];
+            if (e.a.empty()) {
+                e.a = a;
+                e.b = b;
+            }
+            return e;
+        }
+
+        void clear() {
+            followers.clear();
+            bonds.clear();
+        }
+    };
+
+    inline void to_json(nlohmann::json& j, const GearDelta& g) {
+        j = nlohmann::json{ { "plugin", g.plugin }, { "formId", g.localId }, { "count", g.count },
+            { "remove", g.removeInstead }, { "cursed", g.cursed } };
+    }
+
+    inline void from_json(const nlohmann::json& j, GearDelta& g) {
+        g.plugin = j.value("plugin", "Skyrim.esm");
+        g.localId = j.value("formId", 0u);
+        g.count = j.value("count", 1);
+        g.removeInstead = j.value("remove", false);
+        g.cursed = j.value("cursed", false);
+    }
+
+    inline void to_json(nlohmann::json& j, const FollowerState& s) {
+        nlohmann::json muts = nlohmann::json::array();
+        for (auto m : s.muts) {
+            muts.push_back(MutIdName(m));
+        }
+        j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingHints", s.pendingHints },
+            { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
+            { "withdrawalUntil", s.withdrawalUntilDays } };
+    }
+
+    inline void from_json(const nlohmann::json& j, FollowerState& s) {
+        s.key = j.value("key", "");
+        s.muts.clear();
+        if (j.contains("muts")) {
+            for (const auto& m : j["muts"]) {
+                if (m.is_string()) {
+                    auto id = MutIdFromName(m.get<std::string>());
+                    if (id != MutId::None) {
+                        s.muts.push_back(id);
+                    }
+                }
+            }
+        }
+        s.gear.clear();
+        if (j.contains("gear")) {
+            for (const auto& g : j["gear"]) {
+                GearDelta d;
+                from_json(g, d);
+                s.gear.push_back(d);
+            }
+        }
+        s.pendingHints.clear();
+        if (j.contains("pendingHints")) {
+            for (const auto& h : j["pendingHints"]) {
+                if (h.is_string()) {
+                    s.pendingHints.push_back(h.get<std::string>());
+                }
+            }
+        }
+        s.needsApply = j.value("needsApply", false);
+        s.attractionToMen = j.value("attractMen", true);
+        s.attractionToWomen = j.value("attractWomen", true);
+        s.withdrawalUntilDays = j.value("withdrawalUntil", 0.0f);
+    }
+
+    inline void to_json(nlohmann::json& j, const BondEdge& e) {
+        j = nlohmann::json{ { "a", e.a }, { "b", e.b }, { "affinity", e.affinity }, { "kind", RelKindName(e.kind) },
+            { "level", e.level }, { "locked", e.locked } };
+    }
+
+    inline void from_json(const nlohmann::json& j, BondEdge& e) {
+        e.a = j.value("a", "");
+        e.b = j.value("b", "");
+        e.affinity = j.value("affinity", 0.0f);
+        e.kind = RelKindFromName(j.value("kind", "None"));
+        e.level = j.value("level", 0);
+        e.locked = j.value("locked", false);
+    }
+
+    inline nlohmann::json LedgerToJson(const Ledger& L) {
+        nlohmann::json j;
+        j["followers"] = nlohmann::json::array();
+        for (const auto& [_, s] : L.followers) {
+            j["followers"].push_back(s);
+        }
+        j["bonds"] = nlohmann::json::array();
+        for (const auto& [_, e] : L.bonds) {
+            j["bonds"].push_back(e);
+        }
+        return j;
+    }
+
+    inline void LedgerFromJson(const nlohmann::json& j, Ledger& L) {
+        L.clear();
+        if (j.contains("followers")) {
+            for (const auto& f : j["followers"]) {
+                FollowerState s;
+                from_json(f, s);
+                if (!s.key.empty()) {
+                    L.followers[s.key] = std::move(s);
+                }
+            }
+        }
+        if (j.contains("bonds")) {
+            for (const auto& b : j["bonds"]) {
+                BondEdge e;
+                from_json(b, e);
+                if (!e.a.empty() && !e.b.empty()) {
+                    auto [a, c] = BondEdge::Canon(e.a, e.b);
+                    e.a = a;
+                    e.b = c;
+                    L.bonds[e.edgeKey()] = std::move(e);
+                }
+            }
+        }
+    }
+}

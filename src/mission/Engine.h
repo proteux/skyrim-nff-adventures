@@ -1,7 +1,9 @@
 #pragma once
 
+#include "mission/Score.h"
 #include "mission/Types.h"
 #include "model/FormRef.h"
+#include "mutation/State.h"
 
 #include <mutex>
 #include <nlohmann/json.hpp>
@@ -49,6 +51,9 @@ namespace nffa::mission {
 
         void OnFollowerReacquired(std::uint32_t formId);
 
+        // Discovery-first mutations: activate for hints/vices (no Magelight ledger).
+        void OnFollowerActivated(std::uint32_t formId);
+
         nlohmann::json ToJson() const;
         void FromJson(const nlohmann::json& j);
 
@@ -66,6 +71,9 @@ namespace nffa::mission {
         void RefreshOffersUnlocked(bool force);
         std::string RecallMissionUnlocked(const std::string& missionId);
         nlohmann::json PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
+        std::string ActorKeyUnlocked(std::uint32_t formId) const;
+        void ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
+            const std::vector<std::uint32_t>& memberIds);
 
         mutable std::recursive_mutex mx_;
         bool tutorialDone_ = false;
@@ -82,5 +90,6 @@ namespace nffa::mission {
         std::vector<ReportEntry> reports_;
         std::vector<InjuryRecord> injuries_;
         bool showChanceDetails_ = false;
+        mutation::Ledger mutations_;
     };
 }

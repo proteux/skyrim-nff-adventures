@@ -22,8 +22,13 @@ configure_file(src/Version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/Version.h
 # Pure logic shared with offline tests (no RE:: / SKSE).
 add_library(nffa_core STATIC
     src/portrait/Crop.cpp
+    src/mutation/Bonds.cpp
+    src/mutation/Catalog.cpp
+    src/mutation/Roll.cpp
+    src/mutation/ScoreMods.cpp
 )
 target_include_directories(nffa_core PUBLIC src)
+target_link_libraries(nffa_core PUBLIC nlohmann_json::nlohmann_json)
 target_compile_features(nffa_core PUBLIC cxx_std_23)
 
 add_commonlibsse_plugin(${PROJECT_NAME}
@@ -47,6 +52,8 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mission/Catalog.cpp
         src/mission/Engine.cpp
         src/mission/Serialize.cpp
+        src/mutation/SoftDeps.cpp
+        src/mutation/Apply.cpp
         src/portrait/Settings.cpp
         src/portrait/Capture.cpp
         src/portrait/Writer.cpp

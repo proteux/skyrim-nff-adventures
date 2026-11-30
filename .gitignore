@@ -8,3 +8,4 @@ tools/**/bin/
 tools/**/obj/
 *.pex
 .cursor/*.log
+tools/PluginGen/.nuget-packages/

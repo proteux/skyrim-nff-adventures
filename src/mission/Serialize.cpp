@@ -6,7 +6,7 @@
 namespace nffa::mission {
     namespace {
         constexpr std::uint32_t kType = 'NFFA';
-        constexpr std::uint32_t kVersion = 2;
+        constexpr std::uint32_t kVersion = 3;  // + mutations ledger (additive JSON)
         constexpr std::uint32_t kMaxJsonBytes = 8u * 1024u * 1024u;
 
         void OnSave(SKSE::SerializationInterface* intf) {

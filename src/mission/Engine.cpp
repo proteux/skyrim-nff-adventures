@@ -10,6 +10,10 @@
 #include "mission/Chance.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
+#include "mutation/Apply.h"
+#include "mutation/Bonds.h"
+#include "mutation/Roll.h"
+#include "mutation/ScoreMods.h"
 
 namespace nffa::mission {
     namespace {
@@ -135,6 +139,7 @@ namespace nffa::mission {
             reports_.clear();
             injuries_.clear();
             offers_.clear();
+            mutations_.clear();
             orderRank_ = 0;
             successes_ = 0;
             guildMasterId_ = 0;
@@ -318,6 +323,32 @@ namespace nffa::mission {
         return gold;
     }
 
+    std::string Engine::ActorKeyUnlocked(std::uint32_t formId) const {
+        auto ref = model::RefOfRuntimeId(formId);
+        return ref.empty() ? std::string{} : ref.key();
+    }
+
+    void Engine::ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
+        const std::vector<std::uint32_t>& memberIds) {
+        std::vector<std::string> keys;
+        std::vector<mutation::MemberMod> mods;
+        const float now = NowDays();
+        for (auto id : memberIds) {
+            const auto key = ActorKeyUnlocked(id);
+            keys.push_back(key);
+            const mutation::FollowerState* st = nullptr;
+            if (!key.empty()) {
+                auto it = mutations_.followers.find(key);
+                if (it != mutations_.followers.end()) {
+                    st = &it->second;
+                }
+            }
+            mods.push_back(mutation::MemberScoreMod(st, offer.family, offer.tags, now));
+        }
+        const float mult = mutation::TeamPowerMultiplier(mutations_, keys, mods);
+        team.teamPower *= mult;
+    }
+
     nlohmann::json Engine::PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
         nlohmann::json j;
         const auto* offer = FindOfferUnlocked(offerId);
@@ -333,6 +364,7 @@ namespace nffa::mission {
             powers.push_back(ScoreMember(a, offer->family, game::NormalOutfitChest(a)));
         }
         auto team = ScoreTeam(powers, *offer);
+        ApplyMutationScoreUnlocked(team, *offer, memberIds);
         team.demandsMet.clear();
         team.gateFactor = 1.0f;
         for (const auto& d : offer->demands) {
@@ -432,6 +464,7 @@ namespace nffa::mission {
             staged.title = offer->title;
             staged.family = offer->family;
             staged.tier = offer->tier;
+            staged.tags = offer->tags;
             staged.memberFormIds = unique;
             staged.startGameDays = NowDays();
             staged.endGameDays = staged.startGameDays + totalHours / 24.0f;
@@ -463,8 +496,104 @@ namespace nffa::mission {
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
 
+        const std::vector<std::string>& tags = m.tags;
+
+        std::vector<std::string> keys;
+        keys.reserve(m.memberFormIds.size());
+        for (auto id : m.memberFormIds) {
+            keys.push_back(ActorKeyUnlocked(id));
+        }
+
+        // Bonds for every pair.
+        std::mt19937 bondRng(static_cast<std::uint32_t>(NowDays() * 100000) ^ (m.tier * 17u));
+        std::uniform_real_distribution<float> uni(0.0f, 1.0f);
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            if (keys[i].empty()) {
+                continue;
+            }
+            for (std::size_t j = i + 1; j < keys.size(); ++j) {
+                if (keys[j].empty()) {
+                    continue;
+                }
+                auto* a = game::ActorByFormId(m.memberFormIds[i]);
+                auto* b = game::ActorByFormId(m.memberFormIds[j]);
+                const int lvlA = a ? a->GetLevel() : 1;
+                const int lvlB = b ? b->GetLevel() : 1;
+                const bool mentor = std::abs(lvlA - lvlB) >= 10;
+                const float points = mutation::BondPointsForMission(success, mentor);
+
+                auto& sa = mutations_.Ensure(keys[i]);
+                auto& sb = mutations_.Ensure(keys[j]);
+                // Attraction: opposite/same sex defaults allow both until we read TESNPC sex.
+                bool romanceOk = true;
+                if (a && b) {
+                    const auto sexA = a->GetActorBase() ? a->GetActorBase()->GetSex() : RE::SEX::kNone;
+                    const auto sexB = b->GetActorBase() ? b->GetActorBase()->GetSex() : RE::SEX::kNone;
+                    if (sexA == RE::SEX::kMale) {
+                        romanceOk = sb.attractionToMen;
+                    } else if (sexA == RE::SEX::kFemale) {
+                        romanceOk = sb.attractionToWomen;
+                    }
+                    bool okOther = true;
+                    if (sexB == RE::SEX::kMale) {
+                        okOther = sa.attractionToMen;
+                    } else if (sexB == RE::SEX::kFemale) {
+                        okOther = sa.attractionToWomen;
+                    }
+                    romanceOk = romanceOk && okOther;
+                }
+                const bool preferRival = uni(bondRng) < 0.12f;
+                auto bump = mutation::BumpBond(mutations_, keys[i], keys[j], points, romanceOk,
+                    mutation::HasRomance(mutations_, keys[i]), mutation::HasRomance(mutations_, keys[j]), preferRival);
+                if (bump.kindChanged && bump.kind == mutation::RelKind::Married) {
+                    mutation::GrantMarriageRings(a, b);
+                    sa.pendingHints.push_back("They keep glancing at a new ring.");
+                    sb.pendingHints.push_back("They keep glancing at a new ring.");
+                }
+            }
+        }
+        // Third-wheel jealousy: if 3 members and a lover pair exists, nick affinity.
+        if (keys.size() == 3) {
+            for (std::size_t i = 0; i < 3; ++i) {
+                for (std::size_t j = i + 1; j < 3; ++j) {
+                    if (auto* e = mutations_.FindBond(keys[i], keys[j])) {
+                        if (e->kind == mutation::RelKind::Lover || e->kind == mutation::RelKind::Married) {
+                            if (!e->locked) {
+                                e->affinity -= 4.0f;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        std::string cryptic;
+        std::uint32_t seedBase = static_cast<std::uint32_t>(NowDays() * 10000) ^ static_cast<std::uint32_t>(m.tier * 31);
+        for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
+            const auto& key = keys[mi];
+            if (key.empty()) {
+                continue;
+            }
+            auto& st = mutations_.Ensure(key);
+            mutation::RollContext ctx;
+            ctx.family = m.family;
+            ctx.tier = m.tier;
+            ctx.success = success;
+            ctx.offerTags = tags;
+            ctx.rngSeed = seedBase + static_cast<std::uint32_t>(mi) * 97u;
+            ctx.maxMuts = 2;
+            auto rolled = mutation::RollForFollower(st, ctx);
+            if (!rolled.reportFragment.empty() && cryptic.empty()) {
+                cryptic = rolled.reportFragment;
+            }
+            if (!rolled.applied.empty()) {
+                mutation::ApplyFollower(game::ActorByFormId(m.memberFormIds[mi]), st);
+            }
+        }
+
         if (success) {
             game::BuildLootForSuccess(m.tier, m.family, m);
+            m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
             for (auto id : m.memberFormIds) {
                 game::ApplySkillXp(game::ActorByFormId(id), m.family, m.tier);
             }
@@ -474,6 +603,7 @@ namespace nffa::mission {
         } else {
             m.loot.clear();
             m.goldLoot = std::max(0, m.goldSpent / 10);
+            m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
             const float restHours = 12.0f + static_cast<float>(m.tier) * 8.0f;
             std::mt19937 rng(static_cast<std::uint32_t>(NowDays() * 10000));
             std::uniform_real_distribution<float> dist(0.0f, 1.0f);
@@ -485,8 +615,13 @@ namespace nffa::mission {
             Notify(std::format("Mission failed: {}", m.title));
         }
 
-        reports_.push_back({ m.id, m.title, success, false, NowDays(), m.memberFormIds,
-            success ? "Success — claim rewards from a teammate or guild master" : "Failure — team returned empty-handed" });
+        std::string summary =
+            success ? "Success — claim rewards from a teammate or guild master" : "Failure — team returned empty-handed";
+        if (!cryptic.empty()) {
+            summary += " — ";
+            summary += cryptic;
+        }
+        reports_.push_back({ m.id, m.title, success, false, NowDays(), m.memberFormIds, summary });
         if (reports_.size() > 40) {
             reports_.erase(reports_.begin());
         }
@@ -595,6 +730,20 @@ namespace nffa::mission {
             offers_ = BuildPool(orderRank_, poolSeed_ ? poolSeed_ : 1);
         }
         game::ReconcileParked(onMission);
+        mutation::ReapplyAll(mutations_);
+    }
+
+    void Engine::OnFollowerActivated(std::uint32_t formId) {
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return;
+        }
+        auto it = mutations_.followers.find(key);
+        if (it == mutations_.followers.end()) {
+            return;
+        }
+        mutation::OnFollowerActivated(game::ActorByFormId(formId), &it->second, NowDays());
     }
 
     std::string Engine::ClaimForSpeaker(std::uint32_t speakerFormId) {
@@ -677,7 +826,8 @@ namespace nffa::mission {
                 { "family", static_cast<int>(m.family) }, { "tier", m.tier }, { "members", members },
                 { "start", m.startGameDays }, { "end", m.endGameDays }, { "chance", m.successChance },
                 { "goldSpent", m.goldSpent }, { "completed", m.completed }, { "success", m.success },
-                { "claimed", m.claimed }, { "recalled", m.recalled }, { "goldLoot", m.goldLoot }, { "loot", loot } });
+                { "claimed", m.claimed }, { "recalled", m.recalled }, { "goldLoot", m.goldLoot }, { "loot", loot },
+                { "tags", m.tags } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -696,6 +846,7 @@ namespace nffa::mission {
         for (const auto& ref : game::ParkedRefs()) {
             j["parked"].push_back(ref);
         }
+        j["mutations"] = mutation::LedgerToJson(mutations_);
         return j;
     }
 
@@ -771,6 +922,14 @@ namespace nffa::mission {
                         m.loot.push_back(s);
                     }
                 }
+                m.tags.clear();
+                if (a.contains("tags")) {
+                    for (const auto& t : a["tags"]) {
+                        if (t.is_string()) {
+                            m.tags.push_back(t.get<std::string>());
+                        }
+                    }
+                }
                 active_.push_back(std::move(m));
             }
         }
@@ -816,6 +975,10 @@ namespace nffa::mission {
                 }
             }
             game::RestoreParkedRefs(parked);
+        }
+        mutations_.clear();
+        if (j.contains("mutations")) {
+            mutation::LedgerFromJson(j["mutations"], mutations_);
         }
         // Do not reseed — ReconcileAfterLoad rebuilds from poolSeed_.
     }

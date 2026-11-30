@@ -1,0 +1,125 @@
+#include "mutation/Roll.h"
+
+#include <algorithm>
+#include <random>
+
+namespace nffa::mutation {
+    namespace {
+        // Vanilla Skyrim.esm weapon locals by rough tier.
+        struct Weap {
+            std::uint32_t id;
+        };
+        Weap PickWeapon(int tier, std::mt19937& rng, bool cursed) {
+            // Iron / Steel / Dwarven / Ebony / Daedric-ish stand-ins.
+            static constexpr std::uint32_t kPool[] = {
+                0x12EB7,   // Iron Sword
+                0x13989,   // Steel Sword
+                0x139B9,   // Orcish Sword
+                0x139A0,   // Dwarven Sword
+                0x139B1,   // Elven Sword
+                0x139AD,   // Glass Sword
+                0x139B2,   // Ebony Sword
+                0x139B6,   // Daedric Sword
+                0x2C66F,   // Ancient Nord Sword
+                0x1397E,   // Hunting Bow
+            };
+            const int n = static_cast<int>(sizeof(kPool) / sizeof(kPool[0]));
+            int idx = std::clamp(tier + static_cast<int>(rng() % 3u) - 1, 0, n - 1);
+            if (cursed) {
+                idx = std::min(n - 1, idx + 2);
+            }
+            return { kPool[idx] };
+        }
+    }
+
+    void AttachGearForMut(FollowerState& state, MutId id, int tier, std::uint32_t seed) {
+        std::mt19937 rng(seed ^ static_cast<std::uint32_t>(id) * 2654435761u);
+        if (id == MutId::TrophyWeapon || id == MutId::CursedTrophy || id == MutId::DwemerScrap) {
+            GearDelta g;
+            g.plugin = "Skyrim.esm";
+            if (id == MutId::DwemerScrap) {
+                g.localId = 0x139A0;  // Dwarven Sword as scrap-arm stand-in
+            } else {
+                g.localId = PickWeapon(tier, rng, id == MutId::CursedTrophy).id;
+            }
+            g.count = 1;
+            g.cursed = (id == MutId::CursedTrophy);
+            state.gear.push_back(g);
+        } else if (id == MutId::DamagedKit) {
+            // Marker — Apply layer removes a random weapon/armor from NFF chest.
+            GearDelta g;
+            g.removeInstead = true;
+            g.count = 1;
+            state.gear.push_back(g);
+        }
+    }
+
+    RollResult RollForFollower(FollowerState& state, const RollContext& ctx) {
+        RollResult out;
+        auto weights = BuildWeights(ctx);
+        if (weights.empty() || ctx.maxMuts <= 0) {
+            return out;
+        }
+
+        std::mt19937 rng(ctx.rngSeed);
+        std::uniform_real_distribution<float> uni(0.0f, 1.0f);
+
+        // Chance to get any mutation at all.
+        const float anyChance = ctx.success ? (0.35f + 0.06f * static_cast<float>(ctx.tier))
+                                            : (0.55f + 0.08f * static_cast<float>(ctx.tier));
+        if (uni(rng) > anyChance) {
+            return out;
+        }
+
+        for (int n = 0; n < ctx.maxMuts; ++n) {
+            float total = 0.0f;
+            std::vector<WeightEntry> pool;
+            for (const auto& e : weights) {
+                if (ConflictsWithState(state, e.id)) {
+                    continue;
+                }
+                bool already = false;
+                for (auto a : out.applied) {
+                    if (a == e.id || Conflicts(a, e.id)) {
+                        already = true;
+                        break;
+                    }
+                }
+                if (already) {
+                    continue;
+                }
+                pool.push_back(e);
+                total += e.weight;
+            }
+            if (pool.empty() || total <= 0.0f) {
+                break;
+            }
+            float pick = uni(rng) * total;
+            MutId chosen = MutId::None;
+            for (const auto& e : pool) {
+                pick -= e.weight;
+                if (pick <= 0.0f) {
+                    chosen = e.id;
+                    break;
+                }
+            }
+            if (chosen == MutId::None) {
+                chosen = pool.back().id;
+            }
+            if (!state.Add(chosen)) {
+                break;
+            }
+            out.applied.push_back(chosen);
+            state.pendingHints.push_back(CrypticHint(chosen));
+            AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
+
+            // Diminishing chance of a second mut.
+            if (n + 1 < ctx.maxMuts && uni(rng) > 0.28f) {
+                break;
+            }
+        }
+
+        out.reportFragment = CrypticReportFragment(out.applied);
+        return out;
+    }
+}

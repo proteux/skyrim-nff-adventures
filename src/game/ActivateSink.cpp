@@ -38,13 +38,12 @@ namespace nffa::game {
                         }
                     }
                 }
-                if (can) {
-                    RunOnGame([id] {
-                        if (mission::Engine::Get().ClaimForSpeaker(id) == "ok") {
-                            NotifyMainQuest("OnFirstClaim");
-                        }
-                    });
-                }
+                RunOnGame([id, can] {
+                    mission::Engine::Get().OnFollowerActivated(id);
+                    if (can && mission::Engine::Get().ClaimForSpeaker(id) == "ok") {
+                        NotifyMainQuest("OnFirstClaim");
+                    }
+                });
                 return RE::BSEventNotifyControl::kContinue;
             }
         };

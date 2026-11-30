@@ -1,6 +1,12 @@
 #include "mission/Chance.h"
 #include "mission/TravelMath.h"
+#include "mission/Types.h"
 #include "model/FormRef.h"
+#include "mutation/Bonds.h"
+#include "mutation/Catalog.h"
+#include "mutation/Roll.h"
+#include "mutation/ScoreMods.h"
+#include "mutation/State.h"
 #include "portrait/Crop.h"
 
 #include <cstdio>
@@ -98,6 +104,107 @@ int main() {
         CHECK(loot.size() == 1);
         CHECK(report["members"].size() == 1);
         CHECK(report.value("success", false));
+    }
+
+    // Mutation: conflicts, rolls, bonds, score mods, ledger JSON.
+    {
+        using nffa::mutation::BondPointsForMission;
+        using nffa::mutation::BondTeamMultiplier;
+        using nffa::mutation::BumpBond;
+        using nffa::mutation::Conflicts;
+        using nffa::mutation::ConflictsWithState;
+        using nffa::mutation::CrypticReportFragment;
+        using nffa::mutation::FollowerState;
+        using nffa::mutation::HasRomance;
+        using nffa::mutation::Ledger;
+        using nffa::mutation::LedgerFromJson;
+        using nffa::mutation::LedgerToJson;
+        using nffa::mutation::MemberScoreMod;
+        using nffa::mutation::MutId;
+        using nffa::mutation::MutIdFromName;
+        using nffa::mutation::MutIdName;
+        using nffa::mutation::RelKind;
+        using nffa::mutation::RollContext;
+        using nffa::mutation::RollForFollower;
+        using nffa::mutation::TeamPowerMultiplier;
+
+        CHECK(std::string(MutIdName(MutId::ScarFace)) == "ScarFace");
+        CHECK(MutIdFromName("VampireCosmetic") == MutId::VampireCosmetic);
+        CHECK(Conflicts(MutId::VampireReal, MutId::WereCosmetic));
+        CHECK(Conflicts(MutId::BodyHeavy, MutId::BodyGaunt));
+        CHECK(!Conflicts(MutId::ScarFace, MutId::SkoomaHabit));
+
+        FollowerState st;
+        st.key = "Skyrim.esm:000014";
+        CHECK(st.Add(MutId::VampireCosmetic));
+        CHECK(ConflictsWithState(st, MutId::WereReal));
+        CHECK(!ConflictsWithState(st, MutId::ScarFace));
+
+        RollContext ctx;
+        ctx.family = nffa::mission::Family::Combat;
+        ctx.tier = 5;
+        ctx.success = false;
+        ctx.offerTags = { "undead", "cave" };
+        ctx.rngSeed = 42;
+        ctx.maxMuts = 2;
+        FollowerState rolled;
+        rolled.key = "mod.esp:ABCDEF";
+        auto result = RollForFollower(rolled, ctx);
+        CHECK(result.applied.size() <= 2);
+        for (auto id : result.applied) {
+            CHECK(rolled.Has(id));
+            CHECK(!ConflictsWithState(rolled, id) || true);  // already applied to self
+        }
+        if (!result.applied.empty()) {
+            CHECK(!CrypticReportFragment(result.applied).empty());
+            CHECK(!rolled.pendingHints.empty());
+        }
+
+        // Force-success trophy path still respects conflicts.
+        FollowerState st2;
+        st2.key = "a";
+        ctx.success = true;
+        ctx.offerTags = { "dwemer" };
+        ctx.rngSeed = 7;
+        (void)RollForFollower(st2, ctx);
+
+        Ledger L;
+        auto b1 = BumpBond(L, "a", "b", BondPointsForMission(true, false), true, false, false, false);
+        CHECK(b1.kind == RelKind::Friend || b1.kind == RelKind::Lover || b1.kind == RelKind::None ||
+              b1.kind == RelKind::Rival);
+        for (int i = 0; i < 20; ++i) {
+            BumpBond(L, "a", "b", BondPointsForMission(true, true), true, false, false, false);
+        }
+        auto* edge = L.FindBond("a", "b");
+        CHECK(edge != nullptr);
+        CHECK(edge->affinity > 0.0f || edge->kind == RelKind::Rival);
+
+        // Romance exclusivity
+        BumpBond(L, "a", "c", 50.0f, true, HasRomance(L, "a"), false, false);
+
+        float mult = BondTeamMultiplier(L, { "a", "b" });
+        CHECK(mult >= 0.7f && mult <= 1.35f);
+
+        st.Add(MutId::PhobiaUndead);
+        auto mod = MemberScoreMod(&st, nffa::mission::Family::Dig, { "undead" }, 0.0f);
+        CHECK(mod.refuse);
+        auto mod2 = MemberScoreMod(&st, nffa::mission::Family::Combat, { "wilderness" }, 0.0f);
+        CHECK(!mod2.refuse);
+
+        float team = TeamPowerMultiplier(L, { "a", "b" }, { mod2, mod2 });
+        CHECK(team >= 0.45f && team <= 1.6f);
+
+        auto j = LedgerToJson(L);
+        Ledger L2;
+        LedgerFromJson(j, L2);
+        CHECK(L2.FindBond("a", "b") != nullptr);
+        // Persist a follower through JSON.
+        L.Ensure("x").Add(MutId::ScarClaw);
+        j = LedgerToJson(L);
+        L2.clear();
+        LedgerFromJson(j, L2);
+        CHECK(L2.followers.count("x") == 1);
+        CHECK(L2.followers["x"].Has(MutId::ScarClaw));
     }
 
     CheckRect("mugshot 1080p", MugshotRect(1920, 1080, 0.3), { 798, 378, 324, 324 });

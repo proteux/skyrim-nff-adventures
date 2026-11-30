@@ -41,6 +41,8 @@ namespace nffa::mission {
         std::vector<SkillDemand> demands;
         std::vector<SupplyNeed> supplies;
         std::int32_t baseGold = 50;
+        // Soft tags bias mutation pools (undead, falmer, dwemer, nightlife, wilderness, cave, fire, daedra, divine).
+        std::vector<std::string> tags;
     };
 
     struct StagedItem {
@@ -66,6 +68,7 @@ namespace nffa::mission {
         bool recalled = false;
         std::vector<StagedItem> loot;
         std::int32_t goldLoot = 0;
+        std::vector<std::string> tags;  // copied from offer at start for mutation bias
     };
 
     struct InjuryRecord {

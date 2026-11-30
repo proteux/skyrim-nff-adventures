@@ -33,6 +33,7 @@ Tone stays practical and Nordic — frost-blue, ember-gold, charcoal — muted w
 4. **World-facing payoff** — planning in Magelight, claiming by activation, not a clipboard Collect button.
 5. **Identity on the roster** — optional mugshot + dossier portraits so the board feels like *your* people.
 6. **Soft, polite integration** — ESP masters Skyrim only; NFF and LotD are soft deps. LotD, when present, sweetens gold on success; it is not required and does not replace digs.
+7. **Come back different** — missions can leave permanent marks (body, vices, trophies, bonds, rare themes); the player discovers them in the world, not on a trait checklist.
 
 ## Design pillars
 
@@ -44,6 +45,17 @@ Tone stays practical and Nordic — frost-blue, ember-gold, charcoal — muted w
 | In-world claim | Teammate or guild master activation sinks rewards |
 | Portrait identity | Face-framed booth capture; Magelight for Retake/Accept only |
 | Contemplative empty states | Bare table, fading footprints — quiet when nothing is afoot |
+| Discovery-first permanence | Scars, habits, gear, and relationships stick; board stays quiet; talk and look to find out |
+
+## Come back different
+
+Wildermyth-style **themes and relationships**: every return can change a follower forever, and those changes shape the next dispatch. Inspiration is roguelike permanence — not a loot ATM with the same faces forever.
+
+**Discovery first.** The Magelight board does not list traits, scars, or who loves whom. Reports may hint that someone came back changed. The rest is observation and interaction: a new limp, a trophy in the Normal chest, a quiet ask for skooma, two teammates who fight better together (or worse), rings after enough shared work.
+
+**What can stick:** appearance (body morphs when SKEE is present; scars/hair/brands lean on hints until overlay assets grow), vices and phobias, field trophies and damaged kit, skill quirks, friendships / rivalries / romance / marriage, and rare themes (cosmetic vamp/were with safe bail-outs if overhauls are installed; draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargains, and kin).
+
+**Drop-in.** Soft-deps only; missing RaceMenu/SKEE/OBody or vamp/were overhauls degrade gracefully. Implementation detail and extension notes live in [`MUTATIONS.md`](MUTATIONS.md).
 
 ## Non-goals
 
@@ -54,6 +66,6 @@ Tone stays practical and Nordic — frost-blue, ember-gold, charcoal — muted w
 
 ## North-star loop
 
-Meet Sera → open the board → pick a contract → stage 1–3 available followers → pay supplies → dispatch → wait (or recall) → talk to claim → grow Order rank → take harder contracts.
+Meet Sera → open the board → pick a contract → stage 1–3 available followers → pay supplies → dispatch → wait (or recall) → talk to claim → notice who came back different → grow Order rank → take harder contracts.
 
 When that loop feels like running a small adventuring company instead of clicking a loot ATM, the mod is doing its job.

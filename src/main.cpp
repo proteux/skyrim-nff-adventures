@@ -5,6 +5,8 @@
 #include "game/Park.h"
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
+#include "mutation/Apply.h"
+#include "mutation/SoftDeps.h"
 #include "portrait/Portrait.h"
 #include "ui/Board.h"
 
@@ -48,6 +50,9 @@ namespace {
         nffa::game::RegisterActivateSink();
         nffa::ui::InitMagelight();
         nffa::portrait::Init();
+        nffa::mutation::ProbeSoftDeps();
+        nffa::mutation::LogSoftDeps();
+        nffa::mutation::InitAppearanceApis();
         ResolveHoldMarker();
         nffa::mission::Engine::Get().RefreshOffers(true);
         logger::info("NFF Adventures {} data loaded (NFF {})", nffa::kVersion,
@@ -67,6 +72,7 @@ namespace {
             break;
         case SKSE::MessagingInterface::kPostPostLoad:
             nffa::portrait::InitBodyApis();
+            nffa::mutation::InitAppearanceApis();
             break;
         case SKSE::MessagingInterface::kSaveGame:
             nffa::portrait::OnSaveGame();
