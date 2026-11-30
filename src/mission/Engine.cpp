@@ -9,6 +9,7 @@
 #include "game/Travel.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
+#include "mission/Progression.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
 #include "mutation/Apply.h"
@@ -110,6 +111,11 @@ namespace nffa::mission {
         return successes_;
     }
 
+    int Engine::AdventureXp() const {
+        std::lock_guard lock(mx_);
+        return adventureXp_;
+    }
+
     std::vector<MissionOffer> Engine::Offers() const {
         std::lock_guard lock(mx_);
         return offers_;
@@ -156,6 +162,7 @@ namespace nffa::mission {
             mutations_.clear();
             orderRank_ = 0;
             successes_ = 0;
+            adventureXp_ = 0;
             guildMasterId_ = 0;
             starterNpcId_ = 0;
             tutorialDone_ = false;
@@ -689,8 +696,20 @@ namespace nffa::mission {
                 }
             }
             ++successes_;
-            orderRank_ = successes_ / 2;
-            Notify(std::format("Mission complete: {}", m.title));
+            const int xpGain = MissionAdventureXp(m.tier, m.difficulty > 0 ? m.difficulty : m.tier, perf);
+            const int prevLevel = orderRank_;
+            const int prevTier = MaxTier(prevLevel);
+            adventureXp_ += xpGain;
+            orderRank_ = LevelFromXp(adventureXp_);
+            const int newTier = MaxTier(orderRank_);
+            if (orderRank_ > prevLevel) {
+                if (newTier > prevTier) {
+                    Notify(std::format("Adventure level {} — Tier {} contracts unlocked", orderRank_, newTier));
+                } else {
+                    Notify(std::format("Adventure level {}", orderRank_));
+                }
+            }
+            Notify(std::format("Mission complete: {} (+{} XP)", m.title, xpGain));
         } else {
             m.loot.clear();
             m.goldLoot = 0;
@@ -1013,6 +1032,7 @@ namespace nffa::mission {
         j["starterNpc"] = FormRefOrLegacy(starterNpcId_);
         j["orderRank"] = orderRank_;
         j["successes"] = successes_;
+        j["adventureXp"] = adventureXp_;
         j["nextRefreshDays"] = nextRefreshDays_;
         j["poolSeed"] = poolSeed_;
         j["nextMissionSeq"] = nextMissionSeq_;
@@ -1086,6 +1106,15 @@ namespace nffa::mission {
         }
         orderRank_ = j.value("orderRank", 0);
         successes_ = j.value("successes", 0);
+        if (j.contains("adventureXp")) {
+            adventureXp_ = j.value("adventureXp", 0);
+            orderRank_ = LevelFromXp(adventureXp_);
+        } else {
+            // Migrate pre-XP saves: seed XP to the floor for the saved adventure level.
+            const int legacyLevel = std::max(orderRank_, 0);
+            adventureXp_ = CumulativeXpForLevel(legacyLevel);
+            orderRank_ = LevelFromXp(adventureXp_);
+        }
         nextRefreshDays_ = j.value("nextRefreshDays", 0.0f);
         poolSeed_ = j.value("poolSeed", 1u);
         nextMissionSeq_ = j.value("nextMissionSeq", 1u);

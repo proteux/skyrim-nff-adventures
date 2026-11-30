@@ -17,7 +17,7 @@ Give NFF-stored followers something meaningful to do off-screen. Level in specif
 - Success hinges on **level, skills, and the gear in their NFF Normal outfit chest** — not pure RNG.
 - Rewards are claimed **in the world** by trading the haul with the guild master (then selling the rest), so the Order still feels present in Tamriel.
 
-Sera of the Ledger at the Bannered Mare is the face of that system: she keeps the books, unlocks the Adventures Board power, and is the default contact for turn-ins. She is not a recruitable follower. Any stored NFF follower can be named guild master later.
+Sera Halden at the Bannered Mare is the face of that system: she keeps the books, unlocks the Adventures Board power, and is the default contact for turn-ins. She is recruitable so you can move her (via NFF) if you want the Order's desk somewhere else. Any stored NFF follower can be named guild master later.
 
 ## Fantasy
 
@@ -62,7 +62,7 @@ Wildermyth-style **themes and relationships**: every return can change a followe
 - Not a new follower framework or party AI replacement.
 - Not a LotD dig / museum questline substitute.
 - Not a full travel simulator — followers depart and park; the mission resolves on the timer.
-- Sera is the Order's contact, not a companion you recruit.
+- Sera is the Order's contact first; recruiting her is for relocating the desk, not a new companion framework.
 
 ## North-star loop
 

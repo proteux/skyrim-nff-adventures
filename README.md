@@ -15,7 +15,7 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 ## Quick start
 
 1. Install the mod and Magelight UI.
-2. Talk to **Sera of the Ledger** at the Bannered Mare in Whiterun — she walks you through the Order (journal quest).
+2. Talk to **Sera Halden** at the Bannered Mare in Whiterun — she walks you through the Order (journal quest).
 3. Open the board with the **Adventures Board** lesser power, or ask the guild master about missions.
 4. Start a mission, wait it out (or recall for a 50% refund), then talk to the guild master to trade the haul and sell the rest.
 5. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** to aim, **Enter** / **Photograph** to shoot, **Esc** to cancel, then Retake/Accept. The **Photograph** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).

@@ -9,6 +9,7 @@
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
 #include "mission/Engine.h"
+#include "mission/Progression.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
 #include "portrait/BoothUi.h"
@@ -334,6 +335,13 @@ namespace nffa::ui {
             j["nffPresent"] = game::NffPresent();
             j["orderRank"] = eng.OrderRank();
             j["successes"] = eng.Successes();
+            {
+                const int xp = eng.AdventureXp();
+                const int level = eng.OrderRank();
+                j["adventureXp"] = xp;
+                j["xpIntoLevel"] = mission::XpIntoCurrentLevel(xp);
+                j["xpToNext"] = mission::XpToNextLevel(level);
+            }
             j["guildMasterId"] = eng.GuildMasterId();
             j["showChanceDetails"] = eng.ShowChanceDetails();
 #ifdef NFFADVENTURES_DEBUG

@@ -1,4 +1,5 @@
 #include "mission/Chance.h"
+#include "mission/Progression.h"
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
 #include "model/FormRef.h"
@@ -62,6 +63,57 @@ int main() {
     CHECK(nffa::mission::RarityCostFactor(3) == 1.25f);
     CHECK(nffa::mission::RarityCostFactor(5) == 1.75f);
     CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Collectables)) == "Collectables");
+
+    {
+        using nffa::mission::CumulativeXpForLevel;
+        using nffa::mission::GoldBaseline;
+        using nffa::mission::LevelFromXp;
+        using nffa::mission::MaxTier;
+        using nffa::mission::MissionAdventureXp;
+        using nffa::mission::RequirementFor;
+        using nffa::mission::SkillMinForTier;
+        using nffa::mission::WorkHours;
+        using nffa::mission::XpIntoCurrentLevel;
+        using nffa::mission::XpToNextLevel;
+
+        CHECK(MaxTier(0) == 1);
+        CHECK(MaxTier(2) == 1);
+        CHECK(MaxTier(3) == 2);
+        CHECK(MaxTier(5) == 2);
+        CHECK(MaxTier(6) == 3);
+        CHECK(MaxTier(9) == 4);
+        CHECK(MaxTier(12) == 5);
+        CHECK(MaxTier(99) == 5);
+
+        CHECK(XpToNextLevel(0) == 40);
+        CHECK(XpToNextLevel(1) == 65);
+        CHECK(CumulativeXpForLevel(0) == 0);
+        CHECK(CumulativeXpForLevel(1) == 40);
+        CHECK(CumulativeXpForLevel(2) == 40 + 65);
+        CHECK(LevelFromXp(0) == 0);
+        CHECK(LevelFromXp(39) == 0);
+        CHECK(LevelFromXp(40) == 1);
+        CHECK(LevelFromXp(40 + 64) == 1);
+        CHECK(LevelFromXp(40 + 65) == 2);
+        CHECK(XpIntoCurrentLevel(40) == 0);
+        CHECK(XpIntoCurrentLevel(50) == 10);
+
+        CHECK(MissionAdventureXp(1, 1, 1.0f) == 14);
+        CHECK(MissionAdventureXp(5, 5, 1.0f) == 70);
+        CHECK(MissionAdventureXp(1, 1, 0.2f) == 2);
+        CHECK(MissionAdventureXp(3, 3, 0.5f) >= 1);
+
+        CHECK(WorkHours(1, 1) < WorkHours(1, 5));
+        CHECK(WorkHours(1, 5) < WorkHours(5, 5));
+        CHECK(WorkHours(1, 2) > 2.0f);
+        CHECK(WorkHours(5, 5) > 14.0f);  // (1.5+5)*(0.6+1.75) ≈ 15.3h on-site
+
+        CHECK(RequirementFor(1, 1) < RequirementFor(1, 5));
+        CHECK(RequirementFor(1, 5) < RequirementFor(5, 5));
+        CHECK(SkillMinForTier(1) == 32.0f);
+        CHECK(SkillMinForTier(5) == 80.0f);
+        CHECK(GoldBaseline(1, 1) < GoldBaseline(5, 5));
+    }
 
     using nffa::mission::Distance2D;
     using nffa::mission::MissionHoursFromOneWays;

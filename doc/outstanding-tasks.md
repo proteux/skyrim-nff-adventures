@@ -1,5 +1,3 @@
-- sera should be recruitable, this is how you move her to somewhere else
-- sera should have a non stupid name
 - train in specific skills
 - the "in the field" UI sucks
 - missions should take longer as difficulty goes up

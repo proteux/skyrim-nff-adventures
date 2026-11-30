@@ -28,8 +28,9 @@ namespace nffa::mission {
         std::uint32_t StarterNpcId() const;
         void SetStarterNpcId(std::uint32_t id);
 
-        int OrderRank() const;
-        int Successes() const;
+        int OrderRank() const;       // adventure level (from XP)
+        int Successes() const;       // vanity win counter
+        int AdventureXp() const;
 
         std::vector<MissionOffer> Offers() const;
         void RefreshOffers(bool force = false);
@@ -90,6 +91,7 @@ namespace nffa::mission {
         std::uint32_t starterNpcId_ = 0;
         int orderRank_ = 0;
         int successes_ = 0;
+        int adventureXp_ = 0;
         float nextRefreshDays_ = 0.0f;
         std::uint32_t poolSeed_ = 1;
         std::uint32_t nextMissionSeq_ = 1;

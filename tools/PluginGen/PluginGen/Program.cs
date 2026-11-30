@@ -39,7 +39,7 @@ var template = skyrimMod.Npcs.FirstOrDefault(n => n.EditorID == "EncBandit01Mele
 // Fresh FormID so older PlaceActorAtMe unique instances from load-spawn experiments don't block her.
 var starterNpc = template.Duplicate(Key(0x820));
 starterNpc.EditorID = "nffa_StarterNpc";
-starterNpc.Name = "Sera of the Ledger";
+starterNpc.Name = "Sera Halden";
 starterNpc.Template.Clear();
 starterNpc.Configuration.TemplateFlags = 0;
 starterNpc.Configuration.Flags &= ~(NpcConfiguration.Flag.Respawn
@@ -57,17 +57,39 @@ starterNpc.Factions.Clear();
 starterNpc.Packages.Clear();
 starterNpc.Items?.Clear();
 starterNpc.VirtualMachineAdapter = null;
-// BoardTalkFac only — no PotentialFollowerFaction, so Sera is never recruitable as a follower.
+// BoardTalkFac + vanilla follower factions so she can be recruited (NFF) and relocated.
 starterNpc.Factions.Add(new RankPlacement
 {
     Faction = new FormLink<IFactionGetter>(boardTalkFacKey),
     Rank = 0,
 });
+starterNpc.Factions.Add(new RankPlacement
+{
+    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84E)), // PotentialFollowerFaction
+    Rank = 0,
+});
+starterNpc.Factions.Add(new RankPlacement
+{
+    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x5C84C)), // CurrentFollowerFaction
+    Rank = -1,
+});
+starterNpc.Configuration.DispositionBase = 75;
+// Shared voice with DialogueFollower topics (bandit combat voice has none).
+starterNpc.Voice.SetTo(SkyrimForm(0x13AE6)); // FemaleNord
 starterNpc.AIData ??= new AIData();
 starterNpc.AIData.Aggression = Aggression.Unaggressive;
 starterNpc.AIData.Confidence = Confidence.Average;
 starterNpc.AIData.Assistance = Assistance.HelpsAllies;
 starterNpc.AIData.Mood = Mood.Neutral;
+
+// Ally with the player so the Follow-me topic appears without a prior friendship quest.
+var seraPlayerRela = new Relationship(Key(0x822), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_SeraPlayerRelationship",
+    Rank = Relationship.RankType.Ally,
+};
+seraPlayerRela.Parent.SetTo(starterNpc.FormKey);
+seraPlayerRela.Child.SetTo(SkyrimForm(0x7)); // Player
 
 // Prefer the simplest farm outfits (poor civilian clothes).
 string[] farmPrefs =
@@ -177,7 +199,7 @@ QuestStage MakeStage(ushort index, string journal, QuestStage.Flag? flags = null
 }
 
 quest.Stages.Add(MakeStage(0,
-    "Sera of the Ledger is at the Bannered Mare in Whiterun. She wants to talk about putting my followers to work.",
+    "Sera Halden is at the Bannered Mare in Whiterun. She wants to talk about putting my followers to work.",
     QuestStage.Flag.StartUpStage));
 quest.Stages.Add(MakeStage(10,
     "Sera unlocked the Adventures Board. I should open it with the lesser power, or by asking the guild master about missions."));
@@ -192,7 +214,7 @@ quest.Stages.Add(MakeStage(40,
 var objMeet = new QuestObjective
 {
     Index = 0,
-    DisplayText = "Talk to Sera of the Ledger at the Bannered Mare",
+    DisplayText = "Talk to Sera Halden at the Bannered Mare",
 };
 objMeet.Targets.Add(new QuestObjectiveTarget { AliasID = 1 });
 quest.Objectives.Add(objMeet);
@@ -235,7 +257,7 @@ quest.Aliases.Add(seraAlias);
 
 var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Board");
 var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures Board",
-    "Opens the NFF Adventures mission board (Magelight). Talk to Sera of the Ledger first.", openEffect);
+    "Opens the NFF Adventures mission board (Magelight). Talk to Sera Halden first.", openEffect);
 
 var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Photograph");
 var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Photograph",
@@ -410,6 +432,7 @@ AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 
 mod.Npcs.Add(starterNpc);
+mod.Relationships.Add(seraPlayerRela);
 foreach (var block in interiorBlocks.OrderBy(kv => kv.Key).Select(kv => kv.Value))
     mod.Cells.Records.Add(block);
 mod.Quests.Add(quest);

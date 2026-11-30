@@ -201,6 +201,27 @@ body::before {
 .stat-row .lbl img { width: 16px; height: 16px; border-radius: 3px; object-fit: cover; }
 .stat-row .val { color: var(--ink); font-weight: 600; }
 .stat-row .val.ember { color: var(--ember); }
+.xp-meter {
+  margin: 4px 0 10px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(126,184,212,0.12);
+  overflow: hidden;
+}
+.xp-meter > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(224,161,90,0.55), var(--ember));
+  transition: width 0.35s ease;
+}
+.xp-caption {
+  font-size: 11px;
+  color: var(--muted);
+  margin: -6px 0 10px;
+  letter-spacing: 0.02em;
+}
 
 .attn {
   border: 1px solid rgba(208,112,96,0.35);
@@ -232,8 +253,8 @@ body::before {
 
 .offers-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
   align-content: start;
 }
 .offer {
@@ -948,7 +969,7 @@ body::before {
       <button class="tab" data-tab="settings"><span class="num">V</span>History</button>
     </nav>
     <div class="status">
-      <span class="pill"><img src="../../assets/icon-rank.jpg" alt=""/> Rank <strong id="statRank">—</strong></span>
+      <span class="pill"><img src="../../assets/icon-rank.jpg" alt=""/> Adventure <strong id="statRank">—</strong></span>
       <span class="pill">Slots <strong id="statSlots">0/3</strong></span>
       <button class="btn-icon" id="btnClose" title="Close">✕</button>
     </div>
@@ -963,7 +984,9 @@ body::before {
     <aside class="frame" id="rail">
       <div class="frame-title">The Order <span class="sub" id="railSub">—</span></div>
       <div class="stat-block">
-        <div class="stat-row"><span class="lbl"><img src="../../assets/icon-rank.jpg" alt=""/> Order rank</span><span class="val ember" id="railRank">0</span></div>
+        <div class="stat-row"><span class="lbl"><img src="../../assets/icon-rank.jpg" alt=""/> Adventure</span><span class="val ember" id="railRank">0</span></div>
+        <div class="xp-meter" id="xpMeter" title="Adventure XP"><i id="xpFill"></i></div>
+        <div class="xp-caption" id="xpCaption">0 / 40 XP</div>
         <div class="stat-row"><span class="lbl">Successes</span><span class="val" id="railWins">0</span></div>
         <div class="stat-row"><span class="lbl">NFF</span><span class="val" id="railNff">—</span></div>
         <div class="stat-row"><span class="lbl">Concurrent</span><span class="val" id="railConc">0 / 3</span></div>
@@ -2100,6 +2123,14 @@ function render() {
   document.getElementById('statSlots').textContent = running + '/3';
   document.getElementById('railRank').textContent = d.orderRank;
   document.getElementById('railSub').textContent = 'v' + d.version;
+  {
+    const into = d.xpIntoLevel ?? 0;
+    const need = Math.max(1, d.xpToNext ?? 40);
+    const pct = Math.max(0, Math.min(100, (into / need) * 100));
+    document.getElementById('xpFill').style.width = pct + '%';
+    document.getElementById('xpCaption').textContent = into + ' / ' + need + ' XP';
+    document.getElementById('xpMeter').title = 'Adventure XP (' + (d.adventureXp ?? 0) + ' total)';
+  }
   document.getElementById('railNff').textContent = d.nffPresent ? 'Present' : 'Missing';
   document.getElementById('railNff').style.color = d.nffPresent ? 'var(--ok)' : 'var(--bad)';
   document.getElementById('railConc').textContent = running + ' / 3';

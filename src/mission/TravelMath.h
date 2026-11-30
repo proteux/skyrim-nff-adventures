@@ -66,6 +66,15 @@ namespace nffa::mission {
         if (has("blackreach")) {
             return { 100000.0f, 20000.0f };
         }
+        if (has("hjaalmarch") || has("morthal")) {
+            return { -30000.0f, 65000.0f };
+        }
+        if (has("ivarstead")) {
+            return { 70000.0f, -55000.0f };
+        }
+        if (has("riverwood")) {
+            return { 18000.0f, -25000.0f };
+        }
         if (has("whiterun")) {
             return kDefaultZoneXy;
         }
