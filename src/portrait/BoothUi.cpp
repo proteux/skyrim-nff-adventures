@@ -11,16 +11,12 @@
 
 #include "magelight/MagelightUI_Mod.h"
 
-#include <atomic>
-
 namespace nffa::portrait {
     namespace {
         MAGELIGHT_API::MagelightMod g_mod;
         MAGELIGHT_API::ViewId g_guides = 0;
         MAGELIGHT_API::ViewId g_review = 0;
         bool g_reviewOpen = false;
-        bool g_guidesUiOpen = false;
-        std::atomic<int> g_suppressGuidesClose{0};
         std::string g_pendingStem;  // model::FormRef stem of the shot awaiting Accept / Retake
         std::string g_pendingName;
 
@@ -52,17 +48,7 @@ namespace nffa::portrait {
             Notify(std::format("Portrait saved for {}", name));
         }
 
-        void CancelBoothFromUi() {
-            HideGuides();
-            HideReview();
-            if (Booth::Get().active()) {
-                Booth::Get().End();
-                Notify("Portrait booth cancelled");
-            }
-        }
-
-        // Shared by the guides view (capture) and the review view (retake / accept). Runs on the Magelight
-        // page thread: parse here, then leave it before touching game state.
+        // Review Retake/Accept only — guides are a click-through overlay (no Magelight UI mode).
         void OnBoothJs(const char* arg) {
             std::string cmd;
             try {
@@ -73,26 +59,12 @@ namespace nffa::portrait {
                 return;
             }
 
-            if (cmd == "capture") {
-                game::PostFromMagelight(g_mod.v4(), [] { ShootBoothCapture(); });
-            } else if (cmd == "retake") {
+            if (cmd == "retake") {
                 game::PostFromMagelight(g_mod.v4(), [] { Retake(); });
             } else if (cmd == "accept") {
                 game::PostFromMagelight(g_mod.v4(), [] { AcceptPending(); });
-            } else if (cmd == "cancel") {
-                game::PostFromMagelight(g_mod.v4(), [] { CancelBoothFromUi(); });
             }
         }
-
-        void RegisterBoothJs(MAGELIGHT_API::ViewId view) {
-            if (view && g_mod.v4()) {
-                g_mod.v4()->RegisterJSListenerEx(view, "nffaBooth",
-                    [](MAGELIGHT_API::ViewId, const char* arg, void*) { OnBoothJs(arg); }, nullptr);
-            }
-        }
-
-        constexpr std::uint32_t kGuidesUiFlags =
-            MAGELIGHT_API::kUIModeFlagNoTextEntry | MAGELIGHT_API::kUIModeFlagPassPolledKeys;
     }
 
     bool InitBoothUi() {
@@ -103,32 +75,17 @@ namespace nffa::portrait {
         }
 
         const auto guidesPath = AbsPath("views/booth/guides.html");
-        // Not click-through: Photograph needs hits. ShowGuides enters UI mode so the cursor works;
-        // the page uses content hit-test so only the button takes the pointer.
+        // Hud + click-through overlay only. Magelight UI mode (MagelightFocus) + free-cam + HDT-SMP
+        // deadlocks Present — do not RequestUIMode while the booth is framing.
         g_guides = g_mod.createView("guides", guidesPath.c_str(), MAGELIGHT_API::Layer::Hud,
-            { .fullscreen = true, .clickThrough = false, .startVisible = false });
+            { .fullscreen = true, .clickThrough = true, .startVisible = false });
         const auto reviewPath = AbsPath("views/booth/review.html");
         g_review = g_mod.createView("review", reviewPath.c_str(), MAGELIGHT_API::Layer::Panel,
             { .fullscreen = true, .clickThrough = false, .startVisible = false });
 
-        RegisterBoothJs(g_guides);
-        RegisterBoothJs(g_review);
-
-        if (g_guides && g_mod.v4()) {
-            if (g_mod.v4()->hostVersionNumber >= 10902 && g_mod.v4()->QueryCapability("hitTest") == 1) {
-                g_mod.v4()->SetViewHitTest(g_guides, MAGELIGHT_API::kHitTestContent);
-            }
-            if (g_mod.v4()->hostVersionNumber >= 2800) {
-                g_mod.v4()->SetEscapeCapture(g_guides, true);
-            }
-            g_mod.onClose(g_guides, [](MAGELIGHT_API::ViewId) {
-                if (g_suppressGuidesClose.load() > 0) {
-                    g_suppressGuidesClose.fetch_sub(1);
-                    return;
-                }
-                g_guidesUiOpen = false;
-                game::PostFromMagelight(g_mod.v4(), [] { CancelBoothFromUi(); });
-            });
+        if (g_review && g_mod.v4()) {
+            g_mod.v4()->RegisterJSListenerEx(g_review, "nffaBooth",
+                [](MAGELIGHT_API::ViewId, const char* arg, void*) { OnBoothJs(arg); }, nullptr);
         }
 
         logger::info("Booth Magelight views ready");
@@ -145,31 +102,23 @@ namespace nffa::portrait {
             "dossierAspect:{}}})",
             s.mugshotFraction, 2.0 / 3.0);
         g_mod.v4()->ShowView(g_guides, true);
-        // Cursor + clickable Photograph; PassPolledKeys keeps +/- / 0 working. No pause so the clone keeps ticking.
-        g_mod.v4()->RequestUIMode(g_guides, kGuidesUiFlags);
-        g_guidesUiOpen = true;
         g_mod.v4()->InvokeJS(g_guides, script.c_str());
         PumpBoothFrames();
     }
 
     void HideGuides() {
-        if (!g_guides || !g_mod.v4()) {
-            return;
+        if (g_guides && g_mod.v4()) {
+            g_mod.v4()->ShowView(g_guides, false);
         }
-        if (g_guidesUiOpen) {
-            g_suppressGuidesClose.fetch_add(1);
-            g_mod.v4()->ExitUIMode();
-            g_guidesUiOpen = false;
-        }
-        g_mod.v4()->ShowView(g_guides, false);
     }
 
     void ShowReview(const std::string& stem, const std::string& name) {
         g_pendingStem = stem;
         g_pendingName = name;
         HideGuides();
+        // Leave free-cam before MagelightFocus — same HDT deadlock as guides UI mode.
+        Booth::Get().SuspendCamera();
         if (!g_review || !g_mod.v4()) {
-            // No Magelight review — accept immediately.
             Booth::Get().End();
             return;
         }
@@ -202,6 +151,7 @@ namespace nffa::portrait {
     void Retake() {
         DeletePendingPngs();
         HideReview();
+        Booth::Get().ResumeCamera();
         ShowGuides();
     }
 
@@ -209,7 +159,6 @@ namespace nffa::portrait {
         HideGuides();
         HideReview();
         g_reviewOpen = false;
-        g_guidesUiOpen = false;
         g_pendingStem.clear();
         g_pendingName.clear();
     }

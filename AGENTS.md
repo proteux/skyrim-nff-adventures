@@ -19,3 +19,7 @@
 - Do not depend on Sanguine's Trade or STPortraitCapture at runtime (reference only).
 - Legacy `NFFAdventuresPortrait.dll` is obsolete — `make live` removes it from Data.
 - Portrait PNGs may be Vortex hardlinks: write via temp + rename (Writer already does this), never in-place overwrite of the staging copy.
+
+## Image Generation
+- always keep a copy of the prompt
+- prefer cheaper models

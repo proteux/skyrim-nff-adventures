@@ -103,7 +103,7 @@ namespace nffa::portrait {
         }
         PumpBoothFrames();
         ShowGuides();
-        Notify("Portrait booth — Photograph button or Photograph power to shoot, Esc to cancel, +/- zoom, 0 reset view");
+        Notify("Portrait booth — Photograph power or Enter to shoot, Esc cancel, RMB orbit, +/- zoom");
         return true;
     }
 

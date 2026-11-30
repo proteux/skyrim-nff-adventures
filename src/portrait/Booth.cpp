@@ -870,6 +870,32 @@ namespace nffa::portrait {
         }
     }
 
+    void Booth::SuspendCamera() {
+        std::lock_guard lock{lock_};
+        if (!sceneActive_ || !framingAvailable_) {
+            return;
+        }
+        presented_ = false;
+        mouseTracking_ = false;
+        RestoreCamera();
+    }
+
+    void Booth::ResumeCamera() {
+        std::lock_guard lock{lock_};
+        if (!sceneActive_ || !framingAvailable_ || !cameraBackup_ || !copy_) {
+            return;
+        }
+        auto* camera = RE::PlayerCamera::GetSingleton();
+        if (!camera) {
+            return;
+        }
+        if (cameraBackup_->switched && !camera->IsInFreeCameraMode()) {
+            ToggleFreeCamera(camera);
+        }
+        lastEase_ = std::chrono::steady_clock::now();
+        Present(true);
+    }
+
     void Booth::RestoreCamera() {
         auto* camera = RE::PlayerCamera::GetSingleton();
         if (!cameraBackup_ || !camera) {

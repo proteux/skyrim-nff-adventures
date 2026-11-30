@@ -1,7 +1,7 @@
 #pragma once
 
 namespace nffa::portrait {
-    // Magelight crop-guide overlay (with Capture button) + post-shot Retake/Accept review.
+    // Magelight crop-guide overlay (click-through) + post-shot Retake/Accept review.
     bool InitBoothUi();
     void ShowGuides();
     void HideGuides();

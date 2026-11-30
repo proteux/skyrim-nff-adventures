@@ -46,6 +46,11 @@ namespace nffa::portrait {
 
         void HandleCameraInput();  // poll mouse while presented
 
+        // MagelightFocus + free-cam + HDT-SMP deadlocks Present. Leave free-cam before any
+        // Magelight UI mode (review); re-enter on Retake.
+        void SuspendCamera();
+        void ResumeCamera();
+
     private:
         void AttachFaceLight();
         void RemoveFaceLight();

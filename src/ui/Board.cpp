@@ -88,6 +88,53 @@ namespace nffa::ui {
             };
         }
 
+        void PushGearItem(nlohmann::json& arr, RE::TESForm* form, std::int32_t count) {
+            if (!form || count <= 0) {
+                return;
+            }
+            const char* kind = nullptr;
+            float value = 0.0f;
+            if (auto* armor = form->As<RE::TESObjectARMO>()) {
+                kind = "Armor";
+                value = static_cast<float>(armor->GetArmorRating()) +
+                        static_cast<float>(armor->GetGoldValue()) * 0.02f;
+            } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
+                kind = "Weapon";
+                value = weap->GetAttackDamage() + static_cast<float>(weap->GetGoldValue()) * 0.02f;
+            } else {
+                return;
+            }
+            const char* name = form->GetName();
+            arr.push_back({ { "name", name && name[0] ? name : "Unknown" }, { "kind", kind },
+                { "count", count }, { "value", value } });
+        }
+
+        // Same sources as gearScore: NFF Normal outfit chest, else worn/inventory weapons & armor.
+        nlohmann::json EquipmentJson(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
+            nlohmann::json arr = nlohmann::json::array();
+            if (normalChest) {
+                for (const auto& [form, pair] : normalChest->GetInventory()) {
+                    PushGearItem(arr, form, pair.first);
+                }
+            } else if (auto* changes = actor ? actor->GetInventoryChanges() : nullptr; changes && changes->entryList) {
+                for (auto* entry : *changes->entryList) {
+                    if (!entry || !entry->object || entry->countDelta <= 0) {
+                        continue;
+                    }
+                    PushGearItem(arr, entry->object, entry->countDelta);
+                }
+            }
+            std::sort(arr.begin(), arr.end(), [](const nlohmann::json& a, const nlohmann::json& b) {
+                const float va = a.value("value", 0.0f);
+                const float vb = b.value("value", 0.0f);
+                if (va != vb) {
+                    return va > vb;
+                }
+                return a.value("name", "") < b.value("name", "");
+            });
+            return arr;
+        }
+
         nlohmann::json RosterJson() {
             nlohmann::json arr = nlohmann::json::array();
             auto& eng = mission::Engine::Get();
@@ -115,7 +162,8 @@ namespace nffa::ui {
                         }
                     }
                 }
-                const auto power = mission::ScoreMember(actor, mission::Family::Combat, game::NormalOutfitChest(actor));
+                auto* chest = game::NormalOutfitChest(actor);
+                const auto power = mission::ScoreMember(actor, mission::Family::Combat, chest);
                 const char* name = actor->GetDisplayFullName();
                 // Portrait file stem (model::FormRef stem); old runtime-hex PNGs are renamed on first sight.
                 const auto stem = portrait::StemFor(actor);
@@ -124,6 +172,7 @@ namespace nffa::ui {
                     { "level", actor->GetLevel() }, { "gearScore", power.gear }, { "skillScore", power.skills },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
+                    { "equipment", EquipmentJson(actor, chest) },
                     { "status", status }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "isGuildMaster", eng.GuildMasterId() == id },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) } });
@@ -315,11 +364,21 @@ namespace nffa::ui {
                     Notify("Follower must be in the same cell or worldspace");
                     return;
                 }
+                // Exit board UI mode first; opening free-cam + booth UI in the same tick races
+                // MagelightFocus teardown and has hung Present (HDT-SMP wait).
                 CloseBoard();
-                std::string error;
-                if (!portrait::BeginBooth(actor, error)) {
-                    Notify(error.empty() ? "Could not open portrait booth" : error);
-                }
+                const RE::FormID formId = actor->GetFormID();
+                SKSE::GetTaskInterface()->AddTask([formId] {
+                    auto* target = game::ActorByFormId(formId);
+                    if (!target || !game::IsNffFollower(target)) {
+                        Notify("Follower no longer available for portrait");
+                        return;
+                    }
+                    std::string error;
+                    if (!portrait::BeginBooth(target, error)) {
+                        Notify(error.empty() ? "Could not open portrait booth" : error);
+                    }
+                });
                 return;
             }
         }
