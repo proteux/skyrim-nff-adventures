@@ -125,6 +125,7 @@ namespace nffa::portrait {
         pose_ = Pose::IdleStand;
         expression_ = Expression::Neutral;
         live_ = false;
+        boothTickPending_ = false;
         ++boothGen_;
 
         if (!SpawnCopy(real, error)) {
@@ -260,14 +261,15 @@ namespace nffa::portrait {
         SyncCloneBody(target, copy);
         CopyWornArmor(target, copy);
         PlaceCopyInFront(copy);
+        lastPlaceYaw_ = RE::PlayerCharacter::GetSingleton() ? RE::PlayerCharacter::GetSingleton()->GetAngleZ() : 0.0F;
         ApplyPose();
         ApplyExpression();
         SettleAnim();
         HideOthers();
-        FaceSubject();
+        FaceSubject(true);
         copyReady_ = true;
+        boothTickPending_ = false;
         ++boothGen_;
-        QueueBoothTick();
         RefreshHints();
         logger::info("Portrait stage: copy {:08X} ready", copyId_);
     }
@@ -425,11 +427,13 @@ namespace nffa::portrait {
         }
         live_ = live;
         if (live_) {
+            SetTimeFrozen(true);
             ApplyPose();
             ApplyExpression();
             SettleAnim();
         } else {
             FreezePoseAndReframe();
+            SetTimeFrozen(false);
         }
         RefreshHints();
     }
@@ -488,16 +492,26 @@ namespace nffa::portrait {
             return;
         }
 
-        // Time is frozen for the booth — AI can't path, but PlayIdle still needs AI briefly.
+        // Freeze briefly so packages can't path while AI is on for PlayIdle.
+        const bool heldFreeze = frozeTime_;
+        if (!heldFreeze) {
+            SetTimeFrozen(true);
+        }
         copy->EnableAI(true);
         if (!process->PlayIdle(copy, idle, nullptr)) {
             logger::warn("Portrait pose {}: PlayIdle failed", editorId);
             copy->EnableAI(false);
+            if (!heldFreeze && !live_) {
+                SetTimeFrozen(false);
+            }
             return;
         }
         if (!live_) {
             SettleAnim();
             copy->EnableAI(false);
+            if (!heldFreeze) {
+                SetTimeFrozen(false);
+            }
         }
     }
 
@@ -512,24 +526,32 @@ namespace nffa::portrait {
         }
         if (root) {
             RE::NiUpdateData updateData;
+            updateData.time = kSettleStep;
             root->Update(updateData);
         }
     }
 
-    void Stage::QueueBoothTick() {
+    void Stage::ScheduleBoothTick() {
+        if (!Ready() || boothTickPending_.exchange(true)) {
+            return;
+        }
         const auto gen = boothGen_;
         SKSE::GetTaskInterface()->AddTask([this, gen] {
+            boothTickPending_ = false;
             if (gen != boothGen_ || !active_ || !copyReady_) {
                 return;
             }
-            // Keep the subject in the player's current look so mouse aim picks the background.
-            FaceSubject();
-            if (live_) {
-                SettleAnim();
-                ApplyExpression();
-            }
-            QueueBoothTick();
+            BoothTick();
         });
+    }
+
+    void Stage::BoothTick() {
+        // Keep the subject in the player's current look so mouse aim picks the background.
+        FaceSubject(false);
+        if (live_) {
+            SettleAnim();
+            ApplyExpression();
+        }
     }
 
     void Stage::FreezePoseAndReframe() {
@@ -540,16 +562,14 @@ namespace nffa::portrait {
         live_ = false;
         copy->EnableAI(false);
         copy->StopMoving(0.0F);
-        FaceSubject();
+        FaceSubject(true);
         ApplyExpression();
         SettleAnim();
     }
 
-    void Stage::FaceSubject() {
-        auto* player = RE::PlayerCharacter::GetSingleton();
-        auto* copy = copy_.get();
+    void Stage::EnsureFirstPerson() {
         auto* camera = RE::PlayerCamera::GetSingleton();
-        if (!player || !copy || !camera) {
+        if (!camera) {
             return;
         }
         if (!camera->IsInFirstPerson()) {
@@ -558,23 +578,47 @@ namespace nffa::portrait {
         } else {
             wasFirstPerson_ = true;
         }
+    }
 
+    void Stage::FaceSubject(bool forcePlace) {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* copy = copy_.get();
+        if (!player || !copy) {
+            return;
+        }
+        EnsureFirstPerson();
+
+        const float yaw = player->GetAngleZ();
+        constexpr float kYawEps = 0.01F;
+        if (!forcePlace && std::abs(std::remainder(yaw - lastPlaceYaw_, 2.0F * kPi)) < kYawEps) {
+            return;
+        }
+        lastPlaceYaw_ = yaw;
         // Place the clone in the player's current view and turn *them* to face the camera.
         // Do not rotate the player — they keep their look / background.
         PlaceCopyInFront(copy);
-        camera->Update();
     }
 
-    void Stage::EnterScene() {
-        LockControls(true);
-        // OBody-style: freeze time so AI packages can't walk the clone during settle.
-        if (auto* main = RE::Main::GetSingleton()) {
-            auto& data = main->GetRuntimeData();
+    void Stage::SetTimeFrozen(bool frozen) {
+        auto* main = RE::Main::GetSingleton();
+        if (!main) {
+            return;
+        }
+        auto& data = main->GetRuntimeData();
+        if (frozen) {
             if (!data.freezeTime) {
                 data.freezeTime = true;
                 frozeTime_ = true;
             }
+        } else if (frozeTime_) {
+            data.freezeTime = false;
+            frozeTime_ = false;
         }
+    }
+
+    void Stage::EnterScene() {
+        LockControls(true);
+        EnsureFirstPerson();
         if (auto* ui = RE::UI::GetSingleton()) {
             if (auto hud = ui->GetMenu(RE::HUDMenu::MENU_NAME); hud && hud->uiMovie && hud->uiMovie->GetVisible()) {
                 hud->uiMovie->SetVisible(false);
@@ -584,16 +628,12 @@ namespace nffa::portrait {
 
     void Stage::LeaveScene() {
         ++boothGen_;
+        boothTickPending_ = false;
         live_ = false;
         HideHints();
         ShowHidden();
         LockControls(false);
-        if (frozeTime_) {
-            if (auto* main = RE::Main::GetSingleton()) {
-                main->GetRuntimeData().freezeTime = false;
-            }
-            frozeTime_ = false;
-        }
+        SetTimeFrozen(false);
         if (auto* ui = RE::UI::GetSingleton()) {
             if (auto hud = ui->GetMenu(RE::HUDMenu::MENU_NAME); hud && hud->uiMovie) {
                 hud->uiMovie->SetVisible(true);

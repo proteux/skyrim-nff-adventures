@@ -76,6 +76,9 @@ namespace nffa::portrait {
     }
 
     void Capture::OnPresent(IDXGISwapChain* swapChain, UINT flags) {
+        if (!(flags & DXGI_PRESENT_TEST) && Stage::Get().Ready() && !Busy()) {
+            Stage::Get().ScheduleBoothTick();
+        }
         if (state_.load() != State::kHiding || (flags & DXGI_PRESENT_TEST)) {
             return;
         }

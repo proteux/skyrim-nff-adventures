@@ -26,11 +26,10 @@ namespace nffa::portrait {
         Count
     };
 
-    // Clone-at-player portrait session: AI-off copy, first-person (no free-cam),
-    // time frozen for the booth (OBody-style — clone can't walk). Subject is placed
-    // in front of the player and turned to face the camera; player look is left alone
-    // so they can pick the background. Hold Space = live (UpdateAnimation settle for
-    // pose/expression). Enter/Photograph = Take, Esc = Quit. Magelight is review-only.
+    // Clone-at-player portrait session: AI-off copy, first-person (no free-cam).
+    // Subject is placed/turned to face the camera; player look picks the background.
+    // Hold Space = live: freezeTime + UpdateAnimation settle (OBody-style). Enter/Photograph
+    // = Take, Esc = Quit. Magelight is review-only.
     class Stage {
     public:
         static Stage& Get();
@@ -41,6 +40,9 @@ namespace nffa::portrait {
         void OnSave();    // drop temps before save
 
         void Pump();  // poll clone 3D; chained from Begin
+
+        // Present-thread safe: schedule at most one game-thread tick (reframe / live settle).
+        void ScheduleBoothTick();
 
         [[nodiscard]] bool Active() const { return active_; }
         [[nodiscard]] bool Ready() const { return active_ && copyReady_; }
@@ -79,10 +81,12 @@ namespace nffa::portrait {
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         void ApplyPose();
         void ApplyExpression();
-        void SettleAnim();          // UpdateAnimation steps while time is frozen
-        void QueueBoothTick();      // keep subject framed; settle while live
+        void SettleAnim();  // UpdateAnimation steps while time is frozen
+        void BoothTick();   // reframe subject to look; settle while live
         void FreezePoseAndReframe();
-        void FaceSubject();         // place clone in view + turn them to camera (don't rotate player)
+        void FaceSubject(bool forcePlace);  // place clone in view (don't rotate player)
+        void EnsureFirstPerson();
+        void SetTimeFrozen(bool frozen);
         void EnterScene();
         void LeaveScene();
         void HideOthers();
@@ -97,8 +101,10 @@ namespace nffa::portrait {
         bool wasFirstPerson_ = false;
         bool frozeTime_ = false;
         bool live_ = false;
+        std::atomic<bool> boothTickPending_{ false };
         Pose pose_ = Pose::IdleStand;
         Expression expression_ = Expression::Neutral;
+        float lastPlaceYaw_ = 0.0F;
 
         RE::FormID targetId_ = 0;
         RE::FormID lastTargetId_ = 0;
