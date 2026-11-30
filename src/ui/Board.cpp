@@ -32,7 +32,12 @@ namespace nffa::ui {
         }
 
         float ActorSkill(RE::Actor* actor, RE::ActorValue av) {
-            return actor && actor->AsActorValueOwner() ? actor->AsActorValueOwner()->GetActorValue(av) : 0.0f;
+            if (!actor) {
+                return 0.0f;
+            }
+            auto* owner = actor->AsActorValueOwner();
+            // Match Score.cpp: ignore temporary fortify so roster skills aren't stuck at 100.
+            return owner ? owner->GetPermanentActorValue(av) : 0.0f;
         }
 
         const char* PillarName(int pillar) {
@@ -63,6 +68,7 @@ namespace nffa::ui {
                 { "Destruction", ActorSkill(actor, AV::kDestruction) },
                 { "Conjuration", ActorSkill(actor, AV::kConjuration) },
                 { "Alteration", ActorSkill(actor, AV::kAlteration) },
+                { "Illusion", ActorSkill(actor, AV::kIllusion) },
                 { "Restoration", ActorSkill(actor, AV::kRestoration) },
                 { "Smithing", ActorSkill(actor, AV::kSmithing) },
                 { "Alchemy", ActorSkill(actor, AV::kAlchemy) },

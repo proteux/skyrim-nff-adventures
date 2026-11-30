@@ -7,8 +7,17 @@ namespace nffa::mission {
     namespace {
         using AV = RE::ActorValue;
 
+        // Permanent = base + lasting mods (training / our mission XP). Skips temporary
+        // fortify from worn gear and spells, which often pushed custom followers to a flat 100.
         float Av(RE::Actor* a, AV v) {
-            return a ? a->AsActorValueOwner()->GetActorValue(v) : 0.0f;
+            if (!a) {
+                return 0.0f;
+            }
+            auto* owner = a->AsActorValueOwner();
+            if (!owner) {
+                return 0.0f;
+            }
+            return owner->GetPermanentActorValue(v);
         }
 
         float ArmorValue(RE::TESObjectARMO* armor) {
@@ -58,8 +67,8 @@ namespace nffa::mission {
             return (Av(actor, AV::kSneak) + Av(actor, AV::kLockpicking) + Av(actor, AV::kPickpocket)) / 3.0f;
         case Family::Arcane:
             return (Av(actor, AV::kDestruction) + Av(actor, AV::kConjuration) + Av(actor, AV::kRestoration) +
-                       Av(actor, AV::kAlteration)) /
-                   4.0f;
+                       Av(actor, AV::kAlteration) + Av(actor, AV::kIllusion)) /
+                   5.0f;
         case Family::Dig:
             return (Av(actor, AV::kSmithing) + Av(actor, AV::kAlchemy) + Av(actor, AV::kEnchanting) + Av(actor, AV::kSpeech)) /
                    4.0f;
@@ -131,7 +140,9 @@ namespace nffa::mission {
             if (!a) {
                 continue;
             }
-            if (a->AsActorValueOwner()->GetActorValue(static_cast<RE::ActorValue>(demand.actorValue)) >= demand.minimum) {
+            auto* owner = a->AsActorValueOwner();
+            if (owner &&
+                owner->GetPermanentActorValue(static_cast<RE::ActorValue>(demand.actorValue)) >= demand.minimum) {
                 return true;
             }
         }

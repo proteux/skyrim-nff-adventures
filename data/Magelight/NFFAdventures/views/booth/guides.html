@@ -18,13 +18,23 @@
 <body>
 <canvas id="c"></canvas>
 <button id="capture" type="button">Photograph</button>
-<div class="hint">Photograph button or Photograph power · Esc cancel · RMB orbit · LMB+RMB height · MMB pan · +/- zoom · 0 reset</div>
+<div class="hint">Photograph · Esc cancel · RMB orbit · LMB+RMB height · MMB pan · +/- zoom · 0 reset</div>
 <script>
-// Only elements with pointer-events:auto (the button) take the pointer; the rest passes through to the game.
-if (window.magelight && magelight.send) magelight.send('__hittest', 'content');
-document.getElementById('capture').onclick = () => {
-  if (window.magelight && magelight.send) magelight.send('nffaBooth', JSON.stringify({ cmd: 'capture' }));
-};
+function send(cmd) {
+  if (window.magelight && magelight.send) magelight.send('nffaBooth', JSON.stringify({ cmd }));
+}
+// Content hit-test: only the button takes the pointer; empty areas stay free for orbit drags.
+if (window.magelight && magelight.send) {
+  magelight.send('__hittest', 'content');
+  magelight.send('__escapecapture', '1');
+}
+document.getElementById('capture').onclick = () => send('capture');
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    send('cancel');
+  }
+});
 let fraction = 0.30, dossierAspect = 2/3;
 window.__nffaBooth = {
   setGuides(g) {

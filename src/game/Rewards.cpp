@@ -55,7 +55,7 @@ namespace nffa::game {
         }
         const float bump = std::min(2.0f + static_cast<float>(tier) * 0.75f, 6.0f);
         auto bumpAv = [&](RE::ActorValue v, float amount) {
-            const float cur = av->GetActorValue(v);
+            const float cur = av->GetPermanentActorValue(v);
             if (cur >= 90.0f) {
                 return;
             }

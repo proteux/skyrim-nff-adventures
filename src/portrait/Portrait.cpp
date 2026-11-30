@@ -101,6 +101,7 @@ namespace nffa::portrait {
         if (!Booth::Get().Begin(target, error)) {
             return false;
         }
+        PumpBoothFrames();
         ShowGuides();
         Notify("Portrait booth — Photograph button or Photograph power to shoot, Esc to cancel, +/- zoom, 0 reset view");
         return true;

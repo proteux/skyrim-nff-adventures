@@ -762,6 +762,7 @@ body::before {
               <option value="Destruction">Destruction</option>
               <option value="Conjuration">Conjuration</option>
               <option value="Alteration">Alteration</option>
+              <option value="Illusion">Illusion</option>
               <option value="Restoration">Restoration</option>
               <option value="Smithing">Smithing</option>
               <option value="Alchemy">Alchemy</option>
@@ -854,10 +855,16 @@ const SKILL_LABEL = {
   OneHanded: 'One-handed', TwoHanded: 'Two-handed', Archery: 'Archery', Block: 'Block',
   HeavyArmor: 'Heavy Armor', LightArmor: 'Light Armor', Sneak: 'Sneak', Pickpocket: 'Pickpocket',
   Lockpicking: 'Lockpicking', Destruction: 'Destruction', Conjuration: 'Conjuration',
-  Alteration: 'Alteration', Restoration: 'Restoration', Smithing: 'Smithing', Alchemy: 'Alchemy',
-  Enchanting: 'Enchanting', Speech: 'Speech',
+  Alteration: 'Alteration', Illusion: 'Illusion', Restoration: 'Restoration',
+  Smithing: 'Smithing', Alchemy: 'Alchemy', Enchanting: 'Enchanting', Speech: 'Speech',
 };
 const FAMILY_KEYS = ['Combat', 'Stealth', 'Arcane', 'Excavation'];
+const FAMILY_SKILLS = {
+  Combat: ['OneHanded', 'TwoHanded', 'Archery', 'Block', 'HeavyArmor', 'LightArmor'],
+  Stealth: ['Sneak', 'Pickpocket', 'Lockpicking'],
+  Arcane: ['Destruction', 'Conjuration', 'Restoration', 'Alteration', 'Illusion'],
+  Excavation: ['Smithing', 'Alchemy', 'Enchanting', 'Speech'],
+};
 
 // Keys are Engine tutorialStep after the prior objective is done:
 // 20 = board open, still need to start; 30 = need to claim.
@@ -1165,12 +1172,16 @@ function familyOf(f, key) {
   return typeof v === 'number' ? v : 0;
 }
 
+// Specialty-family skills (not global top-3) so maxed magic doesn't hide a 15 combat average.
 function topSkills(f, focusKey, n = 3) {
-  const entries = Object.keys(SKILL_LABEL).map(k => ({ k, v: skillOf(f, k) }));
+  const familyKeys = FAMILY_SKILLS[f.specialty] || FAMILY_SKILLS.Combat;
+  let entries = familyKeys.map(k => ({ k, v: skillOf(f, k) }));
   entries.sort((a, b) => b.v - a.v || a.k.localeCompare(b.k));
   if (focusKey && SKILL_LABEL[focusKey]) {
     const rest = entries.filter(e => e.k !== focusKey);
-    return [{ k: focusKey, v: skillOf(f, focusKey) }, ...rest].slice(0, n);
+    const focused = { k: focusKey, v: skillOf(f, focusKey) };
+    // If the filter skill isn't in this specialty, still pin it first for comparison.
+    entries = [focused, ...rest.filter(e => e.k !== focusKey)];
   }
   return entries.slice(0, n);
 }
