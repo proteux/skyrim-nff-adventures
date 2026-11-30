@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "portrait/BoothUi.h"
 #include "portrait/Settings.h"
+#include "portrait/Stage.h"
 #include "portrait/Writer.h"
 
 using Microsoft::WRL::ComPtr;
@@ -95,6 +96,8 @@ namespace nffa::portrait {
         Job job = std::move(job_);
         state_ = State::kRestoring;
         SKSE::GetTaskInterface()->AddTask([this] {
+            // Drop the clone before Magelight review opens (and before menus return).
+            Stage::Get().End();
             RestoreMenus();
             state_ = State::kIdle;
         });

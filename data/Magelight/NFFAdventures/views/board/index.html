@@ -1028,7 +1028,7 @@ body::before {
               <button class="btn ghost" id="btnReset">Reset all state</button>
             </div>
           </div>
-          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) shoots that follower as they stand, then Retake/Accept. Photograph power grabs whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
+          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Claim rewards by activating a returned teammate or Sera.</p>
         </div>
       </div>
     </section>
@@ -1237,7 +1237,16 @@ window.__nffa = {
     patchRosterLive();
     patchChromeLive();
   },
-  setPreview(p) { state.preview = p; renderChance(); }
+  setPreview(p) {
+    state.preview = p;
+    renderChance();
+    updateStagedMeta();
+    const offer = selectedOffer();
+    if (offer && state.offerId) {
+      const el = document.querySelector(`.offer.selected`);
+      if (el) updateOfferCard(el, offer);
+    }
+  }
 };
 
 function nudgeTutorialTab() {
@@ -1375,6 +1384,37 @@ function renderChance() {
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${detail}`;
 }
 
+function offerDurationChip(o) {
+  const selected = state.offerId === o.id;
+  const p = state.preview;
+  if (selected && p && !p.error && state.members.length > 0 && p.durationHours != null) {
+    return `${Math.round(p.durationHours)}h`;
+  }
+  const work = Math.round(o.workHours != null ? o.workHours : o.durationHours || 0);
+  return `${work}h work`;
+}
+
+function stagedDurationText(offer) {
+  const p = state.preview;
+  if (p && !p.error && state.members.length > 0 && p.durationHours != null) {
+    const total = Math.round(p.durationHours);
+    const travel = Math.round(p.travelHours || 0);
+    const work = Math.round(p.workHours != null ? p.workHours : offer.durationHours || 0);
+    if (travel > 0) return `${total}h (${work}h work + ${travel}h travel)`;
+    return `${total}h`;
+  }
+  const work = Math.round(offer.workHours != null ? offer.workHours : offer.durationHours || 0);
+  return `${work}h work + travel`;
+}
+
+function updateStagedMeta() {
+  const offer = selectedOffer();
+  const meta = document.getElementById('stagedMeta');
+  if (!offer || !meta || document.getElementById('stagedMission')?.hidden) return;
+  meta.textContent =
+    `${offer.zone} · Tier ${offer.tier} · ${stagedDurationText(offer)} · ${offer.estGold ?? offer.baseGold}g`;
+}
+
 function offerSig(o) {
   return JSON.stringify({
     title: o.title, zone: o.zone, family: o.family, tier: o.tier,
@@ -1412,7 +1452,7 @@ function fillOfferCard(el, o) {
     <div class="body">
       <h3>${esc(o.title)}</h3>
       <div class="meta">
-        <span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${o.durationHours}h</span>
+        <span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/>${offerDurationChip(o)}</span>
         <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g</span>
         ${supplies ? `<span class="chip"><img src="${ASSET}icon-supply.jpg" alt=""/>${esc(supplies)}</span>` : ''}
       </div>
@@ -1440,6 +1480,11 @@ function updateOfferCard(el, o) {
     el.querySelectorAll('.demands .demand').forEach(node => {
       node.classList.remove('met', 'unmet');
     });
+  }
+  const clockChip = el.querySelector('.body .meta .chip');
+  if (clockChip) {
+    const icon = clockChip.querySelector('img')?.outerHTML || '';
+    clockChip.innerHTML = `${icon}${offerDurationChip(o)}`;
   }
   const sig = offerSig(o);
   if (el.dataset.sig !== sig) fillOfferCard(el, o);
@@ -1835,8 +1880,7 @@ function render() {
   if (offer) {
     staged.hidden = false;
     document.getElementById('stagedTitle').textContent = offer.title;
-    document.getElementById('stagedMeta').textContent =
-      `${offer.zone} · Tier ${offer.tier} · ${offer.durationHours}h · ${offer.estGold ?? offer.baseGold}g`;
+    updateStagedMeta();
     stagingSub.textContent = `${state.members.length}/3 companions`;
     document.getElementById('offerHint').textContent = 'Click roster cards to fill the team.';
   } else {

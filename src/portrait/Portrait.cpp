@@ -6,7 +6,7 @@
 #include "portrait/Capture.h"
 #include "portrait/Input.h"
 #include "portrait/Settings.h"
-#include "portrait/Stem.h"
+#include "portrait/Stage.h"
 
 namespace nffa::portrait {
     namespace {
@@ -54,26 +54,6 @@ namespace nffa::portrait {
             }
             return best;
         }
-
-        RE::Actor* FindLiveTarget() {
-            if (auto* pick = RE::CrosshairPickData::GetSingleton()) {
-                if (auto* actor = AsActor(pick->GetActiveTarget().get().get())) {
-                    return actor;
-                }
-            }
-            if (auto* actor = AsActor(RE::Console::GetSelectedRef().get())) {
-                return actor;
-            }
-            return ActorWithHeadNearCentre();
-        }
-
-        // Stem is model::RefOf(actor).stem() (plugin_sanitized_000abc); legacy is the old runtime-hex name.
-        Job MakeJob(RE::Actor* actor, const char* fallbackName, bool wantsReview) {
-            const char* rawName = actor ? actor->GetDisplayFullName() : nullptr;
-            const auto stem = StemFor(actor);
-            return Job{ rawName && rawName[0] ? rawName : fallbackName, std::wstring(stem.begin(), stem.end()),
-                actor ? LegacyStem(actor->GetFormID()) : std::string{}, wantsReview };
-        }
     }
 
     void Init() {
@@ -89,14 +69,29 @@ namespace nffa::portrait {
         InitBodySyncPostPostLoad();
     }
 
-    void OnSaveGame() {}
+    void OnSaveGame() { Stage::Get().OnSave(); }
 
-    void OnLoadGame() { ResetBoothUi(); }
+    void OnLoadGame() {
+        Stage::Get().Abandon();
+        ResetBoothUi();
+    }
 
     bool CanCaptureNearPlayer(RE::Actor* target) {
         const auto* player = RE::PlayerCharacter::GetSingleton();
         return target && player && target != player && !player->IsOnMount() && target->Is3DLoaded() &&
                IsInPlayersSpace(target, player);
+    }
+
+    RE::Actor* FindLiveTarget() {
+        if (auto* pick = RE::CrosshairPickData::GetSingleton()) {
+            if (auto* actor = AsActor(pick->GetActiveTarget().get().get())) {
+                return actor;
+            }
+        }
+        if (auto* actor = AsActor(RE::Console::GetSelectedRef().get())) {
+            return actor;
+        }
+        return ActorWithHeadNearCentre();
     }
 
     bool CaptureActor(RE::Actor* actor, std::string& error) {
@@ -108,39 +103,17 @@ namespace nffa::portrait {
             error = "Follower must be in the same cell or worldspace (dismount first)";
             return false;
         }
-        if (ReviewOpen()) {
-            error = "Finish the current portrait review first";
-            return false;
-        }
-        auto& capture = Capture::Get();
-        capture.AbandonIfStuck();
-        if (!capture.Hooked()) {
-            error = "NFF Adventures portrait is unavailable";
-            return false;
-        }
-        if (capture.Busy()) {
-            error = "Portrait capture already in progress";
-            return false;
-        }
-        if (!capture.Request(MakeJob(actor, "follower", true))) {
-            error = "Could not start portrait capture";
-            return false;
-        }
-        return true;
+        return Stage::Get().Begin(actor, error);
     }
 
-    void ShootLiveCapture() {
+    void CaptureFromPower() {
         auto* ui = RE::UI::GetSingleton();
         if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME) || ReviewOpen()) {
             return;
         }
-        auto& capture = Capture::Get();
-        capture.AbandonIfStuck();
-        if (!capture.Hooked()) {
-            Notify("NFF Adventures portrait is unavailable");
-            return;
-        }
-        if (capture.Busy()) {
+        auto& stage = Stage::Get();
+        if (stage.Active()) {
+            stage.Take();
             return;
         }
         auto* actor = FindLiveTarget();
@@ -148,8 +121,13 @@ namespace nffa::portrait {
             Notify("No target for an NFF Adventures portrait");
             return;
         }
-        capture.Request(MakeJob(actor, "", true));
+        if (!CanCaptureNearPlayer(actor)) {
+            Notify("Target must be in the same cell or worldspace (dismount first)");
+            return;
+        }
+        std::string error;
+        if (!stage.Begin(actor, error)) {
+            Notify(error.empty() ? "Could not open portrait booth" : error);
+        }
     }
-
-    void CaptureFromPower() { ShootLiveCapture(); }
 }

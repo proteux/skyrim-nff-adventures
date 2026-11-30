@@ -1,4 +1,5 @@
 #include "mission/Chance.h"
+#include "mission/TravelMath.h"
 #include "model/FormRef.h"
 #include "portrait/Crop.h"
 
@@ -47,6 +48,33 @@ int main() {
 
     CHECK(RecallRefund(100) == 50);
     CHECK(RecallRefund(1) == 0);
+
+    using nffa::mission::Distance2D;
+    using nffa::mission::MissionHoursFromOneWays;
+    using nffa::mission::OneWayHoursFromDistance;
+    using nffa::mission::OneWayHoursFromXy;
+    using nffa::mission::ZoneXy;
+    using nffa::mission::kDefaultZoneXy;
+    using nffa::mission::kMinOneWayHours;
+    using nffa::mission::kTravelUnitsPerHour;
+
+    {
+        const auto riften = ZoneXy("Riften");
+        const auto whiterun = ZoneXy("Whiterun Hold");
+        CHECK(whiterun.x == kDefaultZoneXy.x);
+        CHECK(riften.x > whiterun.x);
+        const float dist = Distance2D(whiterun.x, whiterun.y, riften.x, riften.y);
+        const float one = OneWayHoursFromDistance(dist);
+        CHECK(one >= kMinOneWayHours);
+        CHECK(one < 24.0f);
+        CHECK(OneWayHoursFromXy(whiterun.x, whiterun.y, "Riften") == one);
+        // Farthest of three drives round-trip; work is additive.
+        CHECK(MissionHoursFromOneWays(2.0f, {}) == 2.0f);
+        CHECK(MissionHoursFromOneWays(2.0f, { 1.0f, 3.0f, 2.0f }) == 2.0f + 2.0f * 3.0f);
+        CHECK(MissionHoursFromOneWays(4.0f, { 0.5f }) == 4.0f + 1.0f);
+        CHECK(OneWayHoursFromDistance(0.0f) == kMinOneWayHours);
+        CHECK(OneWayHoursFromDistance(kTravelUnitsPerHour * 100.0f) == 24.0f);
+    }
 
     CHECK(SanitizePlugin("nwsFollowerFramework.esp") == "nwsfollowerframework_esp");
     CHECK(SanitizePlugin("Skyrim.esm") == "skyrim_esm");

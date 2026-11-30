@@ -61,37 +61,38 @@ namespace nffa::mission {
         const float m4 = MinForTier(4);
         const float m5 = MinForTier(5);
 
-        catalog.push_back(Make("c1", "Clear the roadside camp", "Whiterun Hold", Family::Combat, 1, 4, 80,
+        // durationHours = on-site work; travel is computed from member map position at send time.
+        catalog.push_back(Make("c1", "Clear the roadside camp", "Whiterun Hold", Family::Combat, 1, 2, 80,
             { { static_cast<std::uint32_t>(AV::kOneHanded), "One-handed", m1 } }, { Food(), Arrows() }, 40));
-        catalog.push_back(Make("c2", "Hold the bridge", "The Pale", Family::Combat, 2, 8, 140,
+        catalog.push_back(Make("c2", "Hold the bridge", "The Pale", Family::Combat, 2, 4, 140,
             { { static_cast<std::uint32_t>(AV::kBlock), "Block", m2 }, { static_cast<std::uint32_t>(AV::kHeavyArmor), "Heavy Armor", m2 } },
             { Food(), Arrows() }, 80));
-        catalog.push_back(Make("s1", "Lift a merchant's purse", "Riften", Family::Stealth, 1, 5, 90,
+        catalog.push_back(Make("s1", "Lift a merchant's purse", "Riften", Family::Stealth, 1, 2, 90,
             { { static_cast<std::uint32_t>(AV::kPickpocket), "Pickpocket", m1 } }, { Food(), Lockpicks() }, 50));
-        catalog.push_back(Make("s2", "Crack the East Empire strongbox", "Solitude", Family::Stealth, 3, 10, 200,
+        catalog.push_back(Make("s2", "Crack the East Empire strongbox", "Solitude", Family::Stealth, 3, 5, 200,
             { { static_cast<std::uint32_t>(AV::kSneak), "Sneak", m3 }, { static_cast<std::uint32_t>(AV::kLockpicking), "Lockpicking", m3 } },
             { Food(), Lockpicks() }, 120));
-        catalog.push_back(Make("a1", "Quiet a restless barrow", "Eastmarch", Family::Arcane, 2, 7, 150,
+        catalog.push_back(Make("a1", "Quiet a restless barrow", "Eastmarch", Family::Arcane, 2, 3, 150,
             { { static_cast<std::uint32_t>(AV::kDestruction), "Destruction", m2 } }, { Food(), SoulGem() }, 90));
-        catalog.push_back(Make("a2", "Seal the atronach breach", "Winterhold", Family::Arcane, 4, 14, 280,
+        catalog.push_back(Make("a2", "Seal the atronach breach", "Winterhold", Family::Arcane, 4, 6, 280,
             { { static_cast<std::uint32_t>(AV::kConjuration), "Conjuration", m4 },
                 { static_cast<std::uint32_t>(AV::kAlteration), "Alteration", m3 } },
             { Food(), SoulGem() }, 180));
-        catalog.push_back(Make("d1", "Survey a Nordic ruin", "The Reach", Family::Dig, 1, 6, 100,
+        catalog.push_back(Make("d1", "Survey a Nordic ruin", "The Reach", Family::Dig, 1, 3, 100,
             { { static_cast<std::uint32_t>(AV::kSmithing), "Smithing", m1 } }, { Food(), Ingot() }, 55));
-        catalog.push_back(Make("d2", "Dwemer dig under Markarth", "The Reach", Family::Dig, 4, 16, 260,
+        catalog.push_back(Make("d2", "Dwemer dig under Markarth", "The Reach", Family::Dig, 4, 7, 260,
             { { static_cast<std::uint32_t>(AV::kEnchanting), "Enchanting", m4 }, { static_cast<std::uint32_t>(AV::kAlchemy), "Alchemy", m3 } },
             { Food(), Ingot() }, 160));
-        catalog.push_back(Make("o1", "Negotiate caravan passage", "Falkreath", Family::Social, 2, 6, 120,
+        catalog.push_back(Make("o1", "Negotiate caravan passage", "Falkreath", Family::Social, 2, 3, 120,
             { { static_cast<std::uint32_t>(AV::kSpeech), "Speech", m2 } }, { Food() }, 70));
-        catalog.push_back(Make("c3", "Hunt the frost troll den", "Haafingar", Family::Combat, 3, 12, 220,
+        catalog.push_back(Make("c3", "Hunt the frost troll den", "Haafingar", Family::Combat, 3, 5, 220,
             { { static_cast<std::uint32_t>(AV::kTwoHanded), "Two-handed", m3 }, { static_cast<std::uint32_t>(AV::kArchery), "Archery", m2 } },
             { Food(), Arrows() }, 130));
-        catalog.push_back(Make("s3", "Infiltrate the smugglers", "Dawnstar", Family::Stealth, 5, 18, 320,
+        catalog.push_back(Make("s3", "Infiltrate the smugglers", "Dawnstar", Family::Stealth, 5, 8, 320,
             { { static_cast<std::uint32_t>(AV::kSneak), "Sneak", m5 }, { static_cast<std::uint32_t>(AV::kPickpocket), "Pickpocket", m4 },
                 { static_cast<std::uint32_t>(AV::kLockpicking), "Lockpicking", m4 } },
             { Food(), Lockpicks() }, 220));
-        catalog.push_back(Make("d3", "Recover Falmer keystones", "Blackreach", Family::Dig, 5, 20, 340,
+        catalog.push_back(Make("d3", "Recover Falmer keystones", "Blackreach", Family::Dig, 5, 9, 340,
             { { static_cast<std::uint32_t>(AV::kAlchemy), "Alchemy", m5 }, { static_cast<std::uint32_t>(AV::kSmithing), "Smithing", m4 } },
             { Food(), Ingot() }, 240));
 

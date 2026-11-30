@@ -35,6 +35,7 @@ namespace nffa::mission {
         std::string zone;
         Family family = Family::Combat;
         int tier = 1;
+        // On-site work only; travel (round-trip from member map XY) is added at preview/start.
         float durationHours = 6.0f;
         float requirement = 100.0f;
         std::vector<SkillDemand> demands;

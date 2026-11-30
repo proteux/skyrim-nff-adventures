@@ -4,15 +4,17 @@ namespace nffa::portrait {
     void Init();           // kDataLoaded: settings, Present hook, input, review Magelight
     void InitBodyApis();   // kPostPostLoad: SKEE / OBody soft
     void OnSaveGame();
-    void OnLoadGame();     // reset Magelight review state
+    void OnLoadGame();     // reset Magelight review + abandon stage
 
     // Same cell/worldspace + 3D loaded. Used to enable Roster Photograph.
     bool CanCaptureNearPlayer(RE::Actor* target);
 
-    // Roster Photograph: capture this nearby follower as they stand (opens review when saved).
+    // Roster Photograph / Retake: open the clone portrait session for this follower.
     bool CaptureActor(RE::Actor* actor, std::string& error);
 
-    // Photograph power / Papyrus: reticle / console / head-near-centre, then review.
+    // Photograph power: Take if stage ready, else Begin for reticle/console/head target.
     void CaptureFromPower();
-    void ShootLiveCapture();
+
+    // Resolve a live target under reticle / console / head-near-centre (for power Begin).
+    RE::Actor* FindLiveTarget();
 }

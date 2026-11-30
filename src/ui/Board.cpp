@@ -326,7 +326,8 @@ namespace nffa::ui {
                         { "have", have }, { "missing", missing } });
                 }
                 j["offers"].push_back({ { "id", o.id }, { "title", o.title }, { "zone", o.zone },
-                    { "family", mission::FamilyName(o.family) }, { "tier", o.tier }, { "durationHours", o.durationHours },
+                    { "family", mission::FamilyName(o.family) }, { "tier", o.tier },
+                    { "durationHours", o.durationHours }, { "workHours", o.durationHours },
                     { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "estGold", estGold },
                     { "demands", dem }, { "supplies", sup } });
             }

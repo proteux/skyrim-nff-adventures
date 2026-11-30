@@ -2,8 +2,11 @@
 
 #include "Debug.h"
 #include "Version.h"
+#include "game/Nff.h"
 #include "game/Task.h"
+#include "portrait/Portrait.h"
 #include "portrait/Settings.h"
+#include "portrait/Stage.h"
 #include "portrait/Writer.h"
 #include "ui/Board.h"
 
@@ -128,6 +131,17 @@ namespace nffa::portrait {
         // Keep g_reopenBoardAfterReview — Accept after a later shot should still return to the journal.
         g_pendingStem.clear();
         g_pendingName.clear();
+
+        const auto id = Stage::Get().LastTargetId();
+        auto* target = id ? game::ActorByFormId(id) : nullptr;
+        if (target && CanCaptureNearPlayer(target)) {
+            std::string error;
+            if (Stage::Get().Begin(target, error)) {
+                return;
+            }
+            Notify(error.empty() ? "Portrait discarded — could not reopen booth" : error);
+            return;
+        }
         Notify("Portrait discarded — Photograph again when ready");
     }
 

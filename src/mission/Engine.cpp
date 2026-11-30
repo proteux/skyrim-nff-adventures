@@ -1,9 +1,11 @@
 #include "mission/Engine.h"
 
 #include "Debug.h"
+#include "game/Depart.h"
 #include "game/Nff.h"
 #include "game/Park.h"
 #include "game/Rewards.h"
+#include "game/Travel.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
 #include "mission/Score.h"
@@ -146,6 +148,7 @@ namespace nffa::mission {
             RefreshOffersUnlocked(true);
         }
         for (auto id : toReturn) {
+            game::CancelDepart(id);
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
         game::ClearParked();
@@ -342,10 +345,16 @@ namespace nffa::mission {
         // Empty roster is 0% — do not apply the SuccessChance floor (that is for underpowered teams).
         team.successChance =
             powers.empty() ? 0.0f : SuccessChance(team.teamPower, team.gateFactor, offer->requirement);
+        const float workHours = offer->durationHours;
+        const float travelHours = game::RoundTripTravelHours(memberIds, offer->zone);
+        const float totalHours = game::MissionHours(workHours, memberIds, offer->zone);
         j["teamPower"] = team.teamPower;
         j["successChance"] = team.successChance;
         j["undersizeFactor"] = team.undersizeFactor;
         j["gateFactor"] = team.gateFactor;
+        j["workHours"] = workHours;
+        j["travelHours"] = travelHours;
+        j["durationHours"] = totalHours;
         j["demands"] = nlohmann::json::array();
         for (std::size_t i = 0; i < offer->demands.size(); ++i) {
             j["demands"].push_back({ { "label", offer->demands[i].label }, { "minimum", offer->demands[i].minimum },
@@ -361,7 +370,8 @@ namespace nffa::mission {
 
     std::string Engine::StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
         auto unique = DedupeIds(memberIds);
-        std::vector<std::uint32_t> toPark;
+        std::vector<std::uint32_t> toDepart;
+        std::string zone;
         ActiveMission staged;
         {
             std::lock_guard lock(mx_);
@@ -416,6 +426,7 @@ namespace nffa::mission {
             }
 
             auto preview = PreviewTeamUnlocked(offerId, unique);
+            const float totalHours = preview.value("durationHours", offer->durationHours);
             staged.id = std::format("m-{}", nextMissionSeq_++);
             staged.offerId = offer->id;
             staged.title = offer->title;
@@ -423,20 +434,19 @@ namespace nffa::mission {
             staged.tier = offer->tier;
             staged.memberFormIds = unique;
             staged.startGameDays = NowDays();
-            staged.endGameDays = staged.startGameDays + offer->durationHours / 24.0f;
+            staged.endGameDays = staged.startGameDays + totalHours / 24.0f;
             staged.successChance = preview.value("successChance", 50.0f);
             staged.goldSpent = goldSpent;
 
-            toPark = unique;
+            toDepart = unique;
+            zone = offer->zone;
             active_.push_back(staged);
             std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
             if (tutorialStep_ == 20) {
                 tutorialStep_ = 30;
             }
         }
-        for (auto id : toPark) {
-            game::ParkActor(game::ActorByFormId(id));
-        }
+        game::BeginMissionDepart(toDepart, zone);
         return "ok";
     }
 
@@ -449,6 +459,7 @@ namespace nffa::mission {
         m.recalled = false;
 
         for (auto id : m.memberFormIds) {
+            game::CancelDepart(id);
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
 
@@ -499,6 +510,7 @@ namespace nffa::mission {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, refund, nullptr);
         }
         for (auto id : m->memberFormIds) {
+            game::CancelDepart(id);
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
         reports_.push_back(
@@ -523,6 +535,7 @@ namespace nffa::mission {
     }
 
     void Engine::Tick() {
+        game::TickDepart();
         std::lock_guard lock(mx_);
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);

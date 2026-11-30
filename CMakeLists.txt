@@ -34,6 +34,8 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/main.cpp
         src/game/Nff.cpp
         src/game/Park.cpp
+        src/game/Travel.cpp
+        src/game/Depart.cpp
         src/game/Rewards.cpp
         src/game/Papyrus.cpp
         src/game/ActivateSink.cpp
@@ -51,6 +53,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/portrait/Input.cpp
         src/portrait/BodySync.cpp
         src/portrait/BoothUi.cpp
+        src/portrait/Stage.cpp
         src/portrait/Portrait.cpp
         src/portrait/Stem.cpp
 )

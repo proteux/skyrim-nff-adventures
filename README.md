@@ -18,7 +18,7 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 2. Talk to **Sera of the Ledger** at the Bannered Mare in Whiterun — she walks you through the Order (journal quest).
 3. Open the board with the **Adventures Board** lesser power, or ask Sera about missions.
 4. Start a mission, wait it out (or recall for a 50% refund), then activate a returned teammate or Sera to claim loot.
-5. Portraits: Roster → **Photograph** (same cell/worldspace) shoots that follower as they stand, then Retake/Accept. The **Photograph** power grabs whoever is under the reticle.
+5. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth framed on their face. **Enter** / **Photograph** to shoot, **Esc** to cancel, then Retake/Accept. The **Photograph** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
 
 ## Settings
 
