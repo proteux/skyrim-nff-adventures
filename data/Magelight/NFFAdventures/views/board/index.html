@@ -927,14 +927,19 @@ body::before {
   background: rgba(126,184,212,0.06); color: var(--ink);
   transition: background 0.2s, border-color 0.2s, transform 0.15s;
 }
-.btn:hover { border-color: rgba(126,184,212,0.45); background: rgba(126,184,212,0.12); }
-.btn:active { transform: scale(0.98); }
+.btn:hover:not(:disabled) { border-color: rgba(126,184,212,0.45); background: rgba(126,184,212,0.12); }
+.btn:active:not(:disabled) { transform: scale(0.98); }
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
 .btn.primary {
   border-color: rgba(224,161,90,0.55);
   background: linear-gradient(180deg, rgba(224,161,90,0.28), rgba(224,161,90,0.12));
   color: #f5e6c8;
 }
-.btn.primary:hover { background: linear-gradient(180deg, rgba(224,161,90,0.4), rgba(224,161,90,0.18)); }
+.btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, rgba(224,161,90,0.4), rgba(224,161,90,0.18)); }
 .btn.ghost { color: var(--muted); }
 .hint { font-size: 12px; color: var(--faint); margin: 8px 0 0; line-height: 1.4; }
 .coach {
@@ -1203,10 +1208,10 @@ body::before {
         <div class="cost-line" id="costLine" hidden><img src="../../assets/icon-gold.jpg" alt=""/> <span id="costText"></span></div>
       </div>
       <div class="actions">
-        <button class="btn primary" id="btnStart">Dispatch team</button>
+        <button class="btn primary" id="btnStart" disabled>Send Team</button>
         <div style="display:flex;gap:8px">
-          <button class="btn" id="btnSkip" style="flex:1">Skip offer</button>
-          <button class="btn ghost" id="btnClear" style="flex:1">Clear</button>
+          <button class="btn" id="btnSkip" style="flex:1" disabled>Skip offer</button>
+          <button class="btn ghost" id="btnClear" style="flex:1" disabled>Clear</button>
         </div>
       </div>
       <p class="hint" id="offerHint">No contract selected.</p>
@@ -2382,14 +2387,23 @@ function render() {
     updateStagedMeta();
     stagingSub.textContent = `${state.members.length}/3 companions`;
     document.getElementById('offerHint').textContent =
-      'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, then dispatch.';
+      'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, then send.';
   } else {
     staged.hidden = true;
     stagingSub.textContent = '1–3 companions';
     document.getElementById('offerHint').textContent =
       'Select a contract — you can only run 3 at once, so prioritize.';
   }
+  syncStagingActions();
   syncStagingVisibility();
+}
+
+function syncStagingActions() {
+  const staged = !!selectedOffer();
+  const canSend = staged && state.members.length >= 1;
+  document.getElementById('btnStart').disabled = !canSend;
+  document.getElementById('btnSkip').disabled = !staged;
+  document.getElementById('btnClear').disabled = !staged;
 }
 
 function toggleMember(id) {
