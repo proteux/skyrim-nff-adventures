@@ -13,6 +13,8 @@ namespace nffa::game {
     bool ReturnActorToNffHome(RE::Actor* actor);
     bool IsParked(std::uint32_t formId);
     bool IsInHoldingCell(RE::Actor* actor);
+    // True when parked in the hold cell, or Disable()-fallback park.
+    bool IsSecurelyParked(RE::Actor* actor);
 
     // Cosave helpers
     std::vector<model::FormRef> ParkedRefs();

@@ -683,7 +683,10 @@ namespace nffa::mission {
             }
         }
 
+        // Only a real party rejoin counts as recall. NFF packages / AI can drag parked
+        // followers out of the hold — shove them back; do not forfeit the mission.
         std::vector<std::string> recallIds;
+        std::vector<std::uint32_t> reparkIds;
         for (auto& m : active_) {
             if (m.completed) {
                 continue;
@@ -693,15 +696,23 @@ namespace nffa::mission {
                 if (!a) {
                     continue;
                 }
-                // Holding-cell park: pulled back if rejoined party or left the hold while still tracked.
-                const bool pulledBack = game::IsInPlayerParty(a) || (game::IsParked(id) && !game::IsInHoldingCell(a));
-                if (pulledBack) {
+                if (game::IsInPlayerParty(a)) {
                     recallIds.push_back(m.id);
                     break;
                 }
+                if (game::IsParked(id) && !game::IsSecurelyParked(a)) {
+                    reparkIds.push_back(id);
+                }
+            }
+        }
+        for (auto id : reparkIds) {
+            if (auto* a = game::ActorByFormId(id)) {
+                logger::info("Re-parking mission follower {:08X} (left hold)", id);
+                game::ParkActor(a);
             }
         }
         for (const auto& id : recallIds) {
+            logger::info("Auto-recalling mission {} (follower rejoined party)", id);
             RecallMissionUnlocked(id);
         }
 
@@ -730,6 +741,14 @@ namespace nffa::mission {
             offers_ = BuildPool(orderRank_, poolSeed_ ? poolSeed_ : 1);
         }
         game::ReconcileParked(onMission);
+        // Cosave restores the parked set, but AI may be on again — re-seat anyone still out.
+        for (auto id : onMission) {
+            if (auto* a = game::ActorByFormId(id)) {
+                if (!game::IsInPlayerParty(a)) {
+                    game::ParkActor(a);
+                }
+            }
+        }
         mutation::ReapplyAll(mutations_);
     }
 

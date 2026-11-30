@@ -23,7 +23,19 @@ namespace nffa::game {
 
     bool IsInHoldingCell(RE::Actor* actor) {
         auto* hold = HoldingCell();
-        return actor && hold && actor->GetParentCell() == hold;
+        auto* cell = actor ? actor->GetParentCell() : nullptr;
+        return hold && cell && cell->GetFormID() == hold->GetFormID();
+    }
+
+    bool IsSecurelyParked(RE::Actor* actor) {
+        if (!actor) {
+            return false;
+        }
+        // Disable()-fallback park has no hold cell; treat as secure.
+        if (actor->IsDisabled()) {
+            return true;
+        }
+        return IsInHoldingCell(actor);
     }
 
     bool ParkActor(RE::Actor* actor) {
@@ -31,6 +43,8 @@ namespace nffa::game {
             return false;
         }
         actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
+        // NFF home packages will otherwise walk them out of the hold and trip false recalls.
+        actor->EnableAI(false);
         if (g_holdMarker) {
             actor->MoveTo(g_holdMarker);
         } else {
@@ -52,6 +66,7 @@ namespace nffa::game {
         if (actor->IsDisabled()) {
             actor->Enable(false);
         }
+        actor->EnableAI(true);
         if (auto* player = RE::PlayerCharacter::GetSingleton()) {
             // Drop them near the player so NFF home packages can reclaim; avoids leaving them in the hold cell.
             if (IsInHoldingCell(actor) || actor->GetParentCell() != player->GetParentCell()) {
