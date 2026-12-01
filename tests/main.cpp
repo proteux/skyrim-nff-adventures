@@ -190,9 +190,14 @@ int main() {
 
         CHECK(std::string(MutIdName(MutId::ScarFace)) == "ScarFace");
         CHECK(MutIdFromName("VampireCosmetic") == MutId::VampireCosmetic);
+        CHECK(MutIdFromName("DivineFavor") == MutId::DivineFavor);
+        CHECK(MutIdFromName("Woodswalker") == MutId::Woodswalker);
+        CHECK(std::string(MutIdName(MutId::BattleHardened)) == "BattleHardened");
         CHECK(Conflicts(MutId::VampireReal, MutId::WereCosmetic));
         CHECK(Conflicts(MutId::BodyHeavy, MutId::BodyGaunt));
+        CHECK(Conflicts(MutId::DivineFavor, MutId::ZealDaedra));
         CHECK(!Conflicts(MutId::ScarFace, MutId::SkoomaHabit));
+        CHECK(!Conflicts(MutId::DivineFavor, MutId::ZealDivine));
 
         FollowerState st;
         st.key = "Skyrim.esm:000014";

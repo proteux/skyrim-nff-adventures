@@ -268,6 +268,16 @@ var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Photogr
 var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Photograph",
     "Photograph the target under your reticle, or snap the portrait booth.", portraitEffect);
 
+// Boon abilities: Constant Effect + FX Persist Hit Shader (vanilla EFSH). Local IDs fixed for Apply.cpp.
+var (divineFavorFx, divineFavorAb) = MakePersistShaderAbility(
+    Key(0x840), Key(0x841), "nffa_DivineFavor", "Divine Favor", 0x04E220); // HealMysticFXS
+var (arcaneAttunedFx, arcaneAttunedAb) = MakePersistShaderAbility(
+    Key(0x842), Key(0x843), "nffa_ArcaneAttuned", "Arcane Attuned", 0x0ABF08); // AbsorbBlueFXS
+var (shadowSoftFx, shadowSoftAb) = MakePersistShaderAbility(
+    Key(0x844), Key(0x845), "nffa_ShadowSoft", "Shadow Soft", 0x0C5EF7); // GhostFXShaderNightingale
+var (woodswalkerFx, woodswalkerAb) = MakePersistShaderAbility(
+    Key(0x846), Key(0x847), "nffa_Woodswalker", "Woodswalker", 0x0ABF07); // AbsorbGreenFXS
+
 // Map-marker track for Sera — started/hidden from Magelight History toggle (not SEQ).
 var trackQuest = new Quest(Key(0x834), SkyrimRelease.SkyrimSE)
 {
@@ -477,8 +487,16 @@ mod.Quests.Add(quest);
 mod.Quests.Add(trackQuest);
 mod.MagicEffects.Add(openEffect);
 mod.MagicEffects.Add(portraitEffect);
+mod.MagicEffects.Add(divineFavorFx);
+mod.MagicEffects.Add(arcaneAttunedFx);
+mod.MagicEffects.Add(shadowSoftFx);
+mod.MagicEffects.Add(woodswalkerFx);
 mod.Spells.Add(openPower);
 mod.Spells.Add(portraitPower);
+mod.Spells.Add(divineFavorAb);
+mod.Spells.Add(arcaneAttunedAb);
+mod.Spells.Add(shadowSoftAb);
+mod.Spells.Add(woodswalkerAb);
 mod.Factions.Add(boardTalkFac);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
@@ -602,6 +620,46 @@ Spell MakePower(FormKey key, string editorId, string name, string description, M
         Data = new EffectData { Magnitude = 0, Area = 0, Duration = 0 },
     });
     return sp;
+}
+
+// Constant Ability whose Hit Shader is a vanilla EffectShader. FX Persist keeps the membrane
+// while the ability stays on the actor (AddSpell from Apply.cpp). No casting art/light.
+(MagicEffect Fx, Spell Ab) MakePersistShaderAbility(
+    FormKey fxKey, FormKey abKey, string editorIdStem, string name, uint skyrimEfshFormId)
+{
+    var fx = new MagicEffect(fxKey, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorIdStem + "Fx",
+        Name = name,
+        Flags = MagicEffect.Flag.NoMagnitude | MagicEffect.Flag.NoArea | MagicEffect.Flag.HideInUI
+            | MagicEffect.Flag.FXPersist | MagicEffect.Flag.NoDuration,
+        BaseCost = 0,
+        CastType = CastType.ConstantEffect,
+        TargetType = TargetType.Self,
+        CastingSoundLevel = SoundLevel.Silent,
+        HitShader = new FormLink<IEffectShaderGetter>(SkyrimForm(skyrimEfshFormId)),
+        Archetype = new MagicEffectArchetype
+        {
+            Type = MagicEffectArchetype.TypeEnum.Script,
+            ActorValue = ActorValue.None,
+        },
+    };
+    var ab = new Spell(abKey, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorIdStem + "Ab",
+        Name = name,
+        Description = "",
+        Type = SpellType.Ability,
+        CastType = CastType.ConstantEffect,
+        TargetType = TargetType.Self,
+        ChargeTime = 0,
+    };
+    ab.Effects.Add(new Effect
+    {
+        BaseEffect = fx.ToNullableLink(),
+        Data = new EffectData { Magnitude = 0, Area = 0, Duration = 0 },
+    });
+    return (fx, ab);
 }
 
 DialogTopic MakeTopic(FormKey key, string editorId, string name)

@@ -15,15 +15,20 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 | Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/hair/tattoos mostly via activate hints for now | SKEE BodyMorph / RaceMenu |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy weapons, damaged kit, cursed trophy, family skill quirks | NFF Normal chest when present |
+| Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
 | Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
 | Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbite, spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |
+
+### Persistent shaders (boons)
+
+Do **not** use `ApplyEffectShader` as the source of truth — it does not survive save/load cleanly. Shader-backed boons ship a **Constant Effect Ability** in `NFFAdventures.esp` (PluginGen) whose MagicEffect has **FX Persist** and a **Hit Shader** FormLink to a vanilla `Skyrim.esm` EffectShader. `ApplyFollower` / `ReapplyAll` `AddSpell` that ability. Only use shaders that read as a subtle looping membrane; skip particle cloaks.
 
 ## How it runs
 
 1. Mission completes (`CompleteMissionUnlocked`) — not on recall.
 2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings.
 3. Each member has a low chance of 0–2 mutations (skewed weights: scars/trophies common, habits uncommon, rare themes scarce).
-4. World apply: morphs, chest gear, AV tweaks (once), vampire disease when safe.
+4. World apply: morphs, chest gear, boon abilities (persist shaders), AV tweaks (once), vampire disease when safe.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
 6. On activate: pending hint lines + vice beg/take. On load: re-apply morphs/gear.
 

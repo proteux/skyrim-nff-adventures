@@ -19,6 +19,13 @@ namespace nffa::mutation {
         constexpr RE::FormID kAle = 0x34C5E;
         constexpr RE::FormID kSanguinareVampiris = 0xB8780;
 
+        // PluginGen local IDs — Constant Ability + FX Persist Hit Shader (vanilla EFSH).
+        constexpr const char* kEsp = "NFFAdventures.esp";
+        constexpr RE::FormID kDivineFavorAb = 0x841;
+        constexpr RE::FormID kArcaneAttunedAb = 0x843;
+        constexpr RE::FormID kShadowSoftAb = 0x845;
+        constexpr RE::FormID kWoodswalkerAb = 0x847;
+
         void SetMorph(RE::Actor* actor, const char* name, float v) {
             if (!g_morph || !actor) {
                 return;
@@ -87,6 +94,37 @@ namespace nffa::mutation {
             if (state.Has(MutId::SkillQuirkSocial)) {
                 game::ApplySkillXp(actor, mission::Family::Social, 2);
             }
+            if (state.Has(MutId::BattleHardened)) {
+                game::ApplySkillXp(actor, mission::Family::Combat, 2);
+            }
+        }
+
+        void SyncBoonAbility(RE::Actor* actor, bool hasMut, RE::FormID localId) {
+            if (!actor) {
+                return;
+            }
+            auto* data = RE::TESDataHandler::GetSingleton();
+            if (!data) {
+                return;
+            }
+            auto* form = data->LookupForm(localId, kEsp);
+            auto* spell = form ? form->As<RE::SpellItem>() : nullptr;
+            if (!spell) {
+                return;
+            }
+            const bool hasSpell = actor->HasSpell(spell);
+            if (hasMut && !hasSpell) {
+                actor->AddSpell(spell);
+            } else if (!hasMut && hasSpell) {
+                actor->RemoveSpell(spell);
+            }
+        }
+
+        void ApplyBoonAbilities(RE::Actor* actor, const FollowerState& state) {
+            SyncBoonAbility(actor, state.Has(MutId::DivineFavor), kDivineFavorAb);
+            SyncBoonAbility(actor, state.Has(MutId::ArcaneAttuned), kArcaneAttunedAb);
+            SyncBoonAbility(actor, state.Has(MutId::ShadowSoft), kShadowSoftAb);
+            SyncBoonAbility(actor, state.Has(MutId::Woodswalker), kWoodswalkerAb);
         }
 
         void AddToChestOrActor(RE::Actor* actor, RE::TESBoundObject* bound, std::int32_t count) {
@@ -215,6 +253,7 @@ namespace nffa::mutation {
         ApplyBody(actor, state);
         ApplyGear(actor, state);
         ApplyVampireWere(actor, state);
+        ApplyBoonAbilities(actor, state);
         if (fresh) {
             ApplyAvTweaksOnce(actor, state);
         }

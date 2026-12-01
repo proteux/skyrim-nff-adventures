@@ -143,6 +143,26 @@ namespace nffa::mutation {
                     m.powerMult *= 1.08f;
                 }
                 break;
+            case MutId::DivineFavor:
+                bumpFam(mission::Family::Social, 1.10f, 1.0f);
+                break;
+            case MutId::ArcaneAttuned:
+                bumpFam(mission::Family::Arcane, 1.10f, 1.0f);
+                break;
+            case MutId::BattleHardened:
+                bumpFam(mission::Family::Combat, 1.10f, 1.0f);
+                break;
+            case MutId::ShadowSoft:
+                bumpFam(mission::Family::Stealth, 1.10f, 1.0f);
+                break;
+            case MutId::LuckyCharm:
+                bumpFam(mission::Family::Dig, 1.08f, 1.0f);
+                break;
+            case MutId::Woodswalker:
+                if (HasTag(offerTags, "wilderness")) {
+                    m.powerMult *= 1.10f;
+                }
+                break;
             default:
                 break;
             }

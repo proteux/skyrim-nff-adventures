@@ -52,6 +52,13 @@ namespace nffa::mutation {
         HagravenBargain,
         Frostbitten,
         SprigganMark,
+        // Success-leaning boons
+        DivineFavor,
+        ArcaneAttuned,
+        BattleHardened,
+        ShadowSoft,
+        LuckyCharm,
+        Woodswalker,
         Count
     };
 
@@ -120,6 +127,12 @@ namespace nffa::mutation {
         case MutId::HagravenBargain: return "HagravenBargain";
         case MutId::Frostbitten: return "Frostbitten";
         case MutId::SprigganMark: return "SprigganMark";
+        case MutId::DivineFavor: return "DivineFavor";
+        case MutId::ArcaneAttuned: return "ArcaneAttuned";
+        case MutId::BattleHardened: return "BattleHardened";
+        case MutId::ShadowSoft: return "ShadowSoft";
+        case MutId::LuckyCharm: return "LuckyCharm";
+        case MutId::Woodswalker: return "Woodswalker";
         default: return "None";
         }
     }

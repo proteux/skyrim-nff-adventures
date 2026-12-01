@@ -54,6 +54,9 @@ namespace nffa::mutation {
         if ((a == MutId::ZealDivine && b == MutId::ZealDaedra) || (b == MutId::ZealDivine && a == MutId::ZealDaedra)) {
             return true;
         }
+        if ((a == MutId::DivineFavor && b == MutId::ZealDaedra) || (b == MutId::DivineFavor && a == MutId::ZealDaedra)) {
+            return true;
+        }
         (void)phobia;
         return false;
     }
@@ -129,6 +132,14 @@ namespace nffa::mutation {
         add(MutId::Frostbitten, 0.55f, 2, false, true, Tag::Wilderness, 2.f);
         add(MutId::SprigganMark, 0.15f, 3, true, true, Tag::Wilderness, 3.f);
 
+        // Success-leaning boons — uncommon; family/tag bias.
+        add(MutId::DivineFavor, 0.5f, 2, true, false, Tag::Divine, 3.f);
+        add(MutId::ArcaneAttuned, 0.45f, 2, true, false);
+        add(MutId::BattleHardened, 1.0f, 2, true, false);
+        add(MutId::ShadowSoft, 0.45f, 2, true, false, Tag::Nightlife, 2.5f);
+        add(MutId::LuckyCharm, 0.9f, 2, true, false);
+        add(MutId::Woodswalker, 0.4f, 2, true, false, Tag::Wilderness, 3.f);
+
         // Filter by success/fail + tier; apply tag bias.
         std::vector<std::string> tags = ctx.offerTags;
         std::vector<WeightEntry> out;
@@ -155,6 +166,16 @@ namespace nffa::mutation {
                 (e.id == MutId::ScarFace || e.id == MutId::ScarBurn || e.id == MutId::ScarClaw || e.id == MutId::Limp ||
                     e.id == MutId::DamagedKit)) {
                 e.weight *= 1.4f;
+            }
+            // Family bias for boons.
+            if (e.id == MutId::BattleHardened && ctx.family == mission::Family::Combat) {
+                e.weight *= 2.5f;
+            } else if (e.id == MutId::ArcaneAttuned && ctx.family == mission::Family::Arcane) {
+                e.weight *= 2.5f;
+            } else if (e.id == MutId::LuckyCharm && ctx.family == mission::Family::Dig) {
+                e.weight *= 2.5f;
+            } else if (e.id == MutId::ShadowSoft && ctx.family == mission::Family::Stealth) {
+                e.weight *= 2.0f;
             }
             out.push_back(e);
         }
@@ -204,6 +225,12 @@ namespace nffa::mutation {
         case MutId::HagravenBargain: return "Power, yes. But something was traded away.";
         case MutId::Frostbitten: return "Fingers still bluish at the tips.";
         case MutId::SprigganMark: return "Bark-like mottling along the forearm.";
+        case MutId::DivineFavor: return "There's a quiet light about them — like a blessing that stuck.";
+        case MutId::ArcaneAttuned: return "Sparks answer them a little too eagerly now.";
+        case MutId::BattleHardened: return "They stand like the fight never quite left them.";
+        case MutId::ShadowSoft: return "Edges go soft around them when they want them to.";
+        case MutId::LuckyCharm: return "They keep touching something in their pocket — a finder's habit.";
+        case MutId::Woodswalker: return "Leaves and trail-dust seem to cling to them kindly.";
         default: return "Something's different.";
         }
     }
