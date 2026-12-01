@@ -347,6 +347,7 @@ var talkQuest = new Quest(Key(0x851), SkyrimRelease.SkyrimSE)
     Name = "A Word with Your Followers",
     Priority = 40,
     NextAliasID = 8,
+    Type = Quest.TypeEnum.Misc,
 };
 talkQuest.Stages.Add(MakeStage(0,
     "Someone came back from a contract changed. They want a word when I'm ready.",
@@ -358,9 +359,10 @@ for (uint aliasId = 0; aliasId < 8; aliasId++)
         Name = $"TalkFollower{aliasId}",
         ID = aliasId,
         Type = QuestAlias.TypeEnum.Reference,
-        // Optional so the quest can run with empty slots; ForceRefTo fills at runtime.
+        // Optional empty slots; StoresText so <Alias=...> shows the follower's name.
         Flags = QuestAlias.Flag.Optional | QuestAlias.Flag.AllowReserved
-            | QuestAlias.Flag.AllowDead | QuestAlias.Flag.AllowDisabled,
+            | QuestAlias.Flag.AllowDead | QuestAlias.Flag.AllowDisabled
+            | QuestAlias.Flag.StoresText,
     };
     talkQuest.Aliases.Add(talkAlias);
     var talkObj = new QuestObjective

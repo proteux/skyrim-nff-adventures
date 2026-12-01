@@ -20,9 +20,11 @@ Function SyncFromNative()
 				If IsObjectiveCompleted(i)
 					SetObjectiveCompleted(i, false)
 				EndIf
-				If !IsObjectiveDisplayed(i)
-					SetObjectiveDisplayed(i, true)
+				; Hide then force-show so <Alias=...> picks up the actor's display name.
+				If IsObjectiveDisplayed(i)
+					SetObjectiveDisplayed(i, false)
 				EndIf
+				SetObjectiveDisplayed(i, true, true)
 			ElseIf slot
 				If IsObjectiveDisplayed(i)
 					SetObjectiveDisplayed(i, false)
