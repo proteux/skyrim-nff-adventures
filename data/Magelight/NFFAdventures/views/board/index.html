@@ -2031,28 +2031,27 @@ function filteredRoster() {
   return list;
 }
 
-function vitalPct(part, total) {
-  const t = Number(total) || 0;
-  if (t <= 0) return 0;
-  return Math.max(0, Math.min(100, (Number(part) || 0) / t * 100));
+function vitalPct(part, peak) {
+  const p = Number(peak) || 0;
+  if (p <= 0) return 0;
+  return Math.max(0, Math.min(100, (Number(part) || 0) / p * 100));
 }
 
 function vitalsHtml(f) {
   const h = Math.round(Number(f.health) || 0);
   const s = Math.round(Number(f.stamina) || 0);
   const m = Math.round(Number(f.magicka) || 0);
-  const total = h + s + m;
+  const peak = Math.max(h, s, m);
   const rows = [
     ['health', 'Health', h],
     ['stamina', 'Stamina', s],
     ['magicka', 'Magicka', m],
   ];
   return `<div class="vitals">${rows.map(([cls, label, v]) => {
-    const pct = vitalPct(v, total);
     return `<div class="vital ${cls}">
       <span class="k">${label}</span>
-      <span class="v">${v} · ${Math.round(pct)}%</span>
-      <div class="bar"><span style="width:${pct}%"></span></div>
+      <span class="v">${v}</span>
+      <div class="bar"><span style="width:${vitalPct(v, peak)}%"></span></div>
     </div>`;
   }).join('')}</div>`;
 }
