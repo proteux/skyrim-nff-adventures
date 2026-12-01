@@ -1,4 +1,3 @@
 - train in specific skills
 - the "in the field" UI sucks
   - arrived, working, returning progress steps
-- missions should take longer as difficulty goes up

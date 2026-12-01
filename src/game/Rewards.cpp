@@ -14,17 +14,21 @@ namespace nffa::game {
             int minRarity;  // 1–5
         };
 
-        void Add(mission::ActiveMission& m, const char* plugin, std::uint32_t local, std::int32_t count) {
+        void Add(mission::ActiveMission& m, const char* plugin, std::uint32_t local, std::int32_t count,
+            const char* category) {
             if (count <= 0) {
                 return;
             }
             for (auto& existing : m.loot) {
                 if (existing.plugin == plugin && existing.localId == local) {
                     existing.count += count;
+                    if (existing.category.empty() && category) {
+                        existing.category = category;
+                    }
                     return;
                 }
             }
-            m.loot.push_back({ plugin, local, count });
+            m.loot.push_back({ plugin, local, count, category ? category : "" });
         }
 
         bool LotdPresent() {
@@ -73,7 +77,7 @@ namespace nffa::game {
         };
 
         void RollFromTable(mission::ActiveMission& out, const LootEntry* table, std::size_t n, int rarityCeiling,
-            float performance, std::mt19937& rng) {
+            float performance, std::mt19937& rng, const char* category) {
             const int effective =
                 std::clamp(static_cast<int>(std::lround(static_cast<float>(rarityCeiling) * performance)), 1, rarityCeiling);
             std::vector<const LootEntry*> pool;
@@ -90,7 +94,51 @@ namespace nffa::game {
             std::uniform_int_distribution<std::size_t> pick(0, pool.size() - 1);
             for (int r = 0; r < rolls; ++r) {
                 const auto* e = pool[pick(rng)];
-                Add(out, e->plugin, e->localId, 1);
+                Add(out, e->plugin, e->localId, 1, category);
+            }
+        }
+
+        const char* SkillLabel(RE::ActorValue v) {
+            using AV = RE::ActorValue;
+            switch (v) {
+            case AV::kOneHanded:
+                return "One-handed";
+            case AV::kTwoHanded:
+                return "Two-handed";
+            case AV::kArchery:
+                return "Archery";
+            case AV::kBlock:
+                return "Block";
+            case AV::kSmithing:
+                return "Smithing";
+            case AV::kHeavyArmor:
+                return "Heavy Armor";
+            case AV::kLightArmor:
+                return "Light Armor";
+            case AV::kPickpocket:
+                return "Pickpocket";
+            case AV::kLockpicking:
+                return "Lockpicking";
+            case AV::kSneak:
+                return "Sneak";
+            case AV::kAlchemy:
+                return "Alchemy";
+            case AV::kSpeech:
+                return "Speech";
+            case AV::kAlteration:
+                return "Alteration";
+            case AV::kConjuration:
+                return "Conjuration";
+            case AV::kDestruction:
+                return "Destruction";
+            case AV::kIllusion:
+                return "Illusion";
+            case AV::kRestoration:
+                return "Restoration";
+            case AV::kEnchanting:
+                return "Enchanting";
+            default:
+                return "Skill";
             }
         }
     }
@@ -117,13 +165,13 @@ namespace nffa::game {
                 wantsXp = true;
                 break;
             case mission::RewardType::Gear:
-                RollFromTable(out, kGear, std::size(kGear), rar, perf, rng);
+                RollFromTable(out, kGear, std::size(kGear), rar, perf, rng, "Gear");
                 break;
             case mission::RewardType::Collectables:
-                RollFromTable(out, kCollectables, std::size(kCollectables), rar, perf, rng);
+                RollFromTable(out, kCollectables, std::size(kCollectables), rar, perf, rng, "Collectables");
                 break;
             case mission::RewardType::Crafting:
-                RollFromTable(out, kCrafting, std::size(kCrafting), rar, perf, rng);
+                RollFromTable(out, kCrafting, std::size(kCrafting), rar, perf, rng, "Crafting");
                 break;
             }
         }
@@ -146,22 +194,28 @@ namespace nffa::game {
         BuildHaul(tier, std::clamp(tier, 1, 5), { RT::Gold, RT::Collectables, RT::Crafting }, 0.75f, family, out);
     }
 
-    void ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance) {
+    std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance) {
+        std::vector<mission::SkillGain> gains;
         if (!actor) {
-            return;
+            return gains;
         }
         auto* av = actor->AsActorValueOwner();
         if (!av) {
-            return;
+            return gains;
         }
         const float perf = std::clamp(performance, 0.2f, 1.0f);
         const float bump = std::min(2.0f + static_cast<float>(tier) * 0.75f, 6.0f) * perf;
         auto bumpAv = [&](RE::ActorValue v, float amount) {
             const float cur = av->GetPermanentActorValue(v);
-            if (cur >= 90.0f) {
+            if (cur >= 90.0f || amount <= 0.0f) {
                 return;
             }
-            av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, v, std::min(amount, 90.0f - cur));
+            const float applied = std::min(amount, 90.0f - cur);
+            if (applied <= 0.05f) {
+                return;
+            }
+            av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, v, applied);
+            gains.push_back({ SkillLabel(v), applied });
         };
         switch (family) {
         case mission::Family::Stealth:
@@ -191,6 +245,7 @@ namespace nffa::game {
             bumpAv(RE::ActorValue::kArchery, bump * 0.3f);
             break;
         }
+        return gains;
     }
 
     bool GiveStagedToActor(RE::Actor* actor, const mission::ActiveMission& m, bool includeGold) {

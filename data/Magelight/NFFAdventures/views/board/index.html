@@ -431,6 +431,24 @@ body::before {
 }
 .mission .tier .n { font: 700 22px/1 var(--font-display); color: var(--ember); }
 .mission .tier .l { font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase; }
+.report-detail {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.report-detail .line { line-height: 1.35; }
+.report-detail .label {
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  margin-right: 6px;
+}
+.report-detail .talk { color: var(--ember); }
 .demands {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
@@ -2300,6 +2318,59 @@ function renderMutationDebug() {
   });
 }
 
+function formatSkillGain(g) {
+  const amt = Number(g.amount);
+  const shown = Number.isFinite(amt) ? (Math.round(amt * 10) / 10) : g.amount;
+  return `${esc(g.skill)} +${esc(String(shown))}`;
+}
+
+function reportDetailHtml(r) {
+  const lines = [];
+  if (r.adventureLeveled) {
+    lines.push(`<div class="line"><span class="label">Order</span>Adventure level ${esc(String(r.adventureLevelBefore))} → ${esc(String(r.adventureLevelAfter))}${r.adventureXpGain ? ` (+${esc(String(r.adventureXpGain))} XP)` : ''}</div>`);
+  } else if (r.success && r.adventureXpGain) {
+    lines.push(`<div class="line"><span class="label">Order</span>+${esc(String(r.adventureXpGain))} adventure XP</div>`);
+  }
+
+  const details = r.memberDetails || [];
+  const leveled = details.filter(m => (m.skills || []).length);
+  if (leveled.length) {
+    const bits = leveled.map(m => {
+      const skills = (m.skills || []).map(formatSkillGain).join(', ');
+      return `${esc(m.name)}: ${skills}`;
+    });
+    lines.push(`<div class="line"><span class="label">Skills</span>${bits.join(' · ')}</div>`);
+  }
+
+  const talkers = details.filter(m => m.wantsTalk).map(m => m.name);
+  if (talkers.length) {
+    const who = talkers.map(esc).join(', ');
+    const verb = talkers.length === 1 ? 'wants' : 'want';
+    lines.push(`<div class="line talk"><span class="label">Talk</span>${who} ${verb} a word with you</div>`);
+  }
+
+  if (r.success) {
+    const lootBits = [];
+    if (r.goldLoot > 0) lootBits.push(`${esc(String(r.goldLoot))} gold`);
+    const byCat = {};
+    (r.loot || []).forEach(item => {
+      const cat = item.category || 'Loot';
+      if (!byCat[cat]) byCat[cat] = [];
+      const label = item.count > 1 ? `${esc(item.name)} ×${esc(String(item.count))}` : esc(item.name);
+      byCat[cat].push(label);
+    });
+    Object.keys(byCat).forEach(cat => {
+      lootBits.push(`${esc(cat)}: ${byCat[cat].join(', ')}`);
+    });
+    if (lootBits.length) {
+      lines.push(`<div class="line"><span class="label">Loot</span>${lootBits.join(' · ')}</div>`);
+    }
+  }
+
+  if (!lines.length) return '';
+  return `<div class="report-detail">${lines.join('')}</div>`;
+}
+
 function renderReports() {
   const root = document.getElementById('reports');
   root.innerHTML = '';
@@ -2316,7 +2387,8 @@ function renderReports() {
       <h3>${esc(r.title)}</h3>
       <div class="meta" style="grid-column:1/-1"><span class="chip">${r.success ? 'Success' : 'Failure'}</span>
       ${r.claimed ? '<span class="chip">Claimed</span>' : ''}</div>
-      <div class="demands" style="color:var(--muted)">${esc(r.summary)}</div>`;
+      <div class="demands" style="color:var(--muted)">${esc(r.summary)}</div>
+      ${reportDetailHtml(r)}`;
     root.appendChild(el);
   });
 }

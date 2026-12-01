@@ -395,8 +395,26 @@ namespace nffa::ui {
             j["reports"] = nlohmann::json::array();
             const auto reports = eng.Reports();
             for (const auto& r : reports) {
+                nlohmann::json details = nlohmann::json::array();
+                for (const auto& md : r.memberDetails) {
+                    nlohmann::json skills = nlohmann::json::array();
+                    for (const auto& g : md.skills) {
+                        skills.push_back({ { "skill", g.skill }, { "amount", g.amount } });
+                    }
+                    details.push_back({ { "name", md.name }, { "skills", std::move(skills) },
+                        { "wantsTalk", md.wantsTalk } });
+                }
+                nlohmann::json loot = nlohmann::json::array();
+                for (const auto& line : r.loot) {
+                    loot.push_back({ { "name", line.name }, { "category", line.category }, { "count", line.count } });
+                }
                 j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
-                    { "claimed", r.claimed }, { "summary", r.summary } });
+                    { "claimed", r.claimed }, { "summary", r.summary }, { "adventureXpGain", r.adventureXpGain },
+                    { "adventureLevelBefore", r.adventureLevelBefore },
+                    { "adventureLevelAfter", r.adventureLevelAfter },
+                    { "adventureLeveled", r.adventureLevelAfter > r.adventureLevelBefore },
+                    { "memberDetails", std::move(details) }, { "loot", std::move(loot) },
+                    { "goldLoot", r.goldLoot } });
             }
             return j;
         }

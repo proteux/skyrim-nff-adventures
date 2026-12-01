@@ -54,6 +54,25 @@ namespace nffa::mission {
         std::string plugin;
         std::uint32_t localId = 0;
         std::int32_t count = 1;
+        std::string category;  // Gear / Collectables / Crafting — set when haul is built
+    };
+
+    struct SkillGain {
+        std::string skill;
+        float amount = 0.0f;
+    };
+
+    struct MemberReport {
+        std::uint32_t formId = 0;
+        std::string name;
+        std::vector<SkillGain> skills;
+        bool wantsTalk = false;  // mutation/bond hint waiting on activate
+    };
+
+    struct LootLine {
+        std::string name;
+        std::string category;
+        std::int32_t count = 1;
     };
 
     struct ActiveMission {
@@ -93,5 +112,11 @@ namespace nffa::mission {
         float whenGameDays = 0.0f;
         std::vector<std::uint32_t> members;
         std::string summary;
+        int adventureXpGain = 0;
+        int adventureLevelBefore = 0;
+        int adventureLevelAfter = 0;
+        std::vector<MemberReport> memberDetails;
+        std::vector<LootLine> loot;
+        std::int32_t goldLoot = 0;
     };
 }

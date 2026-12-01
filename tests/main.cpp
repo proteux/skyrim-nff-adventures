@@ -160,10 +160,17 @@ int main() {
         nlohmann::json loot = nlohmann::json::array();
         loot.push_back({ { "plugin", "Skyrim.esm" }, { "formId", "0x63B46" }, { "count", 2 } });
         nlohmann::json report = { { "missionId", "m-1" }, { "title", "Test" }, { "success", true }, { "claimed", false },
-            { "summary", "ok" }, { "members", nlohmann::json::array({ FormRef{ "Skyrim.esm", 0x14 } }) } };
+            { "summary", "ok" }, { "members", nlohmann::json::array({ FormRef{ "Skyrim.esm", 0x14 } }) },
+            { "adventureXpGain", 12 }, { "adventureLevelBefore", 2 }, { "adventureLevelAfter", 3 }, { "goldLoot", 40 },
+            { "memberDetails", nlohmann::json::array({ { { "name", "Lydia" }, { "wantsTalk", true },
+                { "skills", nlohmann::json::array({ { { "skill", "One-handed" }, { "amount", 2.5 } } }) } } }) },
+            { "loot", nlohmann::json::array({ { { "name", "Amethyst" }, { "category", "Collectables" }, { "count", 2 } } }) } };
         CHECK(loot.size() == 1);
         CHECK(report["members"].size() == 1);
         CHECK(report.value("success", false));
+        CHECK(report["memberDetails"][0].value("wantsTalk", false));
+        CHECK(report["loot"][0].value("category", "") == "Collectables");
+        CHECK(report.value("adventureLevelAfter", 0) > report.value("adventureLevelBefore", 0));
     }
 
     // Mutation: conflicts, rolls, bonds, score mods, ledger JSON.

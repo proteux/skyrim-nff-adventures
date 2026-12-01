@@ -10,7 +10,9 @@ namespace nffa::game {
     // Legacy wrapper — uses Gold+Crafting defaults; prefer BuildHaul.
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out);
 
-    void ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance = 1.0f);
+    // Applies permanent AV bumps for the mission family. Returns non-zero skill gains.
+    std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier,
+        float performance = 1.0f);
 
     bool GiveStagedToPlayer(const mission::ActiveMission& m);
     bool GiveStagedToActor(RE::Actor* actor, const mission::ActiveMission& m, bool includeGold);

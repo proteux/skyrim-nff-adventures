@@ -546,6 +546,13 @@ namespace nffa::mission {
             keys.push_back(ActorKeyUnlocked(id));
         }
 
+        // Snapshot pending-hint depth before bonds/mutations so "wants talk" catches new hints only.
+        std::vector<std::size_t> hintCountBefore;
+        hintCountBefore.reserve(m.memberFormIds.size());
+        for (const auto& key : keys) {
+            hintCountBefore.push_back(key.empty() ? 0 : mutations_.Ensure(key).pendingHints.size());
+        }
+
         // Bonds for every pair.
         std::mt19937 bondRng(static_cast<std::uint32_t>(NowDays() * 100000) ^ (m.tier * 17u));
         std::uniform_real_distribution<float> uni(0.0f, 1.0f);
@@ -652,6 +659,38 @@ namespace nffa::mission {
             }
         }
 
+        ReportEntry report;
+        report.missionId = m.id;
+        report.title = m.title;
+        report.success = success;
+        report.claimed = false;
+        report.whenGameDays = NowDays();
+        report.members = m.memberFormIds;
+        report.adventureLevelBefore = orderRank_;
+        report.adventureLevelAfter = orderRank_;
+
+        auto memberName = [](RE::Actor* actor, std::uint32_t id) -> std::string {
+            if (actor && actor->GetDisplayFullName() && actor->GetDisplayFullName()[0]) {
+                return actor->GetDisplayFullName();
+            }
+            return std::format("Follower {:08X}", id);
+        };
+
+        report.memberDetails.reserve(m.memberFormIds.size());
+        for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
+            const auto id = m.memberFormIds[mi];
+            auto* actor = game::ActorByFormId(id);
+            MemberReport mr;
+            mr.formId = id;
+            mr.name = memberName(actor, id);
+            const auto& key = keys[mi];
+            if (!key.empty()) {
+                const auto& st = mutations_.Ensure(key);
+                mr.wantsTalk = st.pendingHints.size() > hintCountBefore[mi];
+            }
+            report.memberDetails.push_back(std::move(mr));
+        }
+
         if (success) {
             const float perf = PerformanceFromChance(m.successChance);
             auto types = m.rewardTypes;
@@ -663,8 +702,11 @@ namespace nffa::mission {
             const bool wantsXp =
                 std::find(types.begin(), types.end(), RewardType::Experience) != types.end() || types.empty();
             if (wantsXp) {
-                for (auto id : m.memberFormIds) {
-                    game::ApplySkillXp(game::ActorByFormId(id), m.family, m.tier, perf);
+                for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
+                    auto gains = game::ApplySkillXp(game::ActorByFormId(m.memberFormIds[mi]), m.family, m.tier, perf);
+                    if (mi < report.memberDetails.size()) {
+                        report.memberDetails[mi].skills = std::move(gains);
+                    }
                 }
             }
             ++successes_;
@@ -674,6 +716,21 @@ namespace nffa::mission {
             adventureXp_ += xpGain;
             orderRank_ = LevelFromXp(adventureXp_);
             const int newTier = MaxTier(orderRank_);
+            report.adventureXpGain = xpGain;
+            report.adventureLevelBefore = prevLevel;
+            report.adventureLevelAfter = orderRank_;
+            report.goldLoot = m.goldLoot;
+            if (auto* data = RE::TESDataHandler::GetSingleton()) {
+                for (const auto& item : m.loot) {
+                    LootLine line;
+                    line.category = item.category.empty() ? "Loot" : item.category;
+                    line.count = item.count;
+                    auto* form = data->LookupForm(item.localId, item.plugin);
+                    const char* name = form ? form->GetName() : nullptr;
+                    line.name = name && name[0] ? name : std::format("{}:{:06X}", item.plugin, item.localId);
+                    report.loot.push_back(std::move(line));
+                }
+            }
             if (orderRank_ > prevLevel) {
                 if (newTier > prevTier) {
                     Notify(std::format("Adventure level {} — Tier {} contracts unlocked", orderRank_, newTier));
@@ -702,7 +759,8 @@ namespace nffa::mission {
             summary += " — ";
             summary += cryptic;
         }
-        reports_.push_back({ m.id, m.title, success, false, NowDays(), m.memberFormIds, summary });
+        report.summary = std::move(summary);
+        reports_.push_back(std::move(report));
         if (reports_.size() > 40) {
             reports_.erase(reports_.begin());
         }
@@ -1014,7 +1072,7 @@ namespace nffa::mission {
             nlohmann::json loot = nlohmann::json::array();
             for (const auto& item : m.loot) {
                 loot.push_back({ { "plugin", item.plugin }, { "formId", std::format("0x{:06X}", item.localId) },
-                    { "count", item.count } });
+                    { "count", item.count }, { "category", item.category } });
             }
             nlohmann::json types = nlohmann::json::array();
             for (auto rt : m.rewardTypes) {
@@ -1038,8 +1096,24 @@ namespace nffa::mission {
             for (auto id : r.members) {
                 members.push_back(FormRefOrLegacy(id));
             }
+            nlohmann::json details = nlohmann::json::array();
+            for (const auto& md : r.memberDetails) {
+                nlohmann::json skills = nlohmann::json::array();
+                for (const auto& g : md.skills) {
+                    skills.push_back({ { "skill", g.skill }, { "amount", g.amount } });
+                }
+                details.push_back({ { "actor", FormRefOrLegacy(md.formId) }, { "name", md.name },
+                    { "skills", std::move(skills) }, { "wantsTalk", md.wantsTalk } });
+            }
+            nlohmann::json loot = nlohmann::json::array();
+            for (const auto& line : r.loot) {
+                loot.push_back({ { "name", line.name }, { "category", line.category }, { "count", line.count } });
+            }
             j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
-                { "claimed", r.claimed }, { "when", r.whenGameDays }, { "summary", r.summary }, { "members", members } });
+                { "claimed", r.claimed }, { "when", r.whenGameDays }, { "summary", r.summary }, { "members", members },
+                { "adventureXpGain", r.adventureXpGain }, { "adventureLevelBefore", r.adventureLevelBefore },
+                { "adventureLevelAfter", r.adventureLevelAfter }, { "memberDetails", std::move(details) },
+                { "loot", std::move(loot) }, { "goldLoot", r.goldLoot } });
         }
         j["parked"] = nlohmann::json::array();
         for (const auto& ref : game::ParkedRefs()) {
@@ -1131,6 +1205,7 @@ namespace nffa::mission {
                             }
                         }
                         s.count = item.value("count", 1);
+                        s.category = item.value("category", "");
                         m.loot.push_back(s);
                     }
                 }
@@ -1176,11 +1251,36 @@ namespace nffa::mission {
                 e.claimed = r.value("claimed", false);
                 e.whenGameDays = r.value("when", 0.0f);
                 e.summary = r.value("summary", "");
+                e.adventureXpGain = r.value("adventureXpGain", 0);
+                e.adventureLevelBefore = r.value("adventureLevelBefore", 0);
+                e.adventureLevelAfter = r.value("adventureLevelAfter", 0);
+                e.goldLoot = r.value("goldLoot", 0);
                 if (r.contains("members")) {
                     for (const auto& mem : r["members"]) {
                         if (auto id = parseId(mem)) {
                             e.members.push_back(id);
                         }
+                    }
+                }
+                if (r.contains("memberDetails")) {
+                    for (const auto& md : r["memberDetails"]) {
+                        MemberReport mr;
+                        if (md.contains("actor")) {
+                            mr.formId = parseId(md["actor"]);
+                        }
+                        mr.name = md.value("name", "");
+                        mr.wantsTalk = md.value("wantsTalk", false);
+                        if (md.contains("skills")) {
+                            for (const auto& g : md["skills"]) {
+                                mr.skills.push_back({ g.value("skill", ""), g.value("amount", 0.0f) });
+                            }
+                        }
+                        e.memberDetails.push_back(std::move(mr));
+                    }
+                }
+                if (r.contains("loot")) {
+                    for (const auto& line : r["loot"]) {
+                        e.loot.push_back({ line.value("name", ""), line.value("category", ""), line.value("count", 1) });
                     }
                 }
                 reports_.push_back(std::move(e));
