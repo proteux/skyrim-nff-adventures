@@ -44,6 +44,15 @@ namespace nffa::ui {
             return owner ? owner->GetPermanentActorValue(av) : 0.0f;
         }
 
+        // Resists come mostly from worn gear — use current AV so the board matches DemandMet.
+        float ActorResist(RE::Actor* actor, RE::ActorValue av) {
+            if (!actor) {
+                return 0.0f;
+            }
+            auto* owner = actor->AsActorValueOwner();
+            return owner ? owner->GetActorValue(av) : 0.0f;
+        }
+
         // Permanent pool sizes (not live fill) — board bars show each as a share of H+S+M.
         void PushVitals(nlohmann::json& row, RE::Actor* actor) {
             using AV = RE::ActorValue;
@@ -112,6 +121,11 @@ namespace nffa::ui {
                 { "Alchemy", ActorSkill(actor, AV::kAlchemy) },
                 { "Enchanting", ActorSkill(actor, AV::kEnchanting) },
                 { "Speech", ActorSkill(actor, AV::kSpeech) },
+                { "ResistFire", ActorResist(actor, AV::kResistFire) },
+                { "ResistFrost", ActorResist(actor, AV::kResistFrost) },
+                { "ResistShock", ActorResist(actor, AV::kResistShock) },
+                { "ResistMagic", ActorResist(actor, AV::kResistMagic) },
+                { "PoisonResist", ActorResist(actor, AV::kPoisonResist) },
             };
         }
 

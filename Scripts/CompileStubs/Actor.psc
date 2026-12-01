@@ -20,6 +20,8 @@ bool Function IsInCombat() native
 
 bool Function IsDead() native
 
+bool Function IsPlayerTeammate() native
+
 bool Function IsBleedingOut() native
 
 bool Function RemoveSpell(Spell akSpell) native

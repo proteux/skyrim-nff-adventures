@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <string_view>
 
 namespace nffa::mission {
     // Adventure level gates contract tier. Levels 0–2 → T1, 3–5 → T2, … 12+ → T5.
@@ -68,6 +69,43 @@ namespace nffa::mission {
     // Skill demand minimum for a given tier.
     inline float SkillMinForTier(int tier) {
         return 20.0f + static_cast<float>(std::clamp(tier, 1, 5)) * 12.0f;
+    }
+
+    // Resistance demand minimum (tier 2+). Lower than skills — gear is the usual source.
+    // T2=20, T3=30, T4=40, T5=50.
+    inline float ResistMinForTier(int tier) {
+        const int t = std::clamp(tier, 1, 5);
+        return 10.0f + static_cast<float>(t - 1) * 10.0f;
+    }
+
+    // RE::ActorValue ids for resists (CommonLibSSE ActorValues.h).
+    inline bool IsResistanceAv(std::uint32_t actorValue) {
+        return actorValue >= 40u && actorValue <= 45u;  // Poison…Disease
+    }
+
+    // Tag → resist demand for tier 2+ offers. Returns false if the tag has no resist gate.
+    inline bool ResistDemandForTag(std::string_view tag, std::uint32_t& avOut, const char*& labelOut) {
+        if (tag == "fire") {
+            avOut = 41;  // kResistFire
+            labelOut = "Fire Resist";
+            return true;
+        }
+        if (tag == "frost") {
+            avOut = 43;  // kResistFrost
+            labelOut = "Frost Resist";
+            return true;
+        }
+        if (tag == "daedra") {
+            avOut = 44;  // kResistMagic
+            labelOut = "Magic Resist";
+            return true;
+        }
+        if (tag == "falmer") {
+            avOut = 40;  // kPoisonResist
+            labelOut = "Poison Resist";
+            return true;
+        }
+        return false;
     }
 
     // Success-gate requirement; difficulty stars affect odds.

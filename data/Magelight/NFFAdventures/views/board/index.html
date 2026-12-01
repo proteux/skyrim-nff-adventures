@@ -1132,6 +1132,11 @@ body::before {
               <option value="Alchemy">Alchemy</option>
               <option value="Enchanting">Enchanting</option>
               <option value="Speech">Speech</option>
+              <option value="ResistFire">Fire Resist</option>
+              <option value="ResistFrost">Frost Resist</option>
+              <option value="ResistShock">Shock Resist</option>
+              <option value="ResistMagic">Magic Resist</option>
+              <option value="PoisonResist">Poison Resist</option>
             </select>
           </div>
           <div class="field">
@@ -1251,6 +1256,8 @@ const SKILL_LABEL = {
   Lockpicking: 'Lockpicking', Destruction: 'Destruction', Conjuration: 'Conjuration',
   Alteration: 'Alteration', Illusion: 'Illusion', Restoration: 'Restoration',
   Smithing: 'Smithing', Alchemy: 'Alchemy', Enchanting: 'Enchanting', Speech: 'Speech',
+  ResistFire: 'Fire Resist', ResistFrost: 'Frost Resist', ResistShock: 'Shock Resist',
+  ResistMagic: 'Magic Resist', PoisonResist: 'Poison Resist',
 };
 const FAMILY_KEYS = ['Combat', 'Stealth', 'Arcane', 'Excavation'];
 const FAMILY_SKILLS = {
@@ -1259,6 +1266,7 @@ const FAMILY_SKILLS = {
   Arcane: ['Destruction', 'Conjuration', 'Restoration', 'Alteration', 'Illusion'],
   Excavation: ['Smithing', 'Alchemy', 'Enchanting', 'Speech'],
 };
+const RESIST_KEYS = ['ResistFire', 'ResistFrost', 'ResistShock', 'ResistMagic', 'PoisonResist'];
 
 // Keys are Engine tutorialStep after the prior objective is done:
 // 20 = board open, still need to start; 30 = need to claim.
@@ -1951,7 +1959,9 @@ function allSkillsHtml(f, focusSkill) {
     const rows = keys.map(k => skillRowHtml(k, skillOf(f, k), focusSkill)).join('');
     return `<div class="skill-family"><div class="fh">${esc(fam)}</div><div class="skills">${rows}</div></div>`;
   }).join('');
-  return `<div class="skills-grid">${cells}</div>`;
+  const resistRows = RESIST_KEYS.map(k => skillRowHtml(k, skillOf(f, k), focusSkill)).join('');
+  const resists = `<div class="skill-family"><div class="fh">Resistances</div><div class="skills">${resistRows}</div></div>`;
+  return `<div class="skills-grid">${cells}${resists}</div>`;
 }
 
 function equipmentHtml(f) {

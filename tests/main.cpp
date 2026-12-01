@@ -71,6 +71,9 @@ int main() {
         using nffa::mission::MaxTier;
         using nffa::mission::MissionAdventureXp;
         using nffa::mission::RequirementFor;
+        using nffa::mission::IsResistanceAv;
+        using nffa::mission::ResistDemandForTag;
+        using nffa::mission::ResistMinForTier;
         using nffa::mission::SkillMinForTier;
         using nffa::mission::WorkHours;
         using nffa::mission::XpIntoCurrentLevel;
@@ -112,6 +115,21 @@ int main() {
         CHECK(RequirementFor(1, 5) < RequirementFor(5, 5));
         CHECK(SkillMinForTier(1) == 32.0f);
         CHECK(SkillMinForTier(5) == 80.0f);
+        CHECK(ResistMinForTier(2) == 20.0f);
+        CHECK(ResistMinForTier(3) == 30.0f);
+        CHECK(ResistMinForTier(5) == 50.0f);
+        CHECK(IsResistanceAv(40));
+        CHECK(IsResistanceAv(44));
+        CHECK(!IsResistanceAv(33));  // OneHanded
+        {
+            std::uint32_t av = 0;
+            const char* label = nullptr;
+            CHECK(ResistDemandForTag("fire", av, label) && av == 41 && std::string(label) == "Fire Resist");
+            CHECK(ResistDemandForTag("frost", av, label) && av == 43);
+            CHECK(ResistDemandForTag("daedra", av, label) && av == 44);
+            CHECK(ResistDemandForTag("falmer", av, label) && av == 40);
+            CHECK(!ResistDemandForTag("wilderness", av, label));
+        }
         CHECK(GoldBaseline(1, 1) < GoldBaseline(5, 5));
     }
 

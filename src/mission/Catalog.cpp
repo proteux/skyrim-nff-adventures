@@ -57,7 +57,7 @@ namespace nffa::mission {
                 { { RT::Gold, RT::Gear, RT::Experience, RT::Gold } }, 3, false, true, false, false },
             { "Hunt the frost troll den", Family::Combat,
                 { { { AV::kTwoHanded, "Two-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
-                { { "wilderness", "cave", nullptr } }, 2,
+                { { "wilderness", "cave", "frost" } }, 3,
                 { { RT::Gold, RT::Gear, RT::Crafting, RT::Gold } }, 3, false, true, false, false },
             { "Break the bandit redoubt", Family::Combat,
                 { { { AV::kOneHanded, "One-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
@@ -163,7 +163,7 @@ namespace nffa::mission {
                 { { RT::Crafting, RT::Gear, RT::Collectables, RT::Gold } }, 3, false, false, false, true },
             { "Excavate the frost crypt", Family::Dig,
                 { { { AV::kAlchemy, "Alchemy" }, { AV::kEnchanting, "Enchanting" }, { kNone, "" } } }, 2,
-                { { "undead", "cave", "wilderness" } }, 3,
+                { { "undead", "cave", "frost" } }, 3,
                 { { RT::Crafting, RT::Collectables, RT::Gold, RT::Experience } }, 4, false, false, false, true },
             { "Probe the deep shaft", Family::Dig,
                 { { { AV::kSmithing, "Smithing" }, { AV::kAlchemy, "Alchemy" }, { AV::kEnchanting, "Enchanting" } } }, 3,
@@ -311,6 +311,31 @@ namespace nffa::mission {
                 const float min = (i == 0) ? skillMin : std::max(20.0f, skillMin - 12.0f * static_cast<float>(i));
                 o.demands.push_back(
                     { static_cast<std::uint32_t>(arch.skills[i].av), arch.skills[i].label, min });
+            }
+
+            // Tier 2+: soft tags can gate on resistances (one demand per matching tag).
+            if (tier >= 2) {
+                const float resistMin = ResistMinForTier(tier);
+                for (int i = 0; i < arch.tagCount; ++i) {
+                    if (!arch.tags[i]) {
+                        continue;
+                    }
+                    std::uint32_t av = 0;
+                    const char* label = nullptr;
+                    if (!ResistDemandForTag(arch.tags[i], av, label)) {
+                        continue;
+                    }
+                    bool already = false;
+                    for (const auto& d : o.demands) {
+                        if (d.actorValue == av) {
+                            already = true;
+                            break;
+                        }
+                    }
+                    if (!already) {
+                        o.demands.push_back({ av, label, resistMin });
+                    }
+                }
             }
 
             o.supplies.push_back(Food());

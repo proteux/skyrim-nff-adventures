@@ -43,7 +43,8 @@ namespace nffa::mission {
         std::vector<SkillDemand> demands;
         std::vector<SupplyNeed> supplies;
         std::int32_t baseGold = 50;
-        // Soft tags bias mutation pools (undead, falmer, dwemer, nightlife, wilderness, cave, fire, daedra, divine).
+        // Soft tags bias mutation pools and (tier 2+) resist demands:
+        // undead, falmer, dwemer, nightlife, wilderness, cave, fire, frost, daedra, divine.
         std::vector<std::string> tags;
         int difficulty = 3;  // 1–5 within tier
         int rarity = 3;      // 1–5 loot ceiling; also scales dispatch cost

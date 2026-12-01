@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "mission/Chance.h"
+#include "mission/Progression.h"
 
 namespace nffa::mission {
     namespace {
@@ -136,13 +137,19 @@ namespace nffa::mission {
     }
 
     bool DemandMet(const std::vector<RE::Actor*>& actors, const SkillDemand& demand) {
+        const auto av = static_cast<RE::ActorValue>(demand.actorValue);
+        const bool resist = IsResistanceAv(demand.actorValue);
         for (auto* a : actors) {
             if (!a) {
                 continue;
             }
             auto* owner = a->AsActorValueOwner();
-            if (owner &&
-                owner->GetPermanentActorValue(static_cast<RE::ActorValue>(demand.actorValue)) >= demand.minimum) {
+            if (!owner) {
+                continue;
+            }
+            // Skills: permanent (ignore temp fortify). Resists: current (worn gear counts).
+            const float value = resist ? owner->GetActorValue(av) : owner->GetPermanentActorValue(av);
+            if (value >= demand.minimum) {
                 return true;
             }
         }

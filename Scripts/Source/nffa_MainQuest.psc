@@ -65,6 +65,8 @@ EndFunction
 
 ; Patch actor-side faction/relationship so DialogueFollower / NFF show "Follow me"
 ; (covers older saves that baked the swapped FormIDs, and softens missing RELA).
+; Do not force CurrentFollowerFaction to -1 after she is hired/stored — that makes NFF
+; show recruitable again while still treating her as already in the party.
 Function EnsureSeraRecruitable(Actor sera)
 	If !sera
 		Return
@@ -74,11 +76,31 @@ Function EnsureSeraRecruitable(Actor sera)
 	If pot && !sera.IsInFaction(pot)
 		sera.AddToFaction(pot)
 	EndIf
+
+	Bool hired = sera.IsPlayerTeammate()
+	If !hired
+		Faction nffStored = Game.GetFormFromFile(0x487D2, "nwsFollowerFramework.esp") as Faction
+		If nffStored && sera.IsInFaction(nffStored)
+			hired = True
+		ElseIf cur && sera.IsInFaction(cur) && sera.GetFactionRank(cur) >= 0
+			hired = True
+		EndIf
+	EndIf
+
 	If cur
 		If !sera.IsInFaction(cur)
 			sera.AddToFaction(cur)
-		EndIf
-		If sera.GetFactionRank(cur) != -1
+			If hired
+				sera.SetFactionRank(cur, 0)
+			Else
+				sera.SetFactionRank(cur, -1)
+			EndIf
+		ElseIf hired
+			; Heal saves we previously stomped back to -1 while she was still following.
+			If sera.IsPlayerTeammate() && sera.GetFactionRank(cur) < 0
+				sera.SetFactionRank(cur, 0)
+			EndIf
+		ElseIf sera.GetFactionRank(cur) != -1
 			sera.SetFactionRank(cur, -1)
 		EndIf
 	EndIf
