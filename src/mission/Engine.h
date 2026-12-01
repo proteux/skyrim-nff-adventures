@@ -60,8 +60,14 @@ namespace nffa::mission {
 
         void OnFollowerReacquired(std::uint32_t formId);
 
-        // Discovery-first mutations: activate for hints/vices (no Magelight ledger).
+        // Discovery-first mutations: activate for vices (reveals via dialogue).
         void OnFollowerActivated(std::uint32_t formId);
+
+        // Talk-required returns: quest markers + WantsWord dialogue.
+        void SyncTalkTrack();
+        std::int32_t PendingTalkActorCount() const;
+        RE::Actor* PendingTalkActorAt(std::int32_t index) const;
+        void DeliverTalkReveal(RE::Actor* speaker);
 
         // Debug History tab only — full ledger + event lines (names resolved when possible).
         nlohmann::json MutationsDebugJson() const;
@@ -87,6 +93,8 @@ namespace nffa::mission {
         void ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
             const std::vector<std::uint32_t>& memberIds);
         void ApplyTrackSera();
+        void SyncTalkTrackUnlocked();
+        std::vector<std::string> PendingTalkKeysUnlocked() const;
 
         mutable std::recursive_mutex mx_;
         bool tutorialDone_ = false;

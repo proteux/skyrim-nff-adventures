@@ -71,7 +71,7 @@ namespace nffa::mission {
         std::uint32_t formId = 0;
         std::string name;
         std::vector<SkillGain> skills;
-        bool wantsTalk = false;  // mutation/bond hint waiting on activate
+        bool wantsTalk = false;  // pendingTalks queued — talk quest / WantsWord dialogue
     };
 
     struct LootLine {

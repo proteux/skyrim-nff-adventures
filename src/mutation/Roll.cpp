@@ -110,7 +110,8 @@ namespace nffa::mutation {
                 break;
             }
             out.applied.push_back(chosen);
-            state.pendingHints.push_back(CrypticHint(chosen));
+            const std::uint8_t variant = static_cast<std::uint8_t>(rng() & 1u);
+            state.pendingTalks.push_back(PendingTalk{ TalkKind::Mutation, chosen, variant });
             AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
 
             // Second mut is rare even when the first lands.

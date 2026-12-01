@@ -33,6 +33,14 @@ var boardTalkFac = new Faction(Key(0x804), SkyrimRelease.SkyrimSE)
 };
 var boardTalkFacKey = boardTalkFac.FormKey;
 
+// Followers with pendingTalks — gates TopLevel reveal openers.
+var wantsWordFac = new Faction(Key(0x850), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_WantsWordFac",
+    Name = "NFF Adventures Wants a Word",
+};
+var wantsWordFacKey = wantsWordFac.FormKey;
+
 // Female EncBandit Nord — same base as Training Dummy females (RaceMenu FaceGen layered on).
 var template = skyrimMod.Npcs.FirstOrDefault(n => n.EditorID == "EncBandit01Melee1HNordF")
     ?? throw new InvalidOperationException("Missing EncBandit01Melee1HNordF in Skyrim.esm");
@@ -332,6 +340,44 @@ trackQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
     Flags = ScriptEntry.Flag.Local,
 });
 
+// Talk-required returns — ForceRef aliases filled at runtime from pendingTalks.
+var talkQuest = new Quest(Key(0x851), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_TalkFollowers",
+    Name = "A Word with Your Followers",
+    Priority = 40,
+    NextAliasID = 8,
+};
+talkQuest.Stages.Add(MakeStage(0,
+    "Someone came back from a contract changed. They want a word when I'm ready.",
+    QuestStage.Flag.StartUpStage));
+for (uint aliasId = 0; aliasId < 8; aliasId++)
+{
+    var talkAlias = new QuestAlias
+    {
+        Name = $"TalkFollower{aliasId}",
+        ID = aliasId,
+        Type = QuestAlias.TypeEnum.Reference,
+        // Optional so the quest can run with empty slots; ForceRefTo fills at runtime.
+        Flags = QuestAlias.Flag.Optional | QuestAlias.Flag.AllowReserved
+            | QuestAlias.Flag.AllowDead | QuestAlias.Flag.AllowDisabled,
+    };
+    talkQuest.Aliases.Add(talkAlias);
+    var talkObj = new QuestObjective
+    {
+        Index = (ushort)aliasId,
+        DisplayText = $"Talk to <Alias=TalkFollower{aliasId}>",
+    };
+    talkObj.Targets.Add(new QuestObjectiveTarget { AliasID = (int)aliasId });
+    talkQuest.Objectives.Add(talkObj);
+}
+talkQuest.VirtualMachineAdapter = new QuestAdapter { Version = 5, ObjectFormat = 2 };
+talkQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
+{
+    Name = "nffa_TalkFollowers",
+    Flags = ScriptEntry.Flag.Local,
+});
+
 var questKey = quest.FormKey;
 
 // Intro (stage 0 only, Sera): explains the system, then unlocks the board.
@@ -433,6 +479,63 @@ var skipBranch = new DialogBranch(Key(0x80B), SkyrimRelease.SkyrimSE)
 };
 skipTopic.Branch = skipBranch.ToNullableLink();
 
+// WantsWord reveal openers (followers with pendingTalks). Shared fragment delivers Catalog prose.
+(DialogTopic topic, DialogBranch branch) MakeTalkTopic(
+    FormKey topicKey, FormKey infoKey, FormKey branchKey, string editorStem, string playerLine, string ack)
+{
+    var topic = new DialogTopic(topicKey, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = $"{editorStem}Topic",
+        Name = playerLine,
+        Quest = talkQuest.ToNullableLink(),
+        Category = DialogTopic.CategoryEnum.Topic,
+        Subtype = DialogTopic.SubtypeEnum.Custom,
+        SubtypeName = new RecordType("CUST"),
+        Priority = 55,
+    };
+    var info = new DialogResponses(infoKey, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = $"{editorStem}_0",
+        Flags = new DialogResponseFlags
+        {
+            Flags = DialogResponses.Flag.ForceSubtitle | DialogResponses.Flag.NoLipFile,
+            ResetHours = 0,
+        },
+        FavorLevel = FavorLevel.None,
+    };
+    info.PreviousDialog.SetToNull();
+    info.Responses.Add(new DialogResponse
+    {
+        ResponseNumber = 1,
+        Emotion = Emotion.Neutral,
+        EmotionValue = 50,
+        Text = ack,
+    });
+    info.Conditions.Add(InFaction(wantsWordFacKey));
+    topic.Responses.Add(info);
+    LinkResponseChain(topic);
+    var branch = new DialogBranch(branchKey, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = $"{editorStem}Branch",
+        Quest = talkQuest.ToLink(),
+        StartingTopic = topic.ToNullableLink(),
+        Flags = DialogBranch.Flag.TopLevel,
+        Category = DialogBranch.CategoryType.Player,
+    };
+    topic.Branch = branch.ToNullableLink();
+    return (topic, branch);
+}
+
+var (talkTopicNoticed, talkTopicNoticedBranch) = MakeTalkTopic(Key(0x852), Key(0x855), Key(0x858), "nffa_TalkNoticed",
+    "You've seemed off since you got back.",
+    "Yeah. Sit with me a moment - there's something I should say.");
+var (talkTopicRoad, talkTopicRoadBranch) = MakeTalkTopic(Key(0x853), Key(0x856), Key(0x859), "nffa_TalkRoad",
+    "What happened out on that contract?",
+    "Plenty. The part that stuck with me is harder to shrug off.");
+var (talkTopicWord, talkTopicWordBranch) = MakeTalkTopic(Key(0x854), Key(0x857), Key(0x85A), "nffa_TalkWord",
+    "You look like you wanted a word.",
+    "I did. Better from me than from rumor.");
+
 var questLink = new FormLink<ISkyrimMajorRecordGetter>(quest.FormKey);
 var powerLink = new FormLink<ISkyrimMajorRecordGetter>(openPower.FormKey);
 var portraitPowerLink = new FormLink<ISkyrimMajorRecordGetter>(portraitPower.FormKey);
@@ -499,6 +602,9 @@ AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
 AttachTopicScript(openHaulTopic, "nffa_OpenHaulFragment", questLink);
 AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
+AttachTalkRevealScript(talkTopicNoticed);
+AttachTalkRevealScript(talkTopicRoad);
+AttachTalkRevealScript(talkTopicWord);
 
 mod.Npcs.Add(starterNpc);
 mod.Containers.Add(haulChestBase);
@@ -507,6 +613,7 @@ foreach (var block in interiorBlocks.OrderBy(kv => kv.Key).Select(kv => kv.Value
     mod.Cells.Records.Add(block);
 mod.Quests.Add(quest);
 mod.Quests.Add(trackQuest);
+mod.Quests.Add(talkQuest);
 mod.MagicEffects.Add(openEffect);
 mod.MagicEffects.Add(portraitEffect);
 mod.MagicEffects.Add(divineFavorFx);
@@ -520,16 +627,23 @@ mod.Spells.Add(arcaneAttunedAb);
 mod.Spells.Add(shadowSoftAb);
 mod.Spells.Add(woodswalkerAb);
 mod.Factions.Add(boardTalkFac);
+mod.Factions.Add(wantsWordFac);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);
 mod.DialogTopics.Add(sellHaulTopic);
 mod.DialogTopics.Add(skipTopic);
+mod.DialogTopics.Add(talkTopicNoticed);
+mod.DialogTopics.Add(talkTopicRoad);
+mod.DialogTopics.Add(talkTopicWord);
 mod.DialogBranches.Add(introBranch);
 mod.DialogBranches.Add(openBoardBranch);
 mod.DialogBranches.Add(openHaulBranch);
 mod.DialogBranches.Add(sellHaulBranch);
 mod.DialogBranches.Add(skipBranch);
+mod.DialogBranches.Add(talkTopicNoticedBranch);
+mod.DialogBranches.Add(talkTopicRoadBranch);
+mod.DialogBranches.Add(talkTopicWordBranch);
 
 mod.ModHeader.Author = "white";
 mod.ModHeader.Description =
@@ -830,6 +944,31 @@ void AttachTopicScript(DialogTopic topic, string scriptName, FormLink<ISkyrimMaj
             {
                 new ScriptObjectProperty { Name = "MainQuest", Flags = ScriptProperty.Flag.Edited, Object = questLink },
             },
+        });
+        info.VirtualMachineAdapter.ScriptFragments = new ScriptFragments
+        {
+            ExtraBindDataVersion = 2,
+            FileName = scriptName,
+            OnEnd = new ScriptFragment
+            {
+                ExtraBindDataVersion = 1,
+                ScriptName = scriptName,
+                FragmentName = "Fragment_0",
+            },
+        };
+    }
+}
+
+void AttachTalkRevealScript(DialogTopic topic)
+{
+    const string scriptName = "nffa_TalkRevealFragment";
+    foreach (var info in topic.Responses)
+    {
+        info.VirtualMachineAdapter = new DialogResponsesAdapter { Version = 5, ObjectFormat = 2 };
+        info.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
+        {
+            Name = scriptName,
+            Flags = ScriptEntry.Flag.Local,
         });
         info.VirtualMachineAdapter.ScriptFragments = new ScriptFragments
         {

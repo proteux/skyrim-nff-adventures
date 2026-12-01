@@ -15,3 +15,6 @@ Function TickEngine() Global Native
 Int Function GetTutorialStep() Global Native
 Function SetTutorialStep(Int aiStep) Global Native
 Function CapturePortrait() Global Native
+Int Function GetPendingTalkCount() Global Native
+Actor Function GetPendingTalkActor(Int aiIndex) Global Native
+Function DeliverTalkReveal(Actor akSpeaker) Global Native

@@ -8,6 +8,7 @@
 #include "game/Park.h"
 #include "game/Rewards.h"
 #include "game/Travel.h"
+#include "game/WantsWord.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
 #include "mission/Progression.h"
@@ -15,8 +16,13 @@
 #include "model/FormRef.h"
 #include "mutation/Apply.h"
 #include "mutation/Bonds.h"
+#include "mutation/Catalog.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
+
+#include <algorithm>
+
+#include <RE/M/Misc.h>
 
 namespace nffa::mission {
     namespace {
@@ -546,11 +552,11 @@ namespace nffa::mission {
             keys.push_back(ActorKeyUnlocked(id));
         }
 
-        // Snapshot pending-hint depth before bonds/mutations so "wants talk" catches new hints only.
-        std::vector<std::size_t> hintCountBefore;
-        hintCountBefore.reserve(m.memberFormIds.size());
+        // Snapshot pending-talk depth before bonds/mutations so "wants talk" catches new reveals only.
+        std::vector<std::size_t> talkCountBefore;
+        talkCountBefore.reserve(m.memberFormIds.size());
         for (const auto& key : keys) {
-            hintCountBefore.push_back(key.empty() ? 0 : mutations_.Ensure(key).pendingHints.size());
+            talkCountBefore.push_back(key.empty() ? 0 : mutations_.Ensure(key).pendingTalks.size());
         }
 
         // Bonds for every pair.
@@ -605,8 +611,12 @@ namespace nffa::mission {
                 }
                 if (bump.kindChanged && bump.kind == mutation::RelKind::Married) {
                     mutation::GrantMarriageRings(a, b);
-                    sa.pendingHints.push_back("They keep glancing at a new ring.");
-                    sb.pendingHints.push_back("They keep glancing at a new ring.");
+                    const std::uint8_t varA = static_cast<std::uint8_t>(bondRng() & 1u);
+                    const std::uint8_t varB = static_cast<std::uint8_t>(bondRng() & 1u);
+                    sa.pendingTalks.push_back(
+                        mutation::PendingTalk{ mutation::TalkKind::Marriage, mutation::MutId::None, varA });
+                    sb.pendingTalks.push_back(
+                        mutation::PendingTalk{ mutation::TalkKind::Marriage, mutation::MutId::None, varB });
                 }
             }
         }
@@ -686,7 +696,7 @@ namespace nffa::mission {
             const auto& key = keys[mi];
             if (!key.empty()) {
                 const auto& st = mutations_.Ensure(key);
-                mr.wantsTalk = st.pendingHints.size() > hintCountBefore[mi];
+                mr.wantsTalk = st.pendingTalks.size() > talkCountBefore[mi];
             }
             report.memberDetails.push_back(std::move(mr));
         }
@@ -769,6 +779,7 @@ namespace nffa::mission {
         if (reports_.size() > 40) {
             reports_.erase(reports_.begin());
         }
+        SyncTalkTrackUnlocked();
     }
 
     std::string Engine::RecallMissionUnlocked(const std::string& missionId) {
@@ -862,6 +873,7 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [](const ActiveMission& m) { return m.completed && (m.claimed || m.recalled || !m.success); });
+        SyncTalkTrackUnlocked();
     }
 
     void Engine::ReconcileAfterLoad() {
@@ -890,6 +902,7 @@ namespace nffa::mission {
         if (auto seraId = StarterNpcId()) {
             game::SyncBoardTalkToSera(seraId);
         }
+        SyncTalkTrackUnlocked();
     }
 
     void Engine::OnFollowerActivated(std::uint32_t formId) {
@@ -903,6 +916,86 @@ namespace nffa::mission {
             return;
         }
         mutation::OnFollowerActivated(game::ActorByFormId(formId), &it->second, NowDays());
+    }
+
+    std::vector<std::string> Engine::PendingTalkKeysUnlocked() const {
+        std::vector<std::string> keys;
+        for (const auto& [key, st] : mutations_.followers) {
+            if (st.WantsTalk()) {
+                keys.push_back(key);
+            }
+        }
+        std::sort(keys.begin(), keys.end());
+        return keys;
+    }
+
+    void Engine::SyncTalkTrackUnlocked() {
+        game::SyncWantsWordFaction(mutations_, starterNpcId_);
+        game::NotifyTalkFollowers("SyncFromNative");
+    }
+
+    void Engine::SyncTalkTrack() {
+        std::lock_guard lock(mx_);
+        SyncTalkTrackUnlocked();
+    }
+
+    std::int32_t Engine::PendingTalkActorCount() const {
+        std::lock_guard lock(mx_);
+        return static_cast<std::int32_t>(PendingTalkKeysUnlocked().size());
+    }
+
+    RE::Actor* Engine::PendingTalkActorAt(std::int32_t index) const {
+        std::lock_guard lock(mx_);
+        const auto keys = PendingTalkKeysUnlocked();
+        if (index < 0 || static_cast<std::size_t>(index) >= keys.size()) {
+            return nullptr;
+        }
+        const auto& key = keys[static_cast<std::size_t>(index)];
+        const auto colon = key.find(':');
+        if (colon == std::string::npos) {
+            return nullptr;
+        }
+        model::FormRef ref;
+        ref.plugin = key.substr(0, colon);
+        try {
+            ref.localId = static_cast<std::uint32_t>(std::stoul(key.substr(colon + 1), nullptr, 16));
+        } catch (...) {
+            return nullptr;
+        }
+        auto* form = model::Resolve(ref);
+        return form ? form->As<RE::Actor>() : nullptr;
+    }
+
+    void Engine::DeliverTalkReveal(RE::Actor* speaker) {
+        if (!speaker) {
+            return;
+        }
+        std::vector<std::string> lines;
+        {
+            std::lock_guard lock(mx_);
+            const auto key = ActorKeyUnlocked(speaker->GetFormID());
+            if (key.empty()) {
+                return;
+            }
+            auto it = mutations_.followers.find(key);
+            if (it == mutations_.followers.end() || it->second.pendingTalks.empty()) {
+                return;
+            }
+            lines.reserve(it->second.pendingTalks.size());
+            for (const auto& talk : it->second.pendingTalks) {
+                auto text = mutation::RevealTextFor(talk);
+                SanitizeHudText(text);
+                if (!text.empty()) {
+                    lines.push_back(std::move(text));
+                }
+            }
+            it->second.pendingTalks.clear();
+            game::SetWantsWord(speaker, false);
+            SyncTalkTrackUnlocked();
+        }
+        for (const auto& line : lines) {
+            RE::DebugMessageBox(line.c_str());
+        }
     }
 
     nlohmann::json Engine::MutationsDebugJson() const {
@@ -942,7 +1035,7 @@ namespace nffa::mission {
                 muts.push_back(mutation::MutIdName(id));
             }
             j["followers"].push_back({ { "key", key }, { "name", resolveName(key) }, { "muts", muts },
-                { "pendingHints", s.pendingHints.size() }, { "gear", s.gear.size() } });
+                { "pendingTalks", s.pendingTalks.size() }, { "gear", s.gear.size() } });
         }
         j["bonds"] = nlohmann::json::array();
         for (const auto& [_, e] : mutations_.bonds) {

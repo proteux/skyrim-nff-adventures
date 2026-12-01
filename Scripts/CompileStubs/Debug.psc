@@ -4,6 +4,8 @@ Scriptname Debug Hidden
 
 Function Notification(string asNotificationMessage) global native
 
+Function MessageBox(string asMessageBoxText) global native
+
 Function Trace(string asTextToPrint, int aiSeverity = 0) global native
 
 bool Function OpenUserLog(string asLogName) global native

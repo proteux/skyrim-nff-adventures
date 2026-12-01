@@ -5,4 +5,6 @@ namespace nffa::game {
     void NotifyMainQuest(const char* functionName);
     // Call nffa_TrackSera ShowTrack / HideTrack for the map marker.
     void NotifyTrackSera(const char* functionName);
+    // Call nffa_TalkFollowers SyncFromNative for talk-required map objectives.
+    void NotifyTalkFollowers(const char* functionName);
 }

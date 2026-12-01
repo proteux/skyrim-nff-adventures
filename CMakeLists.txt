@@ -44,6 +44,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/Rewards.cpp
         src/game/CritLootName.cpp
         src/game/BoardTalk.cpp
+        src/game/WantsWord.cpp
         src/game/Papyrus.cpp
         src/game/ActivateSink.cpp
         src/game/TutorialNotify.cpp

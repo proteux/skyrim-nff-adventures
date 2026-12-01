@@ -6,9 +6,11 @@ namespace nffa::game {
     namespace {
         constexpr RE::FormID kMainQuest = 0x801;
         constexpr RE::FormID kTrackQuest = 0x834;
+        constexpr RE::FormID kTalkQuest = 0x851;
         constexpr const char* kEsp = "NFFAdventures.esp";
         constexpr const char* kMainScript = "nffa_MainQuest";
         constexpr const char* kTrackScript = "nffa_TrackSera";
+        constexpr const char* kTalkScript = "nffa_TalkFollowers";
 
         void NotifyQuest(RE::FormID questId, const char* script, const char* functionName) {
             if (!functionName || !functionName[0] || !script || !script[0]) {
@@ -52,5 +54,9 @@ namespace nffa::game {
 
     void NotifyTrackSera(const char* functionName) {
         NotifyQuest(kTrackQuest, kTrackScript, functionName);
+    }
+
+    void NotifyTalkFollowers(const char* functionName) {
+        NotifyQuest(kTalkQuest, kTalkScript, functionName);
     }
 }

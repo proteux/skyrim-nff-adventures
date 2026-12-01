@@ -247,7 +247,10 @@ int main() {
         }
         if (!result.applied.empty()) {
             CHECK(!CrypticReportFragment(result.applied).empty());
-            CHECK(!rolled.pendingHints.empty());
+            CHECK(!rolled.pendingTalks.empty());
+            for (const auto& t : rolled.pendingTalks) {
+                CHECK(!RevealTextFor(t).empty());
+            }
         }
 
         // Force-success trophy path still respects conflicts.

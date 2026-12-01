@@ -35,6 +35,10 @@ namespace nffa::mutation {
     std::vector<WeightEntry> BuildWeights(const RollContext& ctx);
     std::string CrypticHint(MutId id);
     std::string CrypticReportFragment(const std::vector<MutId>& applied);
+    // First-person reveal prose for talk dialogue (variant 0 or 1).
+    std::string RevealDialogue(MutId id, std::uint8_t variant);
+    std::string MarriageRevealDialogue(std::uint8_t variant);
+    std::string RevealTextFor(const PendingTalk& talk);
     // Family-tagged skill quirk for this mission family.
     MutId SkillQuirkFor(mission::Family f);
 }

@@ -20,11 +20,22 @@ namespace nffa::mutation {
         bool cursed = false;
     };
 
+    enum class TalkKind : std::uint8_t {
+        Mutation = 0,
+        Marriage = 1,
+    };
+
+    struct PendingTalk {
+        TalkKind kind = TalkKind::Mutation;
+        MutId mutId = MutId::None;  // unused when kind == Marriage
+        std::uint8_t variant = 0;   // 0 or 1 — picked at roll time
+    };
+
     struct FollowerState {
         std::string key;  // FormRef::key()
         std::vector<MutId> muts;
         std::vector<GearDelta> gear;
-        std::vector<std::string> pendingHints;  // shown once on activate, then cleared
+        std::vector<PendingTalk> pendingTalks;  // cleared after reveal dialogue
         bool needsApply = false;
         bool attractionToMen = true;
         bool attractionToWomen = true;
@@ -42,6 +53,8 @@ namespace nffa::mutation {
             needsApply = true;
             return true;
         }
+
+        bool WantsTalk() const { return !pendingTalks.empty(); }
     };
 
     struct BondEdge {
@@ -154,12 +167,27 @@ namespace nffa::mutation {
         g.cursed = j.value("cursed", false);
     }
 
+    inline void to_json(nlohmann::json& j, const PendingTalk& t) {
+        j = nlohmann::json{ { "kind", t.kind == TalkKind::Marriage ? "marriage" : "mut" },
+            { "mut", t.kind == TalkKind::Mutation ? MutIdName(t.mutId) : "" }, { "variant", t.variant } };
+    }
+
+    inline void from_json(const nlohmann::json& j, PendingTalk& t) {
+        const auto kind = j.value("kind", "mut");
+        t.kind = (kind == "marriage") ? TalkKind::Marriage : TalkKind::Mutation;
+        t.mutId = MutIdFromName(j.value("mut", ""));
+        t.variant = static_cast<std::uint8_t>(j.value("variant", 0) & 1);
+        if (t.kind == TalkKind::Mutation && t.mutId == MutId::None) {
+            t.kind = TalkKind::Marriage;  // recover malformed rows as a soft talk beat
+        }
+    }
+
     inline void to_json(nlohmann::json& j, const FollowerState& s) {
         nlohmann::json muts = nlohmann::json::array();
         for (auto m : s.muts) {
             muts.push_back(MutIdName(m));
         }
-        j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingHints", s.pendingHints },
+        j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
             { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
             { "withdrawalUntil", s.withdrawalUntilDays } };
     }
@@ -185,11 +213,19 @@ namespace nffa::mutation {
                 s.gear.push_back(d);
             }
         }
-        s.pendingHints.clear();
-        if (j.contains("pendingHints")) {
+        s.pendingTalks.clear();
+        if (j.contains("pendingTalks")) {
+            for (const auto& t : j["pendingTalks"]) {
+                PendingTalk pt;
+                from_json(t, pt);
+                s.pendingTalks.push_back(pt);
+            }
+        } else if (j.contains("pendingHints")) {
+            // Legacy cosave: one generic marriage beat so the talk quest still fires.
             for (const auto& h : j["pendingHints"]) {
-                if (h.is_string()) {
-                    s.pendingHints.push_back(h.get<std::string>());
+                if (h.is_string() && !h.get<std::string>().empty()) {
+                    s.pendingTalks.push_back(PendingTalk{ TalkKind::Marriage, MutId::None, 0 });
+                    break;
                 }
             }
         }

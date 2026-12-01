@@ -6,13 +6,13 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 - Roguelike / lite permanence inspired by Wildermyth themes + relationships.
 - Drop-in for other load orders: ESP still masters `Skyrim.esm` only; optional mods are soft-probed.
-- Missing soft-deps skip visuals/APIs but keep mission math, cryptic report lines, and activate hints.
+- Missing soft-deps skip visuals/APIs but keep mission math, cryptic report lines, and talk reveals.
 
 ## What can change
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/hair/tattoos mostly via activate hints for now | SKEE BodyMorph / RaceMenu |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/hair/tattoos mostly via talk reveals for now | SKEE BodyMorph / RaceMenu |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy weapons, damaged kit, cursed trophy, family skill quirks | NFF Normal chest when present |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
@@ -30,7 +30,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 3. Each member has a low chance of 0–2 mutations (skewed weights: scars/trophies common, habits uncommon, rare themes scarce).
 4. World apply: morphs, chest gear, boon abilities (persist shaders), AV tweaks (once), vampire disease when safe.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
-6. On activate: pending hint lines + vice beg/take. On load: re-apply morphs/gear.
+6. Talk quest + WantsWord dialogue delivers first-person reveals; activate still handles vice beg/take. On load: re-apply morphs/gear.
 
 Bonds (friend / rival / lover / married) are affinity bumps between party pairs — not catalog mutations.
 
@@ -43,7 +43,7 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 ## Extending
 
 - Add a `MutId` + name in `src/mutation/Ids.h`.
-- Weight it in `Catalog.cpp` `BuildWeights`; hint in `CrypticHint`.
+- Weight it in `Catalog.cpp` `BuildWeights`; add `RevealDialogue` variants + keep `CrypticHint` for cryptic report flavor.
 - Conflict rules in `Conflicts`.
 - Mission effect in `ScoreMods.cpp`; world effect in `Apply.cpp`.
 - Pure logic stays in `nffa_core` + `tests/main.cpp`. Keep ESP free of hard masters.

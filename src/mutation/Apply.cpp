@@ -287,12 +287,8 @@ namespace nffa::mutation {
         if (!actor || !state) {
             return false;
         }
+        // Pending mutation/marriage reveals resolve through dialogue (WantsWord topic), not HUD.
         bool shown = false;
-        if (!state->pendingHints.empty()) {
-            Notify(state->pendingHints.front().c_str());
-            state->pendingHints.erase(state->pendingHints.begin());
-            shown = true;
-        }
 
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {

@@ -87,6 +87,22 @@ namespace nffa::game {
         void CapturePortraitNative(RE::StaticFunctionTag*) {
             RunOnGame([] { portrait::CaptureFromPower(); });
         }
+
+        std::int32_t GetPendingTalkCount(RE::StaticFunctionTag*) {
+            return mission::Engine::Get().PendingTalkActorCount();
+        }
+
+        RE::Actor* GetPendingTalkActor(RE::StaticFunctionTag*, std::int32_t index) {
+            return mission::Engine::Get().PendingTalkActorAt(index);
+        }
+
+        void DeliverTalkReveal(RE::StaticFunctionTag*, RE::Actor* speaker) {
+            if (!speaker) {
+                return;
+            }
+            // Dialogue fragment runs on the VM thread — deliver boxes then sync immediately.
+            mission::Engine::Get().DeliverTalkReveal(speaker);
+        }
     }
 
     bool RegisterPapyrus(RE::BSScript::IVirtualMachine* vm) {
@@ -108,6 +124,9 @@ namespace nffa::game {
         vm->RegisterFunction("GetTutorialStep", "NFFAdventures", GetTutorialStep);
         vm->RegisterFunction("SetTutorialStep", "NFFAdventures", SetTutorialStepNative);
         vm->RegisterFunction("CapturePortrait", "NFFAdventures", CapturePortraitNative);
+        vm->RegisterFunction("GetPendingTalkCount", "NFFAdventures", GetPendingTalkCount);
+        vm->RegisterFunction("GetPendingTalkActor", "NFFAdventures", GetPendingTalkActor);
+        vm->RegisterFunction("DeliverTalkReveal", "NFFAdventures", DeliverTalkReveal);
         return true;
     }
 }
