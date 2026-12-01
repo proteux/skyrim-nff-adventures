@@ -19,7 +19,7 @@ namespace nffa::portrait {
         constexpr int kSettleBurstSteps = 10;   // leave A-pose quickly after PlayIdle
         constexpr int kLiveAnimSteps = 1;       // ~realtime while Space held (was burst-per-frame)
         constexpr float kSettleStep = 1.0F / 60.0F;
-        constexpr int kSmpRebindEvery = 8;      // soft-reload SMP while freezeTime suspends it
+        constexpr int kSmpRebindEvery = 12;     // full SMP rebind while freezeTime suspends it
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
         using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
@@ -435,10 +435,10 @@ namespace nffa::portrait {
             ApplyPose();
             ApplyExpression();
             SettleAnim(kSettleBurstSteps);
-            SoftRebindPhysics(copy_.get());
+            RebindPhysics(copy_.get());
         } else {
             FreezePoseAndReframe();
-            SoftRebindPhysics(copy_.get());
+            RebindPhysics(copy_.get());
             SetTimeFrozen(false);
         }
         RefreshHints();
@@ -557,10 +557,10 @@ namespace nffa::portrait {
         if (live_) {
             SettleAnim(kLiveAnimSteps);
             ApplyExpression();
-            // freezeTime suspends FSMP; periodic soft rebind snaps hair/cloth to the new bones.
+            // freezeTime suspends FSMP; periodic full rebind snaps hair/cloth to the new bones.
             if (++liveTicksSinceSmp_ >= kSmpRebindEvery) {
                 liveTicksSinceSmp_ = 0;
-                SoftRebindPhysics(copy_.get());
+                RebindPhysics(copy_.get());
             }
         }
     }

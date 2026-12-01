@@ -1,5 +1,7 @@
 #include "portrait/SmpPhysics.h"
 
+#include "Debug.h"
+
 namespace nffa::portrait {
     namespace {
         bool SmpPresent() {
@@ -7,17 +9,19 @@ namespace nffa::portrait {
             return present;
         }
 
-        bool g_warnedMissing = false;
-        bool g_disabled = false;
+        bool g_loggedAbsent = false;
+        bool g_loggedDynamicOk = false;
+        bool g_loggedConsoleFallback = false;
+        bool g_useConsoleOnly = false;
 
-        // Prefer actor-scoped DynamicHDT soft reload; fall back to console "smp reset".
-        bool TryDynamicHdtSoftReload(RE::Actor* actor) {
+        bool TryDynamicHdtFullReload(RE::Actor* actor) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm) {
                 return false;
             }
             // Pack as TESObjectREFR* — Actor* isn't always is_return_convertible for MakeFunctionArguments.
-            auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), false);
+            // full=true → skeleton.reloadMeshes() (snap/rebuild; soft=false preserved old poses).
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), true);
             RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
             return vm->DispatchStaticCall("DynamicHDT", "ResetPhysics", args, callback);
         }
@@ -34,20 +38,33 @@ namespace nffa::portrait {
         }
     }
 
-    void SoftRebindPhysics(RE::Actor* actor) {
-        if (!actor || g_disabled || !SmpPresent()) {
+    void RebindPhysics(RE::Actor* actor) {
+        if (!actor) {
+            return;
+        }
+        if (!SmpPresent()) {
+            if (!g_loggedAbsent) {
+                g_loggedAbsent = true;
+                logger::info("Portrait: hdtSMP64 not loaded; SMP rebind skipped");
+            }
             return;
         }
 
-        if (TryDynamicHdtSoftReload(actor)) {
+        if (!g_useConsoleOnly && TryDynamicHdtFullReload(actor)) {
+            if (!g_loggedDynamicOk) {
+                g_loggedDynamicOk = true;
+                logger::info("Portrait: DynamicHDT.ResetPhysics(full) queued for clone {:08X}", actor->GetFormID());
+            }
+            NFFA_DEBUG("Portrait: SMP full rebind clone {:08X}", actor->GetFormID());
             return;
         }
 
-        // Older FSMP / no DynamicHDT — OBody-style global reset (heavier hitch).
-        if (!g_warnedMissing) {
-            g_warnedMissing = true;
-            logger::info("Portrait: DynamicHDT.ResetPhysics unavailable; using console smp reset");
+        g_useConsoleOnly = true;
+        if (!g_loggedConsoleFallback) {
+            g_loggedConsoleFallback = true;
+            logger::info("Portrait: using console smp reset for booth rebind");
         }
         ConsoleSmpReset();
+        NFFA_DEBUG("Portrait: console smp reset");
     }
 }
