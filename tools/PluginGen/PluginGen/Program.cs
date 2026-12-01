@@ -177,9 +177,30 @@ holdingMarker.Placement = new Placement
 };
 holdingMarker.MajorRecordFlagsRaw |= 0x400; // Persistent
 holdingCell.Persistent.Add(holdingMarker);
+
+// Haul ledger chest — remote container opened via Sera dialogue (not her actor inventory).
+var chestTemplate = skyrimMod.Containers.FirstOrDefault(c => c.EditorID == "Chest")
+    ?? skyrimMod.Containers.FirstOrDefault(c => (c.EditorID ?? "").Contains("Chest", StringComparison.OrdinalIgnoreCase))
+    ?? throw new InvalidOperationException("No Chest CONT found in Skyrim.esm");
+var haulChestBase = chestTemplate.Duplicate(Key(0x848));
+haulChestBase.EditorID = "nffa_HaulChest";
+haulChestBase.Name = "Order Haul";
+haulChestBase.Items?.Clear();
+haulChestBase.VirtualMachineAdapter = null;
+var haulChestRef = new PlacedObject(Key(0x849), SkyrimRelease.SkyrimSE);
+haulChestRef.Base.SetTo(haulChestBase.FormKey);
+haulChestRef.EditorID = "nffa_HaulChestRef";
+haulChestRef.Placement = new Placement
+{
+    Position = new P3Float(64f, 0f, 0f),
+    Rotation = new P3Float(0f, 0f, 0f),
+};
+haulChestRef.MajorRecordFlagsRaw |= 0x400; // Persistent
+holdingCell.Persistent.Add(haulChestRef);
 // 0x830 = 2096 decimal: block 6, sub-block 9.
 AddInteriorCell(holdingCell, 6, 9);
 Console.WriteLine($"Holding cell {holdingCell.FormKey} marker {holdingMarker.FormKey}");
+Console.WriteLine($"Haul chest {haulChestBase.FormKey} ref {haulChestRef.FormKey}");
 
 // Priority 60 so TopLevel topics compete with follower frameworks (NFF uses high priorities too).
 var quest = new Quest(Key(0x801), SkyrimRelease.SkyrimSE)
@@ -358,9 +379,9 @@ var openBoardBranch = new DialogBranch(Key(0x805), SkyrimRelease.SkyrimSE)
 };
 openBoardTopic.Branch = openBoardBranch.ToNullableLink();
 
-// Settle haul: deposit + open inventory (guild master / BoardTalkFac).
+// Settle haul: deposit into Order Haul chest + open it (guild master / BoardTalkFac).
 var openHaulTopic = MakeTopic(Key(0x811), "nffa_OpenHaulTopic", "Let's settle the haul.");
-var openHaulInfo = MakeInfo(Key(0x812), "nffa_OpenHaul_0", "Here's what the team brought back. Take what you need.");
+var openHaulInfo = MakeInfo(Key(0x812), "nffa_OpenHaul_0", "Here's the Order's haul chest. Take what you need.");
 openHaulInfo.Conditions.Add(StageDone(questKey, 10));
 openHaulTopic.Responses.Add(openHaulInfo);
 LinkResponseChain(openHaulTopic);
@@ -480,6 +501,7 @@ AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 
 mod.Npcs.Add(starterNpc);
+mod.Containers.Add(haulChestBase);
 mod.Relationships.Add(seraPlayerRela);
 foreach (var block in interiorBlocks.OrderBy(kv => kv.Key).Select(kv => kv.Value))
     mod.Cells.Records.Add(block);

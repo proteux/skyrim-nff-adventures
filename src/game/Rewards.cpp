@@ -1,12 +1,15 @@
 #include "game/Rewards.h"
 
 #include "Debug.h"
+#include "game/CritLootName.h"
+#include "model/FormRef.h"
 
 #include <random>
 
 namespace nffa::game {
     namespace {
         constexpr const char* kLotd = "LegacyoftheDragonborn.esm";
+        constexpr int kMaxGearItems = 40;
 
         struct LootEntry {
             const char* plugin;
@@ -14,13 +17,34 @@ namespace nffa::game {
             int minRarity;  // 1–5
         };
 
-        void Add(mission::ActiveMission& m, const char* plugin, std::uint32_t local, std::int32_t count,
+        struct GearPoolEntry {
+            std::string plugin;
+            std::uint32_t localId = 0;
+            std::int32_t goldValue = 0;
+        };
+
+        struct EnchPoolEntry {
+            std::string plugin;
+            std::uint32_t localId = 0;
+            bool forWeapon = false;  // false → armor/constant
+            bool forStaff = false;
+        };
+
+        std::vector<GearPoolEntry> g_gearPool;
+        std::vector<EnchPoolEntry> g_enchPool;
+        RE::TESObjectREFR* g_haulChest = nullptr;
+
+        void Add(mission::ActiveMission& m, std::string plugin, std::uint32_t local, std::int32_t count,
             const char* category) {
             if (count <= 0) {
                 return;
             }
             for (auto& existing : m.loot) {
-                if (existing.plugin == plugin && existing.localId == local) {
+                if (existing.enchLocalId != 0 || existing.critical || !existing.customName.empty()) {
+                    continue;
+                }
+                if (existing.plugin == plugin && existing.localId == local &&
+                    (existing.category.empty() || !category || existing.category == category)) {
                     existing.count += count;
                     if (existing.category.empty() && category) {
                         existing.category = category;
@@ -28,7 +52,12 @@ namespace nffa::game {
                     return;
                 }
             }
-            m.loot.push_back({ plugin, local, count, category ? category : "" });
+            mission::StagedItem s;
+            s.plugin = std::move(plugin);
+            s.localId = local;
+            s.count = count;
+            s.category = category ? category : "";
+            m.loot.push_back(std::move(s));
         }
 
         bool LotdPresent() {
@@ -36,44 +65,30 @@ namespace nffa::game {
             return data && data->LookupModByName(kLotd) != nullptr;
         }
 
-        // Verified Skyrim.esm locals (UESP).
-        const LootEntry kGear[] = {
-            { "Skyrim.esm", 0x1391A, 1 },  // Iron Sword
-            { "Skyrim.esm", 0x13922, 1 },  // Iron Helmet
-            { "Skyrim.esm", 0x1392A, 2 },  // Steel Sword
-            { "Skyrim.esm", 0x1394D, 2 },  // Steel Armor
-            { "Skyrim.esm", 0x13952, 3 },  // Orcish Sword
-            { "Skyrim.esm", 0x13953, 3 },  // Orcish Armor
-            { "Skyrim.esm", 0x1395B, 4 },  // Dwarven Sword
-            { "Skyrim.esm", 0x1394B, 4 },  // Elven Sword
-            { "Skyrim.esm", 0x13961, 5 },  // Glass Sword
-            { "Skyrim.esm", 0x13962, 5 },  // Ebony Sword
-        };
-
         const LootEntry kCollectables[] = {
-            { "Skyrim.esm", 0x1B22C, 1 },  // Book1
-            { "Skyrim.esm", 0x1AFB2, 1 },  // Ruined Book
-            { "Skyrim.esm", 0x63B46, 2 },  // Amethyst
-            { "Skyrim.esm", 0x63B45, 2 },  // Garnet
-            { "Skyrim.esm", 0x63B42, 3 },  // Ruby
-            { "Skyrim.esm", 0x63B43, 3 },  // Sapphire
-            { "Skyrim.esm", 0x63B47, 4 },  // Diamond
-            { "Skyrim.esm", 0x63B44, 4 },  // Emerald
-            { "Skyrim.esm", 0x2E4FF, 5 },  // Grand Soul Gem
-            { "Skyrim.esm", 0x3AD5B, 5 },  // Daedra Heart
+            { "Skyrim.esm", 0x1B22C, 1 },
+            { "Skyrim.esm", 0x1AFB2, 1 },
+            { "Skyrim.esm", 0x63B46, 2 },
+            { "Skyrim.esm", 0x63B45, 2 },
+            { "Skyrim.esm", 0x63B42, 3 },
+            { "Skyrim.esm", 0x63B43, 3 },
+            { "Skyrim.esm", 0x63B47, 4 },
+            { "Skyrim.esm", 0x63B44, 4 },
+            { "Skyrim.esm", 0x2E4FF, 5 },
+            { "Skyrim.esm", 0x3AD5B, 5 },
         };
 
         const LootEntry kCrafting[] = {
-            { "Skyrim.esm", 0x5ACE4, 1 },  // Iron Ingot
-            { "Skyrim.esm", 0x5ACE5, 1 },  // Steel Ingot
-            { "Skyrim.esm", 0x3AD5F, 2 },  // Fire Salts
-            { "Skyrim.esm", 0x3AD60, 2 },  // Frost Salts
-            { "Skyrim.esm", 0x3AD61, 3 },  // Void Salts
-            { "Skyrim.esm", 0x3AD63, 3 },  // Ectoplasm
-            { "Skyrim.esm", 0x5AD93, 4 },  // Corundum Ingot
-            { "Skyrim.esm", 0x5ADA0, 4 },  // Quicksilver Ingot
-            { "Skyrim.esm", 0x5AD9D, 5 },  // Ebony Ingot
-            { "Skyrim.esm", 0x3AD5B, 5 },  // Daedra Heart
+            { "Skyrim.esm", 0x5ACE4, 1 },
+            { "Skyrim.esm", 0x5ACE5, 1 },
+            { "Skyrim.esm", 0x3AD5F, 2 },
+            { "Skyrim.esm", 0x3AD60, 2 },
+            { "Skyrim.esm", 0x3AD61, 3 },
+            { "Skyrim.esm", 0x3AD63, 3 },
+            { "Skyrim.esm", 0x5AD93, 4 },
+            { "Skyrim.esm", 0x5ADA0, 4 },
+            { "Skyrim.esm", 0x5AD9D, 5 },
+            { "Skyrim.esm", 0x3AD5B, 5 },
         };
 
         void RollFromTable(mission::ActiveMission& out, const LootEntry* table, std::size_t n, int rarityCeiling,
@@ -96,6 +111,259 @@ namespace nffa::game {
                 const auto* e = pool[pick(rng)];
                 Add(out, e->plugin, e->localId, 1, category);
             }
+        }
+
+        bool HasUsableName(RE::TESForm* form) {
+            const char* name = form ? form->GetName() : nullptr;
+            return name && name[0];
+        }
+
+        bool IsLootableWeapon(RE::TESObjectWEAP* weap) {
+            if (!weap || !HasUsableName(weap) || weap->GetGoldValue() < 1) {
+                return false;
+            }
+            if (!weap->GetPlayable() || weap->IsBound()) {
+                return false;
+            }
+            return true;
+        }
+
+        bool IsLootableArmor(RE::TESObjectARMO* armor) {
+            if (!armor || !HasUsableName(armor) || armor->GetGoldValue() < 1) {
+                return false;
+            }
+            if ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0) {
+                return false;
+            }
+            return true;
+        }
+
+        bool FormHasBuiltinEnchant(RE::TESBoundObject* bound) {
+            if (auto* weap = bound->As<RE::TESObjectWEAP>()) {
+                return weap->formEnchanting != nullptr;
+            }
+            if (auto* armor = bound->As<RE::TESObjectARMO>()) {
+                return armor->formEnchanting != nullptr;
+            }
+            return true;
+        }
+
+        void EnsurePools() {
+            if (g_gearPool.empty()) {
+                RebuildGearLootPool();
+            }
+        }
+
+        void SpendGearBudget(mission::ActiveMission& out, int budget, std::mt19937& rng) {
+            EnsurePools();
+            if (g_gearPool.empty() || budget < 1) {
+                return;
+            }
+            int remaining = budget;
+            int placed = 0;
+            while (remaining > 0 && placed < kMaxGearItems) {
+                std::size_t hi = 0;
+                while (hi < g_gearPool.size() && g_gearPool[hi].goldValue <= remaining) {
+                    ++hi;
+                }
+                if (hi == 0) {
+                    break;
+                }
+                std::uniform_int_distribution<std::size_t> pick(0, hi - 1);
+                const auto& e = g_gearPool[pick(rng)];
+                Add(out, e.plugin, e.localId, 1, "Gear");
+                remaining -= e.goldValue;
+                ++placed;
+            }
+        }
+
+        std::uint16_t EnchCharge(RE::EnchantmentItem* ench, bool weaponLike) {
+            if (!ench || !weaponLike) {
+                return 0;
+            }
+            const auto ov = ench->data.chargeOverride;
+            if (ov > 0) {
+                return static_cast<std::uint16_t>(std::min(ov, 65535));
+            }
+            return 1000;
+        }
+
+        void TryCriticalEnchant(mission::ActiveMission& out, int rarity, float performance, std::mt19937& rng) {
+            EnsurePools();
+            if (g_enchPool.empty()) {
+                return;
+            }
+            const float chance = (0.04f + 0.05f * static_cast<float>(rarity)) * performance;
+            std::uniform_real_distribution<float> roll(0.0f, 1.0f);
+            if (roll(rng) >= chance) {
+                return;
+            }
+
+            auto* data = RE::TESDataHandler::GetSingleton();
+            if (!data) {
+                return;
+            }
+
+            std::vector<std::size_t> candidates;
+            for (std::size_t i = 0; i < out.loot.size(); ++i) {
+                auto& item = out.loot[i];
+                if (item.category != "Gear" || item.enchLocalId != 0 || item.critical) {
+                    continue;
+                }
+                auto* form = data->LookupForm(item.localId, item.plugin);
+                auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+                if (!bound || FormHasBuiltinEnchant(bound)) {
+                    continue;
+                }
+                candidates.push_back(i);
+            }
+            if (candidates.empty()) {
+                return;
+            }
+
+            std::uniform_int_distribution<std::size_t> pickItem(0, candidates.size() - 1);
+            const std::size_t idx = candidates[pickItem(rng)];
+            auto& line = out.loot[idx];
+
+            auto* form = data->LookupForm(line.localId, line.plugin);
+            auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+            if (!bound) {
+                return;
+            }
+            const bool isWeapon = bound->As<RE::TESObjectWEAP>() != nullptr;
+            const bool isStaff = isWeapon && bound->As<RE::TESObjectWEAP>()->IsStaff();
+
+            std::vector<const EnchPoolEntry*> enchCandidates;
+            for (const auto& e : g_enchPool) {
+                if (isStaff) {
+                    if (e.forStaff || e.forWeapon) {
+                        enchCandidates.push_back(&e);
+                    }
+                } else if (isWeapon) {
+                    if (e.forWeapon && !e.forStaff) {
+                        enchCandidates.push_back(&e);
+                    }
+                } else if (!e.forWeapon && !e.forStaff) {
+                    enchCandidates.push_back(&e);
+                }
+            }
+            if (enchCandidates.empty()) {
+                return;
+            }
+
+            std::uniform_int_distribution<std::size_t> pickEnch(0, enchCandidates.size() - 1);
+            const auto* chosen = enchCandidates[pickEnch(rng)];
+            auto* enchForm = data->LookupForm(chosen->localId, chosen->plugin);
+            auto* ench = enchForm ? enchForm->As<RE::EnchantmentItem>() : nullptr;
+            if (!ench) {
+                return;
+            }
+
+            const char* baseName = bound->GetName();
+            const char* enchName = ench->GetName();
+            const std::string custom = MakeCritLootName(baseName ? baseName : "Relic", enchName ? enchName : "", rng);
+
+            if (line.count > 1) {
+                --line.count;
+                mission::StagedItem crit = line;
+                crit.count = 1;
+                crit.enchPlugin = chosen->plugin;
+                crit.enchLocalId = chosen->localId;
+                crit.critical = true;
+                crit.customName = custom;
+                out.loot.push_back(std::move(crit));
+            } else {
+                line.enchPlugin = chosen->plugin;
+                line.enchLocalId = chosen->localId;
+                line.critical = true;
+                line.count = 1;
+                line.customName = custom;
+            }
+        }
+
+        std::int32_t CritGoldValue(RE::TESBoundObject* bound) {
+            const auto base = bound ? bound->GetGoldValue() : 0;
+            return base + std::max(50, base / 2);
+        }
+
+        bool MatchesCritExtras(RE::ExtraDataList* list, RE::EnchantmentItem* wantEnch, const std::string& wantName) {
+            if (!list) {
+                return false;
+            }
+            if (wantEnch) {
+                auto* xe = list->GetByType<RE::ExtraEnchantment>();
+                if (!xe || xe->enchantment != wantEnch) {
+                    return false;
+                }
+            }
+            if (!wantName.empty()) {
+                auto* xt = list->GetByType<RE::ExtraTextDisplayData>();
+                if (!xt || !xt->displayName.c_str() || wantName != xt->displayName.c_str()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        std::int32_t ItemCountOn(RE::TESObjectREFR* refr, RE::TESBoundObject* bound) {
+            if (!refr || !bound) {
+                return 0;
+            }
+            if (auto* changes = refr->GetInventoryChanges()) {
+                return changes->GetItemCount(bound);
+            }
+            return 0;
+        }
+
+        // ExtraDataList has no linked ctor in CommonLibSSE — deposit plain, then EnchantObject + rename.
+        void DepositOne(RE::TESObjectREFR* container, RE::TESBoundObject* bound, const mission::StagedItem& item,
+            RE::TESDataHandler* data) {
+            RE::EnchantmentItem* ench = nullptr;
+            if (item.enchLocalId != 0) {
+                auto* ef = data->LookupForm(item.enchLocalId, item.enchPlugin);
+                ench = ef ? ef->As<RE::EnchantmentItem>() : nullptr;
+            }
+            if (!ench && item.customName.empty()) {
+                container->AddObjectToContainer(bound, nullptr, item.count, nullptr);
+                return;
+            }
+            if (item.count > 1) {
+                container->AddObjectToContainer(bound, nullptr, item.count - 1, nullptr);
+            }
+            container->AddObjectToContainer(bound, nullptr, 1, nullptr);
+            auto* changes = container->GetInventoryChanges();
+            if (!changes) {
+                return;
+            }
+            const bool weaponLike = bound->As<RE::TESObjectWEAP>() != nullptr;
+            RE::ExtraDataList* extras = nullptr;
+            if (ench) {
+                extras = changes->EnchantObject(bound, nullptr, ench, EnchCharge(ench, weaponLike));
+            }
+            if (!item.customName.empty() && extras) {
+                extras->SetOverrideName(item.customName.c_str());
+            }
+        }
+
+        bool RemoveCritFrom(RE::TESObjectREFR* container, RE::TESBoundObject* bound, RE::EnchantmentItem* ench,
+            const std::string& customName) {
+            auto* changes = container->GetInventoryChanges();
+            if (!changes || !changes->entryList) {
+                return false;
+            }
+            for (auto* entry : *changes->entryList) {
+                if (!entry || entry->GetObject() != bound || !entry->extraLists) {
+                    continue;
+                }
+                for (auto* list : *entry->extraLists) {
+                    if (!MatchesCritExtras(list, ench, customName)) {
+                        continue;
+                    }
+                    container->RemoveItem(bound, 1, RE::ITEM_REMOVE_REASON::kRemove, list, nullptr);
+                    return true;
+                }
+            }
+            return false;
         }
 
         const char* SkillLabel(RE::ActorValue v) {
@@ -143,6 +411,63 @@ namespace nffa::game {
         }
     }
 
+    void RebuildGearLootPool() {
+        g_gearPool.clear();
+        g_enchPool.clear();
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (!data) {
+            return;
+        }
+
+        for (auto* weap : data->GetFormArray<RE::TESObjectWEAP>()) {
+            if (!IsLootableWeapon(weap)) {
+                continue;
+            }
+            const auto ref = model::RefOf(weap);
+            if (ref.empty()) {
+                continue;
+            }
+            g_gearPool.push_back({ ref.plugin, ref.localId, weap->GetGoldValue() });
+        }
+        for (auto* armor : data->GetFormArray<RE::TESObjectARMO>()) {
+            if (!IsLootableArmor(armor)) {
+                continue;
+            }
+            const auto ref = model::RefOf(armor);
+            if (ref.empty()) {
+                continue;
+            }
+            g_gearPool.push_back({ ref.plugin, ref.localId, armor->GetGoldValue() });
+        }
+        std::sort(g_gearPool.begin(), g_gearPool.end(),
+            [](const GearPoolEntry& a, const GearPoolEntry& b) { return a.goldValue < b.goldValue; });
+
+        using CT = RE::MagicSystem::CastingType;
+        using ST = RE::MagicSystem::SpellType;
+        for (auto* ench : data->GetFormArray<RE::EnchantmentItem>()) {
+            if (!ench || !HasUsableName(ench)) {
+                continue;
+            }
+            const auto spell = ench->GetSpellType();
+            const auto cast = ench->GetCastingType();
+            const auto ref = model::RefOf(ench);
+            if (ref.empty()) {
+                continue;
+            }
+            if (spell == ST::kStaffEnchantment) {
+                g_enchPool.push_back({ ref.plugin, ref.localId, false, true });
+            } else if (spell == ST::kEnchantment) {
+                if (cast == CT::kConstantEffect) {
+                    g_enchPool.push_back({ ref.plugin, ref.localId, false, false });
+                } else {
+                    g_enchPool.push_back({ ref.plugin, ref.localId, true, false });
+                }
+            }
+        }
+
+        logger::info("Gear loot pool: {} items, {} enchantments", g_gearPool.size(), g_enchPool.size());
+    }
+
     void BuildHaul(int tier, int rarity, const std::vector<mission::RewardType>& types, float performance,
         mission::Family family, mission::ActiveMission& out) {
         out.loot.clear();
@@ -156,6 +481,7 @@ namespace nffa::game {
 
         bool wantsGold = false;
         bool wantsXp = false;
+        bool rolledGear = false;
         for (auto rt : types) {
             switch (rt) {
             case mission::RewardType::Gold:
@@ -164,9 +490,13 @@ namespace nffa::game {
             case mission::RewardType::Experience:
                 wantsXp = true;
                 break;
-            case mission::RewardType::Gear:
-                RollFromTable(out, kGear, std::size(kGear), rar, perf, rng, "Gear");
+            case mission::RewardType::Gear: {
+                const int budget = static_cast<int>(
+                    (80.0f + static_cast<float>(t) * 40.0f + static_cast<float>(rar) * 60.0f) * perf + 0.5f);
+                SpendGearBudget(out, budget, rng);
+                rolledGear = true;
                 break;
+            }
             case mission::RewardType::Collectables:
                 RollFromTable(out, kCollectables, std::size(kCollectables), rar, perf, rng, "Collectables");
                 break;
@@ -175,7 +505,9 @@ namespace nffa::game {
                 break;
             }
         }
-        // Always a little gold on success unless types were empty; Experience-only still gets a tip.
+        if (rolledGear) {
+            TryCriticalEnchant(out, rar, perf, rng);
+        }
         if (wantsGold || types.empty() || (wantsXp && out.loot.empty())) {
             const float base = 25.0f + static_cast<float>(t) * 20.0f + static_cast<float>(rar) * 18.0f;
             out.goldLoot = static_cast<std::int32_t>(base * perf + 0.5f);
@@ -248,13 +580,23 @@ namespace nffa::game {
         return gains;
     }
 
-    bool GiveStagedToActor(RE::Actor* actor, const mission::ActiveMission& m, bool includeGold) {
+    void SetHaulChest(RE::TESObjectREFR* chest) {
+        g_haulChest = chest;
+        if (chest) {
+            logger::info("Haul chest {:08X}", chest->GetFormID());
+        }
+    }
+
+    RE::TESObjectREFR* HaulChest() { return g_haulChest; }
+
+    bool GiveStagedToContainer(RE::TESObjectREFR* container, const mission::ActiveMission& m, bool includeGold) {
         auto* data = RE::TESDataHandler::GetSingleton();
-        if (!actor || !data) {
+        if (!container || !data) {
             return false;
         }
         if (includeGold && m.goldLoot > 0) {
-            actor->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, m.goldLoot, nullptr);
+            container->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, m.goldLoot,
+                nullptr);
         }
         for (const auto& item : m.loot) {
             auto* form = data->LookupForm(item.localId, item.plugin);
@@ -262,29 +604,71 @@ namespace nffa::game {
                 continue;
             }
             if (auto* bound = form->As<RE::TESBoundObject>()) {
-                actor->AddObjectToContainer(bound, nullptr, item.count, nullptr);
+                DepositOne(container, bound, item, data);
             }
         }
         return true;
     }
 
+    bool GiveStagedToActor(RE::Actor* actor, const mission::ActiveMission& m, bool includeGold) {
+        return GiveStagedToContainer(actor, m, includeGold);
+    }
+
     bool GiveStagedToPlayer(const mission::ActiveMission& m) {
-        return GiveStagedToActor(RE::PlayerCharacter::GetSingleton(), m, true);
+        return GiveStagedToContainer(RE::PlayerCharacter::GetSingleton(), m, true);
     }
 
-    std::int32_t ItemCountOn(RE::Actor* actor, RE::TESBoundObject* bound) {
-        if (!actor || !bound) {
-            return 0;
-        }
-        if (auto* changes = actor->GetInventoryChanges()) {
-            return changes->GetItemCount(bound);
-        }
-        return 0;
-    }
-
-    std::int32_t LiquidateRemainingHaul(RE::Actor* actor, const mission::ActiveMission& m) {
+    void MigrateHaulFromActor(RE::Actor* from, RE::TESObjectREFR* to, const mission::ActiveMission& m) {
         auto* data = RE::TESDataHandler::GetSingleton();
-        if (!actor || !data) {
+        if (!from || !to || from == to || !data) {
+            return;
+        }
+        for (const auto& item : m.loot) {
+            auto* form = data->LookupForm(item.localId, item.plugin);
+            if (!form) {
+                continue;
+            }
+            auto* bound = form->As<RE::TESBoundObject>();
+            if (!bound) {
+                continue;
+            }
+
+            RE::EnchantmentItem* ench = nullptr;
+            if (item.enchLocalId != 0) {
+                auto* ef = data->LookupForm(item.enchLocalId, item.enchPlugin);
+                ench = ef ? ef->As<RE::EnchantmentItem>() : nullptr;
+            }
+
+            if (ench || !item.customName.empty()) {
+                if (ItemCountOn(to, bound) >= 1) {
+                    // Already on chest — best-effort; skip if extras already present.
+                    continue;
+                }
+                if (RemoveCritFrom(from, bound, ench, item.customName)) {
+                    DepositOne(to, bound, item, data);
+                    NFFA_DEBUG("Haul migrate crit {:08X} Sera -> chest", bound->GetFormID());
+                }
+                continue;
+            }
+
+            const auto onChest = ItemCountOn(to, bound);
+            const auto need = item.count - onChest;
+            if (need <= 0) {
+                continue;
+            }
+            const auto take = std::min(ItemCountOn(from, bound), need);
+            if (take <= 0) {
+                continue;
+            }
+            from->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            to->AddObjectToContainer(bound, nullptr, take, nullptr);
+            NFFA_DEBUG("Haul migrate {:08X} x{} Sera -> chest", bound->GetFormID(), take);
+        }
+    }
+
+    std::int32_t LiquidateRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m) {
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (!container || !data) {
             return 0;
         }
         std::int32_t gold = 0;
@@ -297,21 +681,35 @@ namespace nffa::game {
             if (!bound) {
                 continue;
             }
-            const auto have = ItemCountOn(actor, bound);
+
+            RE::EnchantmentItem* ench = nullptr;
+            if (item.enchLocalId != 0) {
+                auto* ef = data->LookupForm(item.enchLocalId, item.enchPlugin);
+                ench = ef ? ef->As<RE::EnchantmentItem>() : nullptr;
+            }
+
+            if (ench || !item.customName.empty()) {
+                if (RemoveCritFrom(container, bound, ench, item.customName)) {
+                    gold += CritGoldValue(bound);
+                }
+                continue;
+            }
+
+            const auto have = ItemCountOn(container, bound);
             const auto take = std::min(have, item.count);
             if (take <= 0) {
                 continue;
             }
             gold += bound->GetGoldValue() * take;
-            actor->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            container->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
         }
         return gold;
     }
 
-    void OpenActorInventory(RE::Actor* actor) {
-        if (!actor) {
+    void OpenContainer(RE::TESObjectREFR* container) {
+        if (!container) {
             return;
         }
-        RE::ContainerMenu::OpenMenu(actor, RE::ContainerMenu::ContainerMode::kNPCMode);
+        RE::ContainerMenu::OpenMenu(container, RE::ContainerMenu::ContainerMode::kLoot);
     }
 }

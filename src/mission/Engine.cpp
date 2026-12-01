@@ -723,11 +723,16 @@ namespace nffa::mission {
             if (auto* data = RE::TESDataHandler::GetSingleton()) {
                 for (const auto& item : m.loot) {
                     LootLine line;
-                    line.category = item.category.empty() ? "Loot" : item.category;
                     line.count = item.count;
-                    auto* form = data->LookupForm(item.localId, item.plugin);
-                    const char* name = form ? form->GetName() : nullptr;
-                    line.name = name && name[0] ? name : std::format("{}:{:06X}", item.plugin, item.localId);
+                    if (item.critical && !item.customName.empty()) {
+                        line.category = "Critical Success";
+                        line.name = item.customName;
+                    } else {
+                        line.category = item.category.empty() ? "Loot" : item.category;
+                        auto* form = data->LookupForm(item.localId, item.plugin);
+                        const char* name = form ? form->GetName() : nullptr;
+                        line.name = name && name[0] ? name : std::format("{}:{:06X}", item.plugin, item.localId);
+                    }
                     report.loot.push_back(std::move(line));
                 }
             }
@@ -952,7 +957,7 @@ namespace nffa::mission {
     }
 
     std::string Engine::OpenHaulForSpeaker(std::uint32_t speakerFormId) {
-        RE::Actor* gm = nullptr;
+        RE::TESObjectREFR* chest = nullptr;
         ActiveMission* target = nullptr;
         {
             std::lock_guard lock(mx_);
@@ -968,17 +973,21 @@ namespace nffa::mission {
             if (!target) {
                 return "Nothing to claim";
             }
-            gm = game::ActorByFormId(starterNpcId_);
-            if (!gm) {
-                return "Sera missing";
+            chest = game::HaulChest();
+            if (!chest) {
+                return "Haul chest missing";
             }
+            auto* gm = game::ActorByFormId(starterNpcId_);
             if (!target->haulDeposited) {
                 // Items only — gold stays virtual until sell/finalize.
-                game::GiveStagedToActor(gm, *target, false);
+                game::GiveStagedToContainer(chest, *target, false);
                 target->haulDeposited = true;
+            } else if (gm) {
+                // Older builds deposited onto Sera; pull leftover haul into the chest.
+                game::MigrateHaulFromActor(gm, chest, *target);
             }
         }
-        game::OpenActorInventory(gm);
+        game::OpenContainer(chest);
         Notify("Haul ready - take what you want, then ask to sell the rest");
         return "ok";
     }
@@ -998,19 +1007,23 @@ namespace nffa::mission {
         if (!target) {
             return "Nothing to claim";
         }
+        auto* chest = game::HaulChest();
         auto* gm = game::ActorByFormId(starterNpcId_);
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return "No player";
         }
-        if (!target->haulDeposited && gm) {
-            game::GiveStagedToActor(gm, *target, false);
+        if (!chest) {
+            return "Haul chest missing";
+        }
+        if (!target->haulDeposited) {
+            game::GiveStagedToContainer(chest, *target, false);
             target->haulDeposited = true;
+        } else if (gm) {
+            game::MigrateHaulFromActor(gm, chest, *target);
         }
         std::int32_t gold = target->goldLoot;
-        if (gm) {
-            gold += game::LiquidateRemainingHaul(gm, *target);
-        }
+        gold += game::LiquidateRemainingHaul(chest, *target);
         if (gold > 0) {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, gold, nullptr);
         }
@@ -1071,8 +1084,14 @@ namespace nffa::mission {
             }
             nlohmann::json loot = nlohmann::json::array();
             for (const auto& item : m.loot) {
-                loot.push_back({ { "plugin", item.plugin }, { "formId", std::format("0x{:06X}", item.localId) },
-                    { "count", item.count }, { "category", item.category } });
+                nlohmann::json row = { { "plugin", item.plugin }, { "formId", std::format("0x{:06X}", item.localId) },
+                    { "count", item.count }, { "category", item.category }, { "critical", item.critical },
+                    { "customName", item.customName } };
+                if (item.enchLocalId != 0) {
+                    row["enchPlugin"] = item.enchPlugin;
+                    row["enchFormId"] = std::format("0x{:06X}", item.enchLocalId);
+                }
+                loot.push_back(std::move(row));
             }
             nlohmann::json types = nlohmann::json::array();
             for (auto rt : m.rewardTypes) {
@@ -1207,6 +1226,18 @@ namespace nffa::mission {
                         }
                         s.count = item.value("count", 1);
                         s.category = item.value("category", "");
+                        s.critical = item.value("critical", false);
+                        s.customName = item.value("customName", "");
+                        s.enchPlugin = item.value("enchPlugin", "");
+                        if (item.contains("enchFormId")) {
+                            if (item["enchFormId"].is_string()) {
+                                s.enchLocalId = static_cast<std::uint32_t>(
+                                                    std::stoul(item["enchFormId"].get<std::string>(), nullptr, 0)) &
+                                                0xFFFFFFu;
+                            } else {
+                                s.enchLocalId = item["enchFormId"].get<std::uint32_t>() & 0xFFFFFFu;
+                            }
+                        }
                         m.loot.push_back(s);
                     }
                 }

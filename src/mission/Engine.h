@@ -51,9 +51,9 @@ namespace nffa::mission {
         std::string StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
         std::string RecallMission(const std::string& missionId);
         std::string ForceComplete(const std::string& missionId, bool success);
-        // Deposit haul onto guild master and open their inventory (does not finalize claim).
+        // Deposit haul into Order Haul chest and open it (does not finalize claim).
         std::string OpenHaulForSpeaker(std::uint32_t speakerFormId);
-        // Sell remaining staged haul on GM for gold and mark claimed.
+        // Sell remaining staged haul in the chest for gold and mark claimed.
         std::string SellHaulRemainder(std::uint32_t speakerFormId);
         // Legacy name — same as SellHaulRemainder.
         std::string ClaimForSpeaker(std::uint32_t speakerFormId);

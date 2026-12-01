@@ -3,6 +3,7 @@
 #include "game/Nff.h"
 #include "game/Papyrus.h"
 #include "game/Park.h"
+#include "game/Rewards.h"
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
 #include "mutation/Apply.h"
@@ -12,6 +13,7 @@
 
 namespace {
     constexpr RE::FormID kHoldMarkerLocalId = 0x831;
+    constexpr RE::FormID kHaulChestLocalId = 0x849;
     constexpr const char* kEsp = "NFFAdventures.esp";
 
     void InitLogging() {
@@ -46,6 +48,16 @@ namespace {
         nffa::game::SetHoldMarker(marker);
     }
 
+    void ResolveHaulChest() {
+        auto* data = RE::TESDataHandler::GetSingleton();
+        auto* chest = data ? data->LookupForm<RE::TESObjectREFR>(kHaulChestLocalId, kEsp) : nullptr;
+        if (!chest) {
+            logger::warn("Haul chest {:06X} not found in {}", kHaulChestLocalId, kEsp);
+            return;
+        }
+        nffa::game::SetHaulChest(chest);
+    }
+
     void OnDataLoaded() {
         nffa::game::RegisterActivateSink();
         nffa::ui::InitMagelight();
@@ -54,6 +66,8 @@ namespace {
         nffa::mutation::LogSoftDeps();
         nffa::mutation::InitAppearanceApis();
         ResolveHoldMarker();
+        ResolveHaulChest();
+        nffa::game::RebuildGearLootPool();
         nffa::mission::Engine::Get().RefreshOffers(true);
         logger::info("NFF Adventures {} data loaded (NFF {})", nffa::kVersion,
             nffa::game::NffPresent() ? "yes" : "no");

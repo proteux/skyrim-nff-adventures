@@ -3,7 +3,10 @@
 #include "mission/Types.h"
 
 namespace nffa::game {
-    // Performance 0.2–1.0 scales count and how far up the rarity band rolls reach.
+    // Scan load-order WEAP/ARMO (+ ENCH) once after data load.
+    void RebuildGearLootPool();
+
+    // Performance 0.2–1.0 scales gear gold budget (and collectables/crafting table rolls).
     void BuildHaul(int tier, int rarity, const std::vector<mission::RewardType>& types, float performance,
         mission::Family family, mission::ActiveMission& out);
 
@@ -14,11 +17,19 @@ namespace nffa::game {
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier,
         float performance = 1.0f);
 
+    void SetHaulChest(RE::TESObjectREFR* chest);
+    RE::TESObjectREFR* HaulChest();
+
     bool GiveStagedToPlayer(const mission::ActiveMission& m);
+    bool GiveStagedToContainer(RE::TESObjectREFR* container, const mission::ActiveMission& m, bool includeGold);
+    // Legacy — deposits onto an actor; prefer GiveStagedToContainer(HaulChest()).
     bool GiveStagedToActor(RE::Actor* actor, const mission::ActiveMission& m, bool includeGold);
 
-    // Remove remaining staged haul items from actor; returns gold value of what was removed.
-    std::int32_t LiquidateRemainingHaul(RE::Actor* actor, const mission::ActiveMission& m);
+    // Move staged haul items still on from into to (older builds deposited onto Sera).
+    void MigrateHaulFromActor(RE::Actor* from, RE::TESObjectREFR* to, const mission::ActiveMission& m);
 
-    void OpenActorInventory(RE::Actor* actor);
+    // Remove remaining staged haul items from container; returns gold value of what was removed.
+    std::int32_t LiquidateRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m);
+
+    void OpenContainer(RE::TESObjectREFR* container);
 }

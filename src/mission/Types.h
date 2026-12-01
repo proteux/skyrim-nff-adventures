@@ -56,6 +56,10 @@ namespace nffa::mission {
         std::uint32_t localId = 0;
         std::int32_t count = 1;
         std::string category;  // Gear / Collectables / Crafting — set when haul is built
+        std::string enchPlugin;
+        std::uint32_t enchLocalId = 0;  // 0 = no ExtraEnchantment
+        bool critical = false;
+        std::string customName;  // ExtraTextDisplayData when non-empty
     };
 
     struct SkillGain {
