@@ -733,7 +733,7 @@ namespace nffa::mission {
             }
             if (orderRank_ > prevLevel) {
                 if (newTier > prevTier) {
-                    Notify(std::format("Adventure level {} — Tier {} contracts unlocked", orderRank_, newTier));
+                    Notify(std::format("Adventure level {} - Tier {} contracts unlocked", orderRank_, newTier));
                 } else {
                     Notify(std::format("Adventure level {}", orderRank_));
                 }
@@ -754,9 +754,9 @@ namespace nffa::mission {
         }
 
         std::string summary =
-            success ? "Success — trade the haul with Sera" : "Failure — team returned empty-handed";
+            success ? "Success - trade the haul with Sera" : "Failure - team returned empty-handed";
         if (!cryptic.empty()) {
-            summary += " — ";
+            summary += " - ";
             summary += cryptic;
         }
         report.summary = std::move(summary);
@@ -788,7 +788,7 @@ namespace nffa::mission {
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
         reports_.push_back(
-            { m->id, m->title, false, true, NowDays(), m->memberFormIds, "Recalled — rewards forfeited, 50% cost refunded" });
+            { m->id, m->title, false, true, NowDays(), m->memberFormIds, "Recalled - rewards forfeited, 50% cost refunded" });
         Notify("Mission recalled");
         return "ok";
     }
@@ -979,7 +979,7 @@ namespace nffa::mission {
             }
         }
         game::OpenActorInventory(gm);
-        Notify("Haul ready — take what you want, then ask to sell the rest");
+        Notify("Haul ready - take what you want, then ask to sell the rest");
         return "ok";
     }
 
@@ -1022,7 +1022,7 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [&](const ActiveMission& m) { return m.id == claimId; });
-        Notify(gold > 0 ? std::format("Haul settled — {} gold", gold) : "Haul settled");
+        Notify(gold > 0 ? std::format("Haul settled - {} gold", gold) : "Haul settled");
         if (tutorialStep_ == 30) {
             tutorialStep_ = 40;
         }
@@ -1172,6 +1172,7 @@ namespace nffa::mission {
                 m.id = a.value("id", "");
                 m.offerId = a.value("offerId", "");
                 m.title = a.value("title", "");
+                SanitizeHudText(m.title);
                 m.family = static_cast<Family>(a.value("family", 0));
                 m.tier = a.value("tier", 1);
                 m.memberFormIds.clear();
@@ -1247,10 +1248,12 @@ namespace nffa::mission {
                 ReportEntry e;
                 e.missionId = r.value("missionId", "");
                 e.title = r.value("title", "");
+                SanitizeHudText(e.title);
                 e.success = r.value("success", false);
                 e.claimed = r.value("claimed", false);
                 e.whenGameDays = r.value("when", 0.0f);
                 e.summary = r.value("summary", "");
+                SanitizeHudText(e.summary);
                 e.adventureXpGain = r.value("adventureXpGain", 0);
                 e.adventureLevelBefore = r.value("adventureLevelBefore", 0);
                 e.adventureLevelAfter = r.value("adventureLevelAfter", 0);

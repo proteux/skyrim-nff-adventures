@@ -211,7 +211,7 @@ quest.Stages.Add(MakeStage(10,
 quest.Stages.Add(MakeStage(20,
     "The board is open. I need to pick a contract, assign one to three available followers, and send them out."));
 quest.Stages.Add(MakeStage(30,
-    "A team is in the field — or already back. When they return, I should talk to the guild master to trade the haul and sell the rest."));
+    "A team is in the field - or already back. When they return, I should talk to the guild master to trade the haul and sell the rest."));
 quest.Stages.Add(MakeStage(40,
     "I've got the hang of the Order's ledger. Sera keeps the books for hauls. The lesser power opens the board anytime.",
     completeQuest: true));
@@ -231,7 +231,7 @@ quest.Objectives.Add(new QuestObjective
 quest.Objectives.Add(new QuestObjective
 {
     Index = 20,
-    DisplayText = "Start a mission with 1–3 followers",
+    DisplayText = "Start a mission with 1-3 followers",
 });
 quest.Objectives.Add(new QuestObjective
 {
@@ -343,7 +343,7 @@ introTopic.Branch = introBranch.ToNullableLink();
 
 // Open board (after unlock): guild master only (BoardTalkFac synced at runtime).
 var openBoardTopic = MakeTopic(Key(0x806), "nffa_OpenBoardTopic", "Let's see what missions are available.");
-var openBoardInfo = MakeInfo(Key(0x807), "nffa_OpenBoard_0", "Of course — here's the ledger.");
+var openBoardInfo = MakeInfo(Key(0x807), "nffa_OpenBoard_0", "Of course - here's the ledger.");
 openBoardInfo.Conditions.Add(StageDone(questKey, 10));
 openBoardTopic.Responses.Add(openBoardInfo);
 LinkResponseChain(openBoardTopic);
@@ -393,7 +393,7 @@ var sellHaulBranch = new DialogBranch(Key(0x813), SkyrimRelease.SkyrimSE)
 sellHaulTopic.Branch = sellHaulBranch.ToNullableLink();
 
 // Skip practice (Sera, stages 20–30).
-var skipTopic = MakeTopic(Key(0x80C), "nffa_SkipTopic", "I've got the idea — let's move on.");
+var skipTopic = MakeTopic(Key(0x80C), "nffa_SkipTopic", "I've got the idea - let's move on.");
 var skipInfo = MakeInfo(Key(0x80D), "nffa_Skip_0", "Fair enough. The board's yours whenever you need it.");
 skipInfo.Conditions.Clear();
 skipInfo.Conditions.Add(IsAlias(1)); // SeraAlias

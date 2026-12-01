@@ -296,7 +296,8 @@ namespace nffa::mission {
                 o.id.resize(24);
             }
             o.id = std::format("{}-{:08x}", o.id, idSalt);
-            o.title = std::format("{} — {}", arch.stem, zone);
+            // ASCII hyphen: Skyrim's notification font has no em-dash glyph (shows as a box).
+            o.title = std::format("{} - {}", arch.stem, zone);
             o.zone = zone;
             o.family = arch.family;
             o.tier = tier;

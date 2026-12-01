@@ -1665,9 +1665,15 @@ function formatHours(h) {
 
 function offerTitleParts(o) {
   const raw = o.title || '';
-  const split = raw.indexOf(' — ');
+  // Prefer ASCII " - " (Skyrim font-safe); still accept legacy em-dash titles from older saves.
+  let sep = ' - ';
+  let split = raw.indexOf(sep);
+  if (split < 0) {
+    sep = ' — ';
+    split = raw.indexOf(sep);
+  }
   if (split > 0) {
-    return { stem: raw.slice(0, split), zone: raw.slice(split + 3) || o.zone || '' };
+    return { stem: raw.slice(0, split), zone: raw.slice(split + sep.length) || o.zone || '' };
   }
   return { stem: raw, zone: o.zone || '' };
 }

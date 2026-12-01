@@ -102,7 +102,7 @@ namespace nffa::portrait {
         if (!g_hints || !g_mod.v4()) {
             if (!g_hintsOpen) {
                 Notify(std::format(
-                    "Portrait ready — look for background, hold Space live, [/] expression, ,/. pose, Enter shoot, Esc cancel{}",
+                    "Portrait ready - look for background, hold Space live, [/] expression, ,/. pose, Enter shoot, Esc cancel{}",
                     name.empty() ? "" : std::format(" ({})", name)));
             }
             g_hintsOpen = true;
@@ -185,10 +185,10 @@ namespace nffa::portrait {
             if (Stage::Get().Begin(target, error)) {
                 return;
             }
-            Notify(error.empty() ? "Portrait discarded — could not reopen booth" : error);
+            Notify(error.empty() ? "Portrait discarded - could not reopen booth" : error);
             return;
         }
-        Notify("Portrait discarded — Photograph again when ready");
+        Notify("Portrait discarded - Photograph again when ready");
     }
 
     void ResetBoothUi() {
