@@ -459,6 +459,16 @@ body::before {
 }
 .demand.met { background: rgba(124,184,138,0.15); color: var(--ok); }
 .demand.unmet { background: rgba(208,112,96,0.15); color: var(--bad); }
+#chanceFacts .demand[data-skill] {
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+#chanceFacts .demand[data-skill]:hover {
+  box-shadow: 0 0 0 1px rgba(126,184,212,0.45);
+  color: var(--ink);
+}
+#chanceFacts .demand.met[data-skill]:hover { box-shadow: 0 0 0 1px rgba(124,184,138,0.5); }
+#chanceFacts .demand.unmet[data-skill]:hover { box-shadow: 0 0 0 1px rgba(208,112,96,0.5); }
 
 .staged-mission {
   margin: 0 0 10px; padding: 10px 12px;
@@ -1259,6 +1269,9 @@ const SKILL_LABEL = {
   ResistFire: 'Fire Resist', ResistFrost: 'Frost Resist', ResistShock: 'Shock Resist',
   ResistMagic: 'Magic Resist', PoisonResist: 'Poison Resist',
 };
+const SKILL_KEY_BY_LABEL = Object.fromEntries(
+  Object.entries(SKILL_LABEL).map(([k, v]) => [v, k])
+);
 const FAMILY_KEYS = ['Combat', 'Stealth', 'Arcane', 'Excavation'];
 const FAMILY_SKILLS = {
   Combat: ['OneHanded', 'TwoHanded', 'Archery', 'Block', 'HeavyArmor', 'LightArmor'],
@@ -1606,7 +1619,16 @@ function renderChance() {
   if (!p || p.error) {
     pctEl.textContent = '—';
     bar.style.width = '0%';
-    facts.textContent = p && p.error ? p.error : 'Select a contract and fill the wells.';
+    if (p && p.error) {
+      facts.textContent = p.error;
+      return;
+    }
+    // Offer selected but preview not back yet — still show clickable gates from the contract.
+    const pending = offer && (offer.demands || []).length
+      ? demandChipsHtml(offer.demands)
+      : (offer ? 'No skill gates on this contract.' : 'Select a contract and fill the wells.');
+    facts.innerHTML = pending;
+    bindStagingDemandClicks(facts);
     return;
   }
   const pct = Math.round(p.successChance);
@@ -1618,13 +1640,12 @@ function renderChance() {
     void bar.offsetWidth;
     bar.style.animation = 'barFill 0.55s ease-out';
   }
-  const dem = (p.demands || []).map(d =>
-    `<span class="demand ${d.met ? 'met' : 'unmet'}">${esc(d.label)} ≥ ${d.minimum}</span>`
-  ).join(' ');
+  const dem = demandChipsHtml(p.demands || []);
   const detail = state.data?.showChanceDetails
     ? `<br/><strong>Power</strong> ${Math.round(p.teamPower)} · undersize ×${p.undersizeFactor} · gates ×${Number(p.gateFactor).toFixed(2)}`
     : '';
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${detail}`;
+  bindStagingDemandClicks(facts);
 }
 
 function maxTierUnlocked() {
@@ -2548,6 +2569,48 @@ function setRosterNearby(on) {
   syncRosterNearbyToggle();
   // Full list stays in DOM; nearby only toggles visibility.
   applyNearbyVisibility();
+}
+
+function skillKeyFromLabel(label) {
+  if (!label) return '';
+  if (Object.prototype.hasOwnProperty.call(SKILL_LABEL, label)) return label;
+  return SKILL_KEY_BY_LABEL[label] || '';
+}
+
+function demandChipsHtml(demands) {
+  return (demands || []).map(d => {
+    const key = skillKeyFromLabel(d.label);
+    const met = d.met === true ? ' met' : (d.met === false ? ' unmet' : '');
+    const attrs = key
+      ? ` data-skill="${esc(key)}" title="Filter roster by ${esc(d.label)}" role="button" tabindex="0"`
+      : '';
+    return `<span class="demand${met}"${attrs}>${esc(d.label)} ≥ ${d.minimum}</span>`;
+  }).join(' ');
+}
+
+function applyRosterSkillFilter(skillKey) {
+  if (!skillKey) return;
+  const skillSel = document.getElementById('rosterSkill');
+  if (!skillSel) return;
+  if (!Array.from(skillSel.options).some(o => o.value === skillKey)) return;
+  setTab('roster');
+  skillSel.value = skillKey;
+  skillSel.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function bindStagingDemandClicks(root) {
+  if (!root) return;
+  root.querySelectorAll('.demand[data-skill]').forEach(el => {
+    const go = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      applyRosterSkillFilter(el.dataset.skill);
+    };
+    el.onclick = go;
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') go(e);
+    };
+  });
 }
 
 function syncRosterFiltersFromDom(ev) {
