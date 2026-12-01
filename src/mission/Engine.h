@@ -67,6 +67,8 @@ namespace nffa::mission {
         void SyncTalkTrack();
         std::int32_t PendingTalkActorCount() const;
         RE::Actor* PendingTalkActorAt(std::int32_t index) const;
+        // Stable hash of who still wants a word — Papyrus rebuilds the quest when it changes.
+        std::int32_t PendingTalkSignature() const;
         void DeliverTalkReveal(RE::Actor* speaker);
 
         // Debug History tab only — full ledger + event lines (names resolved when possible).

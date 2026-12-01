@@ -198,19 +198,26 @@ int main() {
         using nffa::mutation::BumpBond;
         using nffa::mutation::Conflicts;
         using nffa::mutation::ConflictsWithState;
+        using nffa::mutation::CrypticHint;
         using nffa::mutation::CrypticReportFragment;
         using nffa::mutation::FollowerState;
         using nffa::mutation::HasRomance;
         using nffa::mutation::Ledger;
         using nffa::mutation::LedgerFromJson;
         using nffa::mutation::LedgerToJson;
+        using nffa::mutation::MarriageCrypticHint;
         using nffa::mutation::MemberScoreMod;
         using nffa::mutation::MutId;
         using nffa::mutation::MutIdFromName;
         using nffa::mutation::MutIdName;
+        using nffa::mutation::PendingTalk;
+        using nffa::mutation::PendingTalkFromLegacyHint;
         using nffa::mutation::RelKind;
+        using nffa::mutation::RevealTextFor;
         using nffa::mutation::RollContext;
         using nffa::mutation::RollForFollower;
+        using nffa::mutation::SanitizePendingTalks;
+        using nffa::mutation::TalkKind;
         using nffa::mutation::TeamPowerMultiplier;
 
         CHECK(std::string(MutIdName(MutId::ScarFace)) == "ScarFace");
@@ -250,7 +257,31 @@ int main() {
             CHECK(!rolled.pendingTalks.empty());
             for (const auto& t : rolled.pendingTalks) {
                 CHECK(!RevealTextFor(t).empty());
+                CHECK(t.kind != TalkKind::Marriage);
             }
+        }
+
+        // Legacy cryptic hints must not become wedding vows.
+        {
+            auto scarTalk = PendingTalkFromLegacyHint(CrypticHint(MutId::ScarFace));
+            CHECK(scarTalk.kind == TalkKind::Mutation);
+            CHECK(scarTalk.mutId == MutId::ScarFace);
+            auto ringTalk = PendingTalkFromLegacyHint(MarriageCrypticHint());
+            CHECK(ringTalk.kind == TalkKind::Marriage);
+            CHECK(RevealTextFor(scarTalk).find("ring") == std::string::npos);
+        }
+        {
+            Ledger bad;
+            auto& jo = bad.Ensure("jo.esp:1");
+            jo.Add(MutId::ScarFace);
+            jo.Add(MutId::TrophyWeapon);
+            jo.pendingTalks.push_back(PendingTalk{ TalkKind::Marriage, MutId::None, 0 });
+            SanitizePendingTalks(bad);
+            CHECK(jo.pendingTalks.size() == 2);
+            CHECK(jo.pendingTalks[0].kind == TalkKind::Mutation);
+            CHECK(jo.pendingTalks[1].kind == TalkKind::Mutation);
+            CHECK(RevealTextFor(jo.pendingTalks[0]).find("ring") == std::string::npos);
+            CHECK(RevealTextFor(jo.pendingTalks[1]).find("ring") == std::string::npos);
         }
 
         // Force-success trophy path still respects conflicts.

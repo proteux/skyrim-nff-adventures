@@ -14,7 +14,7 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 |---|---|---|
 | Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/hair/tattoos mostly via talk reveals for now | SKEE BodyMorph / RaceMenu |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
-| Gear / skills | Trophy weapons, damaged kit, cursed trophy, family skill quirks | NFF Normal chest when present |
+| Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
 | Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
 | Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbite, spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |

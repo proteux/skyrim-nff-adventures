@@ -34,11 +34,19 @@ namespace nffa::mutation {
     bool ConflictsWithState(const FollowerState& s, MutId id);
     std::vector<WeightEntry> BuildWeights(const RollContext& ctx);
     std::string CrypticHint(MutId id);
+    // Old pendingHints used this exact string for marriage; keep in sync with Engine.
+    const char* MarriageCrypticHint();
+    MutId MutIdFromCrypticHint(std::string_view hint);
     std::string CrypticReportFragment(const std::vector<MutId>& applied);
     // First-person reveal prose for talk dialogue (variant 0 or 1).
     std::string RevealDialogue(MutId id, std::uint8_t variant);
     std::string MarriageRevealDialogue(std::uint8_t variant);
+    std::string GenericRevealDialogue(std::uint8_t variant);
     std::string RevealTextFor(const PendingTalk& talk);
+    // Rebuild a PendingTalk from a legacy pendingHints string (cryptic mut line or marriage).
+    PendingTalk PendingTalkFromLegacyHint(std::string_view hint);
+    // Fix false marriage pending talks (bad hint migration) and drop malformed mut rows.
+    void SanitizePendingTalks(Ledger& ledger);
     // Family-tagged skill quirk for this mission family.
     MutId SkillQuirkFor(mission::Family f);
 }

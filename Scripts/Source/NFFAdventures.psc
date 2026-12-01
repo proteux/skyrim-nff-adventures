@@ -17,4 +17,5 @@ Function SetTutorialStep(Int aiStep) Global Native
 Function CapturePortrait() Global Native
 Int Function GetPendingTalkCount() Global Native
 Actor Function GetPendingTalkActor(Int aiIndex) Global Native
+Int Function GetPendingTalkSignature() Global Native
 Function DeliverTalkReveal(Actor akSpeaker) Global Native

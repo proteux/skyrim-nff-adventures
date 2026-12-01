@@ -385,17 +385,111 @@ namespace nffa::mutation {
         }
     }
 
+    const char* MarriageCrypticHint() { return "They keep glancing at a new ring."; }
+
+    MutId MutIdFromCrypticHint(std::string_view hint) {
+        if (hint.empty()) {
+            return MutId::None;
+        }
+        for (std::uint16_t i = 1; i < static_cast<std::uint16_t>(MutId::Count); ++i) {
+            const auto id = static_cast<MutId>(i);
+            if (CrypticHint(id) == hint) {
+                return id;
+            }
+        }
+        return MutId::None;
+    }
+
+    PendingTalk PendingTalkFromLegacyHint(std::string_view hint) {
+        if (hint == MarriageCrypticHint()) {
+            return PendingTalk{ TalkKind::Marriage, MutId::None, 0 };
+        }
+        const auto id = MutIdFromCrypticHint(hint);
+        if (id != MutId::None) {
+            return PendingTalk{ TalkKind::Mutation, id, 0 };
+        }
+        return PendingTalk{ TalkKind::Generic, MutId::None, 0 };
+    }
+
     std::string MarriageRevealDialogue(std::uint8_t variant) {
         return (variant & 1)
             ? "We said the words on the road - quiet, no temple. The ring's real. So are we. Wanted you to hear it from me."
             : "I keep glancing at this ring for a reason. We bound ourselves out there. Happy. Terrified. Mostly happy.";
     }
 
+    std::string GenericRevealDialogue(std::uint8_t variant) {
+        return (variant & 1)
+            ? "I came back different. Hard to name. Sit with it a moment - you'll see."
+            : "Something changed on the road. I'm still sorting it. Thanks for asking instead of staring.";
+    }
+
     std::string RevealTextFor(const PendingTalk& talk) {
         if (talk.kind == TalkKind::Marriage) {
             return MarriageRevealDialogue(talk.variant);
         }
+        if (talk.kind == TalkKind::Generic) {
+            return GenericRevealDialogue(talk.variant);
+        }
         return RevealDialogue(talk.mutId, talk.variant);
+    }
+
+    void SanitizePendingTalks(Ledger& ledger) {
+        auto isMarried = [&](const std::string& key) {
+            for (const auto& [_, e] : ledger.bonds) {
+                if ((e.a == key || e.b == key) && e.kind == RelKind::Married && e.locked) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        for (auto& [key, st] : ledger.followers) {
+            std::vector<PendingTalk> fixed;
+            fixed.reserve(st.pendingTalks.size());
+            for (auto& t : st.pendingTalks) {
+                if (t.kind == TalkKind::Marriage && !isMarried(key)) {
+                    // Bad migration used to turn cryptic scar/weapon hints into wedding vows.
+                    // Rebuild from known muts so talk matches what actually landed.
+                    if (!st.muts.empty()) {
+                        for (auto id : st.muts) {
+                            fixed.push_back(PendingTalk{ TalkKind::Mutation, id, t.variant });
+                        }
+                    } else {
+                        fixed.push_back(PendingTalk{ TalkKind::Generic, MutId::None, t.variant });
+                    }
+                    continue;
+                }
+                if (t.kind == TalkKind::Mutation && t.mutId == MutId::None) {
+                    fixed.push_back(PendingTalk{ TalkKind::Generic, MutId::None, t.variant });
+                    continue;
+                }
+                if (t.kind == TalkKind::Generic && !st.muts.empty()) {
+                    // Legacy hint placeholder — prefer concrete mut reveals.
+                    for (auto id : st.muts) {
+                        fixed.push_back(PendingTalk{ TalkKind::Mutation, id, t.variant });
+                    }
+                    continue;
+                }
+                fixed.push_back(t);
+            }
+            // De-dupe mut ids while preserving order.
+            std::vector<PendingTalk> deduped;
+            for (const auto& t : fixed) {
+                if (t.kind == TalkKind::Mutation) {
+                    bool seen = false;
+                    for (const auto& d : deduped) {
+                        if (d.kind == TalkKind::Mutation && d.mutId == t.mutId) {
+                            seen = true;
+                            break;
+                        }
+                    }
+                    if (seen) {
+                        continue;
+                    }
+                }
+                deduped.push_back(t);
+            }
+            st.pendingTalks = std::move(deduped);
+        }
     }
 
     std::string CrypticReportFragment(const std::vector<MutId>& applied) {

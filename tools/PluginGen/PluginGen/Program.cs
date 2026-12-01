@@ -528,13 +528,8 @@ skipTopic.Branch = skipBranch.ToNullableLink();
     return (topic, branch);
 }
 
-var (talkTopicNoticed, talkTopicNoticedBranch) = MakeTalkTopic(Key(0x852), Key(0x855), Key(0x858), "nffa_TalkNoticed",
-    "You've seemed off since you got back.",
-    "Yeah. Sit with me a moment - there's something I should say.");
-var (talkTopicRoad, talkTopicRoadBranch) = MakeTalkTopic(Key(0x853), Key(0x856), Key(0x859), "nffa_TalkRoad",
-    "What happened out on that contract?",
-    "Plenty. The part that stuck with me is harder to shrug off.");
-var (talkTopicWord, talkTopicWordBranch) = MakeTalkTopic(Key(0x854), Key(0x857), Key(0x85A), "nffa_TalkWord",
+// One TopLevel opener — multiple pending reveals are delivered together after this ack.
+var (talkTopicWord, talkTopicWordBranch) = MakeTalkTopic(Key(0x852), Key(0x855), Key(0x858), "nffa_TalkWord",
     "You look like you wanted a word.",
     "I did. Better from me than from rumor.");
 
@@ -604,8 +599,6 @@ AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
 AttachTopicScript(openHaulTopic, "nffa_OpenHaulFragment", questLink);
 AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
-AttachTalkRevealScript(talkTopicNoticed);
-AttachTalkRevealScript(talkTopicRoad);
 AttachTalkRevealScript(talkTopicWord);
 
 mod.Npcs.Add(starterNpc);
@@ -635,16 +628,12 @@ mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);
 mod.DialogTopics.Add(sellHaulTopic);
 mod.DialogTopics.Add(skipTopic);
-mod.DialogTopics.Add(talkTopicNoticed);
-mod.DialogTopics.Add(talkTopicRoad);
 mod.DialogTopics.Add(talkTopicWord);
 mod.DialogBranches.Add(introBranch);
 mod.DialogBranches.Add(openBoardBranch);
 mod.DialogBranches.Add(openHaulBranch);
 mod.DialogBranches.Add(sellHaulBranch);
 mod.DialogBranches.Add(skipBranch);
-mod.DialogBranches.Add(talkTopicNoticedBranch);
-mod.DialogBranches.Add(talkTopicRoadBranch);
 mod.DialogBranches.Add(talkTopicWordBranch);
 
 mod.ModHeader.Author = "white";

@@ -127,12 +127,9 @@ namespace nffa::mutation {
             SyncBoonAbility(actor, state.Has(MutId::Woodswalker), kWoodswalkerAb);
         }
 
-        void AddToChestOrActor(RE::Actor* actor, RE::TESBoundObject* bound, std::int32_t count) {
+        // Trophies / rings go on the follower themselves — NFF Normal chest is outfit kit, not loot.
+        void AddToActorInventory(RE::Actor* actor, RE::TESBoundObject* bound, std::int32_t count) {
             if (!actor || !bound || count <= 0) {
-                return;
-            }
-            if (auto* chest = game::NormalOutfitChest(actor)) {
-                chest->AddObjectToContainer(bound, nullptr, count, nullptr);
                 return;
             }
             actor->AddObjectToContainer(bound, nullptr, count, nullptr);
@@ -145,6 +142,7 @@ namespace nffa::mutation {
             }
             for (auto& g : state.gear) {
                 if (g.removeInstead) {
+                    // Damaged kit: chew something from the NFF outfit chest when present.
                     auto* chest = game::NormalOutfitChest(actor);
                     RE::TESObjectREFR* container = chest ? static_cast<RE::TESObjectREFR*>(chest)
                                                         : static_cast<RE::TESObjectREFR*>(actor);
@@ -174,21 +172,16 @@ namespace nffa::mutation {
                 if (!bound) {
                     continue;
                 }
-                auto* chest = game::NormalOutfitChest(actor);
-                RE::TESObjectREFR* container = chest ? static_cast<RE::TESObjectREFR*>(chest)
-                                                    : static_cast<RE::TESObjectREFR*>(actor);
                 std::int32_t have = 0;
-                if (container) {
-                    const auto inv = container->GetInventory();
-                    for (const auto& [f, pair] : inv) {
-                        if (f == bound) {
-                            have = pair.first;
-                            break;
-                        }
+                const auto inv = actor->GetInventory();
+                for (const auto& [f, pair] : inv) {
+                    if (f == bound) {
+                        have = pair.first;
+                        break;
                     }
                 }
                 if (have < g.count) {
-                    AddToChestOrActor(actor, bound, g.count - have);
+                    AddToActorInventory(actor, bound, g.count - have);
                 }
             }
         }
@@ -358,10 +351,10 @@ namespace nffa::mutation {
             return;
         }
         if (a) {
-            AddToChestOrActor(a, ring, 1);
+            AddToActorInventory(a, ring, 1);
         }
         if (b) {
-            AddToChestOrActor(b, ring, 1);
+            AddToActorInventory(b, ring, 1);
         }
     }
 }

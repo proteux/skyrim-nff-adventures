@@ -1010,11 +1010,15 @@ body::before {
 .settings-block p { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
 .toggle-row {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 0; border-bottom: 1px solid rgba(126,184,212,0.1);
+  gap: 16px;
+  padding: 12px 0; border-bottom: 1px solid rgba(126,184,212,0.1);
   font-size: 13px;
 }
+.toggle-row .tog-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.toggle-row .tog-copy strong { color: var(--ink); font-weight: 600; }
+.toggle-row .tog-copy span { color: var(--muted); font-size: 12px; line-height: 1.35; }
 .toggle {
-  width: 44px; height: 24px; border-radius: 12px;
+  width: 44px; height: 24px; border-radius: 12px; flex: none;
   border: 1px solid var(--line); background: rgba(0,0,0,0.35);
   position: relative; cursor: pointer; transition: background 0.2s;
 }
@@ -1025,6 +1029,151 @@ body::before {
   background: var(--muted); transition: transform 0.2s, background 0.2s;
 }
 .toggle.on::after { transform: translateX(20px); background: var(--ember); }
+
+/* History / diagnostics workspace */
+.hist {
+  display: flex; flex-direction: column; min-height: 0; flex: 1; gap: 10px;
+}
+.hist-subtabs {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  padding-bottom: 2px; flex: none;
+}
+.hist-sub {
+  appearance: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: 700 11px/1 var(--font-body);
+  letter-spacing: 0.1em; text-transform: uppercase;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+.hist-sub:hover { color: var(--ink); background: rgba(126,184,212,0.08); }
+.hist-sub.on {
+  color: var(--ember);
+  border-color: rgba(224,161,90,0.4);
+  background: rgba(224,161,90,0.1);
+}
+.hist-sub .count {
+  min-width: 18px; padding: 2px 6px; border-radius: 999px;
+  background: rgba(0,0,0,0.35); border: 1px solid var(--line);
+  font: 600 10px/1 var(--font-body); letter-spacing: 0;
+  color: var(--faint); text-transform: none;
+}
+.hist-sub.on .count {
+  border-color: rgba(224,161,90,0.35);
+  color: var(--ember);
+}
+.hist-sub[hidden] { display: none !important; }
+.hist-panel {
+  display: none; flex-direction: column; min-height: 0; flex: 1; gap: 10px;
+}
+.hist-panel.on { display: flex; }
+.hist-panel[hidden] { display: none !important; }
+#histPanelPrefs { overflow: auto; }
+.hist-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  flex: none;
+}
+.hist-search {
+  appearance: none; flex: 1; min-width: 160px;
+  background: rgba(6, 10, 16, 0.92);
+  border: 1px solid var(--line); border-radius: 7px;
+  color: var(--ink); font: 600 12px/1.2 var(--font-body);
+  padding: 8px 10px;
+}
+.hist-search:focus {
+  outline: none; border-color: var(--ember);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.25);
+}
+.hist-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.hist-filter {
+  appearance: none; cursor: pointer;
+  padding: 6px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(0,0,0,0.28);
+  color: var(--muted); font: 600 11px/1 var(--font-body);
+  letter-spacing: 0.04em;
+}
+.hist-filter:hover { color: var(--ink); border-color: rgba(126,184,212,0.45); }
+.hist-filter.on {
+  color: var(--ember);
+  border-color: rgba(224,161,90,0.45);
+  background: rgba(224,161,90,0.12);
+}
+.hist-meta {
+  font-size: 11px; color: var(--faint); letter-spacing: 0.04em; flex: none;
+}
+.hist-scroll {
+  flex: 1; min-height: 0; overflow: auto;
+  border: 1px solid rgba(126,184,212,0.14);
+  border-radius: 8px;
+  background: rgba(0,0,0,0.22);
+}
+.hist-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.hist-scroll::-webkit-scrollbar-thumb { background: rgba(126,184,212,0.25); border-radius: 4px; }
+.data-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 13px; line-height: 1.35;
+}
+.data-table th, .data-table td {
+  padding: 9px 12px; text-align: left; vertical-align: top;
+  border-bottom: 1px solid rgba(126,184,212,0.1);
+}
+.data-table th {
+  position: sticky; top: 0; z-index: 1;
+  background: rgba(12, 18, 26, 0.96);
+  font: 700 10px/1 var(--font-body);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--frost); white-space: nowrap;
+  border-bottom-color: rgba(126,184,212,0.22);
+}
+.data-table tbody tr:hover td { background: rgba(126,184,212,0.05); }
+.data-table .muted { color: var(--muted); }
+.data-table .who { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.data-table .detail { color: var(--muted); max-width: 28rem; }
+.data-table .empty-cell {
+  text-align: center; color: var(--muted); padding: 28px 12px;
+  letter-spacing: 0.06em;
+}
+.pill-tag {
+  display: inline-flex; align-items: center;
+  padding: 2px 7px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(0,0,0,0.28);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); white-space: nowrap;
+}
+.pill-tag.ok { color: var(--ok); border-color: rgba(124,184,138,0.35); }
+.pill-tag.bad { color: var(--bad); border-color: rgba(208,112,96,0.35); }
+.pill-tag.rel { color: var(--frost); border-color: rgba(126,184,212,0.35); }
+.pill-tag.trait { color: var(--ember); border-color: rgba(224,161,90,0.35); }
+.mut-list {
+  display: flex; flex-wrap: wrap; gap: 4px;
+}
+.mut-list .pill-tag { text-transform: none; letter-spacing: 0.02em; font-weight: 600; }
+.debug-grid {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.debug-card {
+  border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(0,0,0,0.22); padding: 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.debug-card h4 {
+  margin: 0; font: 700 12px/1 var(--font-display);
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--frost);
+}
+.debug-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.debug-card .actions { margin-top: 2px; }
+.debug-selected {
+  font-size: 12px; color: var(--ink);
+  padding: 8px 10px; border-radius: 7px;
+  border: 1px solid rgba(126,184,212,0.16);
+  background: rgba(126,184,212,0.06);
+}
+.debug-selected strong { color: var(--ember); }
 
 .loading {
   flex: 1; display: grid; place-items: center;
@@ -1178,36 +1327,135 @@ body::before {
         <div class="scroll" id="reports"></div>
       </div>
       <div id="pane-settings" class="center-pane">
-        <div class="frame-title">History &amp; diagnostics</div>
-        <div class="scroll">
-          <div class="settings-block">
-            <p>Economy, injury, and duration stay at code defaults in this build.</p>
-            <div class="toggle-row">
-              <span>Show success % details</span>
-              <div class="toggle" id="togChance" role="switch" aria-checked="false" tabindex="0"></div>
+        <div class="frame-title">History &amp; diagnostics <span class="sub" id="histSubLabel">preferences</span></div>
+        <div class="hist">
+          <div class="hist-subtabs" id="histSubtabs" role="tablist">
+            <button type="button" class="hist-sub on" data-hist="prefs" role="tab" aria-selected="true">Preferences</button>
+            <button type="button" class="hist-sub" data-hist="events" role="tab" aria-selected="false" hidden>
+              Event log <span class="count" id="histCountEvents">0</span>
+            </button>
+            <button type="button" class="hist-sub" data-hist="traits" role="tab" aria-selected="false" hidden>
+              Traits <span class="count" id="histCountTraits">0</span>
+            </button>
+            <button type="button" class="hist-sub" data-hist="relationships" role="tab" aria-selected="false" hidden>
+              Relationships <span class="count" id="histCountRels">0</span>
+            </button>
+            <button type="button" class="hist-sub" data-hist="debug" role="tab" aria-selected="false" hidden>Debug</button>
+          </div>
+
+          <div class="hist-panel on" id="histPanelPrefs" data-hist-panel="prefs" role="tabpanel">
+            <div class="settings-block" style="margin:0">
+              <p>Board preferences for this playthrough. Economy, injury, and duration stay at code defaults.</p>
+              <div class="toggle-row">
+                <div class="tog-copy">
+                  <strong>Show success % details</strong>
+                  <span>Expand the staging chance breakdown with modifiers.</span>
+                </div>
+                <div class="toggle" id="togChance" role="switch" aria-checked="false" tabindex="0"></div>
+              </div>
+              <div class="toggle-row">
+                <div class="tog-copy">
+                  <strong>Track Sera on the map</strong>
+                  <span>Quest marker on Sera Halden’s current location.</span>
+                </div>
+                <div class="toggle" id="togTrackSera" role="switch" aria-checked="false" tabindex="0"
+                     title="Quest marker on Sera Halden"></div>
+              </div>
             </div>
-            <div class="toggle-row">
-              <span>Track Sera on the map</span>
-              <div class="toggle" id="togTrackSera" role="switch" aria-checked="false" tabindex="0"
-                   title="Quest marker on Sera Halden"></div>
+            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Settle hauls with Sera: open the Order Haul chest, take what you want, then ask to sell the rest.</p>
+          </div>
+
+          <div class="hist-panel" id="histPanelEvents" data-hist-panel="events" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histEventSearch" type="search" placeholder="Filter by name, mission, detail…" autocomplete="off"/>
+              <div class="hist-filters" id="histEventFilters">
+                <button type="button" class="hist-filter on" data-filter="all">All</button>
+                <button type="button" class="hist-filter" data-filter="mut">Traits</button>
+                <button type="button" class="hist-filter" data-filter="bond">Relationships</button>
+                <button type="button" class="hist-filter" data-filter="ok">Success</button>
+                <button type="button" class="hist-filter" data-filter="fail">Fail</button>
+              </div>
+            </div>
+            <div class="hist-meta" id="histEventMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table" id="histEventTable">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Who</th>
+                    <th>Kind</th>
+                    <th>Outcome</th>
+                    <th>Mission</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="mutationHistory"></tbody>
+              </table>
             </div>
           </div>
-          <div class="settings-block" id="mutationHistoryBlock" hidden>
-            <div class="frame-title">Come back different</div>
-            <p class="hint" style="margin-top:0">Debug only — mutations and bonds from returns. Players never see this list.</p>
-            <div id="mutationHistory" class="scroll" style="max-height:220px;margin-bottom:12px"></div>
-            <div class="frame-title">Current marks</div>
-            <div id="mutationState" class="scroll" style="max-height:180px"></div>
-          </div>
-          <div class="settings-block" id="debugBlock" hidden>
-            <div class="frame-title">Debug</div>
-            <div class="actions" style="margin-top:0">
-              <button class="btn" id="btnForceOk">Force-complete selected (success)</button>
-              <button class="btn" id="btnForceFail">Force-complete selected (fail)</button>
-              <button class="btn ghost" id="btnReset">Reset all state</button>
+
+          <div class="hist-panel" id="histPanelTraits" data-hist-panel="traits" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histTraitSearch" type="search" placeholder="Filter traits by follower or id…" autocomplete="off"/>
+            </div>
+            <div class="hist-meta" id="histTraitMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Follower</th>
+                    <th>Traits</th>
+                    <th>Gear</th>
+                    <th>Talks</th>
+                  </tr>
+                </thead>
+                <tbody id="mutationTraits"></tbody>
+              </table>
             </div>
           </div>
-          <p class="hint">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Settle hauls with Sera: open the Order Haul chest, take what you want, then ask to sell the rest. Track Sera puts a quest marker on her map location.</p>
+
+          <div class="hist-panel" id="histPanelRels" data-hist-panel="relationships" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histRelSearch" type="search" placeholder="Filter relationships by name or kind…" autocomplete="off"/>
+            </div>
+            <div class="hist-meta" id="histRelMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Pair</th>
+                    <th>Kind</th>
+                    <th>Level</th>
+                    <th>Affinity</th>
+                    <th>Locked</th>
+                  </tr>
+                </thead>
+                <tbody id="mutationRels"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hist-panel" id="histPanelDebug" data-hist-panel="debug" role="tabpanel" hidden>
+            <div class="debug-grid" id="debugBlock">
+              <div class="debug-card">
+                <h4>Force complete</h4>
+                <p>Complete the mission selected on In the Field — success or failure — without waiting for the clock.</p>
+                <div class="debug-selected" id="debugSelected">No mission selected.</div>
+                <div class="actions">
+                  <button class="btn" id="btnForceOk">Force success</button>
+                  <button class="btn" id="btnForceFail">Force fail</button>
+                </div>
+              </div>
+              <div class="debug-card">
+                <h4>Reset</h4>
+                <p>Wipe offers, active missions, reports, and mutation ledger for this save’s Adventures state.</p>
+                <div class="actions">
+                  <button class="btn ghost" id="btnReset">Reset all state</button>
+                </div>
+              </div>
+            </div>
+            <p class="hint" style="margin:0">Debug panels and the event/traits/relationships tables are compile-time only (<code>NFFADVENTURES_DEBUG</code>). Players never see them.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -1258,6 +1506,15 @@ const state = {
   chancePct: null,
   roster: { q: '', status: '', specialty: '', skill: '', sort: 'name', nearby: false },
   cardTab: {}, // formId -> general|skills|equipment
+  hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '' },
+};
+
+const HIST_SUB_LABEL = {
+  prefs: 'preferences',
+  events: 'event log',
+  traits: 'traits',
+  relationships: 'relationships',
+  debug: 'debug tools',
 };
 
 const SKILL_LABEL = {
@@ -2294,64 +2551,209 @@ function renderActive() {
     updateActiveCard);
 }
 
+function histQuery(s) {
+  return String(s || '').trim().toLowerCase();
+}
+
+function setHistSub(sub) {
+  const debugOn = !!(state.data && state.data.debugCommands);
+  const allowed = debugOn
+    ? ['prefs', 'events', 'traits', 'relationships', 'debug']
+    : ['prefs'];
+  if (!allowed.includes(sub)) sub = 'prefs';
+  state.hist.sub = sub;
+
+  document.querySelectorAll('.hist-sub').forEach(btn => {
+    const on = btn.dataset.hist === sub;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-hist-panel]').forEach(panel => {
+    const on = panel.dataset.histPanel === sub;
+    panel.classList.toggle('on', on);
+    panel.hidden = !on;
+  });
+  const label = document.getElementById('histSubLabel');
+  if (label) label.textContent = HIST_SUB_LABEL[sub] || sub;
+}
+
+function syncHistDebugVisibility() {
+  const debugOn = !!(state.data && state.data.debugCommands);
+  document.querySelectorAll('.hist-sub').forEach(btn => {
+    if (btn.dataset.hist === 'prefs') {
+      btn.hidden = false;
+      return;
+    }
+    btn.hidden = !debugOn;
+  });
+  if (!debugOn && state.hist.sub !== 'prefs') setHistSub('prefs');
+  else setHistSub(state.hist.sub);
+}
+
+function activeMissionLabel() {
+  const list = state.data?.active || [];
+  if (!state.activeId) return null;
+  return list.find(x => x.id === state.activeId) || null;
+}
+
+function renderHistEvents() {
+  const body = document.getElementById('mutationHistory');
+  const meta = document.getElementById('histEventMeta');
+  if (!body) return;
+  const events = state.data?.mutationsDebug?.history || [];
+  const q = histQuery(state.hist.eventQ);
+  const filter = state.hist.eventFilter || 'all';
+  const filtered = events.filter(e => {
+    const kind = e.kind === 'bond' ? 'bond' : 'mut';
+    if (filter === 'mut' && kind !== 'mut') return false;
+    if (filter === 'bond' && kind !== 'bond') return false;
+    if (filter === 'ok' && !e.success) return false;
+    if (filter === 'fail' && e.success) return false;
+    if (!q) return true;
+    const hay = [e.who, e.mission, e.detail, e.kind, e.whenLabel].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+
+  document.querySelectorAll('#histEventFilters .hist-filter').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.filter === filter);
+  });
+  if (meta) {
+    meta.textContent = filtered.length === events.length
+      ? `${events.length} event${events.length === 1 ? '' : 's'} · newest first`
+      : `Showing ${filtered.length} of ${events.length}`;
+  }
+
+  if (!events.length) {
+    body.innerHTML = `<tr><td class="empty-cell" colspan="6">No mutation events yet — force-complete a mission to populate.</td></tr>`;
+    return;
+  }
+  if (!filtered.length) {
+    body.innerHTML = `<tr><td class="empty-cell" colspan="6">No events match this filter.</td></tr>`;
+    return;
+  }
+  body.innerHTML = filtered.map(e => {
+    const kind = e.kind === 'bond' ? 'bond' : 'mut';
+    const when = e.whenLabel || (e.when != null ? ('day ' + Number(e.when).toFixed(2)) : '—');
+    return `<tr>
+      <td class="muted">${esc(when)}</td>
+      <td class="who">${esc(e.who || '?')}</td>
+      <td><span class="pill-tag ${kind === 'bond' ? 'rel' : 'trait'}">${kind === 'bond' ? 'Relationship' : 'Trait'}</span></td>
+      <td><span class="pill-tag ${e.success ? 'ok' : 'bad'}">${e.success ? 'Success' : 'Fail'}</span></td>
+      <td class="muted">${esc(e.mission || '—')}</td>
+      <td class="detail">${esc(e.detail || '—')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderHistTraits() {
+  const body = document.getElementById('mutationTraits');
+  const meta = document.getElementById('histTraitMeta');
+  if (!body) return;
+  const followers = state.data?.mutationsDebug?.followers || [];
+  const q = histQuery(state.hist.traitQ);
+  const filtered = followers.filter(f => {
+    if (!q) return true;
+    const hay = [f.name, f.key, ...(f.muts || [])].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  if (meta) {
+    meta.textContent = filtered.length === followers.length
+      ? `${followers.length} follower${followers.length === 1 ? '' : 's'} with lasting traits`
+      : `Showing ${filtered.length} of ${followers.length}`;
+  }
+  if (!followers.length) {
+    body.innerHTML = `<tr><td class="empty-cell" colspan="4">No lasting traits on the roster yet.</td></tr>`;
+    return;
+  }
+  if (!filtered.length) {
+    body.innerHTML = `<tr><td class="empty-cell" colspan="4">No traits match this filter.</td></tr>`;
+    return;
+  }
+  body.innerHTML = filtered.map(f => {
+    const muts = f.muts || [];
+    const mutHtml = muts.length
+      ? `<div class="mut-list">${muts.map(m => `<span class="pill-tag trait">${esc(m)}</span>`).join('')}</div>`
+      : `<span class="muted">—</span>`;
+    const talks = f.pendingTalks != null ? String(f.pendingTalks) : '0';
+    const gear = f.gear != null ? String(f.gear) : '0';
+    return `<tr>
+      <td class="who">${esc(f.name || f.key || '?')}</td>
+      <td>${mutHtml}</td>
+      <td class="muted">${esc(gear)}</td>
+      <td class="muted">${esc(talks)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderHistRels() {
+  const body = document.getElementById('mutationRels');
+  const meta = document.getElementById('histRelMeta');
+  if (!body) return;
+  const bonds = state.data?.mutationsDebug?.bonds || [];
+  const q = histQuery(state.hist.relQ);
+  const filtered = bonds.filter(b => {
+    if (!q) return true;
+    const hay = [b.a, b.b, b.kind].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  if (meta) {
+    meta.textContent = filtered.length === bonds.length
+      ? `${bonds.length} relationship${bonds.length === 1 ? '' : 's'}`
+      : `Showing ${filtered.length} of ${bonds.length}`;
+  }
+  if (!bonds.length) {
+    body.innerHTML = `<tr><td class="empty-cell" colspan="5">No relationships recorded yet.</td></tr>`;
+    return;
+  }
+  if (!filtered.length) {
+    body.innerHTML = `<tr><td class="empty-cell" colspan="5">No relationships match this filter.</td></tr>`;
+    return;
+  }
+  body.innerHTML = filtered.map(b => {
+    const aff = Number(b.affinity);
+    return `<tr>
+      <td class="who">${esc(b.a)} <span class="muted">↔</span> ${esc(b.b)}</td>
+      <td><span class="pill-tag rel">${esc(b.kind || '—')}</span></td>
+      <td class="muted">Lv ${esc(String(b.level ?? '—'))}</td>
+      <td class="muted">${Number.isFinite(aff) ? aff.toFixed(1) : '—'}</td>
+      <td>${b.locked ? '<span class="pill-tag ok">Locked</span>' : '<span class="muted">—</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderHistDebug() {
+  const el = document.getElementById('debugSelected');
+  if (!el) return;
+  const m = activeMissionLabel();
+  if (!m) {
+    el.innerHTML = 'No mission selected. Open <strong>In the Field</strong> and click a running contract first.';
+    return;
+  }
+  const status = m.completed ? (m.success ? 'awaiting claim' : 'failed') : 'in progress';
+  el.innerHTML = `Selected: <strong>${esc(m.title || m.id)}</strong> · ${esc(status)} · ${(m.members || []).length} companions`;
+}
+
 function renderMutationDebug() {
   const d = state.data;
-  const hist = document.getElementById('mutationHistory');
-  const stateEl = document.getElementById('mutationState');
-  if (!hist || !stateEl) return;
-  if (!d?.debugCommands) {
-    hist.innerHTML = '';
-    stateEl.innerHTML = '';
-    return;
-  }
-  const md = d.mutationsDebug || {};
+  const md = d?.mutationsDebug || {};
   const events = md.history || [];
-  if (!events.length) {
-    hist.innerHTML = '<div class="loading">No mutation events yet — force-complete a mission to populate.</div>';
-  } else {
-    hist.innerHTML = '';
-    events.forEach(e => {
-      const el = document.createElement('div');
-      el.className = 'report';
-      el.style.marginBottom = '8px';
-      const chip = e.kind === 'bond' ? 'Bond' : 'Mark';
-      const ok = e.success ? 'Success' : 'Fail';
-      const when = e.whenLabel || (e.when != null ? ('day ' + Number(e.when).toFixed(2)) : '');
-      el.innerHTML = `<h3 style="font-size:14px">${esc(e.who || '?')}</h3>
-        <div class="meta" style="grid-column:1/-1">
-          ${when ? `<span class="chip">${esc(when)}</span>` : ''}
-          <span class="chip">${chip}</span>
-          <span class="chip">${ok}</span>
-          <span class="chip">${esc(e.mission || '')}</span>
-        </div>
-        <div class="demands" style="color:var(--muted)">${esc(e.detail || '')}</div>`;
-      hist.appendChild(el);
-    });
-  }
   const followers = md.followers || [];
   const bonds = md.bonds || [];
-  if (!followers.length && !bonds.length) {
-    stateEl.innerHTML = '<div class="loading">No lasting marks on the roster yet.</div>';
-    return;
-  }
-  stateEl.innerHTML = '';
-  followers.forEach(f => {
-    const el = document.createElement('div');
-    el.className = 'report';
-    el.style.marginBottom = '8px';
-    const muts = (f.muts || []).join(', ');
-    el.innerHTML = `<h3 style="font-size:14px">${esc(f.name || f.key || '?')}</h3>
-      <div class="demands" style="color:var(--muted)">${esc(muts || '(no mut ids)')}${f.gear ? ' · gear×' + f.gear : ''}</div>`;
-    stateEl.appendChild(el);
-  });
-  bonds.forEach(b => {
-    const el = document.createElement('div');
-    el.className = 'report';
-    el.style.marginBottom = '8px';
-    el.innerHTML = `<h3 style="font-size:14px">${esc(b.a)} ↔ ${esc(b.b)}</h3>
-      <div class="demands" style="color:var(--muted)">${esc(b.kind)} Lv${b.level} · affinity ${Number(b.affinity).toFixed(1)}${b.locked ? ' · locked' : ''}</div>`;
-    stateEl.appendChild(el);
-  });
+
+  const setCount = (id, n) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(n);
+  };
+  setCount('histCountEvents', events.length);
+  setCount('histCountTraits', followers.length);
+  setCount('histCountRels', bonds.length);
+
+  syncHistDebugVisibility();
+  if (!d?.debugCommands) return;
+  renderHistEvents();
+  renderHistTraits();
+  renderHistRels();
+  renderHistDebug();
 }
 
 function formatSkillGain(g) {
@@ -2468,10 +2870,6 @@ function render() {
     togTrack.classList.toggle('on', !!d.trackSera);
     togTrack.setAttribute('aria-checked', d.trackSera ? 'true' : 'false');
   }
-  const dbg = document.getElementById('debugBlock');
-  if (dbg) dbg.hidden = !d.debugCommands;
-  const mutBlk = document.getElementById('mutationHistoryBlock');
-  if (mutBlk) mutBlk.hidden = !d.debugCommands;
   renderMutationDebug();
 
   renderCoach();
@@ -2734,8 +3132,45 @@ document.getElementById('togChance').onkeydown = (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
   };
 })();
-document.getElementById('btnForceOk').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: true });
-document.getElementById('btnForceFail').onclick = () => state.activeId && call('forceComplete', { id: state.activeId, success: false });
+document.getElementById('btnForceOk').onclick = () => {
+  const m = activeMissionLabel();
+  if (m) call('forceComplete', { id: m.id, success: true });
+};
+document.getElementById('btnForceFail').onclick = () => {
+  const m = activeMissionLabel();
+  if (m) call('forceComplete', { id: m.id, success: false });
+};
+
+document.querySelectorAll('.hist-sub').forEach(btn => {
+  btn.onclick = () => setHistSub(btn.dataset.hist);
+});
+document.querySelectorAll('#histEventFilters .hist-filter').forEach(btn => {
+  btn.onclick = () => {
+    state.hist.eventFilter = btn.dataset.filter || 'all';
+    renderHistEvents();
+  };
+});
+const histEventSearch = document.getElementById('histEventSearch');
+if (histEventSearch) {
+  histEventSearch.addEventListener('input', () => {
+    state.hist.eventQ = histEventSearch.value || '';
+    renderHistEvents();
+  });
+}
+const histTraitSearch = document.getElementById('histTraitSearch');
+if (histTraitSearch) {
+  histTraitSearch.addEventListener('input', () => {
+    state.hist.traitQ = histTraitSearch.value || '';
+    renderHistTraits();
+  });
+}
+const histRelSearch = document.getElementById('histRelSearch');
+if (histRelSearch) {
+  histRelSearch.addEventListener('input', () => {
+    state.hist.relQ = histRelSearch.value || '';
+    renderHistRels();
+  });
+}
 
 // Full snapshot on open; slim tick while open (C++ escalates to setState on structure changes).
 call('refresh', '');

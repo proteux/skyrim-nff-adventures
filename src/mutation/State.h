@@ -23,6 +23,7 @@ namespace nffa::mutation {
     enum class TalkKind : std::uint8_t {
         Mutation = 0,
         Marriage = 1,
+        Generic = 2,  // legacy / unknown — never treat as marriage
     };
 
     struct PendingTalk {
@@ -167,18 +168,32 @@ namespace nffa::mutation {
         g.cursed = j.value("cursed", false);
     }
 
+    inline const char* TalkKindName(TalkKind k) {
+        switch (k) {
+        case TalkKind::Marriage: return "marriage";
+        case TalkKind::Generic: return "generic";
+        default: return "mut";
+        }
+    }
+
+    inline TalkKind TalkKindFromName(std::string_view name) {
+        if (name == "marriage") return TalkKind::Marriage;
+        if (name == "generic") return TalkKind::Generic;
+        return TalkKind::Mutation;
+    }
+
     inline void to_json(nlohmann::json& j, const PendingTalk& t) {
-        j = nlohmann::json{ { "kind", t.kind == TalkKind::Marriage ? "marriage" : "mut" },
+        j = nlohmann::json{ { "kind", TalkKindName(t.kind) },
             { "mut", t.kind == TalkKind::Mutation ? MutIdName(t.mutId) : "" }, { "variant", t.variant } };
     }
 
     inline void from_json(const nlohmann::json& j, PendingTalk& t) {
-        const auto kind = j.value("kind", "mut");
-        t.kind = (kind == "marriage") ? TalkKind::Marriage : TalkKind::Mutation;
+        t.kind = TalkKindFromName(j.value("kind", "mut"));
         t.mutId = MutIdFromName(j.value("mut", ""));
         t.variant = static_cast<std::uint8_t>(j.value("variant", 0) & 1);
+        // Malformed mut rows become Generic — never Marriage (that misread as a wedding).
         if (t.kind == TalkKind::Mutation && t.mutId == MutId::None) {
-            t.kind = TalkKind::Marriage;  // recover malformed rows as a soft talk beat
+            t.kind = TalkKind::Generic;
         }
     }
 
@@ -221,10 +236,10 @@ namespace nffa::mutation {
                 s.pendingTalks.push_back(pt);
             }
         } else if (j.contains("pendingHints")) {
-            // Legacy cosave: one generic marriage beat so the talk quest still fires.
+            // Legacy pendingHints migrated in SanitizePendingTalks (Catalog) — do not map to marriage here.
             for (const auto& h : j["pendingHints"]) {
                 if (h.is_string() && !h.get<std::string>().empty()) {
-                    s.pendingTalks.push_back(PendingTalk{ TalkKind::Marriage, MutId::None, 0 });
+                    s.pendingTalks.push_back(PendingTalk{ TalkKind::Generic, MutId::None, 0 });
                     break;
                 }
             }

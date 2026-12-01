@@ -873,7 +873,7 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [](const ActiveMission& m) { return m.completed && (m.claimed || m.recalled || !m.success); });
-        SyncTalkTrackUnlocked();
+        // Do not SyncTalkTrack every tick — re-displaying objectives stacks HUD lines and blanks alias names.
     }
 
     void Engine::ReconcileAfterLoad() {
@@ -898,6 +898,7 @@ namespace nffa::mission {
             }
         }
         mutation::ReapplyAll(mutations_);
+        mutation::SanitizePendingTalks(mutations_);
         ApplyTrackSera();
         if (auto seraId = StarterNpcId()) {
             game::SyncBoardTalkToSera(seraId);
@@ -944,6 +945,23 @@ namespace nffa::mission {
         return static_cast<std::int32_t>(PendingTalkKeysUnlocked().size());
     }
 
+    std::int32_t Engine::PendingTalkSignature() const {
+        std::lock_guard lock(mx_);
+        const auto keys = PendingTalkKeysUnlocked();
+        std::uint32_t h = 2166136261u;
+        for (const auto& key : keys) {
+            for (unsigned char c : key) {
+                h ^= c;
+                h *= 16777619u;
+            }
+            h ^= 0xFFu;
+            h *= 16777619u;
+        }
+        h ^= static_cast<std::uint32_t>(keys.size()) * 0x9E3779B9u;
+        // Keep it in signed positive range for Papyrus Int.
+        return static_cast<std::int32_t>(h & 0x7FFFFFFFu);
+    }
+
     RE::Actor* Engine::PendingTalkActorAt(std::int32_t index) const {
         std::lock_guard lock(mx_);
         const auto keys = PendingTalkKeysUnlocked();
@@ -951,6 +969,15 @@ namespace nffa::mission {
             return nullptr;
         }
         const auto& key = keys[static_cast<std::size_t>(index)];
+        // Prefer the live NFF roster — more reliable than FormRef resolve for text/alias fill.
+        for (auto* a : game::EnumerateStoredFollowers()) {
+            if (!a) {
+                continue;
+            }
+            if (ActorKeyUnlocked(a->GetFormID()) == key) {
+                return a;
+            }
+        }
         const auto colon = key.find(':');
         if (colon == std::string::npos) {
             return nullptr;
@@ -1427,6 +1454,7 @@ namespace nffa::mission {
         mutations_.clear();
         if (j.contains("mutations")) {
             mutation::LedgerFromJson(j["mutations"], mutations_);
+            mutation::SanitizePendingTalks(mutations_);
         }
         // Do not reseed — ReconcileAfterLoad rebuilds from poolSeed_.
     }

@@ -96,6 +96,10 @@ namespace nffa::game {
             return mission::Engine::Get().PendingTalkActorAt(index);
         }
 
+        std::int32_t GetPendingTalkSignature(RE::StaticFunctionTag*) {
+            return mission::Engine::Get().PendingTalkSignature();
+        }
+
         void DeliverTalkReveal(RE::StaticFunctionTag*, RE::Actor* speaker) {
             if (!speaker) {
                 return;
@@ -126,6 +130,7 @@ namespace nffa::game {
         vm->RegisterFunction("CapturePortrait", "NFFAdventures", CapturePortraitNative);
         vm->RegisterFunction("GetPendingTalkCount", "NFFAdventures", GetPendingTalkCount);
         vm->RegisterFunction("GetPendingTalkActor", "NFFAdventures", GetPendingTalkActor);
+        vm->RegisterFunction("GetPendingTalkSignature", "NFFAdventures", GetPendingTalkSignature);
         vm->RegisterFunction("DeliverTalkReveal", "NFFAdventures", DeliverTalkReveal);
         return true;
     }
