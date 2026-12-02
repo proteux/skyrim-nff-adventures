@@ -612,7 +612,8 @@ namespace nffa::mission {
                 tutorialStep_ = 30;
             }
         }
-        game::BeginMissionDepart(toDepart, zone);
+        // PathTo after the board closes so the player can watch them leave.
+        game::QueueMissionDepart(toDepart, zone);
         return "ok";
     }
 

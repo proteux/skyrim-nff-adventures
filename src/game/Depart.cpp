@@ -31,9 +31,15 @@ namespace nffa::game {
             std::chrono::steady_clock::time_point deadline{};
         };
 
+        struct PendingDepart {
+            std::vector<std::uint32_t> memberIds;
+            std::string zone;
+        };
+
         std::mutex g_mx;
         std::vector<DepartJob> g_jobs;
         std::vector<ReturnJob> g_returnJobs;
+        std::vector<PendingDepart> g_pending;
 
         void CallPathTo(RE::Actor* actor, RE::TESObjectREFR* dest, float walkRunPercent) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
@@ -294,6 +300,31 @@ namespace nffa::game {
         }
     }
 
+    void QueueMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone) {
+        if (memberIds.empty()) {
+            return;
+        }
+        PendingDepart pending;
+        pending.memberIds = memberIds;
+        pending.zone = std::string(zone);
+        {
+            std::lock_guard lock(g_mx);
+            g_pending.push_back(std::move(pending));
+        }
+        NFFA_DEBUG("Depart queued ({} members) until board close", memberIds.size());
+    }
+
+    void FlushPendingDeparts() {
+        std::vector<PendingDepart> pending;
+        {
+            std::lock_guard lock(g_mx);
+            pending.swap(g_pending);
+        }
+        for (auto& p : pending) {
+            BeginMissionDepart(p.memberIds, p.zone);
+        }
+    }
+
     void TickDepart() {
         std::vector<DepartJob> done;
         {
@@ -317,6 +348,10 @@ namespace nffa::game {
         bool found = false;
         {
             std::lock_guard lock(g_mx);
+            for (auto& p : g_pending) {
+                std::erase(p.memberIds, actorId);
+            }
+            std::erase_if(g_pending, [](const PendingDepart& p) { return p.memberIds.empty(); });
             for (auto it = g_jobs.begin(); it != g_jobs.end(); ++it) {
                 if (it->actorId == actorId) {
                     removed = std::move(*it);
