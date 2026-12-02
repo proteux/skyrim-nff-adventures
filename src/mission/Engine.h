@@ -6,6 +6,8 @@
 #include "mutation/State.h"
 
 #include <mutex>
+#include <string>
+#include <unordered_map>
 #include <nlohmann/json.hpp>
 
 namespace nffa::mission {
@@ -87,6 +89,15 @@ namespace nffa::mission {
         int MutationChancePercent() const;
         void SetMutationChancePercent(int percent);
 
+        // Per-mut absolute weight overrides (Config). Empty / missing id = catalog default.
+        // weight < 0 clears; 0 excludes; >0 forces that absolute weight (injects past tier filters).
+        float MutationWeightOverride(const std::string& mutName) const;  // -1 if auto
+        void SetMutationWeightOverride(const std::string& mutName, float weight);
+        void ClearMutationWeightOverrides();
+        // Sets one mut to `weight`, all others to 0, and any-chance to 100%.
+        void SoloMutationWeight(const std::string& mutName, float weight = 100.0f);
+        nlohmann::json MutationWeightConfigJson() const;
+
     private:
         Engine() = default;
         float NowDays() const;
@@ -122,6 +133,7 @@ namespace nffa::mission {
         bool showChanceDetails_ = false;
         bool trackSera_ = false;
         int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
+        std::unordered_map<std::string, float> mutationWeightOverrides_;
         mutation::Ledger mutations_;
     };
 }

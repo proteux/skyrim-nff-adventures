@@ -5,6 +5,7 @@
 #include "model/FormRef.h"
 #include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
+#include "mutation/CatalogData.h"
 #include "mutation/OverlayCatalog.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
@@ -217,6 +218,9 @@ int main() {
         using nffa::mutation::PendingTalkFromLegacyHint;
         using nffa::mutation::RelKind;
         using nffa::mutation::RevealTextFor;
+        using nffa::mutation::CatalogBaseWeights;
+        using nffa::mutation::FindMutDef;
+        using nffa::mutation::MutationCatalog;
         using nffa::mutation::RollContext;
         using nffa::mutation::RollForFollower;
         using nffa::mutation::SanitizePendingTalks;
@@ -268,6 +272,25 @@ int main() {
         RollContext zero = ctx;
         zero.anyChanceOverride = 0.0f;
         CHECK(RollForFollower(never, zero).applied.empty());
+
+        // Solo weight: only ScarFace can land.
+        FollowerState solo;
+        solo.key = "mod.esp:FFFF03";
+        RollContext onlyScar = ctx;
+        onlyScar.rngSeed = 99;
+        onlyScar.anyChanceOverride = 1.0f;
+        onlyScar.maxMuts = 1;
+        onlyScar.weightOverrides[MutId::ScarFace] = 100.0f;
+        onlyScar.weightOverrides[MutId::HairShift] = 0.0f;
+        onlyScar.weightOverrides[MutId::TrophyWeapon] = 0.0f;
+        auto soloRoll = RollForFollower(solo, onlyScar);
+        CHECK(soloRoll.applied.size() == 1);
+        CHECK(soloRoll.applied[0] == MutId::ScarFace);
+        CHECK(MutationCatalog().size() >= 40);
+        CHECK(!CatalogBaseWeights().empty());
+        CHECK(CatalogBaseWeights().size() == MutationCatalog().size());
+        CHECK(FindMutDef(MutId::ScarFace) != nullptr);
+        CHECK(CrypticHint(MutId::ScarFace).find("face") != std::string::npos);
         for (auto id : result.applied) {
             CHECK(rolled.Has(id));
             CHECK(!ConflictsWithState(rolled, id) || true);  // already applied to self

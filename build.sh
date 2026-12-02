@@ -28,7 +28,8 @@ case "$TARGET" in
     rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
     # Keep player portraits/dossiers; only strip shipped views + assets.
     rm -rf "$DATA/Magelight/NFFAdventures/views" "$DATA/Magelight/NFFAdventures/assets"
-    rm -f "$DATA/SKSE/Plugins/NFFAdventures/README.md"
+    rm -f "$DATA/SKSE/Plugins/NFFAdventures/README.md" \
+      "$DATA/SKSE/Plugins/NFFAdventures/mutations.json"
     echo "Removed NFF Adventures from $DATA (portraits/dossiers left in place)"
     exit 0
     ;;
@@ -105,6 +106,8 @@ cp -f "$BUILD/NFFAdventures.dll" "$DIST/SKSE/Plugins/"
 cp -f "$BUILD/NFFAdventures.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
 # Only seed INI when absent in the live tree (deploy_tree); always put a copy in dist for packaging.
 cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures.ini" "$DIST/SKSE/Plugins/"
+mkdir -p "$DIST/SKSE/Plugins/NFFAdventures"
+cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures/mutations.json" "$DIST/SKSE/Plugins/NFFAdventures/"
 cp -f "$ROOT/data/Magelight/NFFAdventures/views/board/index.html" "$DIST/Magelight/NFFAdventures/views/board/"
 cp -f "$ROOT/data/Magelight/NFFAdventures/views/booth/"*.html "$DIST/Magelight/NFFAdventures/views/booth/"
 # Magelight art pack + prompt archive + local fonts
@@ -202,6 +205,7 @@ deploy_tree() {
   fi
   mkdir -p "$dest/SKSE/Plugins/NFFAdventures"
   cp -f "$ROOT/README.md" "$dest/SKSE/Plugins/NFFAdventures/README.md"
+  cp -f "$DIST/SKSE/Plugins/NFFAdventures/mutations.json" "$dest/SKSE/Plugins/NFFAdventures/"
   # Drop legacy split portrait plugin if present
   rm -f "$dest/SKSE/Plugins/NFFAdventuresPortrait.dll" "$dest/SKSE/Plugins/NFFAdventuresPortrait.pdb" \
     "$dest/SKSE/Plugins/NFFAdventuresPortrait.ini"

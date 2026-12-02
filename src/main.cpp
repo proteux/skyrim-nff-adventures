@@ -7,8 +7,10 @@
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
 #include "mutation/Apply.h"
+#include "mutation/CatalogData.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
+#include "portrait/Settings.h"
 #include "portrait/Portrait.h"
 #include "ui/Board.h"
 
@@ -115,6 +117,18 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     InitLogging();
     logger::info("NFF Adventures {} starting", nffa::kVersion);
     SKSE::Init(skse);
+    {
+        const auto path = nffa::portrait::GameDir() / "Data" / "SKSE" / "Plugins" / "NFFAdventures" / "mutations.json";
+        std::string err;
+        if (nffa::mutation::LoadMutationCatalogFile(path, &err)) {
+            logger::info("Loaded mutation catalog ({} entries) from {}", nffa::mutation::MutationCatalog().size(),
+                path.string());
+        } else {
+            nffa::mutation::LoadEmbeddedMutationCatalog();
+            logger::warn("mutations.json unavailable ({}) — using embedded catalog ({} entries)", err,
+                nffa::mutation::MutationCatalog().size());
+        }
+    }
     nffa::mission::RegisterSerialization();
     if (!SKSE::GetPapyrusInterface()->Register(nffa::game::RegisterPapyrus)) {
         logger::error("Papyrus Register failed");

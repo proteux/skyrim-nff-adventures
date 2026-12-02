@@ -57,7 +57,28 @@ namespace nffa::mutation {
     RollResult RollForFollower(FollowerState& state, const RollContext& ctx) {
         RollResult out;
         auto weights = BuildWeights(ctx);
-        if (weights.empty() || ctx.maxMuts <= 0) {
+        if (ctx.maxMuts <= 0) {
+            return out;
+        }
+
+        // Config absolute weights: override catalog, or inject muts filtered out by tier/success.
+        if (!ctx.weightOverrides.empty()) {
+            for (const auto& [id, w] : ctx.weightOverrides) {
+                if (id == MutId::None) {
+                    continue;
+                }
+                auto it = std::find_if(weights.begin(), weights.end(),
+                    [id](const WeightEntry& e) { return e.id == id; });
+                if (it != weights.end()) {
+                    it->weight = w;
+                } else if (w > 0.0f) {
+                    weights.push_back({ id, w, 1, true, true, Tag::None, 1.f });
+                }
+            }
+            std::erase_if(weights, [](const WeightEntry& e) { return e.weight <= 0.0f; });
+        }
+
+        if (weights.empty()) {
             return out;
         }
 
@@ -83,7 +104,7 @@ namespace nffa::mutation {
             float total = 0.0f;
             std::vector<WeightEntry> pool;
             for (const auto& e : weights) {
-                if (ConflictsWithState(state, e.id)) {
+                if (e.weight <= 0.0f || ConflictsWithState(state, e.id)) {
                     continue;
                 }
                 bool already = false;

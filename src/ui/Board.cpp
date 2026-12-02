@@ -361,8 +361,10 @@ namespace nffa::ui {
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
             j["mutationChancePercent"] = eng.MutationChancePercent();
+            j["mutationWeights"] = eng.MutationWeightConfigJson();
             j["config"] = mutation::ConfigStatusJson();
             j["config"]["mutationChancePercent"] = eng.MutationChancePercent();
+            j["config"]["mutationWeights"] = eng.MutationWeightConfigJson();
 #ifdef NFFADVENTURES_DEBUG
             j["debugCommands"] = true;
             j["mutationsDebug"] = eng.MutationsDebugJson();
@@ -557,6 +559,34 @@ namespace nffa::ui {
                     pct = -1;
                 }
                 eng.SetMutationChancePercent(pct);
+                SendState();
+                return;
+            }
+            if (cmd == "setMutationWeight") {
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    const auto id = j.value("id", "");
+                    if (j.contains("weight") && j["weight"].is_number()) {
+                        eng.SetMutationWeightOverride(id, j["weight"].get<float>());
+                    } else {
+                        eng.SetMutationWeightOverride(id, -1.0f);
+                    }
+                } catch (...) {
+                }
+                SendState();
+                return;
+            }
+            if (cmd == "soloMutationWeight") {
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    eng.SoloMutationWeight(j.value("id", ""), j.value("weight", 100.0f));
+                } catch (...) {
+                }
+                SendState();
+                return;
+            }
+            if (cmd == "clearMutationWeights") {
+                eng.ClearMutationWeightOverrides();
                 SendState();
                 return;
             }

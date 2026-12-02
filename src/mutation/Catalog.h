@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace nffa::mutation {
@@ -30,12 +31,16 @@ namespace nffa::mutation {
         // < 0 = default tier formula / 12% second; else absolute 0..1 chances (Config tab).
         float anyChanceOverride = -1.0f;
         float secondChanceOverride = -1.0f;
+        // Absolute weight overrides from Config (missing = catalog). 0 excludes; >0 injects even if tier/success filtered.
+        std::unordered_map<MutId, float> weightOverrides;
     };
 
     Tag TagFromString(std::string_view s);
     bool Conflicts(MutId a, MutId b);
     bool ConflictsWithState(const FollowerState& s, MutId id);
     std::vector<WeightEntry> BuildWeights(const RollContext& ctx);
+    // Catalog defaults for Config UI (from mutations.json / embedded).
+    std::vector<WeightEntry> CatalogBaseWeights();
     std::string CrypticHint(MutId id);
     // Old pendingHints used this exact string for marriage; keep in sync with Engine.
     const char* MarriageCrypticHint();

@@ -37,6 +37,8 @@ If one lands, a second has a flat 12% chance. Weights are skewed: light marks an
 
 ## Settings
 
+Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in `Data/SKSE/Plugins/NFFAdventures/mutations.json`. Board → **Config** lists every entry from that file. Apply logic for a brand-new id still needs a C++ `MutId`.
+
 `Data/SKSE/Plugins/NFFAdventures.ini` — `[Portrait]` keys:
 
 | Key | Default | Notes |

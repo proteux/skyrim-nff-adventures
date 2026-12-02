@@ -19,16 +19,22 @@ option(NFFADVENTURES_DEBUG "Verbose NFF Adventures debug logging" OFF)
 
 configure_file(src/Version.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/Version.h" @ONLY)
 
+set(_nffa_mutations_json "${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/mutations.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_nffa_mutations_json}")
+file(READ "${_nffa_mutations_json}" NFFA_MUTATIONS_JSON)
+configure_file(src/mutation/EmbeddedMutations.h.in "${CMAKE_CURRENT_BINARY_DIR}/generated/EmbeddedMutations.h" @ONLY)
+
 # Pure logic shared with offline tests (no RE:: / SKSE).
 add_library(nffa_core STATIC
     src/portrait/Crop.cpp
     src/mutation/Bonds.cpp
     src/mutation/Catalog.cpp
+    src/mutation/CatalogData.cpp
     src/mutation/OverlayCatalog.cpp
     src/mutation/Roll.cpp
     src/mutation/ScoreMods.cpp
 )
-target_include_directories(nffa_core PUBLIC src)
+target_include_directories(nffa_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(nffa_core PUBLIC nlohmann_json::nlohmann_json)
 target_compile_features(nffa_core PUBLIC cxx_std_23)
 

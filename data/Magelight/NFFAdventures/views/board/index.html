@@ -1112,6 +1112,42 @@ body::before {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+.config-mut-weights-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.config-mut-weights {
+  max-height: 280px;
+  margin-top: 4px;
+}
+.config-mut-weight-row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1.2fr) minmax(80px, 1.4fr) 3.2rem auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.config-mut-weight-row .id {
+  font-size: 0.82rem;
+  color: var(--ink);
+}
+.config-mut-weight-row .def {
+  color: var(--faint);
+  font-size: 0.75rem;
+  margin-left: 0.35rem;
+}
+.config-mut-weight-row input[type="range"] { width: 100%; accent-color: var(--ember); }
+.config-mut-group {
+  margin: 10px 0 2px;
+  font: 700 10px/1.2 var(--font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
 .config-table .status {
   white-space: nowrap; font: 700 10px/1 var(--font-body);
   letter-spacing: 0.1em; text-transform: uppercase;
@@ -1385,13 +1421,19 @@ body::before {
           </div>
           <div class="config-section">
             <div class="frame-title">Adventure changes</div>
-            <p class="hint" style="margin:0 0 8px">Chance each returning companion picks up a lasting change. <strong>Auto</strong> uses the tier table (~9–32%). <strong>100%</strong> forces at least one change (and a second roll) — handy for testing scars.</p>
+            <p class="hint" style="margin:0 0 8px">Gate chance each return picks up <em>any</em> change. <strong>Auto</strong> = tier table (~9–32%). Use <strong>Solo</strong> on a weight below to force that one result (sets gate to 100% and zeroes the rest).</p>
             <div class="config-mut-row">
-              <label class="config-mut-label" for="configMutChance">Likelihood</label>
+              <label class="config-mut-label" for="configMutChance">Any-change gate</label>
               <input type="range" id="configMutChance" min="0" max="100" step="5" value="15" />
               <span class="config-mut-val" id="configMutChanceVal">Auto</span>
               <button type="button" class="ghost" id="configMutChanceAuto">Auto</button>
             </div>
+            <div class="config-mut-weights-head">
+              <span class="frame-title" style="margin:12px 0 0">Mutation weights</span>
+              <button type="button" class="ghost" id="configMutWeightsReset">Reset all weights</button>
+            </div>
+            <p class="hint" style="margin:6px 0 8px">Rows come from <code>SKSE/Plugins/NFFAdventures/mutations.json</code>. <strong>Auto</strong> = catalog. <strong>0</strong> = never. <strong>Solo</strong> forces that one.</p>
+            <div class="hist-scroll config-mut-weights" id="configMutWeights"></div>
           </div>
           <div class="config-section">
             <div class="frame-title">Installed plugins</div>
@@ -2905,6 +2947,7 @@ function renderConfig() {
   }
 
   syncMutChanceControls(state.data?.mutationChancePercent);
+  renderMutationWeightControls(state.data?.mutationWeights || cfg.mutationWeights || []);
   renderConfigRows('configPlugins', cfg.plugins || []);
   renderConfigRows('configPacks', cfg.packs || []);
 }
@@ -2933,6 +2976,7 @@ function bindMutChanceControls() {
   mutChanceBound = true;
   const slider = document.getElementById('configMutChance');
   const autoBtn = document.getElementById('configMutChanceAuto');
+  const resetW = document.getElementById('configMutWeightsReset');
   if (slider) {
     slider.addEventListener('input', () => {
       const pct = Number(slider.value);
@@ -2948,6 +2992,81 @@ function bindMutChanceControls() {
       call('setMutationChance', '-1');
     });
   }
+  if (resetW) {
+    resetW.addEventListener('click', () => {
+      call('clearMutationWeights', '');
+    });
+  }
+}
+
+function mutWeightLabel(w, defW) {
+  if (w == null || w < 0) return 'Auto';
+  if (w === 0) return 'Off';
+  return String(Math.round(w * 10) / 10);
+}
+
+function renderMutationWeightControls(rows) {
+  const host = document.getElementById('configMutWeights');
+  if (!host) return;
+  const list = rows || [];
+  if (!list.length) {
+    host.innerHTML = '<div class="hint">Weights unavailable until native refresh.</div>';
+    return;
+  }
+  let html = '';
+  let lastGroup = null;
+  for (const row of list) {
+    const id = row.id || '';
+    const label = row.label || id;
+    const group = row.group || '';
+    if (group && group !== lastGroup) {
+      lastGroup = group;
+      html += `<div class="config-mut-group">${esc(group)}</div>`;
+    }
+    const defW = Number(row.defaultWeight || 0);
+    const w = row.weight;
+    const auto = (w == null || w < 0);
+    const shown = auto ? Math.min(100, Math.max(0, defW)) : Math.min(100, Math.max(0, Number(w)));
+    const when = [
+      row.onSuccess ? 'ok✓' : '',
+      row.onFail ? 'fail✓' : '',
+      row.minTier ? ('T' + row.minTier + '+') : '',
+    ].filter(Boolean).join(' ');
+    html += `<div class="config-mut-weight-row" data-id="${esc(id)}">
+      <div class="id">${esc(label)}<span class="def">def ${esc(String(defW))}${when ? ' · ' + esc(when) : ''}</span></div>
+      <input type="range" min="0" max="100" step="1" value="${shown}" ${auto ? 'data-auto="1"' : ''} />
+      <span class="config-mut-val">${esc(mutWeightLabel(w, defW))}</span>
+      <button type="button" class="ghost mut-auto">Auto</button>
+      <button type="button" class="ghost mut-solo">Solo</button>
+    </div>`;
+  }
+  host.innerHTML = html;
+
+  host.querySelectorAll('.config-mut-weight-row').forEach(row => {
+    const id = row.dataset.id;
+    const slider = row.querySelector('input[type="range"]');
+    const val = row.querySelector('.config-mut-val');
+    const autoBtn = row.querySelector('.mut-auto');
+    const soloBtn = row.querySelector('.mut-solo');
+    if (slider) {
+      slider.addEventListener('input', () => {
+        if (val) val.textContent = mutWeightLabel(Number(slider.value));
+      });
+      slider.addEventListener('change', () => {
+        call('setMutationWeight', { id, weight: Number(slider.value) });
+      });
+    }
+    if (autoBtn) {
+      autoBtn.addEventListener('click', () => {
+        call('setMutationWeight', { id });
+      });
+    }
+    if (soloBtn) {
+      soloBtn.addEventListener('click', () => {
+        call('soloMutationWeight', { id, weight: 100 });
+      });
+    }
+  });
 }
 
 function renderMutationDebug() {

@@ -1,5 +1,7 @@
 #include "mutation/OverlayCatalog.h"
 
+#include "mutation/CatalogData.h"
+
 #include <algorithm>
 
 namespace nffa::mutation {
@@ -21,7 +23,6 @@ namespace nffa::mutation {
             return {};
         }
 
-        // Prefer sex-specific, then unisex/female fallback.
         std::string PickSfoFace(bool female, const std::function<bool(SV)>& exists, SV baseNoExt) {
             const std::string male = std::string("Actors/Character/overlays/SFO/Face/") + std::string(baseNoExt) + " M.dds";
             const std::string fem = std::string("Actors/Character/overlays/SFO/Face/") + std::string(baseNoExt) + ".dds";
@@ -36,7 +37,6 @@ namespace nffa::mutation {
             return FirstExisting(exists, { path });
         }
 
-        // WP/TC: male head *_femalehead_m.dds; female *_femalehead.dds; body *_femalebody.dds.
         std::string PickWpHead(bool female, const std::function<bool(SV)>& exists, SV stem) {
             const std::string male =
                 std::string("Actors/Character/overlays/WP/") + std::string(stem) + "_femalehead_m.dds";
@@ -74,66 +74,90 @@ namespace nffa::mutation {
                 std::string("Actors/Character/overlays/TC/NA/") + std::string(stem) + "_UNP_femalebody.dds";
             return FirstExisting(exists, { body, unp });
         }
-    }
 
-    int OverlayPriority(MutId id) {
-        switch (id) {
-        case MutId::ScarFace:
-        case MutId::ScarBurn:
-        case MutId::ScarClaw:
-        case MutId::MissingEye:
-        case MutId::FalmerScarred:
-            return 0;
-        case MutId::TattooBrand:
-        case MutId::TattooRitual:
-        case MutId::SprigganMark:
-        case MutId::DraugrTouched:
-            return 1;
-        case MutId::Frostbitten:
-        case MutId::PaleEyes:
-        case MutId::VampireCosmetic:
-        case MutId::WereCosmetic:
-            return 2;
-        default:
-            return 99;
-        }
-    }
-
-    std::vector<OverlayArea> OverlayAreasFor(MutId id) {
-        switch (id) {
-        case MutId::ScarFace:
-        case MutId::MissingEye:
-        case MutId::FalmerScarred:
-        case MutId::Frostbitten:
-        case MutId::PaleEyes:
-        case MutId::VampireCosmetic:
-            return { OverlayArea::Face };
-        case MutId::ScarBurn:
-        case MutId::ScarClaw:
-            return { OverlayArea::Face, OverlayArea::Body };
-        case MutId::TattooBrand:
-        case MutId::TattooRitual:
-        case MutId::DraugrTouched:
-        case MutId::WereCosmetic:
-            return { OverlayArea::Body, OverlayArea::Face };
-        case MutId::SprigganMark:
-            return { OverlayArea::Body };
-        default:
+        std::string ResolveCandidate(const OverlayCandidate& c, OverlayArea area, bool female,
+            const std::function<bool(SV)>& exists) {
+            if (c.kind == "sfo-face") {
+                if (area != OverlayArea::Face) {
+                    return {};
+                }
+                return PickSfoFace(female, exists, c.name);
+            }
+            if (c.kind == "sfo-body") {
+                if (area != OverlayArea::Body) {
+                    return {};
+                }
+                return PickSfoBody(exists, c.name);
+            }
+            if (c.kind == "wp-head") {
+                if (area != OverlayArea::Face) {
+                    return {};
+                }
+                return PickWpHead(female, exists, c.name);
+            }
+            if (c.kind == "wp-body") {
+                if (area != OverlayArea::Body) {
+                    return {};
+                }
+                return PickWpBody(exists, c.name);
+            }
+            if (c.kind == "tc-head") {
+                if (area != OverlayArea::Face) {
+                    return {};
+                }
+                return PickTcHead(female, exists, c.name);
+            }
+            if (c.kind == "tc-body") {
+                if (area != OverlayArea::Body) {
+                    return {};
+                }
+                return PickTcBody(exists, c.name);
+            }
             return {};
         }
     }
 
-    std::int32_t OverlayTintFor(MutId id) {
-        switch (id) {
-        case MutId::Frostbitten:
-            return 0x8899AA;  // cool grey-blue
-        case MutId::PaleEyes:
-            return 0xCCDDEE;
-        case MutId::VampireCosmetic:
-            return 0x332244;
-        default:
-            return -1;
+    int OverlayPriority(MutId id) {
+        if (const auto* def = FindMutDef(id)) {
+            return def->overlayPriority;
         }
+        return 99;
+    }
+
+    std::vector<OverlayArea> OverlayAreasFor(MutId id) {
+        const auto* def = FindMutDef(id);
+        if (!def) {
+            return {};
+        }
+        std::vector<OverlayArea> areas;
+        // Prefer body first when both exist for brands/marks (matches prior order for those muts),
+        // face-first for scar-only / eye muts. Use candidate presence: face-only, body-only, or both
+        // with body preferred when body list is non-empty and face also present for tattoo-like packs.
+        const bool hasFace = !def->faceCandidates.empty();
+        const bool hasBody = !def->bodyCandidates.empty();
+        if (hasBody && hasFace) {
+            // Prior catalog preferred body then face for tattoos / draugr / were; face then body for burns/claws.
+            const bool faceFirst = def->overlayPriority == 0;
+            if (faceFirst) {
+                areas.push_back(OverlayArea::Face);
+                areas.push_back(OverlayArea::Body);
+            } else {
+                areas.push_back(OverlayArea::Body);
+                areas.push_back(OverlayArea::Face);
+            }
+        } else if (hasFace) {
+            areas.push_back(OverlayArea::Face);
+        } else if (hasBody) {
+            areas.push_back(OverlayArea::Body);
+        }
+        return areas;
+    }
+
+    std::int32_t OverlayTintFor(MutId id) {
+        if (const auto* def = FindMutDef(id)) {
+            return def->overlayTint;
+        }
+        return -1;
     }
 
     std::string OverlayNodeName(OverlayArea area, std::uint8_t slot) {
@@ -148,157 +172,16 @@ namespace nffa::mutation {
         if (!exists) {
             return {};
         }
-
-        switch (id) {
-        case MutId::ScarFace: {
-            if (area != OverlayArea::Face) {
-                return {};
-            }
-            if (auto p = PickSfoFace(female, exists, "Face Scar Slashed Cheek"); !p.empty()) {
-                return p;
-            }
-            if (auto p = PickSfoFace(female, exists, "Face Scar Slashed"); !p.empty()) {
-                return p;
-            }
-            if (auto p = PickSfoFace(female, exists, "Face Scar Mouth Gash 1"); !p.empty()) {
-                return p;
-            }
-            return PickSfoFace(female, exists, "Face Scar Mysterious");
-        }
-        case MutId::ScarBurn: {
-            if (area == OverlayArea::Face) {
-                return PickSfoFace(female, exists, "Face Scar Burn Side 1");
-            }
-            if (auto p = PickSfoBody(exists, "Scars Burn Back.dds"); !p.empty()) {
-                return p;
-            }
-            if (auto p = PickSfoBody(exists, "Scars Burn Shoulder.dds"); !p.empty()) {
-                return p;
-            }
-            return PickSfoBody(exists, "Scars Burn Belly 1.dds");
-        }
-        case MutId::ScarClaw: {
-            if (area == OverlayArea::Face) {
-                if (auto p = PickSfoFace(female, exists, "Face Scar Slashed"); !p.empty()) {
-                    return p;
-                }
-                return PickSfoFace(female, exists, "Face Scar Slashed Cheek");
-            }
-            return PickSfoBody(exists, "Scars Clawed Back.dds");
-        }
-        case MutId::MissingEye: {
-            if (area != OverlayArea::Face) {
-                return {};
-            }
-            return PickSfoFace(female, exists, "Face Scar Eye");
-        }
-        case MutId::FalmerScarred: {
-            if (area != OverlayArea::Face) {
-                return {};
-            }
-            if (auto p = PickSfoFace(female, exists, "Face Scar Eye"); !p.empty()) {
-                return p;
-            }
-            return PickSfoFace(female, exists, "Face Scar Mysterious");
-        }
-        case MutId::TattooBrand: {
-            if (area == OverlayArea::Body) {
-                if (auto p = PickWpBody(exists, "013_TribalRavager"); !p.empty()) {
-                    return p;
-                }
-                if (auto p = PickWpBody(exists, "010_Bravery"); !p.empty()) {
-                    return p;
-                }
-                return PickWpBody(exists, "001_StraightLines");
-            }
-            if (auto p = PickWpHead(female, exists, "013_TribalRavager"); !p.empty()) {
-                return p;
-            }
-            if (auto p = PickWpHead(female, exists, "010_Bravery"); !p.empty()) {
-                return p;
-            }
-            return PickWpHead(female, exists, "001_StraightLines");
-        }
-        case MutId::TattooRitual: {
-            if (area == OverlayArea::Body) {
-                if (auto p = PickWpBody(exists, "007_Circles"); !p.empty()) {
-                    return p;
-                }
-                if (auto p = PickWpBody(exists, "009_Egyptian"); !p.empty()) {
-                    return p;
-                }
-                if (auto p = PickWpBody(exists, "014_Lunari"); !p.empty()) {
-                    return p;
-                }
-                return PickWpBody(exists, "019_Knots");
-            }
-            if (auto p = PickWpHead(female, exists, "007_Circles"); !p.empty()) {
-                return p;
-            }
-            if (auto p = PickWpHead(female, exists, "009_Egyptian"); !p.empty()) {
-                return p;
-            }
-            if (auto p = PickWpHead(female, exists, "014_Lunari"); !p.empty()) {
-                return p;
-            }
-            return PickWpHead(female, exists, "019_Knots");
-        }
-        case MutId::SprigganMark: {
-            if (area != OverlayArea::Body) {
-                return {};
-            }
-            if (auto p = PickWpBody(exists, "018_Grass"); !p.empty()) {
-                return p;
-            }
-            return PickWpBody(exists, "017_Bugs");
-        }
-        case MutId::DraugrTouched: {
-            if (area == OverlayArea::Body) {
-                if (auto p = PickWpBody(exists, "006_Bonesy"); !p.empty()) {
-                    return p;
-                }
-                return PickWpBody(exists, "012_Plates");
-            }
-            if (auto p = PickWpHead(female, exists, "006_Bonesy"); !p.empty()) {
-                return p;
-            }
-            return PickWpHead(female, exists, "012_Plates");
-        }
-        case MutId::Frostbitten: {
-            if (area != OverlayArea::Face) {
-                return {};
-            }
-            // Soft: freckles / birthmark stand-in with cooler tint applied separately.
-            if (auto p = PickSfoFace(female, exists, "Face Freckles 1"); !p.empty()) {
-                return p;
-            }
-            return PickSfoFace(female, exists, "Face Scar Mysterious");
-        }
-        case MutId::PaleEyes:
-        case MutId::VampireCosmetic: {
-            if (area != OverlayArea::Face) {
-                return {};
-            }
-            if (auto p = PickTcHead(female, exists, "001_Mourning"); !p.empty()) {
-                return p;
-            }
-            // Last-resort soft cosmetic: TC warrior paint if Mourning missing.
-            return PickTcHead(female, exists, "003_Warrior");
-        }
-        case MutId::WereCosmetic: {
-            if (area == OverlayArea::Body) {
-                if (auto p = PickWpBody(exists, "006_Bonesy"); !p.empty()) {
-                    return p;
-                }
-                return PickWpBody(exists, "017_Bugs");
-            }
-            if (auto p = PickWpHead(female, exists, "006_Bonesy"); !p.empty()) {
-                return p;
-            }
-            return PickWpHead(female, exists, "017_Bugs");
-        }
-        default:
+        const auto* def = FindMutDef(id);
+        if (!def) {
             return {};
         }
+        const auto& cands = area == OverlayArea::Body ? def->bodyCandidates : def->faceCandidates;
+        for (const auto& c : cands) {
+            if (auto p = ResolveCandidate(c, area, female, exists); !p.empty()) {
+                return p;
+            }
+        }
+        return {};
     }
 }

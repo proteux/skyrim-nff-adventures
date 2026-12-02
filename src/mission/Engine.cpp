@@ -17,6 +17,8 @@
 #include "mutation/Apply.h"
 #include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
+#include "mutation/CatalogData.h"
+#include "mutation/Ids.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
@@ -187,6 +189,72 @@ namespace nffa::mission {
             return;
         }
         mutationChancePercent_ = std::clamp(percent, 0, 100);
+    }
+
+    float Engine::MutationWeightOverride(const std::string& mutName) const {
+        std::lock_guard lock(mx_);
+        auto it = mutationWeightOverrides_.find(mutName);
+        return it == mutationWeightOverrides_.end() ? -1.0f : it->second;
+    }
+
+    void Engine::SetMutationWeightOverride(const std::string& mutName, float weight) {
+        std::lock_guard lock(mx_);
+        if (mutation::MutIdFromName(mutName) == mutation::MutId::None) {
+            return;
+        }
+        if (weight < 0.0f) {
+            mutationWeightOverrides_.erase(mutName);
+            return;
+        }
+        mutationWeightOverrides_[mutName] = weight;
+    }
+
+    void Engine::ClearMutationWeightOverrides() {
+        std::lock_guard lock(mx_);
+        mutationWeightOverrides_.clear();
+    }
+
+    void Engine::SoloMutationWeight(const std::string& mutName, float weight) {
+        std::lock_guard lock(mx_);
+        if (mutation::MutIdFromName(mutName) == mutation::MutId::None) {
+            return;
+        }
+        mutationWeightOverrides_.clear();
+        for (const auto& def : mutation::MutationCatalog()) {
+            if (!def.showInConfig) {
+                continue;
+            }
+            mutationWeightOverrides_[mutation::MutIdName(def.id)] = 0.0f;
+        }
+        mutationWeightOverrides_[mutName] = std::max(0.0f, weight);
+        mutationChancePercent_ = 100;
+    }
+
+    nlohmann::json Engine::MutationWeightConfigJson() const {
+        std::lock_guard lock(mx_);
+        nlohmann::json rows = nlohmann::json::array();
+        for (const auto& def : mutation::MutationCatalog()) {
+            if (!def.showInConfig) {
+                continue;
+            }
+            const char* name = mutation::MutIdName(def.id);
+            float over = -1.0f;
+            auto it = mutationWeightOverrides_.find(name);
+            if (it != mutationWeightOverrides_.end()) {
+                over = it->second;
+            }
+            rows.push_back({
+                { "id", name },
+                { "label", def.label.empty() ? name : def.label },
+                { "group", def.group },
+                { "defaultWeight", def.weight },
+                { "weight", over },
+                { "minTier", def.minTier },
+                { "onSuccess", def.onSuccess },
+                { "onFail", def.onFail },
+            });
+        }
+        return rows;
     }
 
     void Engine::ResetAll() {
@@ -671,6 +739,25 @@ namespace nffa::mission {
                 // At 100%, also force the second-mut roll so testing overlays is fast.
                 if (mutationChancePercent_ >= 100) {
                     ctx.secondChanceOverride = 1.0f;
+                }
+            }
+            for (const auto& [name, w] : mutationWeightOverrides_) {
+                const auto id = mutation::MutIdFromName(name);
+                if (id != mutation::MutId::None) {
+                    ctx.weightOverrides[id] = w;
+                }
+            }
+            // Solo (one positive weight): skip the second mut so you get exactly that change.
+            if (!ctx.weightOverrides.empty()) {
+                int positive = 0;
+                for (const auto& [_, w] : ctx.weightOverrides) {
+                    if (w > 0.0f) {
+                        ++positive;
+                    }
+                }
+                if (positive == 1) {
+                    ctx.maxMuts = 1;
+                    ctx.secondChanceOverride = 0.0f;
                 }
             }
             auto rolled = mutation::RollForFollower(st, ctx);
@@ -1244,6 +1331,10 @@ namespace nffa::mission {
         j["showChanceDetails"] = showChanceDetails_;
         j["trackSera"] = trackSera_;
         j["mutationChancePercent"] = mutationChancePercent_;
+        j["mutationWeights"] = nlohmann::json::object();
+        for (const auto& [name, w] : mutationWeightOverrides_) {
+            j["mutationWeights"][name] = w;
+        }
         j["active"] = nlohmann::json::array();
         for (const auto& m : active_) {
             nlohmann::json members = nlohmann::json::array();
@@ -1355,6 +1446,18 @@ namespace nffa::mission {
         mutationChancePercent_ = j.value("mutationChancePercent", -1);
         if (mutationChancePercent_ > 100) {
             mutationChancePercent_ = 100;
+        }
+        mutationWeightOverrides_.clear();
+        if (j.contains("mutationWeights") && j["mutationWeights"].is_object()) {
+            for (auto it = j["mutationWeights"].begin(); it != j["mutationWeights"].end(); ++it) {
+                if (!it.value().is_number()) {
+                    continue;
+                }
+                if (mutation::MutIdFromName(it.key()) == mutation::MutId::None) {
+                    continue;
+                }
+                mutationWeightOverrides_[it.key()] = it.value().get<float>();
+            }
         }
         active_.clear();
         if (j.contains("active")) {

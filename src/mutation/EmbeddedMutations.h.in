@@ -1,0 +1,8 @@
+#pragma once
+
+#include <string_view>
+
+namespace nffa::mutation {
+    // Generated from data/SKSE/Plugins/NFFAdventures/mutations.json at configure time.
+    inline constexpr std::string_view kEmbeddedMutationsJson = R"nffa(@NFFA_MUTATIONS_JSON@)nffa";
+}
