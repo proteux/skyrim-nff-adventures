@@ -256,30 +256,63 @@ EndFunction
 Function CacheFollowerChests()
 	NFFAdventures.BeginStoredRoster()
 
-	nwsFollowerSetsScript sets = Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
-	If !sets || !sets.nwsFFOutfitChestList || !sets.nwsFF_storedFac || !sets.outfitActors
-		NFFAdventures.SyncGuildMasterTalk()
-		Return
-	EndIf
+	; NFF's own UI lists party aliases + home-base followers. Outfit sets (storedFac /
+	; outfitActors) are a separate optional layer — without them a follower still shows
+	; in NFF but used to vanish from the adventure roster.
 
-	Int i = 0
-	Int n = sets.outfitActors.Length
-	While i < n
-		Actor a = sets.outfitActors[i] as Actor
-		If a && a.IsInFaction(sets.nwsFF_storedFac)
-			NFFAdventures.RegisterStoredFollower(a)
-			Int slot = a.GetFactionRank(sets.nwsFF_storedFac)
-			If slot >= 0
-				ObjectReference chest = sets.nwsFFOutfitChestList.GetAt(slot) as ObjectReference
-				NFFAdventures.CacheNormalChest(a, chest)
-				If sets.nwsFFHomeChestList
-					ObjectReference home = sets.nwsFFHomeChestList.GetAt(slot) as ObjectReference
-					NFFAdventures.CacheHomeChest(a, home)
+	; Current NFF party (DialogueFollower aliases 0..11; NFF caps at 10 + animal slots).
+	Quest dialogueFollower = Game.GetFormFromFile(0x750BA, "Skyrim.esm") as Quest
+	If dialogueFollower
+		Int i = 0
+		While i < 12
+			ReferenceAlias slot = dialogueFollower.GetAlias(i) as ReferenceAlias
+			If slot
+				Actor a = slot.GetActorReference()
+				If a
+					NFFAdventures.RegisterStoredFollower(a)
 				EndIf
 			EndIf
-		EndIf
-		i += 1
-	EndWhile
+			i += 1
+		EndWhile
+	EndIf
+
+	; Home-base assignees (dismissed company still in the framework).
+	nwsFollowerHomeScript homes = Game.GetFormFromFile(0xCE392, "nwsFollowerFramework.esp") as nwsFollowerHomeScript
+	If homes && homes.homeActors
+		Int i = 0
+		Int n = homes.homeActors.Length
+		While i < n
+			Actor a = homes.homeActors[i] as Actor
+			If a
+				NFFAdventures.RegisterStoredFollower(a)
+			EndIf
+			i += 1
+		EndWhile
+	EndIf
+
+	; Outfit-set followers + Normal/Home chest cache (gear score prefers these).
+	nwsFollowerSetsScript sets = Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
+	If sets && sets.nwsFFOutfitChestList && sets.nwsFF_storedFac && sets.outfitActors
+		Int i = 0
+		Int n = sets.outfitActors.Length
+		While i < n
+			Actor a = sets.outfitActors[i] as Actor
+			If a && a.IsInFaction(sets.nwsFF_storedFac)
+				NFFAdventures.RegisterStoredFollower(a)
+				Int slot = a.GetFactionRank(sets.nwsFF_storedFac)
+				If slot >= 0
+					ObjectReference chest = sets.nwsFFOutfitChestList.GetAt(slot) as ObjectReference
+					NFFAdventures.CacheNormalChest(a, chest)
+					If sets.nwsFFHomeChestList
+						ObjectReference home = sets.nwsFFHomeChestList.GetAt(slot) as ObjectReference
+						NFFAdventures.CacheHomeChest(a, home)
+					EndIf
+				EndIf
+			EndIf
+			i += 1
+		EndWhile
+	EndIf
+
 	; BoardTalkFac stays on Sera only (open-board / haul dialog).
 	NFFAdventures.SyncGuildMasterTalk()
 EndFunction

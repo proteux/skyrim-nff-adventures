@@ -92,6 +92,9 @@ namespace nffa::mutation {
             if (state.Has(MutId::Limp)) {
                 av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, -8.0f);
             }
+            if (state.Has(MutId::FelTouched)) {
+                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFire, 25.0f);
+            }
             if (state.Has(MutId::SkillQuirkCombat)) {
                 game::ApplySkillXp(actor, mission::Family::Combat, 2);
             }

@@ -479,25 +479,39 @@ namespace nffa::mission {
         team.teamPower *= mult;
     }
 
-    nlohmann::json Engine::PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
+    MissionOffer Engine::OfferSnapshotFromActive(const ActiveMission& m) const {
+        MissionOffer o;
+        o.id = m.offerId;
+        o.title = m.title;
+        o.zone = m.zone;
+        o.family = m.family;
+        o.tier = m.tier;
+        o.durationHours = m.workHours > 0.0f ? m.workHours : std::max(1.0f, m.durationHours);
+        o.requirement = m.requirement;
+        o.demands = m.demands;
+        o.baseGold = m.baseGold;
+        o.tags = m.tags;
+        o.difficulty = m.difficulty;
+        o.rarity = m.rarity;
+        o.rewardTypes = m.rewardTypes;
+        return o;
+    }
+
+    nlohmann::json Engine::PreviewAgainstOfferUnlocked(const MissionOffer& offer,
+        const std::vector<std::uint32_t>& memberIds) {
         nlohmann::json j;
-        const auto* offer = FindOfferUnlocked(offerId);
-        if (!offer) {
-            j["error"] = "unknown offer";
-            return j;
-        }
         std::vector<RE::Actor*> actors;
         std::vector<MemberPower> powers;
         for (auto id : memberIds) {
             auto* a = game::ActorByFormId(id);
             actors.push_back(a);
-            powers.push_back(ScoreMember(a, offer->family, game::NormalOutfitChest(a)));
+            powers.push_back(ScoreMember(a, offer.family, game::NormalOutfitChest(a)));
         }
-        auto team = ScoreTeam(powers, *offer);
-        ApplyMutationScoreUnlocked(team, *offer, memberIds);
+        auto team = ScoreTeam(powers, offer);
+        ApplyMutationScoreUnlocked(team, offer, memberIds);
         team.demandsMet.clear();
         team.gateFactor = 1.0f;
-        for (const auto& d : offer->demands) {
+        for (const auto& d : offer.demands) {
             const bool met = DemandMet(actors, d);
             team.demandsMet.push_back(met);
             if (!met) {
@@ -506,10 +520,10 @@ namespace nffa::mission {
         }
         // Empty roster is 0% — do not apply the SuccessChance floor (that is for underpowered teams).
         team.successChance =
-            powers.empty() ? 0.0f : SuccessChance(team.teamPower, team.gateFactor, offer->requirement);
-        const float workHours = offer->durationHours;
-        const float travelHours = game::RoundTripTravelHours(memberIds, offer->zone);
-        const float totalHours = game::MissionHours(workHours, memberIds, offer->zone);
+            powers.empty() ? 0.0f : SuccessChance(team.teamPower, team.gateFactor, offer.requirement);
+        const float workHours = offer.durationHours;
+        const float travelHours = game::RoundTripTravelHours(memberIds, offer.zone);
+        const float totalHours = game::MissionHours(workHours, memberIds, offer.zone);
         j["teamPower"] = team.teamPower;
         j["successChance"] = team.successChance;
         j["undersizeFactor"] = team.undersizeFactor;
@@ -518,16 +532,42 @@ namespace nffa::mission {
         j["travelHours"] = travelHours;
         j["durationHours"] = totalHours;
         j["demands"] = nlohmann::json::array();
-        for (std::size_t i = 0; i < offer->demands.size(); ++i) {
-            j["demands"].push_back({ { "label", offer->demands[i].label }, { "minimum", offer->demands[i].minimum },
+        for (std::size_t i = 0; i < offer.demands.size(); ++i) {
+            j["demands"].push_back({ { "label", offer.demands[i].label }, { "minimum", offer.demands[i].minimum },
                 { "met", i < team.demandsMet.size() && team.demandsMet[i] } });
         }
         return j;
     }
 
+    nlohmann::json Engine::PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
+        nlohmann::json j;
+        const auto* offer = FindOfferUnlocked(offerId);
+        if (!offer) {
+            j["error"] = "unknown offer";
+            return j;
+        }
+        return PreviewAgainstOfferUnlocked(*offer, memberIds);
+    }
+
+    nlohmann::json Engine::PreviewPendingUnlocked(const std::string& missionId,
+        const std::vector<std::uint32_t>& memberIds) {
+        nlohmann::json j;
+        auto* m = FindActiveUnlocked(missionId);
+        if (!m || !m->pending || m->completed) {
+            j["error"] = "not a pending mission";
+            return j;
+        }
+        return PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), memberIds);
+    }
+
     nlohmann::json Engine::PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
         std::lock_guard lock(mx_);
         return PreviewTeamUnlocked(offerId, memberIds);
+    }
+
+    nlohmann::json Engine::PreviewPending(const std::string& missionId, const std::vector<std::uint32_t>& memberIds) {
+        std::lock_guard lock(mx_);
+        return PreviewPendingUnlocked(missionId, memberIds);
     }
 
     std::string Engine::StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
@@ -598,9 +638,17 @@ namespace nffa::mission {
             staged.difficulty = offer->difficulty;
             staged.rarity = offer->rarity;
             staged.rewardTypes = offer->rewardTypes;
+            staged.zone = offer->zone;
+            staged.requirement = offer->requirement;
+            staged.workHours = offer->durationHours;
+            staged.baseGold = offer->baseGold;
+            staged.demands = offer->demands;
             staged.memberFormIds = unique;
-            staged.startGameDays = NowDays();
-            staged.endGameDays = staged.startGameDays + totalHours / 24.0f;
+            // Clock starts on board close (ActivatePendingMissions); keep duration for then.
+            staged.durationHours = totalHours;
+            staged.startGameDays = 0.0f;
+            staged.endGameDays = 0.0f;
+            staged.pending = true;
             staged.successChance = preview.value("successChance", 50.0f);
             staged.goldSpent = goldSpent;
 
@@ -615,6 +663,109 @@ namespace nffa::mission {
         // PathTo after the board closes so the player can watch them leave.
         game::QueueMissionDepart(toDepart, zone);
         return "ok";
+    }
+
+    std::string Engine::UpdatePendingMissionUnlocked(const std::string& missionId,
+        const std::vector<std::uint32_t>& memberIds) {
+        auto unique = DedupeIds(memberIds);
+        if (unique.empty() || unique.size() > 3) {
+            return "Select 1 to 3 followers";
+        }
+        auto* m = FindActiveUnlocked(missionId);
+        if (!m || !m->pending || m->completed) {
+            return "Not a pending mission";
+        }
+        const float now = NowDays();
+        for (auto id : unique) {
+            auto* a = game::ActorByFormId(id);
+            if (!a || !game::IsNffFollower(a)) {
+                return "Invalid follower";
+            }
+            if (game::IsInPlayerParty(a)) {
+                return "Dismiss followers from your party first";
+            }
+            for (const auto& r : injuries_) {
+                if (r.formId == id && r.restUntilGameDays > now) {
+                    return "A follower is still resting";
+                }
+            }
+            for (const auto& other : active_) {
+                if (other.id == m->id) {
+                    continue;
+                }
+                if (other.completed && other.success && !other.claimed) {
+                    for (auto mid : other.memberFormIds) {
+                        if (mid == id) {
+                            return "Claim prior rewards before sending again";
+                        }
+                    }
+                }
+                if (!other.completed) {
+                    for (auto mid : other.memberFormIds) {
+                        if (mid == id) {
+                            return "Follower already on a mission";
+                        }
+                    }
+                }
+            }
+        }
+
+        auto preview = PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), unique);
+        m->memberFormIds = unique;
+        m->durationHours = preview.value("durationHours", m->workHours);
+        m->successChance = preview.value("successChance", m->successChance);
+        return "ok";
+    }
+
+    std::string Engine::UpdatePendingMission(const std::string& missionId,
+        const std::vector<std::uint32_t>& memberIds) {
+        std::vector<std::uint32_t> oldMembers;
+        std::vector<std::uint32_t> newMembers;
+        std::string zone;
+        {
+            std::lock_guard lock(mx_);
+            auto* m = FindActiveUnlocked(missionId);
+            if (!m || !m->pending || m->completed) {
+                return "Not a pending mission";
+            }
+            oldMembers = m->memberFormIds;
+            zone = m->zone;
+            const auto err = UpdatePendingMissionUnlocked(missionId, memberIds);
+            if (err != "ok") {
+                return err;
+            }
+            newMembers = m->memberFormIds;
+        }
+        for (auto id : oldMembers) {
+            game::CancelDepart(id);
+        }
+        game::QueueMissionDepart(newMembers, zone);
+        return "ok";
+    }
+
+    void Engine::ActivatePendingMissionsUnlocked() {
+        const float now = NowDays();
+        for (auto& m : active_) {
+            if (!m.pending || m.completed) {
+                continue;
+            }
+            float hours = m.durationHours;
+            if (hours <= 0.0f && m.endGameDays > m.startGameDays) {
+                hours = (m.endGameDays - m.startGameDays) * 24.0f;
+            }
+            if (hours <= 0.0f) {
+                hours = 6.0f;
+            }
+            m.durationHours = hours;
+            m.startGameDays = now;
+            m.endGameDays = now + hours / 24.0f;
+            m.pending = false;
+        }
+    }
+
+    void Engine::ActivatePendingMissions() {
+        std::lock_guard lock(mx_);
+        ActivatePendingMissionsUnlocked();
     }
 
     void Engine::CompleteMissionUnlocked(ActiveMission& m, bool success) {
@@ -964,7 +1115,8 @@ namespace nffa::mission {
                     recallIds.push_back(m.id);
                     break;
                 }
-                if (game::IsParked(id) && !game::IsSecurelyParked(a)) {
+                // Pending teams are still in the world until board close — no repark yet.
+                if (!m.pending && game::IsParked(id) && !game::IsSecurelyParked(a)) {
                     reparkIds.push_back(id);
                 }
             }
@@ -982,7 +1134,10 @@ namespace nffa::mission {
 
         const float now = NowDays();
         for (auto& m : active_) {
-            if (!m.completed && now >= m.endGameDays) {
+            if (m.completed || m.pending) {
+                continue;
+            }
+            if (now >= m.endGameDays) {
                 std::mt19937 rng(static_cast<std::uint32_t>(m.endGameDays * 1e5f));
                 std::uniform_real_distribution<float> dist(0.0f, 100.0f);
                 const bool success = dist(rng) <= m.successChance;
@@ -997,6 +1152,8 @@ namespace nffa::mission {
         std::vector<std::uint32_t> onMission;
         {
             std::lock_guard lock(mx_);
+            // Board close never ran (save/quit mid-UI) — start clocks now; parking below covers depart.
+            ActivatePendingMissionsUnlocked();
             for (const auto& m : active_) {
                 if (!m.completed) {
                     onMission.insert(onMission.end(), m.memberFormIds.begin(), m.memberFormIds.end());
@@ -1429,13 +1586,19 @@ namespace nffa::mission {
             for (auto rt : m.rewardTypes) {
                 types.push_back(static_cast<int>(rt));
             }
+            nlohmann::json dem = nlohmann::json::array();
+            for (const auto& d : m.demands) {
+                dem.push_back({ { "actorValue", d.actorValue }, { "label", d.label }, { "minimum", d.minimum } });
+            }
             j["active"].push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title },
                 { "family", static_cast<int>(m.family) }, { "tier", m.tier }, { "members", members },
-                { "start", m.startGameDays }, { "end", m.endGameDays }, { "chance", m.successChance },
-                { "goldSpent", m.goldSpent }, { "completed", m.completed }, { "success", m.success },
-                { "claimed", m.claimed }, { "recalled", m.recalled }, { "goldLoot", m.goldLoot }, { "loot", loot },
-                { "tags", m.tags }, { "difficulty", m.difficulty }, { "rarity", m.rarity }, { "rewardTypes", types },
-                { "haulDeposited", m.haulDeposited } });
+                { "start", m.startGameDays }, { "end", m.endGameDays }, { "durationHours", m.durationHours },
+                { "chance", m.successChance }, { "goldSpent", m.goldSpent }, { "pending", m.pending },
+                { "completed", m.completed }, { "success", m.success }, { "claimed", m.claimed },
+                { "recalled", m.recalled }, { "goldLoot", m.goldLoot }, { "loot", loot }, { "tags", m.tags },
+                { "difficulty", m.difficulty }, { "rarity", m.rarity }, { "rewardTypes", types },
+                { "haulDeposited", m.haulDeposited }, { "zone", m.zone }, { "requirement", m.requirement },
+                { "workHours", m.workHours }, { "baseGold", m.baseGold }, { "demands", dem } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -1552,8 +1715,13 @@ namespace nffa::mission {
                 }
                 m.startGameDays = a.value("start", 0.0f);
                 m.endGameDays = a.value("end", 0.0f);
+                m.durationHours = a.value("durationHours", 0.0f);
+                if (m.durationHours <= 0.0f && m.endGameDays > m.startGameDays) {
+                    m.durationHours = (m.endGameDays - m.startGameDays) * 24.0f;
+                }
                 m.successChance = a.value("chance", 50.0f);
                 m.goldSpent = a.value("goldSpent", 0);
+                m.pending = a.value("pending", false);
                 m.completed = a.value("completed", false);
                 m.success = a.value("success", false);
                 m.claimed = a.value("claimed", false);
@@ -1604,6 +1772,23 @@ namespace nffa::mission {
                 if (a.contains("rewardTypes")) {
                     for (const auto& t : a["rewardTypes"]) {
                         m.rewardTypes.push_back(static_cast<RewardType>(t.get<int>()));
+                    }
+                }
+                m.zone = a.value("zone", "");
+                m.requirement = a.value("requirement", 100.0f);
+                m.workHours = a.value("workHours", 0.0f);
+                if (m.workHours <= 0.0f && m.durationHours > 0.0f) {
+                    m.workHours = m.durationHours;
+                }
+                m.baseGold = a.value("baseGold", 0);
+                m.demands.clear();
+                if (a.contains("demands")) {
+                    for (const auto& d : a["demands"]) {
+                        SkillDemand dem;
+                        dem.actorValue = d.value("actorValue", 0u);
+                        dem.label = d.value("label", "");
+                        dem.minimum = d.value("minimum", 25.0f);
+                        m.demands.push_back(std::move(dem));
                     }
                 }
                 active_.push_back(std::move(m));

@@ -62,7 +62,7 @@ namespace nffa::mutation {
         // DispatchStaticCall reject args as "incompatible", so scars never painted).
         // Pack as TESObjectREFR* — Actor* is not MakeFunctionArguments-convertible; util casts back.
         bool CallOverlayUtil(const char* fn, RE::Actor* actor, bool female, const char* node, const char* path,
-            std::int32_t tint) {
+            std::int32_t tint, float alpha = 1.0f) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm || !actor) {
                 return false;
@@ -72,7 +72,8 @@ namespace nffa::mutation {
             bool ok = false;
             if (std::strcmp(fn, "WriteOverlay") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), bool{ female },
-                    RE::BSFixedString(node ? node : ""), RE::BSFixedString(path ? path : ""), std::int32_t{ tint });
+                    RE::BSFixedString(node ? node : ""), RE::BSFixedString(path ? path : ""), std::int32_t{ tint },
+                    float{ alpha });
                 ok = vm->DispatchStaticCall("nffa_OverlayUtil", "WriteOverlay", args, callback);
             } else if (std::strcmp(fn, "ClearOverlay") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), bool{ female },
@@ -94,7 +95,7 @@ namespace nffa::mutation {
         }
 
         std::int16_t FindFreeSlot(OverlayArea area, const FollowerState& state) {
-            const std::uint8_t maxSlots = area == OverlayArea::Face ? kFaceOverlaySlots : kBodyOverlaySlots;
+            const std::uint8_t maxSlots = OverlaySlotCount(area);
             for (std::int16_t s = static_cast<std::int16_t>(maxSlots) - 1; s >= 0; --s) {
                 if (!SlotTakenByUs(area, static_cast<std::uint8_t>(s), state)) {
                     return s;
@@ -110,7 +111,7 @@ namespace nffa::mutation {
             const auto node = OverlayNodeName(a.area, a.slot);
             logger::info("Overlay: write {} {} slot {} → {}", MutIdName(a.mutId), OverlayAreaName(a.area),
                 static_cast<int>(a.slot), a.path);
-            CallOverlayUtil("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint);
+            CallOverlayUtil("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint, a.alpha);
         }
 
         void ClearOne(RE::Actor* actor, bool female, const OverlayAssignment& a) {
@@ -134,18 +135,30 @@ namespace nffa::mutation {
             std::vector<OverlayAssignment> kept;
             for (const auto& old : state.overlays) {
                 const bool stillHas = std::find(wanted.begin(), wanted.end(), old.mutId) != wanted.end();
-                if (stillHas && !old.path.empty() && TextureExists(old.path)) {
-                    kept.push_back(old);
+                const auto candidates = stillHas
+                    ? ListOverlayPaths(old.mutId, old.area, female, ExistsForward)
+                    : std::vector<std::string>{};
+                const bool pathOk = !old.path.empty() && TextureExists(old.path) &&
+                    std::any_of(candidates.begin(), candidates.end(),
+                        [&](const std::string& p) { return p == old.path; });
+                if (stillHas && pathOk) {
+                    OverlayAssignment refreshed = old;
+                    // Pick up catalog tint/alpha edits (e.g. cranking a wash) without dropping the slot.
+                    refreshed.tint = OverlayTintFor(old.mutId);
+                    refreshed.alpha = OverlayAlphaFor(old.mutId);
+                    kept.push_back(std::move(refreshed));
                 } else if (write && actor) {
                     ClearOne(actor, female, old);
                 }
             }
             state.overlays = std::move(kept);
 
-            auto pathsUsedBy = [&](MutId id) {
+            // Paths already used by this mut on the *same* area (stacking). Do not
+            // exclude across areas — washes reuse one DDS on face/body/hands/feet.
+            auto pathsUsedBy = [&](MutId id, OverlayArea area) {
                 std::vector<std::string> used;
                 for (const auto& a : state.overlays) {
-                    if (a.mutId == id && !a.path.empty()) {
+                    if (a.mutId == id && a.area == area && !a.path.empty()) {
                         used.push_back(a.path);
                     }
                 }
@@ -157,15 +170,51 @@ namespace nffa::mutation {
                     [&](const OverlayAssignment& a) { return a.mutId == id && a.area == area; }));
             };
 
+            // Drop the weakest (highest priority number) overlay in `area` so a
+            // stronger mut (e.g. FelTouched wash at 0 vs scars at 1) can claim a slot.
+            auto evictWeaker = [&](MutId forMut, OverlayArea area) -> bool {
+                const int needPri = OverlayPriority(forMut);
+                int worstIdx = -1;
+                int worstPri = needPri;
+                for (int i = 0; i < static_cast<int>(state.overlays.size()); ++i) {
+                    const auto& a = state.overlays[static_cast<std::size_t>(i)];
+                    if (a.area != area) {
+                        continue;
+                    }
+                    const int p = OverlayPriority(a.mutId);
+                    if (p > worstPri) {
+                        worstPri = p;
+                        worstIdx = i;
+                    }
+                }
+                if (worstIdx < 0) {
+                    return false;
+                }
+                const auto& victim = state.overlays[static_cast<std::size_t>(worstIdx)];
+                logger::info("Overlay: evict {} {} slot {} for {}", MutIdName(victim.mutId),
+                    OverlayAreaName(area), static_cast<int>(victim.slot), MutIdName(forMut));
+                if (write && actor) {
+                    ClearOne(actor, female, victim);
+                }
+                state.overlays.erase(state.overlays.begin() + worstIdx);
+                return true;
+            };
+
             auto tryPlace = [&](MutId mut, OverlayArea area, std::uint32_t seed) -> bool {
-                auto exclude = pathsUsedBy(mut);
+                auto exclude = pathsUsedBy(mut, area);
                 auto path = ResolveOverlayPath(mut, area, female, ExistsForward, seed, exclude);
                 if (path.empty()) {
                     return false;
                 }
-                const auto slot = FindFreeSlot(area, state);
+                auto slot = FindFreeSlot(area, state);
                 if (slot < 0) {
-                    return false;
+                    if (!evictWeaker(mut, area)) {
+                        return false;
+                    }
+                    slot = FindFreeSlot(area, state);
+                    if (slot < 0) {
+                        return false;
+                    }
                 }
                 OverlayAssignment a;
                 a.mutId = mut;
@@ -173,6 +222,7 @@ namespace nffa::mutation {
                 a.slot = static_cast<std::uint8_t>(slot);
                 a.path = std::move(path);
                 a.tint = OverlayTintFor(mut);
+                a.alpha = OverlayAlphaFor(mut);
                 state.overlays.push_back(std::move(a));
                 return true;
             };

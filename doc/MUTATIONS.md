@@ -12,12 +12,12 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`); hair needs any loaded hair HeadParts |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched red skin wash via shipped `overlays/NFFA/wash.dds` + tint/alpha; HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`); hair needs any loaded hair HeadParts |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
 | Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
-| Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbite, spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |
+| Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbite, fel-touched (red wash + ResistFire), spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |
 
 ### Persistent shaders (boons)
 
@@ -35,6 +35,8 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 ### RaceMenu overlays
 
 Appearance muts soft-map to existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). On first trigger, one path is picked at random among candidates that exist on disk; re-triggering the same overlay mut stacks another unused candidate in a free RaceMenu slot when capacity allows. Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire.
+
+Face/Hands/Feet have 3 slots each, body 6. Nodes are RaceMenu `Face/Body/Hands/Feet [ovlN]`. Lower `overlays.priority` wins when slots are full: a mut that still needs an area **evicts** a weaker (higher-number) overlay there. Whole-body washes (e.g. FelTouched at priority 0) paint face+body+hands+feet and bump a scar off the face if needed so the tint matches.
 
 ### Body morphs (Heavy / Gaunt / Muscle)
 
@@ -68,7 +70,7 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 
 - Magelight trait / bond panels for players (History tab shows them only when `NFFADVENTURES_DEBUG` is ON).
 - Talk-before-rejoin gates or pet bring-home.
-- Shipping custom overlay DDS or hard-depending on SFO/WP/RaceMenu (ESP still masters Skyrim only).
+- Hard-depending on SFO/WP/RaceMenu (ESP still masters Skyrim only). Soft-dep packs skip visuals when missing; NFFA ships a small wash DDS under `textures/actors/character/overlays/NFFA/` for complexion muts.
 - Editing the user’s `skee64.ini` / Magic Tattoos Framework.
 - Auto portrait re-capture after visual change.
 - Hair **color** tint as its own mut (HairShift is cut/style only).

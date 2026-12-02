@@ -147,6 +147,13 @@ else
   echo "Warning: Training Dummy FaceGen not found — Sera will use EncBandit head" >&2
 fi
 
+# NFFA wash overlay DDS (FelTouched etc.)
+WASH_SRC="$ROOT/data/textures/actors/character/overlays/NFFA"
+if [[ -d "$WASH_SRC" ]]; then
+  mkdir -p "$DIST/textures/actors/character/overlays/NFFA"
+  cp -a "$WASH_SRC/." "$DIST/textures/actors/character/overlays/NFFA/"
+fi
+
 build_esp
 
 COMPILER="$(cygpath -w "${PAPYRUS_COMPILER:-$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe}")"

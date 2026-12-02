@@ -114,6 +114,11 @@ namespace nffa::mutation {
                 }
                 return PickTcBody(exists, c.name);
             }
+            if (c.kind == "nffa-wash") {
+                const std::string path =
+                    std::string("Actors/Character/overlays/NFFA/") + std::string(c.name) + ".dds";
+                return FirstExisting(exists, { path });
+            }
             return {};
         }
     }
@@ -132,12 +137,12 @@ namespace nffa::mutation {
         }
         std::vector<OverlayArea> areas;
         // Prefer body first when both exist for brands/marks (matches prior order for those muts),
-        // face-first for scar-only / eye muts. Use candidate presence: face-only, body-only, or both
-        // with body preferred when body list is non-empty and face also present for tattoo-like packs.
+        // face-first for scar-only / eye muts / whole-body washes (priority 0).
         const bool hasFace = !def->faceCandidates.empty();
         const bool hasBody = !def->bodyCandidates.empty();
+        const bool hasHands = !def->handsCandidates.empty();
+        const bool hasFeet = !def->feetCandidates.empty();
         if (hasBody && hasFace) {
-            // Prior catalog preferred body then face for tattoos / draugr / were; face then body for burns/claws.
             const bool faceFirst = def->overlayPriority == 0;
             if (faceFirst) {
                 areas.push_back(OverlayArea::Face);
@@ -151,6 +156,12 @@ namespace nffa::mutation {
         } else if (hasBody) {
             areas.push_back(OverlayArea::Body);
         }
+        if (hasHands) {
+            areas.push_back(OverlayArea::Hands);
+        }
+        if (hasFeet) {
+            areas.push_back(OverlayArea::Feet);
+        }
         return areas;
     }
 
@@ -161,11 +172,22 @@ namespace nffa::mutation {
         return -1;
     }
 
-    std::string OverlayNodeName(OverlayArea area, std::uint8_t slot) {
-        if (area == OverlayArea::Body) {
-            return "Body [ovl" + std::to_string(slot) + "]";
+    float OverlayAlphaFor(MutId id) {
+        if (const auto* def = FindMutDef(id)) {
+            return def->overlayAlpha;
         }
-        return "Face [ovl" + std::to_string(slot) + "]";
+        return 1.0f;
+    }
+
+    std::string OverlayNodeName(OverlayArea area, std::uint8_t slot) {
+        const char* part = "Face";
+        switch (area) {
+        case OverlayArea::Body: part = "Body"; break;
+        case OverlayArea::Hands: part = "Hands"; break;
+        case OverlayArea::Feet: part = "Feet"; break;
+        default: break;
+        }
+        return std::string(part) + " [ovl" + std::to_string(slot) + "]";
     }
 
     namespace {
@@ -196,8 +218,14 @@ namespace nffa::mutation {
         if (!def) {
             return out;
         }
-        const auto& cands = area == OverlayArea::Body ? def->bodyCandidates : def->faceCandidates;
-        for (const auto& c : cands) {
+        const std::vector<OverlayCandidate>* cands = &def->faceCandidates;
+        switch (area) {
+        case OverlayArea::Body: cands = &def->bodyCandidates; break;
+        case OverlayArea::Hands: cands = &def->handsCandidates; break;
+        case OverlayArea::Feet: cands = &def->feetCandidates; break;
+        default: break;
+        }
+        for (const auto& c : *cands) {
             if (auto p = ResolveCandidate(c, area, female, exists); !p.empty()) {
                 if (std::find(out.begin(), out.end(), p) == out.end()) {
                     out.push_back(std::move(p));

@@ -138,6 +138,11 @@ namespace nffa::mutation {
             case MutId::Frostbitten:
                 m.powerMult *= 0.96f;
                 break;
+            case MutId::FelTouched:
+                if (HasTag(offerTags, "fire")) {
+                    m.powerMult *= 1.08f;
+                }
+                break;
             case MutId::SprigganMark:
                 if (HasTag(offerTags, "wilderness")) {
                     m.powerMult *= 1.08f;

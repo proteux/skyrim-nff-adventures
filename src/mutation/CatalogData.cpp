@@ -129,8 +129,18 @@ namespace nffa::mutation {
                     if (ov.contains("tint")) {
                         def.overlayTint = ParseTint(ov["tint"]);
                     }
+                    if (ov.contains("alpha") && ov["alpha"].is_number()) {
+                        def.overlayAlpha = ov["alpha"].get<float>();
+                        if (def.overlayAlpha < 0.0f) {
+                            def.overlayAlpha = 0.0f;
+                        } else if (def.overlayAlpha > 1.0f) {
+                            def.overlayAlpha = 1.0f;
+                        }
+                    }
                     ParseCandidates(ov.value("face", nlohmann::json::array()), def.faceCandidates);
                     ParseCandidates(ov.value("body", nlohmann::json::array()), def.bodyCandidates);
+                    ParseCandidates(ov.value("hands", nlohmann::json::array()), def.handsCandidates);
+                    ParseCandidates(ov.value("feet", nlohmann::json::array()), def.feetCandidates);
                 }
                 next.push_back(std::move(def));
             }

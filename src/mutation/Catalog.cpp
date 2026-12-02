@@ -56,6 +56,10 @@ namespace nffa::mutation {
         if ((a == MutId::DivineFavor && b == MutId::ZealDaedra) || (b == MutId::DivineFavor && a == MutId::ZealDaedra)) {
             return true;
         }
+        if ((a == MutId::FelTouched && b == MutId::Frostbitten) ||
+            (b == MutId::FelTouched && a == MutId::Frostbitten)) {
+            return true;
+        }
         (void)phobia;
         return false;
     }

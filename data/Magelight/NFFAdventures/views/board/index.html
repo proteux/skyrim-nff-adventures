@@ -532,7 +532,7 @@ body::before {
   background: rgba(126,184,212,0.1); color: var(--frost);
   white-space: nowrap;
 }
-.badge.busy, .badge.onmission { color: var(--warn); background: rgba(212,168,74,0.12); }
+.badge.busy, .badge.onmission, .badge.pending { color: var(--warn); background: rgba(212,168,74,0.12); }
 .badge.injured, .badge.hasloot { color: var(--bad); background: rgba(208,112,96,0.12); }
 .badge.available { color: var(--ok); background: rgba(124,184,138,0.12); }
 
@@ -1141,7 +1141,7 @@ body::before {
 }
 .config-mut-weights-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
@@ -1150,6 +1150,13 @@ body::before {
 .config-mut-weights-head .frame-title { margin: 0; font-size: 10px; color: var(--muted); }
 .config-mut-weights-head .btn {
   padding: 7px 10px; font-size: 11px; letter-spacing: 0.06em;
+}
+.config-mut-weights-tools {
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+  justify-content: flex-end; flex-wrap: wrap;
+}
+.config-mut-weights-tools .hist-search {
+  flex: 1; min-width: 140px; max-width: 240px;
 }
 .config-mut-weights {
   max-height: min(42vh, 360px);
@@ -1472,6 +1479,20 @@ body::before {
           </div>
           <div class="field">
             <div class="field-head">
+              <label for="boardReward">Rewards</label>
+              <button type="button" class="filter-clear" data-clear="boardReward" hidden title="Clear">×</button>
+            </div>
+            <select id="boardReward">
+              <option value="">All</option>
+              <option value="Gold">Gold</option>
+              <option value="Gear">Gear</option>
+              <option value="Collectables">Collectables</option>
+              <option value="Crafting">Crafting</option>
+              <option value="Experience">Experience</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
               <label for="boardSort">Sort</label>
               <button type="button" class="filter-clear" data-clear="boardSort" hidden title="Clear">×</button>
             </div>
@@ -1506,6 +1527,7 @@ body::before {
               <option value="">All</option>
               <option value="Available">Available</option>
               <option value="OnMission">On mission</option>
+              <option value="Pending">Pending</option>
               <option value="Busy">Busy</option>
               <option value="Injured">Injured</option>
               <option value="HasLoot">Has loot</option>
@@ -1583,7 +1605,10 @@ body::before {
         <div class="scroll" id="roster"></div>
       </div>
       <div id="pane-active" class="center-pane">
-        <div class="frame-title">In the field <span class="sub">up to 3 concurrent</span></div>
+        <div class="field-head" style="align-items:center;margin-bottom:10px">
+          <div class="frame-title" style="margin:0">In the field <span class="sub">up to 3 concurrent</span></div>
+          <button class="btn primary" id="btnDispatch" disabled title="Close the board and send all pending teams">Dispatch Teams</button>
+        </div>
         <div class="scroll" id="active"></div>
       </div>
       <div id="pane-reports" class="center-pane">
@@ -1610,7 +1635,10 @@ body::before {
             </div>
             <div class="config-mut-weights-head">
               <span class="frame-title">Mutation weights</span>
-              <button type="button" class="btn ghost" id="configMutWeightsReset">Reset all</button>
+              <div class="config-mut-weights-tools">
+                <input class="hist-search" id="configMutSearch" type="search" placeholder="Filter by name…" autocomplete="off"/>
+                <button type="button" class="btn ghost" id="configMutWeightsReset">Reset all</button>
+              </div>
             </div>
             <p class="hint">Auto = catalog default. Off = never. Solo = only this outcome.</p>
             <div class="hist-scroll config-mut-weights" id="configMutWeights"></div>
@@ -1827,12 +1855,13 @@ body::before {
 <script>
 const ASSET = '../../assets/';
 const state = {
-  data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
+  data: null, offerId: null, editMissionId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
   chancePct: null,
   roster: { q: '', status: '', specialty: '', skill: '', sort: 'name', nearby: false },
-  board: { q: '', family: '', zone: '', tier: '', sort: 'name' },
+  board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'name' },
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '' },
+  config: { mutQ: '' },
 };
 
 const HIST_SUB_LABEL = {
@@ -1936,7 +1965,7 @@ function patchActiveTimers() {
   document.querySelectorAll('#active [data-mid]').forEach(el => {
     const id = el.getAttribute('data-mid');
     const m = list.find(x => String(x.id) === id);
-    if (!m || m.completed) return;
+    if (!m || m.completed || m.pending) return;
     const rem = el.querySelector('[data-rem]');
     const bar = el.querySelector('[data-prog] > span');
     if (rem) rem.textContent = Number(m.remainingHours || 0).toFixed(1) + 'h left';
@@ -1963,8 +1992,12 @@ function patchRosterLive() {
     const id = Number(card.getAttribute('data-fid'));
     const f = roster.find(x => x.formId === id);
     if (!f) return;
-    const disabled = f.status !== 'Available';
+    const disabled = !canStageFollower(f);
+    card.classList.toggle('disabled', disabled);
+    card.classList.toggle('selected', state.members.includes(f.formId));
+    card.tabIndex = disabled ? -1 : 0;
     card.title = stageTitle(f);
+    card.onclick = disabled ? null : () => toggleMember(f.formId);
     const btn = card.querySelector('.capture');
     if (btn) {
       btn.disabled = !f.canCapture;
@@ -2033,6 +2066,7 @@ window.__nffa = {
       if (!u) return;
       m.remainingHours = u.remainingHours;
       m.progress = u.progress;
+      m.pending = u.pending;
       m.completed = u.completed;
       m.success = u.success;
       m.claimed = u.claimed;
@@ -2127,7 +2161,60 @@ function injured() { return (state.data?.roster || []).filter(f => f.status === 
 function gmName() {
   return state.data?.guildMasterName || 'Sera Halden';
 }
-function selectedOffer() { return (state.data?.offers || []).find(o => o.id === state.offerId); }
+function editingPending() {
+  if (!state.editMissionId) return null;
+  return (state.data?.active || []).find(m => m.id === state.editMissionId && m.pending) || null;
+}
+
+function offerFromPending(m) {
+  if (!m) return null;
+  const paid = m.goldSpent != null ? m.goldSpent : m.baseGold;
+  return {
+    id: m.offerId || m.id,
+    title: m.title,
+    zone: m.zone || '',
+    family: m.family || 'Combat',
+    tier: m.tier,
+    durationHours: m.workHours != null ? m.workHours : m.durationHours,
+    workHours: m.workHours != null ? m.workHours : m.durationHours,
+    requirement: m.requirement,
+    baseGold: paid,
+    estGold: paid,
+    difficulty: m.difficulty,
+    rarity: m.rarity,
+    rewardTypes: m.rewardTypes || [],
+    demands: m.demands || [],
+    supplies: [],
+  };
+}
+
+function selectedOffer() {
+  const pending = editingPending();
+  if (pending) return offerFromPending(pending);
+  return (state.data?.offers || []).find(o => o.id === state.offerId);
+}
+
+function canStageFollower(f) {
+  if (!f) return false;
+  if (f.status === 'Available') return true;
+  if (!state.editMissionId) return false;
+  if (state.members.includes(f.formId)) return true;
+  const m = editingPending();
+  return !!(m && (m.members || []).includes(f.formId));
+}
+
+function beginEditPending(m) {
+  if (!m || !m.pending) return;
+  state.editMissionId = m.id;
+  state.offerId = null;
+  state.members = (m.members || []).slice();
+  state.activeId = m.id;
+  state.preview = null;
+  state.chancePct = null;
+  preview();
+  setTab('roster');
+  render();
+}
 
 function renderAttention() {
   const box = document.getElementById('attention');
@@ -2186,7 +2273,9 @@ function renderChance() {
     thumb.src = zoneAsset(offer.zone);
     thumb.classList.add('show');
     costLine.hidden = false;
-    costText.textContent = `Est. ${offer.estGold ?? offer.baseGold} gold after inventory`;
+    costText.textContent = editingPending()
+      ? `Paid ${offer.estGold ?? offer.baseGold} gold (dispatch already charged)`
+      : `Est. ${offer.estGold ?? offer.baseGold} gold after inventory`;
     if (xpLine && xpLineVal) {
       xpLine.hidden = false;
       const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
@@ -2405,7 +2494,12 @@ function offerSig(o) {
 }
 
 function bindOfferCard(el, o) {
-  const pick = () => { state.offerId = o.id; preview(); render(); };
+  const pick = () => {
+    state.editMissionId = null;
+    state.offerId = o.id;
+    preview();
+    render();
+  };
   el.onclick = pick;
   el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
 }
@@ -2513,6 +2607,9 @@ function filteredOffers() {
     const t = Number(ui.tier);
     list = list.filter(o => Number(o.tier) === t);
   }
+  if (ui.reward) {
+    list = list.filter(o => (o.rewardTypes || []).includes(ui.reward));
+  }
   const sort = ui.sort || 'name';
   list.sort((a, b) => {
     if (sort === 'tier') return (b.tier || 0) - (a.tier || 0) || (a.title || '').localeCompare(b.title || '');
@@ -2571,10 +2668,15 @@ function statusBadge(status) {
 }
 
 function stageTitle(f) {
-  if (!f || f.status === 'Available') return 'Click to stage';
+  if (!f) return 'Click to stage';
+  if (canStageFollower(f)) {
+    return state.members.includes(f.formId) ? 'Click to unstage' : 'Click to stage';
+  }
   switch (f.status) {
     case 'OnMission':
       return 'Already on a mission';
+    case 'Pending':
+      return 'Staged on another outing — open it under In the Field to edit';
     case 'Busy':
       return 'In your party (or on a dig)';
     case 'Injured': {
@@ -2711,7 +2813,7 @@ function rosterCardSig(f) {
 }
 
 function bindRosterCard(el, f) {
-  const disabled = f.status !== 'Available';
+  const disabled = !canStageFollower(f);
   el.onclick = disabled ? null : () => toggleMember(f.formId);
   el.onkeydown = disabled ? null : (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); }
@@ -2736,7 +2838,7 @@ function bindRosterCard(el, f) {
 }
 
 function fillRosterCard(el, f) {
-  const disabled = f.status !== 'Available';
+  const disabled = !canStageFollower(f);
   const specialty = f.specialty || 'Combat';
   const tab = cardTabOf(f.formId);
   const focusSkill = state.roster.skill;
@@ -2792,7 +2894,7 @@ function fillRosterCard(el, f) {
 }
 
 function updateRosterCard(el, f) {
-  const disabled = f.status !== 'Available';
+  const disabled = !canStageFollower(f);
   el.classList.toggle('selected', state.members.includes(f.formId));
   el.classList.toggle('disabled', disabled);
   el.tabIndex = disabled ? -1 : 0;
@@ -2860,19 +2962,24 @@ function activeSig(m) {
   return JSON.stringify({
     title: m.title, tier: m.tier, members: m.members,
     chance: Math.round(m.chance || 0),
+    pending: !!m.pending,
     completed: m.completed, success: m.success, claimed: m.claimed,
   });
 }
 
 function fillActiveCard(el, m) {
-  el.className = 'mission' + (state.activeId === m.id ? ' selected' : '');
+  const editing = state.editMissionId === m.id;
+  el.className = 'mission' + ((state.activeId === m.id || editing) ? ' selected' : '');
   el.dataset.mid = m.id;
   el.tabIndex = 0;
   const status = m.completed
     ? (m.success ? (m.claimed ? 'Claimed' : 'Complete — trade with guild master') : 'Failed')
-    : 'In progress';
-  const rem = m.completed ? '' : `${Number(m.remainingHours || 0).toFixed(1)}h left`;
-  const prog = Math.round((m.progress || 0) * 100);
+    : (m.pending ? (editing ? 'Editing' : 'Pending — click to edit') : 'In progress');
+  const rem = m.completed ? ''
+    : (m.pending
+      ? `${Number(m.durationHours || m.remainingHours || 0).toFixed(1)}h when sent`
+      : `${Number(m.remainingHours || 0).toFixed(1)}h left`);
+  const prog = m.pending ? 0 : Math.round((m.progress || 0) * 100);
   el.innerHTML = `
     <h3>${esc(m.title)}</h3>
     <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
@@ -2882,16 +2989,20 @@ function fillActiveCard(el, m) {
       <span class="chip">${(m.members||[]).length} companions</span>
       ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></span>` : ''}
     </div>
-    ${m.completed ? '' : `<div class="demands" style="width:100%"><div class="bar" data-prog style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
+    ${m.completed || m.pending ? '' : `<div class="demands" style="width:100%"><div class="bar" data-prog style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
   if (!m.completed) {
     const row = document.createElement('div');
     row.className = 'demands';
     const b = document.createElement('button');
     b.className = 'btn';
-    b.textContent = 'Recall (50% refund)';
+    b.textContent = m.pending ? 'Cancel (50% refund)' : 'Recall (50% refund)';
     b.onclick = (e) => {
       e.stopPropagation();
-      if (confirm('Recall this team? Rewards are forfeited; 50% of spent gold is refunded.')) {
+      const msg = m.pending
+        ? 'Cancel this pending mission? 50% of spent gold is refunded.'
+        : 'Recall this team? Rewards are forfeited; 50% of spent gold is refunded.';
+      if (confirm(msg)) {
+        if (state.editMissionId === m.id) clearStaging();
         call('recall', m.id);
       }
     };
@@ -2899,28 +3010,49 @@ function fillActiveCard(el, m) {
     el.appendChild(row);
   }
   el.dataset.sig = activeSig(m);
-  el.onclick = () => { state.activeId = m.id; render(); };
+  el.onclick = () => {
+    state.activeId = m.id;
+    if (m.pending) beginEditPending(m);
+    else render();
+  };
 }
 
 function updateActiveCard(el, m) {
-  el.classList.toggle('selected', state.activeId === m.id);
+  el.classList.toggle('selected', state.activeId === m.id || state.editMissionId === m.id);
   const sig = activeSig(m);
   if (el.dataset.sig !== sig) {
     fillActiveCard(el, m);
     return;
   }
-  if (!m.completed) {
+  if (!m.completed && !m.pending) {
     const rem = el.querySelector('[data-rem]');
     const bar = el.querySelector('[data-prog] > span');
     if (rem) rem.textContent = Number(m.remainingHours || 0).toFixed(1) + 'h left';
     if (bar) bar.style.width = Math.round((m.progress || 0) * 100) + '%';
   }
-  el.onclick = () => { state.activeId = m.id; render(); };
+  el.onclick = () => {
+    state.activeId = m.id;
+    if (m.pending) beginEditPending(m);
+    else render();
+  };
+}
+
+function pendingMissions() {
+  return (state.data?.active || []).filter(m => m.pending && !m.completed);
+}
+
+function syncDispatchButton() {
+  const btn = document.getElementById('btnDispatch');
+  if (!btn) return;
+  const n = pendingMissions().length;
+  btn.disabled = n < 1;
+  btn.textContent = n < 1 ? 'Dispatch Teams' : (n === 1 ? 'Dispatch Team' : `Dispatch ${n} Teams`);
 }
 
 function renderActive() {
   const root = document.getElementById('active');
   const list = state.data?.active || [];
+  syncDispatchButton();
   if (!list.length) {
     root.innerHTML = `<div class="empty-illust"><img src="${ASSET}empty-field.jpg" alt=""/><p>No teams in the field.</p></div>`;
     return;
@@ -3109,7 +3241,9 @@ function renderHistDebug() {
     el.innerHTML = 'No mission selected. Open <strong>In the Field</strong> and click a running contract first.';
     return;
   }
-  const status = m.completed ? (m.success ? 'awaiting claim' : 'failed') : 'in progress';
+  const status = m.completed
+    ? (m.success ? 'awaiting claim' : 'failed')
+    : (m.pending ? 'pending' : 'in progress');
   el.innerHTML = `Selected: <strong>${esc(m.title || m.id)}</strong> · ${esc(status)} · ${(m.members || []).length} companions`;
 }
 
@@ -3220,6 +3354,16 @@ function bindMutChanceControls() {
   const slider = document.getElementById('configMutChance');
   const autoBtn = document.getElementById('configMutChanceAuto');
   const resetW = document.getElementById('configMutWeightsReset');
+  const mutSearch = document.getElementById('configMutSearch');
+  if (mutSearch) {
+    mutSearch.addEventListener('input', () => {
+      state.config.mutQ = mutSearch.value || '';
+      const rows = state.data?.mutationWeights
+        || state.data?.config?.mutationWeights
+        || [];
+      renderMutationWeightControls(rows);
+    });
+  }
   if (slider) {
     slider.addEventListener('input', () => {
       const pct = Number(slider.value);
@@ -3267,9 +3411,18 @@ function mutWeightChips(row) {
 function renderMutationWeightControls(rows) {
   const host = document.getElementById('configMutWeights');
   if (!host) return;
-  const list = rows || [];
-  if (!list.length) {
+  const q = (state.config.mutQ || '').trim().toLowerCase();
+  const all = rows || [];
+  const list = !q ? all : all.filter(row => {
+    const hay = [row.id, row.label, row.group].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  if (!all.length) {
     host.innerHTML = '<div class="hint">Weights unavailable until native refresh.</div>';
+    return;
+  }
+  if (!list.length) {
+    host.innerHTML = '<div class="hint">No mutations match this name filter.</div>';
     return;
   }
   let html = '';
@@ -3494,15 +3647,24 @@ function render() {
     (n ? n + ' offer' + (n === 1 ? '' : 's') + ' · ' + slotHint + ' · ' : '')
     + 'refresh every 4h · Tier ≤ ' + maxTier;
 
+  // Drop edit mode if that pending outing vanished (cancel / activate).
+  if (state.editMissionId && !editingPending()) {
+    state.editMissionId = null;
+  }
+
   const offer = selectedOffer();
+  const editing = !!editingPending();
   const staged = document.getElementById('stagedMission');
   const stagingSub = document.getElementById('stagingSub');
   if (offer) {
     staged.hidden = false;
     updateStagedMeta();
-    stagingSub.textContent = `${state.members.length}/3 companions`;
-    document.getElementById('offerHint').textContent =
-      'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, then send.';
+    stagingSub.textContent = editing
+      ? `Editing pending · ${state.members.length}/3`
+      : `${state.members.length}/3 companions`;
+    document.getElementById('offerHint').textContent = editing
+      ? 'Swap companions, then Update Team. Close the board to send all pending outings.'
+      : 'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, then send.';
   } else {
     staged.hidden = true;
     stagingSub.textContent = '1–3 companions';
@@ -3514,10 +3676,13 @@ function render() {
 }
 
 function syncStagingActions() {
+  const editing = !!editingPending();
   const staged = !!selectedOffer();
   const canSend = staged && state.members.length >= 1;
-  document.getElementById('btnStart').disabled = !canSend;
-  document.getElementById('btnSkip').disabled = !staged;
+  const btn = document.getElementById('btnStart');
+  btn.disabled = !canSend;
+  btn.textContent = editing ? 'Update Team' : 'Send Team';
+  document.getElementById('btnSkip').disabled = !staged || editing;
   document.getElementById('btnClear').disabled = !staged;
 }
 
@@ -3530,10 +3695,15 @@ function toggleMember(id) {
 }
 
 function preview() {
-  if (state.offerId) call('preview', { offerId: state.offerId, members: state.members });
+  if (state.editMissionId) {
+    call('previewPending', { missionId: state.editMissionId, members: state.members });
+  } else if (state.offerId) {
+    call('preview', { offerId: state.offerId, members: state.members });
+  }
 }
 
 function clearStaging() {
+  state.editMissionId = null;
   state.offerId = null;
   state.members = [];
   state.preview = null;
@@ -3559,6 +3729,10 @@ function setTab(tab) {
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 document.getElementById('btnClose').onclick = () => call('close', '');
+document.getElementById('btnDispatch').onclick = () => {
+  if (pendingMissions().length < 1) return;
+  call('close', '');
+};
 
 function syncRosterNearbyToggle() {
   const tog = document.getElementById('rosterNearby');
@@ -3638,6 +3812,7 @@ function syncBoardFiltersFromDom() {
   state.board.family = document.getElementById('boardFamily').value || '';
   state.board.zone = document.getElementById('boardZone').value || '';
   state.board.tier = document.getElementById('boardTier').value || '';
+  state.board.reward = document.getElementById('boardReward').value || '';
   state.board.sort = document.getElementById('boardSort').value || 'name';
   renderOffers();
 }
@@ -3752,7 +3927,7 @@ document.getElementById('rosterSearch').addEventListener('input', syncRosterFilt
   document.getElementById(id).addEventListener('change', syncRosterFiltersFromDom);
 });
 document.getElementById('boardSearch').addEventListener('input', syncBoardFiltersFromDom);
-['boardFamily', 'boardZone', 'boardTier', 'boardSort'].forEach(id => {
+['boardFamily', 'boardZone', 'boardTier', 'boardReward', 'boardSort'].forEach(id => {
   document.getElementById(id).addEventListener('change', syncBoardFiltersFromDom);
 });
 document.querySelectorAll('.pane-toolbar .filter-clear').forEach(btn => {
@@ -3775,13 +3950,23 @@ document.querySelectorAll('.pane-toolbar .filter-clear').forEach(btn => {
   syncFilterClears('boardToolbar');
 })();
 document.getElementById('btnStart').onclick = () => {
-  if (!state.offerId || state.members.length < 1) return;
+  if (state.members.length < 1) return;
+  if (state.editMissionId) {
+    if (!editingPending()) return;
+    call('updatePending', { missionId: state.editMissionId, members: state.members.slice() });
+    setTab('active');
+    return;
+  }
+  if (!state.offerId) return;
   call('start', { offerId: state.offerId, members: state.members.slice() });
   clearStaging();
   setTab('active');
   render();
 };
-document.getElementById('btnSkip').onclick = () => { if (state.offerId) call('skip', state.offerId); };
+document.getElementById('btnSkip').onclick = () => {
+  if (state.editMissionId) return;
+  if (state.offerId) call('skip', state.offerId);
+};
 document.getElementById('btnClear').onclick = () => { clearStaging(); preview(); render(); };
 document.getElementById('btnReset').onclick = () => {
   if (confirm('Reset all Adventures state?')) call('resetAll', '');

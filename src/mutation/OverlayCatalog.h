@@ -9,17 +9,31 @@
 #include <vector>
 
 namespace nffa::mutation {
-    enum class OverlayArea : std::uint8_t { Face = 0, Body = 1 };
+    enum class OverlayArea : std::uint8_t { Face = 0, Body = 1, Hands = 2, Feet = 3 };
 
     inline const char* OverlayAreaName(OverlayArea a) {
-        return a == OverlayArea::Body ? "body" : "face";
+        switch (a) {
+        case OverlayArea::Body: return "body";
+        case OverlayArea::Hands: return "hands";
+        case OverlayArea::Feet: return "feet";
+        default: return "face";
+        }
     }
 
     inline OverlayArea OverlayAreaFromName(std::string_view name) {
-        return name == "body" ? OverlayArea::Body : OverlayArea::Face;
+        if (name == "body") {
+            return OverlayArea::Body;
+        }
+        if (name == "hands" || name == "hand") {
+            return OverlayArea::Hands;
+        }
+        if (name == "feet" || name == "foot") {
+            return OverlayArea::Feet;
+        }
+        return OverlayArea::Face;
     }
 
-    // Lower = higher priority when face/body slots are scarce (scars beat soft cosmetics).
+    // Lower = higher priority when slots are scarce (washes beat scars).
     int OverlayPriority(MutId id);
 
     inline bool IsOverlayMut(MutId id) { return OverlayPriority(id) < 99; }
@@ -40,9 +54,23 @@ namespace nffa::mutation {
     // Optional tint 0x00RRGGBB for soft cosmetics; -1 = no tint override.
     std::int32_t OverlayTintFor(MutId id);
 
-    // Node name RaceMenu expects, e.g. "Face [ovl0]".
+    // Overlay alpha 0..1 (wash muts use partial; scars default 1).
+    float OverlayAlphaFor(MutId id);
+
+    // Node name RaceMenu expects, e.g. "Face [ovl0]", "Hands [ovl0]", "Feet [ovl0]".
     std::string OverlayNodeName(OverlayArea area, std::uint8_t slot);
+
+    inline std::uint8_t OverlaySlotCount(OverlayArea area) {
+        switch (area) {
+        case OverlayArea::Body: return 6;
+        case OverlayArea::Hands:
+        case OverlayArea::Feet: return 3;
+        default: return 3;  // Face
+        }
+    }
 
     constexpr std::uint8_t kFaceOverlaySlots = 3;
     constexpr std::uint8_t kBodyOverlaySlots = 6;
+    constexpr std::uint8_t kHandOverlaySlots = 3;
+    constexpr std::uint8_t kFeetOverlaySlots = 3;
 }

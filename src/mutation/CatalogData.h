@@ -12,7 +12,7 @@
 
 namespace nffa::mutation {
     struct OverlayCandidate {
-        std::string kind;  // sfo-face | sfo-body | wp-head | wp-body | tc-head | tc-body
+        std::string kind;  // sfo-face | sfo-body | wp-head | wp-body | tc-head | tc-body | nffa-wash
         std::string name;
     };
 
@@ -36,8 +36,11 @@ namespace nffa::mutation {
         std::string reveal[2];
         int overlayPriority = 99;
         std::int32_t overlayTint = -1;
+        float overlayAlpha = 1.0f;
         std::vector<OverlayCandidate> faceCandidates;
         std::vector<OverlayCandidate> bodyCandidates;
+        std::vector<OverlayCandidate> handsCandidates;
+        std::vector<OverlayCandidate> feetCandidates;
     };
 
     // Parse JSON text into the in-memory catalog (replaces prior contents on success).

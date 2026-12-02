@@ -2,9 +2,14 @@
 
 namespace nffa::game {
     constexpr const char* kNffEsp = "nwsFollowerFramework.esp";
-    constexpr RE::FormID kNffQuest = 0x487C1;
-    constexpr RE::FormID kNffStoredFac = 0x487D2;
+    constexpr RE::FormID kNffQuest = 0x487C1;           // nwsFollowerSets
+    constexpr RE::FormID kNffHomeQuest = 0xCE392;       // nwsFollowerHomeBase (homeActors)
+    constexpr RE::FormID kNffStoredFac = 0x487D2;       // outfit set slot (nwsFF_storedFac)
+    constexpr RE::FormID kNffFollowerFac = 0x16EB3;     // current NFF party (nwsFF_FollowerFac)
+    constexpr RE::FormID kNffHomeFac = 0xCBBF1;         // assigned home base (nwsFF_HomeFac)
+    constexpr RE::FormID kNffImportFac = 0x16EB1;       // imported custom follower
     constexpr RE::FormID kNffOutTypeFac = 0x4A09E1;
+    constexpr RE::FormID kDialogueFollower = 0x750BA;   // Skyrim.esm party aliases
 
     bool NffPresent();
     RE::TESQuest* NffSetsQuest();
@@ -15,7 +20,7 @@ namespace nffa::game {
     void CacheNormalChest(RE::Actor* actor, RE::TESObjectREFR* chest);
     RE::TESObjectREFR* HomeChest(RE::Actor* actor);
     void CacheHomeChest(RE::Actor* actor, RE::TESObjectREFR* chest);
-    // Papyrus rebuilds from NFF outfitActors (not ProcessLists / nearby-only).
+    // Papyrus rebuilds from NFF party aliases + homeActors + outfitActors.
     void BeginStoredRoster();
     void RegisterStoredFollower(RE::Actor* actor);
     std::vector<RE::Actor*> EnumerateStoredFollowers();

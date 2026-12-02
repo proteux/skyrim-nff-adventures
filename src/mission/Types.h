@@ -89,8 +89,12 @@ namespace nffa::mission {
         std::vector<std::uint32_t> memberFormIds;
         float startGameDays = 0.0f;
         float endGameDays = 0.0f;
+        // Total length (travel + work). Clock starts when pending clears on board close.
+        float durationHours = 0.0f;
         float successChance = 0.5f;
         std::int32_t goldSpent = 0;
+        // Staged from the board; timers + depart flush when the UI closes.
+        bool pending = false;
         bool completed = false;
         bool success = false;
         bool claimed = false;
@@ -102,6 +106,12 @@ namespace nffa::mission {
         int rarity = 3;
         std::vector<RewardType> rewardTypes;
         bool haulDeposited = false;
+        // Offer snapshot for pending edit / preview after the board offer is consumed.
+        std::string zone;
+        float requirement = 100.0f;
+        float workHours = 0.0f;
+        std::int32_t baseGold = 0;
+        std::vector<SkillDemand> demands;
     };
 
     struct InjuryRecord {

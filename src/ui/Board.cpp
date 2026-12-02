@@ -208,7 +208,7 @@ namespace nffa::ui {
                 if (!m.completed) {
                     for (auto mid : m.memberFormIds) {
                         if (mid == id) {
-                            return "OnMission";
+                            return m.pending ? "Pending" : "OnMission";
                         }
                     }
                 }
@@ -280,16 +280,40 @@ namespace nffa::ui {
         nlohmann::json ActiveJson(float nowDays) {
             nlohmann::json arr = nlohmann::json::array();
             for (const auto& m : mission::Engine::Get().Active()) {
-                const float span = std::max(0.0001f, m.endGameDays - m.startGameDays);
-                const float remainingHours =
-                    m.completed ? 0.0f : std::max(0.0f, (m.endGameDays - nowDays) * 24.0f);
-                const float progress = m.completed ? 1.0f
-                                                  : std::clamp((nowDays - m.startGameDays) / span, 0.0f, 1.0f);
-                arr.push_back({ { "id", m.id }, { "title", m.title }, { "tier", m.tier }, { "members", m.memberFormIds },
-                    { "startGameDays", m.startGameDays }, { "endGameDays", m.endGameDays },
-                    { "durationHours", span * 24.0f }, { "remainingHours", remainingHours }, { "progress", progress },
-                    { "chance", m.successChance }, { "completed", m.completed }, { "success", m.success },
-                    { "claimed", m.claimed } });
+                const float durationHours = m.durationHours > 0.0f
+                    ? m.durationHours
+                    : std::max(0.0001f, m.endGameDays - m.startGameDays) * 24.0f;
+                float remainingHours = 0.0f;
+                float progress = 0.0f;
+                if (m.completed) {
+                    remainingHours = 0.0f;
+                    progress = 1.0f;
+                } else if (m.pending) {
+                    remainingHours = durationHours;
+                    progress = 0.0f;
+                } else {
+                    const float span = std::max(0.0001f, m.endGameDays - m.startGameDays);
+                    remainingHours = std::max(0.0f, (m.endGameDays - nowDays) * 24.0f);
+                    progress = std::clamp((nowDays - m.startGameDays) / span, 0.0f, 1.0f);
+                }
+                nlohmann::json dem = nlohmann::json::array();
+                for (const auto& d : m.demands) {
+                    dem.push_back({ { "label", d.label }, { "minimum", d.minimum } });
+                }
+                nlohmann::json types = nlohmann::json::array();
+                for (auto rt : m.rewardTypes) {
+                    types.push_back(mission::RewardTypeName(rt));
+                }
+                arr.push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title }, { "tier", m.tier },
+                    { "members", m.memberFormIds }, { "startGameDays", m.startGameDays },
+                    { "endGameDays", m.endGameDays }, { "durationHours", durationHours },
+                    { "remainingHours", remainingHours }, { "progress", progress }, { "chance", m.successChance },
+                    { "pending", m.pending }, { "completed", m.completed }, { "success", m.success },
+                    { "claimed", m.claimed }, { "zone", m.zone },
+                    { "family", mission::FamilyName(m.family) }, { "difficulty", m.difficulty },
+                    { "rarity", m.rarity }, { "rewardTypes", types }, { "requirement", m.requirement },
+                    { "workHours", m.workHours > 0.0f ? m.workHours : durationHours },
+                    { "baseGold", m.baseGold }, { "goldSpent", m.goldSpent }, { "demands", dem } });
             }
             return arr;
         }
@@ -314,7 +338,7 @@ namespace nffa::ui {
             nlohmann::json active = nlohmann::json::array();
             for (const auto& m : eng.Active()) {
                 active.push_back({ { "id", m.id }, { "done", m.completed }, { "ok", m.success }, { "claimed", m.claimed },
-                    { "members", m.memberFormIds } });
+                    { "pending", m.pending }, { "members", m.memberFormIds } });
             }
             j["active"] = std::move(active);
             nlohmann::json reports = nlohmann::json::array();
@@ -514,12 +538,29 @@ namespace nffa::ui {
                 }
                 return;
             }
+            if (cmd == "previewPending") {
+                auto preview = eng.PreviewPending(req.missionId, req.members);
+                if (g_view && g_mod.v4()) {
+                    const auto script = std::format(
+                        "window.__nffa && window.__nffa.setPreview && window.__nffa.setPreview({})", DumpJson(preview));
+                    g_mod.v4()->InvokeJS(g_view, script.c_str());
+                }
+                return;
+            }
             if (cmd == "start") {
                 const auto err = eng.StartMission(req.offerId, req.members);
                 if (err != "ok") {
                     Notify(err);
                 } else {
                     game::NotifyMainQuest("OnFirstMissionStarted");
+                }
+                SendState();
+                return;
+            }
+            if (cmd == "updatePending") {
+                const auto err = eng.UpdatePendingMission(req.missionId, req.members);
+                if (err != "ok") {
+                    Notify(err);
                 }
                 SendState();
                 return;
@@ -638,11 +679,12 @@ namespace nffa::ui {
                 const auto payload = msg.contains("a") ? msg["a"] : msg.value("payload", nlohmann::json());
                 req.text = payload.is_string() ? payload.get<std::string>() : payload.dump();
 
-                if (req.cmd == "preview" || req.cmd == "start" || req.cmd == "forceComplete") {
+                if (req.cmd == "preview" || req.cmd == "previewPending" || req.cmd == "start" ||
+                    req.cmd == "updatePending" || req.cmd == "forceComplete") {
                     nlohmann::json j = payload.is_string() ? nlohmann::json::parse(payload.get<std::string>()) : payload;
                     req.offerId = j.value("offerId", "");
                     req.members = j.value("members", std::vector<std::uint32_t>{});
-                    req.missionId = j.value("id", "");
+                    req.missionId = j.value("missionId", j.value("id", ""));
                     req.success = j.value("success", true);
                 }
                 if (req.cmd == "recall" && !payload.is_string()) {
@@ -691,7 +733,10 @@ namespace nffa::ui {
             // No BindHotkey: Magelight's toggle bypasses OpenBoard (tutorial gate
             // + SendState). Open via the lesser power or Sera.
             g_mod.onClose(g_view, [](MAGELIGHT_API::ViewId) {
-                game::PostFromMagelight(g_mod.v4(), [] { game::FlushPendingDeparts(); });
+                game::PostFromMagelight(g_mod.v4(), [] {
+                    mission::Engine::Get().ActivatePendingMissions();
+                    game::FlushPendingDeparts();
+                });
             });
         }
         logger::info("Magelight board ready ({})", page);
@@ -733,8 +778,9 @@ namespace nffa::ui {
             g_mod.v4()->ExitUIMode();
             g_mod.v4()->ShowView(g_view, false);
         }
-        // Escape also hits onClose → FlushPendingDeparts; this covers close-button /
-        // portrait paths and is idempotent if both fire.
+        // Escape also hits onClose → Activate + FlushPendingDeparts; this covers
+        // close-button / portrait paths and is idempotent if both fire.
+        mission::Engine::Get().ActivatePendingMissions();
         game::FlushPendingDeparts();
     }
 

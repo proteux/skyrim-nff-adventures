@@ -41,6 +41,7 @@ namespace nffa::mutation {
         std::uint8_t slot = 0;
         std::string path;
         std::int32_t tint = -1;  // -1 = none; else 0x00RRGGBB
+        float alpha = 1.0f;
     };
 
     struct FollowerState {
@@ -258,7 +259,7 @@ namespace nffa::mutation {
 
     inline void to_json(nlohmann::json& j, const OverlayAssignment& a) {
         j = nlohmann::json{ { "mut", MutIdName(a.mutId) }, { "area", OverlayAreaName(a.area) }, { "slot", a.slot },
-            { "path", a.path }, { "tint", a.tint } };
+            { "path", a.path }, { "tint", a.tint }, { "alpha", a.alpha } };
     }
 
     inline void from_json(const nlohmann::json& j, OverlayAssignment& a) {
@@ -267,6 +268,7 @@ namespace nffa::mutation {
         a.slot = static_cast<std::uint8_t>(j.value("slot", 0));
         a.path = j.value("path", "");
         a.tint = j.value("tint", -1);
+        a.alpha = j.value("alpha", 1.0f);
     }
 
     inline void to_json(nlohmann::json& j, const FollowerState& s) {

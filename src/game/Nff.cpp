@@ -9,6 +9,15 @@ namespace nffa::game {
         std::unordered_map<std::uint32_t, RE::TESObjectREFR*> g_homes;
         std::mutex g_rosterMx;
         std::vector<std::uint32_t> g_roster;
+
+        RE::TESFaction* LookupNffFaction(RE::FormID localId) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            return data ? data->LookupForm<RE::TESFaction>(localId, kNffEsp) : nullptr;
+        }
+
+        bool InRosterUnlocked(std::uint32_t id) {
+            return std::find(g_roster.begin(), g_roster.end(), id) != g_roster.end();
+        }
     }
 
     bool NffPresent() {
@@ -30,8 +39,15 @@ namespace nffa::game {
         if (!actor || !NffPresent() || actor->IsPlayerRef()) {
             return false;
         }
-        auto* fac = StoredFaction();
-        return fac && actor->IsInFaction(fac);
+        // Outfit sets (storedFac) are only one NFF list. Party / home / import also count —
+        // NFF's own UI shows those even when no outfit has been created yet.
+        for (const RE::FormID id : { kNffStoredFac, kNffFollowerFac, kNffHomeFac, kNffImportFac }) {
+            if (auto* fac = LookupNffFaction(id); fac && actor->IsInFaction(fac)) {
+                return true;
+            }
+        }
+        std::lock_guard lock(g_rosterMx);
+        return InRosterUnlocked(actor->GetFormID());
     }
 
     int FollowerSlot(RE::Actor* actor) {
@@ -94,12 +110,14 @@ namespace nffa::game {
     }
 
     void RegisterStoredFollower(RE::Actor* actor) {
-        if (!actor || !IsNffFollower(actor) || actor->IsDead()) {
+        // Papyrus feeds party aliases / homeActors / outfitActors — trust that source.
+        // Do not require storedFac: that faction is only set when an NFF outfit exists.
+        if (!actor || !NffPresent() || actor->IsPlayerRef() || actor->IsDead()) {
             return;
         }
         const auto id = actor->GetFormID();
         std::lock_guard lock(g_rosterMx);
-        if (std::find(g_roster.begin(), g_roster.end(), id) == g_roster.end()) {
+        if (!InRosterUnlocked(id)) {
             g_roster.push_back(id);
         }
     }
@@ -114,7 +132,7 @@ namespace nffa::game {
         out.reserve(ids.size());
         for (auto id : ids) {
             auto* actor = ActorByFormId(id);
-            if (actor && IsNffFollower(actor) && !actor->IsDead()) {
+            if (actor && !actor->IsDead() && !actor->IsPlayerRef()) {
                 out.push_back(actor);
             }
         }

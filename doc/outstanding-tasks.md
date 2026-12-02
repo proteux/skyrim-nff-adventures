@@ -1,9 +1,11 @@
 - train in specific skills
 - the "in the field" UI sucks
   - arrived, working, returning progress steps
+  - mission times are best case, some phases go wrong and take longer
 - mutations that change hair color
 - actually changing them to a vamp or warewolf
 - when a set of followers return from a mission don't block them from going back out until loot is collected
 - multiple scars to pick from for each category so that they don't all look the same and so that multiple can be applied
 - some changes go away with time (Heavy/Gaunt already heal 25%/return; extend to other muts)
 - we have an armor rating, but maybe we need a weapon rating too
+- conversations in actual dialog (for translated)?

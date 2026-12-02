@@ -50,7 +50,12 @@ namespace nffa::mission {
         bool HasUnclaimedLoot(std::uint32_t formId) const;
 
         nlohmann::json PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
+        nlohmann::json PreviewPending(const std::string& missionId, const std::vector<std::uint32_t>& memberIds);
         std::string StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
+        // Swap the team on a pending outing before board close (gold already charged).
+        std::string UpdatePendingMission(const std::string& missionId, const std::vector<std::uint32_t>& memberIds);
+        // Start clocks on missions staged while the board was open (call on board close / load).
+        void ActivatePendingMissions();
         std::string RecallMission(const std::string& missionId);
         std::string ForceComplete(const std::string& missionId, bool success);
         // Deposit all unclaimed hauls into Order Haul chest and open it (does not finalize claim).
@@ -110,7 +115,15 @@ namespace nffa::mission {
         std::int32_t ChargeSupplies(const MissionOffer& offer, std::int32_t& goldSpentOut);
         void RefreshOffersUnlocked(bool force);
         std::string RecallMissionUnlocked(const std::string& missionId);
+        void ActivatePendingMissionsUnlocked();
+        MissionOffer OfferSnapshotFromActive(const ActiveMission& m) const;
+        nlohmann::json PreviewAgainstOfferUnlocked(const MissionOffer& offer,
+            const std::vector<std::uint32_t>& memberIds);
         nlohmann::json PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
+        nlohmann::json PreviewPendingUnlocked(const std::string& missionId,
+            const std::vector<std::uint32_t>& memberIds);
+        std::string UpdatePendingMissionUnlocked(const std::string& missionId,
+            const std::vector<std::uint32_t>& memberIds);
         std::string ActorKeyUnlocked(std::uint32_t formId) const;
         void ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
             const std::vector<std::uint32_t>& memberIds);

@@ -52,6 +52,7 @@ namespace nffa::mutation {
         HagravenBargain,
         Frostbitten,
         SprigganMark,
+        FelTouched,
         // Success-leaning boons
         DivineFavor,
         ArcaneAttuned,
@@ -127,6 +128,7 @@ namespace nffa::mutation {
         case MutId::HagravenBargain: return "HagravenBargain";
         case MutId::Frostbitten: return "Frostbitten";
         case MutId::SprigganMark: return "SprigganMark";
+        case MutId::FelTouched: return "FelTouched";
         case MutId::DivineFavor: return "DivineFavor";
         case MutId::ArcaneAttuned: return "ArcaneAttuned";
         case MutId::BattleHardened: return "BattleHardened";

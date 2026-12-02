@@ -15,7 +15,7 @@
       ],
       "failWeightMult": 1.4,
       "overlays": {
-        "priority": 0,
+        "priority": 1,
         "face": [
           {
             "kind": "sfo-face",
@@ -52,7 +52,7 @@
       "tagBias": 3.0,
       "failWeightMult": 1.4,
       "overlays": {
-        "priority": 0,
+        "priority": 1,
         "face": [
           {
             "kind": "sfo-face",
@@ -91,7 +91,7 @@
       "tagBias": 2.5,
       "failWeightMult": 1.4,
       "overlays": {
-        "priority": 0,
+        "priority": 1,
         "face": [
           {
             "kind": "sfo-face",
@@ -273,7 +273,7 @@
         "One eye's gone. I turn so you don't have to look at it. Still shoot. Still watch the door."
       ],
       "overlays": {
-        "priority": 0,
+        "priority": 1,
         "face": [
           {
             "kind": "sfo-face",
@@ -746,7 +746,7 @@
       "tag": "Falmer",
       "tagBias": 4.0,
       "overlays": {
-        "priority": 0,
+        "priority": 1,
         "face": [
           {
             "kind": "sfo-face",
@@ -814,6 +814,50 @@
           {
             "kind": "sfo-face",
             "name": "Face Scar Mysterious"
+          }
+        ]
+      }
+    },
+    {
+      "id": "FelTouched",
+      "weight": 0.2,
+      "minTier": 3,
+      "onSuccess": true,
+      "onFail": true,
+      "group": "Rare",
+      "cryptic": "A red wash sits under their skin.",
+      "reveal": [
+        "Something fel brushed me. Skin went wrong-red. Heat sits easier now - fires don't bite like they used to.",
+        "Came back ruddy, like fever that never broke. Embers don't scare me. People do, when they stare."
+      ],
+      "tag": "Fire",
+      "tagBias": 2.5,
+      "overlays": {
+        "priority": 0,
+        "tint": "0xFF0000",
+        "alpha": 0.45,
+        "face": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "body": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "hands": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "feet": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
           }
         ]
       }
