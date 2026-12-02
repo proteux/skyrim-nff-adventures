@@ -36,7 +36,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 
 Appearance muts soft-map to existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). On first trigger, one path is picked at random among candidates that exist on disk; re-triggering the same overlay mut stacks another unused candidate in a free RaceMenu slot when capacity allows. Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire.
 
-Face/Hands/Feet have 6 slots each, body 12 (via shipped `skee64_custom.ini`; C++ `OverlaySlotCount` matches). Nodes are RaceMenu `Face/Body/Hands/Feet [ovlN]`. Lower `overlays.priority` wins when slots are full: a mut that still needs an area **evicts** a weaker (higher-number) overlay there. Whole-body washes (e.g. FelTouched at priority 0) paint face+body+hands+feet and bump a scar off the face if needed so the tint matches.
+Face/Hands/Feet have 6 slots each, body 12 (via shipped `skee64_custom.ini`; C++ `OverlaySlotCount` matches). Nodes are RaceMenu `Face/Body/Hands/Feet [ovlN]`. We assign the **lowest free** slot first (skips our own assignments and any slot with a non-`default.dds` NiOverride texture from MTF/etc.), so washes sit under tattoos without stomping them. Priority-0 washes rebase on each apply / post-load flush. Lower `overlays.priority` wins when slots are full: a mut that still needs an area **evicts** a weaker (higher-number) overlay there.
 
 ### Body morphs (Heavy / Gaunt / Muscle)
 

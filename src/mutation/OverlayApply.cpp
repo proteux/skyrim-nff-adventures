@@ -8,11 +8,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
 #include <random>
+#include <string>
 #include <unordered_set>
 
 namespace nffa::mutation {
@@ -94,12 +96,61 @@ namespace nffa::mutation {
                 [&](const OverlayAssignment& a) { return a.area == area && a.slot == slot; });
         }
 
-        std::int16_t FindFreeSlot(OverlayArea area, const FollowerState& state) {
+        class CaptureStringVisitor : public skee::IOverrideInterface::GetVariant {
+        public:
+            std::string value;
+            void Int(const skee::skee_i32) override {}
+            void Float(const float) override {}
+            void String(const char* s) override { value = s ? s : ""; }
+            void Bool(const bool) override {}
+            void TextureSet(const skee::BGSTextureSet*) override {}
+        };
+
+        bool IsDefaultOrEmptyOverlayTex(std::string_view path) {
+            if (path.empty()) {
+                return true;
+            }
+            std::string lower;
+            lower.reserve(path.size());
+            for (unsigned char c : path) {
+                const char n = c == '/' ? '\\' : static_cast<char>(std::tolower(c));
+                lower.push_back(n);
+            }
+            return lower == "default.dds" || lower.ends_with("\\default.dds") ||
+                   lower.find("overlays\\default.dds") != std::string::npos;
+        }
+
+        // True when another mod (MTF, etc.) already has a real texture on this node.
+        // Cleared slots keep default.dds in the store — those count as free.
+        bool SlotHasForeignTexture(RE::Actor* actor, bool female, OverlayArea area, std::uint8_t slot) {
+            if (!g_override || !actor) {
+                return false;
+            }
+            const auto node = OverlayNodeName(area, slot);
+            if (!g_override->HasNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
+                    0)) {
+                return false;
+            }
+            CaptureStringVisitor cap;
+            if (!g_override->GetNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture, 0,
+                    cap)) {
+                return false;
+            }
+            return !IsDefaultOrEmptyOverlayTex(cap.value);
+        }
+
+        // Lowest free slot first so washes sit under scars / MTF (higher ovlN on top).
+        // Skips slots we already use and slots with a non-default foreign texture.
+        std::int16_t FindFreeSlot(OverlayArea area, const FollowerState& state, RE::Actor* actor, bool female) {
             const std::uint8_t maxSlots = OverlaySlotCount(area);
-            for (std::int16_t s = static_cast<std::int16_t>(maxSlots) - 1; s >= 0; --s) {
-                if (!SlotTakenByUs(area, static_cast<std::uint8_t>(s), state)) {
-                    return s;
+            for (std::uint8_t s = 0; s < maxSlots; ++s) {
+                if (SlotTakenByUs(area, s, state)) {
+                    continue;
                 }
+                if (SlotHasForeignTexture(actor, female, area, s)) {
+                    continue;
+                }
+                return static_cast<std::int16_t>(s);
             }
             return -1;
         }
@@ -141,7 +192,10 @@ namespace nffa::mutation {
                 const bool pathOk = !old.path.empty() && TextureExists(old.path) &&
                     std::any_of(candidates.begin(), candidates.end(),
                         [&](const std::string& p) { return p == old.path; });
-                if (stillHas && pathOk) {
+                // Priority-0 washes rebase every apply so they claim the lowest free
+                // slot (under scars / MTF) instead of sticking on an old high ovlN.
+                const bool rebaseLow = stillHas && pathOk && OverlayPriority(old.mutId) == 0;
+                if (stillHas && pathOk && !rebaseLow) {
                     OverlayAssignment refreshed = old;
                     // Pick up catalog tint/alpha edits (e.g. cranking a wash) without dropping the slot.
                     refreshed.tint = OverlayTintFor(old.mutId);
@@ -206,12 +260,12 @@ namespace nffa::mutation {
                 if (path.empty()) {
                     return false;
                 }
-                auto slot = FindFreeSlot(area, state);
+                auto slot = FindFreeSlot(area, state, actor, female);
                 if (slot < 0) {
                     if (!evictWeaker(mut, area)) {
                         return false;
                     }
-                    slot = FindFreeSlot(area, state);
+                    slot = FindFreeSlot(area, state, actor, female);
                     if (slot < 0) {
                         return false;
                     }
