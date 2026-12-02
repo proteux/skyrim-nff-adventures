@@ -864,6 +864,11 @@ namespace nffa::mission {
                 }
             }
             Notify(std::format("Mission complete: {} (+{} XP)", m.title, xpGain));
+            // Park loot in the shared Order Haul chest as soon as the team returns.
+            if (auto* chest = game::HaulChest(); chest && !m.haulDeposited) {
+                game::GiveStagedToContainer(chest, m, false);
+                m.haulDeposited = true;
+            }
         } else {
             m.loot.clear();
             m.goldLoot = 0;
@@ -998,6 +1003,8 @@ namespace nffa::mission {
             }
             // Rebuild offer board from saved seed without reseeding.
             offers_ = BuildPool(orderRank_, poolSeed_ ? poolSeed_ : 1);
+            // Old saves staged loot virtually — park anything still undeposited in the haul chest.
+            DepositPendingHaulsUnlocked(game::HaulChest());
         }
         game::ReconcileParked(onMission);
         // Cosave restores the parked set, but AI may be on again — re-seat anyone still out.
@@ -1210,39 +1217,107 @@ namespace nffa::mission {
         return j;
     }
 
+    int Engine::DepositPendingHaulsUnlocked(RE::TESObjectREFR* chest) {
+        if (!chest) {
+            return 0;
+        }
+        auto* gm = game::ActorByFormId(starterNpcId_);
+        int pending = 0;
+        for (auto& m : active_) {
+            if (!(m.completed && m.success && !m.claimed)) {
+                continue;
+            }
+            ++pending;
+            if (!m.haulDeposited) {
+                // Items only — gold stays virtual until sell/finalize.
+                game::GiveStagedToContainer(chest, m, false);
+                m.haulDeposited = true;
+            } else if (gm) {
+                // Older builds deposited onto Sera; pull leftover haul into the chest.
+                game::MigrateHaulFromActor(gm, chest, m);
+            }
+        }
+        return pending;
+    }
+
+    std::string Engine::SettleAllPendingHaulsUnlocked(bool liquidateRemainder) {
+        auto* chest = game::HaulChest();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return "No player";
+        }
+        if (!chest) {
+            return "Haul chest missing";
+        }
+
+        std::vector<std::string> claimIds;
+        claimIds.reserve(active_.size());
+        for (const auto& m : active_) {
+            if (m.completed && m.success && !m.claimed) {
+                claimIds.push_back(m.id);
+            }
+        }
+        if (claimIds.empty()) {
+            return "Nothing to claim";
+        }
+
+        DepositPendingHaulsUnlocked(chest);
+
+        std::int32_t gold = 0;
+        for (auto& m : active_) {
+            if (!(m.completed && m.success && !m.claimed)) {
+                continue;
+            }
+            gold += m.goldLoot;
+            if (liquidateRemainder) {
+                gold += game::LiquidateRemainingHaul(chest, m);
+            }
+            m.claimed = true;
+        }
+        for (auto& r : reports_) {
+            for (const auto& id : claimIds) {
+                if (r.missionId == id) {
+                    r.claimed = true;
+                }
+            }
+        }
+        std::erase_if(active_, [&](const ActiveMission& m) {
+            return std::find(claimIds.begin(), claimIds.end(), m.id) != claimIds.end();
+        });
+
+        if (gold > 0) {
+            player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, gold, nullptr);
+        }
+        Notify(gold > 0 ? std::format("Haul settled - {} gold", gold) : "Haul settled");
+        if (tutorialStep_ == 30) {
+            tutorialStep_ = 40;
+        }
+        return "ok";
+    }
+
     std::string Engine::OpenHaulForSpeaker(std::uint32_t speakerFormId) {
         RE::TESObjectREFR* chest = nullptr;
-        ActiveMission* target = nullptr;
+        int pending = 0;
         {
             std::lock_guard lock(mx_);
             if (speakerFormId == 0 || speakerFormId != starterNpcId_) {
                 return "See Sera for the haul";
             }
-            for (auto& m : active_) {
-                if (m.completed && m.success && !m.claimed) {
-                    target = &m;
-                    break;
-                }
-            }
-            if (!target) {
-                return "Nothing to claim";
-            }
             chest = game::HaulChest();
             if (!chest) {
                 return "Haul chest missing";
             }
-            auto* gm = game::ActorByFormId(starterNpcId_);
-            if (!target->haulDeposited) {
-                // Items only — gold stays virtual until sell/finalize.
-                game::GiveStagedToContainer(chest, *target, false);
-                target->haulDeposited = true;
-            } else if (gm) {
-                // Older builds deposited onto Sera; pull leftover haul into the chest.
-                game::MigrateHaulFromActor(gm, chest, *target);
+            pending = DepositPendingHaulsUnlocked(chest);
+            if (pending <= 0) {
+                return "Nothing to claim";
             }
         }
         game::OpenContainer(chest);
-        Notify("Haul ready - take what you want, then ask to sell the rest");
+        if (pending == 1) {
+            Notify("Haul ready - take what you want, or ask Sera to sell the rest");
+        } else {
+            Notify(std::format("{} hauls combined - take what you want, or ask Sera to sell the rest", pending));
+        }
         return "ok";
     }
 
@@ -1251,49 +1326,41 @@ namespace nffa::mission {
         if (speakerFormId == 0 || speakerFormId != starterNpcId_) {
             return "See Sera for the haul";
         }
-        ActiveMission* target = nullptr;
-        for (auto& m : active_) {
-            if (m.completed && m.success && !m.claimed) {
-                target = &m;
-                break;
-            }
-        }
-        if (!target) {
-            return "Nothing to claim";
-        }
+        return SettleAllPendingHaulsUnlocked(true);
+    }
+
+    bool Engine::TryAutoSettleEmptyHaul() {
+        std::lock_guard lock(mx_);
         auto* chest = game::HaulChest();
-        auto* gm = game::ActorByFormId(starterNpcId_);
-        auto* player = RE::PlayerCharacter::GetSingleton();
-        if (!player) {
-            return "No player";
-        }
         if (!chest) {
-            return "Haul chest missing";
+            return false;
         }
-        if (!target->haulDeposited) {
-            game::GiveStagedToContainer(chest, *target, false);
-            target->haulDeposited = true;
-        } else if (gm) {
-            game::MigrateHaulFromActor(gm, chest, *target);
-        }
-        std::int32_t gold = target->goldLoot;
-        gold += game::LiquidateRemainingHaul(chest, *target);
-        if (gold > 0) {
-            player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, gold, nullptr);
-        }
-        const std::string claimId = target->id;
-        target->claimed = true;
-        for (auto& r : reports_) {
-            if (r.missionId == claimId) {
-                r.claimed = true;
+
+        bool any = false;
+        for (const auto& m : active_) {
+            if (!(m.completed && m.success && !m.claimed)) {
+                continue;
             }
+            // Only auto-settle once loot was parked in the chest; undeposited means items
+            // were never put there, so an "empty" check would falsely clear the claim.
+            if (!m.haulDeposited) {
+                return false;
+            }
+            if (game::CountRemainingHaul(chest, m) > 0) {
+                return false;
+            }
+            any = true;
         }
-        std::erase_if(active_, [&](const ActiveMission& m) { return m.id == claimId; });
-        Notify(gold > 0 ? std::format("Haul settled - {} gold", gold) : "Haul settled");
-        if (tutorialStep_ == 30) {
-            tutorialStep_ = 40;
+        if (!any) {
+            return false;
         }
-        return "ok";
+
+        const auto result = SettleAllPendingHaulsUnlocked(false);
+        if (result == "ok") {
+            game::NotifyMainQuest("OnFirstClaim");
+            return true;
+        }
+        return false;
     }
 
     std::string Engine::ClaimForSpeaker(std::uint32_t speakerFormId) {

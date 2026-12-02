@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -20,7 +21,11 @@ namespace nffa::mutation {
 
         // Default false — never touch SKEE appearance until post-load grace finishes.
         std::atomic<bool> g_writesAllowed{ false };
-        std::atomic<int> g_graceTicks{ 0 };
+        // Wall-clock grace: TickEngine used to only fire on UpdateGameTime (0.25h), so a
+        // 180-"tick" counter never expired in normal play and scars never painted.
+        using Clock = std::chrono::steady_clock;
+        std::atomic<std::int64_t> g_graceUntilNs{ 0 };
+        constexpr auto kAppearanceGrace = std::chrono::seconds(3);
 
         AppearanceApplyFn g_appearanceHook = nullptr;
 
@@ -52,28 +57,34 @@ namespace nffa::mutation {
             return base && base->GetSex() == RE::SEX::kFemale;
         }
 
-        bool CallNiOverride(const char* fn, RE::Actor* actor, bool female, const char* node, const char* path,
+        // Call pure-Papyrus nffa_OverlayUtil (not NFFAdventures — native-bound script made
+        // DispatchStaticCall reject args as "incompatible", so scars never painted).
+        // Pack as TESObjectREFR* — Actor* is not MakeFunctionArguments-convertible; util casts back.
+        bool CallOverlayUtil(const char* fn, RE::Actor* actor, bool female, const char* node, const char* path,
             std::int32_t tint) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm || !actor) {
                 return false;
             }
+            // Pass cast temporaries (rvalues). Named TESObjectREFR*& locals fail MakeFunctionArguments.
             RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+            bool ok = false;
             if (std::strcmp(fn, "WriteOverlay") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), bool{ female },
                     RE::BSFixedString(node ? node : ""), RE::BSFixedString(path ? path : ""), std::int32_t{ tint });
-                return vm->DispatchStaticCall("NFFAdventures", "WriteOverlay", args, callback);
-            }
-            if (std::strcmp(fn, "ClearOverlay") == 0) {
+                ok = vm->DispatchStaticCall("nffa_OverlayUtil", "WriteOverlay", args, callback);
+            } else if (std::strcmp(fn, "ClearOverlay") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), bool{ female },
                     RE::BSFixedString(node ? node : ""));
-                return vm->DispatchStaticCall("NFFAdventures", "ClearOverlay", args, callback);
-            }
-            if (std::strcmp(fn, "EnsureOverlays") == 0) {
+                ok = vm->DispatchStaticCall("nffa_OverlayUtil", "ClearOverlay", args, callback);
+            } else if (std::strcmp(fn, "EnsureOverlays") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor));
-                return vm->DispatchStaticCall("NFFAdventures", "EnsureOverlays", args, callback);
+                ok = vm->DispatchStaticCall("nffa_OverlayUtil", "EnsureOverlays", args, callback);
             }
-            return false;
+            if (!ok) {
+                logger::warn("Overlay: DispatchStaticCall nffa_OverlayUtil.{} failed", fn);
+            }
+            return ok;
         }
 
         bool SlotTakenByUs(OverlayArea area, std::uint8_t slot, const FollowerState& state) {
@@ -98,7 +109,7 @@ namespace nffa::mutation {
             const auto node = OverlayNodeName(a.area, a.slot);
             logger::info("Overlay: write {} {} slot {} → {}", MutIdName(a.mutId), OverlayAreaName(a.area),
                 static_cast<int>(a.slot), a.path);
-            CallNiOverride("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint);
+            CallOverlayUtil("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint);
         }
 
         void ClearOne(RE::Actor* actor, bool female, const OverlayAssignment& a) {
@@ -106,7 +117,7 @@ namespace nffa::mutation {
                 return;
             }
             const auto node = OverlayNodeName(a.area, a.slot);
-            CallNiOverride("ClearOverlay", actor, female, node.c_str(), nullptr, -1);
+            CallOverlayUtil("ClearOverlay", actor, female, node.c_str(), nullptr, -1);
         }
 
         void RebuildAssignments(RE::Actor* actor, FollowerState& state, bool female, bool write) {
@@ -174,7 +185,7 @@ namespace nffa::mutation {
             if (!actor || state.overlays.empty()) {
                 return;
             }
-            CallNiOverride("EnsureOverlays", actor, female, nullptr, nullptr, -1);
+            CallOverlayUtil("EnsureOverlays", actor, female, nullptr, nullptr, -1);
             for (const auto& a : state.overlays) {
                 WriteOne(actor, female, a);
             }
@@ -246,9 +257,10 @@ namespace nffa::mutation {
 
     void SuspendAppearanceWrites() {
         g_writesAllowed.store(false);
-        // ~2–3s of quest ticks before any SKEE body/overlay touch after load.
-        g_graceTicks.store(180);
-        logger::info("Overlay: appearance writes suspended (post-load grace)");
+        const auto until = Clock::now() + kAppearanceGrace;
+        g_graceUntilNs.store(std::chrono::duration_cast<std::chrono::nanoseconds>(until.time_since_epoch()).count());
+        logger::info("Overlay: appearance writes suspended ({}s post-load grace)",
+            std::chrono::duration_cast<std::chrono::seconds>(kAppearanceGrace).count());
     }
 
     bool AppearanceWritesAllowed() { return g_writesAllowed.load(); }
@@ -286,10 +298,13 @@ namespace nffa::mutation {
     }
 
     void TickAppearanceWrites(Ledger& ledger) {
-        const int grace = g_graceTicks.load();
-        if (grace > 0) {
-            g_graceTicks.store(grace - 1);
-            return;
+        const auto untilNs = g_graceUntilNs.load();
+        if (untilNs > 0) {
+            const auto nowNs = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
+            if (nowNs < untilNs) {
+                return;
+            }
+            g_graceUntilNs.store(0);
         }
         if (!g_writesAllowed.exchange(true)) {
             logger::info("Overlay: appearance writes enabled");

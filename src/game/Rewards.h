@@ -19,6 +19,8 @@ namespace nffa::game {
 
     void SetHaulChest(RE::TESObjectREFR* chest);
     RE::TESObjectREFR* HaulChest();
+    // True after OpenHaul opens the Order Haul chest until ContainerMenu closes.
+    bool ConsumeHaulMenuSession();
 
     bool GiveStagedToPlayer(const mission::ActiveMission& m);
     bool GiveStagedToContainer(RE::TESObjectREFR* container, const mission::ActiveMission& m, bool includeGold);
@@ -30,6 +32,9 @@ namespace nffa::game {
 
     // Remove remaining staged haul items from container; returns gold value of what was removed.
     std::int32_t LiquidateRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m);
+
+    // How many staged haul item units are still in the container (for empty-check after looting).
+    std::int32_t CountRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m);
 
     void OpenContainer(RE::TESObjectREFR* container);
 }

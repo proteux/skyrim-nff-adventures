@@ -53,12 +53,14 @@ namespace nffa::mission {
         std::string StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
         std::string RecallMission(const std::string& missionId);
         std::string ForceComplete(const std::string& missionId, bool success);
-        // Deposit haul into Order Haul chest and open it (does not finalize claim).
+        // Deposit all unclaimed hauls into Order Haul chest and open it (does not finalize claim).
         std::string OpenHaulForSpeaker(std::uint32_t speakerFormId);
-        // Sell remaining staged haul in the chest for gold and mark claimed.
+        // Sell remaining staged haul in the chest for gold and mark all pending claims settled.
         std::string SellHaulRemainder(std::uint32_t speakerFormId);
         // Legacy name — same as SellHaulRemainder.
         std::string ClaimForSpeaker(std::uint32_t speakerFormId);
+        // After the player empties the haul chest, pay virtual gold and clear all pending claims.
+        bool TryAutoSettleEmptyHaul();
 
         void OnFollowerReacquired(std::uint32_t formId);
 
@@ -115,6 +117,10 @@ namespace nffa::mission {
         void ApplyTrackSera();
         void SyncTalkTrackUnlocked();
         std::vector<std::string> PendingTalkKeysUnlocked() const;
+        // Push undeposited success hauls into the Order Haul chest (items only).
+        int DepositPendingHaulsUnlocked(RE::TESObjectREFR* chest);
+        // Pay goldLoot + liquidate remainder for every unclaimed success; erase them.
+        std::string SettleAllPendingHaulsUnlocked(bool liquidateRemainder);
 
         mutable std::recursive_mutex mx_;
         bool tutorialDone_ = false;

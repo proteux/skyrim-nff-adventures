@@ -33,6 +33,7 @@ namespace nffa::game {
         std::vector<GearPoolEntry> g_gearPool;
         std::vector<EnchPoolEntry> g_enchPool;
         RE::TESObjectREFR* g_haulChest = nullptr;
+        bool g_haulMenuSession = false;
 
         void Add(mission::ActiveMission& m, std::string plugin, std::uint32_t local, std::int32_t count,
             const char* category) {
@@ -589,6 +590,12 @@ namespace nffa::game {
 
     RE::TESObjectREFR* HaulChest() { return g_haulChest; }
 
+    bool ConsumeHaulMenuSession() {
+        const bool open = g_haulMenuSession;
+        g_haulMenuSession = false;
+        return open;
+    }
+
     bool GiveStagedToContainer(RE::TESObjectREFR* container, const mission::ActiveMission& m, bool includeGold) {
         auto* data = RE::TESDataHandler::GetSingleton();
         if (!container || !data) {
@@ -706,9 +713,58 @@ namespace nffa::game {
         return gold;
     }
 
+    std::int32_t CountRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m) {
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (!container || !data) {
+            return 0;
+        }
+        std::int32_t left = 0;
+        for (const auto& item : m.loot) {
+            auto* form = data->LookupForm(item.localId, item.plugin);
+            if (!form) {
+                continue;
+            }
+            auto* bound = form->As<RE::TESBoundObject>();
+            if (!bound) {
+                continue;
+            }
+
+            RE::EnchantmentItem* ench = nullptr;
+            if (item.enchLocalId != 0) {
+                auto* ef = data->LookupForm(item.enchLocalId, item.enchPlugin);
+                ench = ef ? ef->As<RE::EnchantmentItem>() : nullptr;
+            }
+
+            if (ench || !item.customName.empty()) {
+                auto* changes = container->GetInventoryChanges();
+                if (!changes || !changes->entryList) {
+                    continue;
+                }
+                for (auto* entry : *changes->entryList) {
+                    if (!entry || entry->GetObject() != bound || !entry->extraLists) {
+                        continue;
+                    }
+                    for (auto* list : *entry->extraLists) {
+                        if (MatchesCritExtras(list, ench, item.customName)) {
+                            ++left;
+                            break;
+                        }
+                    }
+                }
+                continue;
+            }
+
+            left += std::min(ItemCountOn(container, bound), item.count);
+        }
+        return left;
+    }
+
     void OpenContainer(RE::TESObjectREFR* container) {
         if (!container) {
             return;
+        }
+        if (container == g_haulChest) {
+            g_haulMenuSession = true;
         }
         RE::ContainerMenu::OpenMenu(container, RE::ContainerMenu::ContainerMode::kLoot);
     }

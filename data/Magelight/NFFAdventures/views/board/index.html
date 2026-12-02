@@ -1381,7 +1381,6 @@ body::before {
         <div class="xp-meter" id="xpMeter" title="Adventure XP"><i id="xpFill"></i></div>
         <div class="xp-caption" id="xpCaption">0 / 40 XP</div>
         <div class="stat-row"><span class="lbl">Successes</span><span class="val" id="railWins">0</span></div>
-        <div class="stat-row"><span class="lbl">NFF</span><span class="val" id="railNff">—</span></div>
         <div class="stat-row"><span class="lbl">Concurrent</span><span class="val" id="railConc">0 / 3</span></div>
         <div class="slot-meter" id="slotMeter"><i></i><i></i><i></i></div>
       </div>
@@ -1580,7 +1579,7 @@ body::before {
                      title="Quest marker on Sera Halden"></div>
               </div>
             </div>
-            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Settle hauls with Sera: open the Order Haul chest, take what you want, then ask to sell the rest.</p>
+            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Settle hauls with Sera: open the Order Haul chest (multiple returns share one chest), take what you want — emptying it finishes the claim, or ask to sell the rest.</p>
           </div>
 
           <div class="hist-panel" id="histPanelEvents" data-hist-panel="events" role="tabpanel" hidden>
@@ -1760,7 +1759,7 @@ const RESIST_KEYS = ['ResistFire', 'ResistFrost', 'ResistShock', 'ResistMagic', 
 // 20 = board open, still need to start; 30 = need to claim.
 const COACH = {
   20: 'Pick a mission, choose 1–3 available followers, then Start.',
-  30: 'When they return, talk to the guild master — trade the haul, then sell the rest.',
+  30: 'When they return, talk to the guild master — take what you want from the haul chest (or sell the rest).',
 };
 
 const ZONE_MAP = [
@@ -3300,8 +3299,6 @@ function render() {
     document.getElementById('xpMeter').title =
       `Adventure XP (${d.adventureXp ?? 0} total) · contracts up to Tier ${maxTier}`;
   }
-  document.getElementById('railNff').textContent = d.nffPresent ? 'Present' : 'Missing';
-  document.getElementById('railNff').style.color = d.nffPresent ? 'var(--ok)' : 'var(--bad)';
   document.getElementById('railConc').textContent = running + ' / 3';
   document.getElementById('railWins').textContent = d.successes ?? 0;
   document.querySelectorAll('#slotMeter i').forEach((i, idx) => i.classList.toggle('on', idx < running));
