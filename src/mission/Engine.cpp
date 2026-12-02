@@ -17,6 +17,7 @@
 #include "mutation/Apply.h"
 #include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
+#include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
 
@@ -827,6 +828,7 @@ namespace nffa::mission {
     void Engine::Tick() {
         game::TickDepart();
         std::lock_guard lock(mx_);
+        mutation::FlushDeferredOverlays(mutations_);
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
 
@@ -908,6 +910,7 @@ namespace nffa::mission {
 
     void Engine::OnFollowerActivated(std::uint32_t formId) {
         std::lock_guard lock(mx_);
+        mutation::FlushDeferredOverlays(mutations_);
         const auto key = ActorKeyUnlocked(formId);
         if (key.empty()) {
             return;
@@ -916,7 +919,27 @@ namespace nffa::mission {
         if (it == mutations_.followers.end()) {
             return;
         }
-        mutation::OnFollowerActivated(game::ActorByFormId(formId), &it->second, NowDays());
+        auto* actor = game::ActorByFormId(formId);
+        if (actor && !it->second.overlays.empty()) {
+            mutation::ApplyOverlays(actor, it->second);
+        }
+        mutation::OnFollowerActivated(actor, &it->second, NowDays());
+    }
+
+    void Engine::SyncCloneOverlays(RE::Actor* subject, RE::Actor* clone) {
+        if (!subject || !clone) {
+            return;
+        }
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(subject->GetFormID());
+        if (key.empty()) {
+            return;
+        }
+        auto it = mutations_.followers.find(key);
+        if (it == mutations_.followers.end() || it->second.overlays.empty()) {
+            return;
+        }
+        mutation::ApplyOverlaysToClone(clone, it->second);
     }
 
     std::vector<std::string> Engine::PendingTalkKeysUnlocked() const {

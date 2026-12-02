@@ -63,6 +63,9 @@ namespace nffa::mission {
         // Discovery-first mutations: activate for vices (reveals via dialogue).
         void OnFollowerActivated(std::uint32_t formId);
 
+        // Portrait booth: re-apply stored RaceMenu overlays onto the preview clone.
+        void SyncCloneOverlays(RE::Actor* subject, RE::Actor* clone);
+
         // Talk-required returns: quest markers + WantsWord dialogue.
         void SyncTalkTrack();
         std::int32_t PendingTalkActorCount() const;

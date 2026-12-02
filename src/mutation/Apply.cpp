@@ -4,6 +4,7 @@
 #include "game/Nff.h"
 #include "game/Rewards.h"
 #include "model/FormRef.h"
+#include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/SKEEBodyMorph.h"
 
@@ -217,25 +218,24 @@ namespace nffa::mutation {
     }
 
     void InitAppearanceApis() {
-        if (g_morph) {
-            return;
+        if (!g_morph) {
+            auto* messaging = SKSE::GetMessagingInterface();
+            if (messaging) {
+                skee::InterfaceExchangeMessage msg{};
+                if (messaging->Dispatch(skee::InterfaceExchangeMessage::kMessage_ExchangeInterface, &msg, sizeof(msg),
+                        "skee") &&
+                    msg.interfaceMap) {
+                    if (auto* iface = msg.interfaceMap->QueryInterface("BodyMorph")) {
+                        g_morph = static_cast<skee::IBodyMorphInterface*>(iface);
+                        logger::info("Mutation Apply: SKEE BodyMorph ready");
+                    }
+                } else {
+                    logger::info("Mutation Apply: SKEE not present (body morphs disabled)");
+                }
+            }
         }
-        auto* messaging = SKSE::GetMessagingInterface();
-        if (!messaging) {
-            return;
-        }
-        skee::InterfaceExchangeMessage msg{};
-        if (!messaging->Dispatch(skee::InterfaceExchangeMessage::kMessage_ExchangeInterface, &msg, sizeof(msg), "skee") ||
-            !msg.interfaceMap) {
-            logger::info("Mutation Apply: SKEE not present (body morphs disabled)");
-            return;
-        }
-        auto* iface = msg.interfaceMap->QueryInterface("BodyMorph");
-        if (!iface) {
-            return;
-        }
-        g_morph = static_cast<skee::IBodyMorphInterface*>(iface);
-        logger::info("Mutation Apply: SKEE BodyMorph ready");
+        // Override is independent — BodyMorph keeps working if this fails.
+        InitOverrideApi();
     }
 
     void ApplyFollower(RE::Actor* actor, FollowerState& state) {
@@ -244,6 +244,7 @@ namespace nffa::mutation {
         }
         const bool fresh = state.needsApply;
         ApplyBody(actor, state);
+        ApplyOverlays(actor, state);
         ApplyGear(actor, state);
         ApplyVampireWere(actor, state);
         ApplyBoonAbilities(actor, state);

@@ -53,9 +53,9 @@ Wildermyth-style **themes and relationships**: every return can change a followe
 
 **Discovery first.** The Magelight board does not list traits, scars, or who loves whom. Reports may hint that someone came back changed. The rest is observation and interaction: a new limp, a trophy in the Normal chest, a quiet ask for skooma, two teammates who fight better together (or worse), rings after enough shared work.
 
-**What can stick:** appearance (body morphs when SKEE is present; scars/hair/brands lean on hints until overlay assets grow), vices and phobias, field trophies and damaged kit, skill quirks, friendships / rivalries / romance / marriage, and rare themes (cosmetic vamp/were with safe bail-outs if overhauls are installed; draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargains, and kin).
+**What can stick:** appearance (body morphs when SKEE is present; scars/brands/marks soft-mapped onto installed RaceMenu overlay packs when present), vices and phobias, field trophies and damaged kit, skill quirks, friendships / rivalries / romance / marriage, and rare themes (cosmetic vamp/were with safe bail-outs if overhauls are installed; draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargains, and kin).
 
-**Drop-in.** Soft-deps only; missing RaceMenu/SKEE/OBody or vamp/were overhauls degrade gracefully. Implementation detail and extension notes live in [`MUTATIONS.md`](MUTATIONS.md).
+**Drop-in.** Soft-deps only; missing RaceMenu/SKEE/OBody, overlay texture packs, or vamp/were overhauls degrade gracefully (talk reveals still work). NPC overlays need `bPlayerOnly=0` in the user’s `skee64.ini`. Implementation detail and extension notes live in [`MUTATIONS.md`](MUTATIONS.md).
 
 ## Non-goals
 

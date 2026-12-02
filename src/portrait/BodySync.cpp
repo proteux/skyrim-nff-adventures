@@ -1,6 +1,7 @@
 #include "portrait/BodySync.h"
 
 #include "Debug.h"
+#include "mission/Engine.h"
 #include "portrait/SKEEBodyMorph.h"
 
 // OBody's API uses bare Actor / TESForm; alias before including.
@@ -178,21 +179,21 @@ namespace nffa::portrait {
 
         // Copy non-OBody SKEE keys (RaceMenu etc.). Set before/while 3D attaches — do not ApplyBodyMorphs
         // on a mesh-less clone (that path CTD'd with BodyMorph v5; OBody's preview only SetMorphs here).
-        if (!g_bodyMorph) {
-            return;
+        if (g_bodyMorph) {
+            const auto morphs = CollectMorphs(target);
+            if (morphs.empty()) {
+                NFFA_DEBUG("BodySync: target {:08X} has no non-OBody SKEE morphs", target->GetFormID());
+            } else {
+                ApplyCollectedMorphs(clone, morphs);
+                if (clone->Is3DLoaded()) {
+                    g_bodyMorph->UpdateModelWeight(clone, false);
+                }
+                logger::info("BodySync: copied {} morphs {:08X} -> clone {:08X}", morphs.size(), target->GetFormID(),
+                    clone->GetFormID());
+            }
         }
 
-        const auto morphs = CollectMorphs(target);
-        if (morphs.empty()) {
-            NFFA_DEBUG("BodySync: target {:08X} has no non-OBody SKEE morphs", target->GetFormID());
-            return;
-        }
-
-        ApplyCollectedMorphs(clone, morphs);
-        if (clone->Is3DLoaded()) {
-            g_bodyMorph->UpdateModelWeight(clone, false);
-        }
-        logger::info("BodySync: copied {} morphs {:08X} -> clone {:08X}", morphs.size(), target->GetFormID(),
-                     clone->GetFormID());
+        // Adventure overlay scars/paints — same soft-map assignments as the subject.
+        mission::Engine::Get().SyncCloneOverlays(target, clone);
     }
 }

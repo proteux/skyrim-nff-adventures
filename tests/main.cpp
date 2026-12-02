@@ -5,6 +5,7 @@
 #include "model/FormRef.h"
 #include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
+#include "mutation/OverlayCatalog.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
 #include "mutation/State.h"
@@ -12,6 +13,8 @@
 
 #include <cstdio>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 
 namespace {
     int failures = 0;
@@ -329,6 +332,51 @@ int main() {
         LedgerFromJson(j, L2);
         CHECK(L2.followers.count("x") == 1);
         CHECK(L2.followers["x"].Has(MutId::ScarClaw));
+    }
+
+    {
+        using nffa::mutation::MutId;
+        using nffa::mutation::OverlayArea;
+        using nffa::mutation::OverlayPriority;
+        using nffa::mutation::ResolveOverlayPath;
+
+        CHECK(OverlayPriority(MutId::ScarFace) < OverlayPriority(MutId::PaleEyes));
+        CHECK(OverlayPriority(MutId::HairShift) == 99);
+
+        std::unordered_set<std::string> fakeFs = {
+            "Actors/Character/overlays/SFO/Face/Face Scar Slashed Cheek.dds",
+            "Actors/Character/overlays/SFO/Face/Face Scar Slashed Cheek M.dds",
+            "Actors/Character/overlays/SFO/Face/Face Scar Eye.dds",
+            "Actors/Character/overlays/SFO/Scars Clawed Back.dds",
+            "Actors/Character/overlays/WP/013_TribalRavager_femalebody.dds",
+            "Actors/Character/overlays/WP/013_TribalRavager_femalehead.dds",
+            "Actors/Character/overlays/WP/013_TribalRavager_femalehead_m.dds",
+            "Actors/Character/overlays/TC/NA/001_Mourning_femalehead.dds",
+        };
+        auto exists = [&](std::string_view p) { return fakeFs.count(std::string(p)) > 0; };
+
+        auto cheekF = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, true, exists);
+        CHECK(cheekF.find("Face Scar Slashed Cheek.dds") != std::string::npos);
+        auto cheekM = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, false, exists);
+        CHECK(cheekM.find("Face Scar Slashed Cheek M.dds") != std::string::npos);
+
+        auto eye = ResolveOverlayPath(MutId::MissingEye, OverlayArea::Face, true, exists);
+        CHECK(eye.find("Face Scar Eye.dds") != std::string::npos);
+
+        auto clawBody = ResolveOverlayPath(MutId::ScarClaw, OverlayArea::Body, true, exists);
+        CHECK(clawBody.find("Scars Clawed Back.dds") != std::string::npos);
+
+        auto brand = ResolveOverlayPath(MutId::TattooBrand, OverlayArea::Body, true, exists);
+        CHECK(brand.find("013_TribalRavager_femalebody.dds") != std::string::npos);
+
+        auto pale = ResolveOverlayPath(MutId::PaleEyes, OverlayArea::Face, true, exists);
+        CHECK(pale.find("001_Mourning_femalehead.dds") != std::string::npos);
+
+        // Missing pack → empty path (talk reveal still applies in-game).
+        auto empty = ResolveOverlayPath(MutId::ScarBurn, OverlayArea::Face, true, exists);
+        CHECK(empty.empty());
+        auto none = ResolveOverlayPath(MutId::HairShift, OverlayArea::Face, true, exists);
+        CHECK(none.empty());
     }
 
     CheckRect("mugshot 1080p", MugshotRect(1920, 1080, 0.3), { 798, 378, 324, 324 });

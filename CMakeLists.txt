@@ -24,6 +24,7 @@ add_library(nffa_core STATIC
     src/portrait/Crop.cpp
     src/mutation/Bonds.cpp
     src/mutation/Catalog.cpp
+    src/mutation/OverlayCatalog.cpp
     src/mutation/Roll.cpp
     src/mutation/ScoreMods.cpp
 )
@@ -57,6 +58,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mission/Serialize.cpp
         src/mutation/SoftDeps.cpp
         src/mutation/Apply.cpp
+        src/mutation/OverlayApply.cpp
         src/portrait/Settings.cpp
         src/portrait/Capture.cpp
         src/portrait/Writer.cpp

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mutation/Ids.h"
+#include "mutation/OverlayCatalog.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -32,11 +33,21 @@ namespace nffa::mutation {
         std::uint8_t variant = 0;   // 0 or 1 — picked at roll time
     };
 
+    // Stable RaceMenu overlay write — path relative under Data/Textures (NiOverride form).
+    struct OverlayAssignment {
+        MutId mutId = MutId::None;
+        OverlayArea area = OverlayArea::Face;
+        std::uint8_t slot = 0;
+        std::string path;
+        std::int32_t tint = -1;  // -1 = none; else 0x00RRGGBB
+    };
+
     struct FollowerState {
         std::string key;  // FormRef::key()
         std::vector<MutId> muts;
         std::vector<GearDelta> gear;
         std::vector<PendingTalk> pendingTalks;  // cleared after reveal dialogue
+        std::vector<OverlayAssignment> overlays;
         bool needsApply = false;
         bool attractionToMen = true;
         bool attractionToWomen = true;
@@ -197,14 +208,27 @@ namespace nffa::mutation {
         }
     }
 
+    inline void to_json(nlohmann::json& j, const OverlayAssignment& a) {
+        j = nlohmann::json{ { "mut", MutIdName(a.mutId) }, { "area", OverlayAreaName(a.area) }, { "slot", a.slot },
+            { "path", a.path }, { "tint", a.tint } };
+    }
+
+    inline void from_json(const nlohmann::json& j, OverlayAssignment& a) {
+        a.mutId = MutIdFromName(j.value("mut", ""));
+        a.area = OverlayAreaFromName(j.value("area", "face"));
+        a.slot = static_cast<std::uint8_t>(j.value("slot", 0));
+        a.path = j.value("path", "");
+        a.tint = j.value("tint", -1);
+    }
+
     inline void to_json(nlohmann::json& j, const FollowerState& s) {
         nlohmann::json muts = nlohmann::json::array();
         for (auto m : s.muts) {
             muts.push_back(MutIdName(m));
         }
         j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
-            { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
-            { "withdrawalUntil", s.withdrawalUntilDays } };
+            { "overlays", s.overlays }, { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen },
+            { "attractWomen", s.attractionToWomen }, { "withdrawalUntil", s.withdrawalUntilDays } };
     }
 
     inline void from_json(const nlohmann::json& j, FollowerState& s) {
@@ -241,6 +265,16 @@ namespace nffa::mutation {
                 if (h.is_string() && !h.get<std::string>().empty()) {
                     s.pendingTalks.push_back(PendingTalk{ TalkKind::Generic, MutId::None, 0 });
                     break;
+                }
+            }
+        }
+        s.overlays.clear();
+        if (j.contains("overlays")) {
+            for (const auto& o : j["overlays"]) {
+                OverlayAssignment a;
+                from_json(o, a);
+                if (a.mutId != MutId::None && !a.path.empty()) {
+                    s.overlays.push_back(std::move(a));
                 }
             }
         }
