@@ -577,30 +577,44 @@ body::before {
   letter-spacing: 0.04em; color: var(--muted); text-transform: none;
 }
 
-.roster-toolbar {
+.pane-toolbar {
   display: flex; flex-wrap: wrap; gap: 10px;
   margin: 0 0 12px; flex: none;
 }
-.roster-toolbar .field {
+.pane-toolbar .field {
   display: flex; flex-direction: column; gap: 3px; min-width: 0;
   flex: 1 1 110px;
 }
-.roster-toolbar .field.grow {
+.pane-toolbar .field.grow {
   flex: 0 1 160px;
   max-width: 200px;
 }
-.roster-toolbar .field.field-nearby {
+.pane-toolbar .field.field-nearby {
   flex: 0 0 auto;
   justify-content: flex-end;
 }
-.roster-toolbar .field.field-nearby .toggle {
+.pane-toolbar .field.field-nearby .toggle {
   margin-top: 2px;
 }
-.roster-toolbar .field label {
+.pane-toolbar .field-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  min-height: 12px;
+}
+.pane-toolbar .field label {
   font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--faint);
 }
-.roster-toolbar input {
+.pane-toolbar .filter-clear {
+  appearance: none; border: 0; background: transparent;
+  color: var(--faint); font: 700 12px/1 var(--font-body);
+  width: 16px; height: 16px; padding: 0; margin: 0;
+  border-radius: 4px; cursor: pointer; flex: none;
+}
+.pane-toolbar .filter-clear:hover {
+  color: var(--ember); background: rgba(224,161,90,0.14);
+}
+.pane-toolbar .filter-clear[hidden] { display: none !important; }
+.pane-toolbar input {
   appearance: none;
   background-color: rgba(6, 10, 16, 0.92);
   border: 1px solid var(--line);
@@ -610,12 +624,12 @@ body::before {
   padding: 8px 10px;
   min-width: 0; width: 100%;
 }
-.roster-toolbar input:focus {
+.pane-toolbar input:focus {
   outline: none; border-color: var(--ember);
   box-shadow: 0 0 0 1px rgba(224,161,90,0.25);
 }
 /* Native <select> popup is OS-chrome on Windows — hide it and use .combo instead. */
-.roster-toolbar select.combo-native {
+.pane-toolbar select.combo-native {
   position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }
 .combo { position: relative; min-width: 0; width: 100%; }
@@ -667,7 +681,7 @@ body::before {
   background: rgba(224,161,90,0.16);
   color: var(--ember);
 }
-.roster-count {
+.pane-count {
   font-size: 11px; color: var(--faint); letter-spacing: 0.04em;
   margin: -4px 0 10px; flex: none;
 }
@@ -1395,17 +1409,99 @@ body::before {
     <section class="frame" id="center">
       <div id="pane-board" class="center-pane active">
         <div class="frame-title">Open contracts <span class="sub" id="offersSub">refresh every 4h</span></div>
+        <div class="pane-toolbar" id="boardToolbar">
+          <div class="field grow">
+            <div class="field-head">
+              <label for="boardSearch">Search</label>
+              <button type="button" class="filter-clear" data-clear="boardSearch" hidden title="Clear">×</button>
+            </div>
+            <input id="boardSearch" type="search" placeholder="Title or zone…" autocomplete="off"/>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardFamily">Family</label>
+              <button type="button" class="filter-clear" data-clear="boardFamily" hidden title="Clear">×</button>
+            </div>
+            <select id="boardFamily">
+              <option value="">All</option>
+              <option value="Combat">Combat</option>
+              <option value="Stealth">Stealth</option>
+              <option value="Arcane">Arcane</option>
+              <option value="Excavation">Excavation</option>
+              <option value="Social">Social</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardZone">Zone</label>
+              <button type="button" class="filter-clear" data-clear="boardZone" hidden title="Clear">×</button>
+            </div>
+            <select id="boardZone">
+              <option value="">All</option>
+              <option value="Whiterun">Whiterun</option>
+              <option value="Pale">The Pale</option>
+              <option value="Riften">Riften</option>
+              <option value="Solitude">Solitude</option>
+              <option value="Eastmarch">Eastmarch</option>
+              <option value="Winterhold">Winterhold</option>
+              <option value="Reach">The Reach</option>
+              <option value="Falkreath">Falkreath</option>
+              <option value="Haafingar">Haafingar</option>
+              <option value="Dawnstar">Dawnstar</option>
+              <option value="Blackreach">Blackreach</option>
+              <option value="Hjaalmarch">Hjaalmarch</option>
+              <option value="Markarth">Markarth</option>
+              <option value="Windhelm">Windhelm</option>
+              <option value="Riverwood">Riverwood</option>
+              <option value="Ivarstead">Ivarstead</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardTier">Tier</label>
+              <button type="button" class="filter-clear" data-clear="boardTier" hidden title="Clear">×</button>
+            </div>
+            <select id="boardTier">
+              <option value="">All</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardSort">Sort</label>
+              <button type="button" class="filter-clear" data-clear="boardSort" hidden title="Clear">×</button>
+            </div>
+            <select id="boardSort">
+              <option value="name">Name</option>
+              <option value="tier">Tier</option>
+              <option value="gold">Gold cost</option>
+              <option value="duration">Duration</option>
+              <option value="family">Family</option>
+            </select>
+          </div>
+        </div>
+        <div class="pane-count" id="boardCount"></div>
         <div class="scroll" id="offers"><div class="loading">Reading the board…</div></div>
       </div>
       <div id="pane-roster" class="center-pane">
         <div class="frame-title">Followers <span class="sub">click to assign</span></div>
-        <div class="roster-toolbar">
+        <div class="pane-toolbar" id="rosterToolbar">
           <div class="field grow">
-            <label for="rosterSearch">Search</label>
+            <div class="field-head">
+              <label for="rosterSearch">Search</label>
+              <button type="button" class="filter-clear" data-clear="rosterSearch" hidden title="Clear">×</button>
+            </div>
             <input id="rosterSearch" type="search" placeholder="Name…" autocomplete="off"/>
           </div>
           <div class="field">
-            <label for="rosterStatus">Status</label>
+            <div class="field-head">
+              <label for="rosterStatus">Status</label>
+              <button type="button" class="filter-clear" data-clear="rosterStatus" hidden title="Clear">×</button>
+            </div>
             <select id="rosterStatus">
               <option value="">All</option>
               <option value="Available">Available</option>
@@ -1416,7 +1512,10 @@ body::before {
             </select>
           </div>
           <div class="field">
-            <label for="rosterSpecialty">Specialty</label>
+            <div class="field-head">
+              <label for="rosterSpecialty">Specialty</label>
+              <button type="button" class="filter-clear" data-clear="rosterSpecialty" hidden title="Clear">×</button>
+            </div>
             <select id="rosterSpecialty">
               <option value="">All</option>
               <option value="Combat">Combat</option>
@@ -1426,7 +1525,10 @@ body::before {
             </select>
           </div>
           <div class="field">
-            <label for="rosterSkill">Skill</label>
+            <div class="field-head">
+              <label for="rosterSkill">Skill</label>
+              <button type="button" class="filter-clear" data-clear="rosterSkill" hidden title="Clear">×</button>
+            </div>
             <select id="rosterSkill">
               <option value="">Any</option>
               <option value="OneHanded">One-handed</option>
@@ -1455,7 +1557,10 @@ body::before {
             </select>
           </div>
           <div class="field">
-            <label for="rosterSort">Sort</label>
+            <div class="field-head">
+              <label for="rosterSort">Sort</label>
+              <button type="button" class="filter-clear" data-clear="rosterSort" hidden title="Clear">×</button>
+            </div>
             <select id="rosterSort">
               <option value="name">Name</option>
               <option value="level">Level</option>
@@ -1465,13 +1570,16 @@ body::before {
             </select>
           </div>
           <div class="field field-nearby">
-            <label id="rosterNearbyLabel">Nearby</label>
+            <div class="field-head">
+              <label id="rosterNearbyLabel">Nearby</label>
+              <button type="button" class="filter-clear" data-clear="rosterNearby" hidden title="Clear">×</button>
+            </div>
             <div class="toggle" id="rosterNearby" role="switch" aria-checked="false"
                  aria-labelledby="rosterNearbyLabel" tabindex="0"
                  title="Only followers you can photograph"></div>
           </div>
         </div>
-        <div class="roster-count" id="rosterCount"></div>
+        <div class="pane-count" id="rosterCount"></div>
         <div class="scroll" id="roster"></div>
       </div>
       <div id="pane-active" class="center-pane">
@@ -1722,6 +1830,7 @@ const state = {
   data: null, offerId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
   chancePct: null,
   roster: { q: '', status: '', specialty: '', skill: '', sort: 'name', nearby: false },
+  board: { q: '', family: '', zone: '', tier: '', sort: 'name' },
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '' },
 };
@@ -2384,11 +2493,64 @@ function updateOfferCard(el, o) {
   else bindOfferCard(el, o);
 }
 
+function filteredOffers() {
+  const ui = state.board;
+  const q = (ui.q || '').trim().toLowerCase();
+  let list = (state.data?.offers || []).slice();
+  if (q) {
+    list = list.filter(o => {
+      const parts = offerTitleParts(o);
+      const hay = [o.title, o.zone, parts.stem, parts.zone, o.family].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  if (ui.family) list = list.filter(o => o.family === ui.family);
+  if (ui.zone) {
+    const z = ui.zone.toLowerCase();
+    list = list.filter(o => (o.zone || '').toLowerCase().includes(z));
+  }
+  if (ui.tier) {
+    const t = Number(ui.tier);
+    list = list.filter(o => Number(o.tier) === t);
+  }
+  const sort = ui.sort || 'name';
+  list.sort((a, b) => {
+    if (sort === 'tier') return (b.tier || 0) - (a.tier || 0) || (a.title || '').localeCompare(b.title || '');
+    if (sort === 'gold') {
+      const ga = a.estGold ?? a.baseGold ?? 0;
+      const gb = b.estGold ?? b.baseGold ?? 0;
+      return gb - ga || (a.title || '').localeCompare(b.title || '');
+    }
+    if (sort === 'duration') {
+      const da = a.workHours != null ? a.workHours : a.durationHours || 0;
+      const db = b.workHours != null ? b.workHours : b.durationHours || 0;
+      return db - da || (a.title || '').localeCompare(b.title || '');
+    }
+    if (sort === 'family') {
+      return (a.family || '').localeCompare(b.family || '') || (a.title || '').localeCompare(b.title || '');
+    }
+    return (a.title || '').localeCompare(b.title || '');
+  });
+  return list;
+}
+
 function renderOffers() {
   const root = document.getElementById('offers');
-  const offers = state.data?.offers || [];
-  if (!offers.length) {
+  const count = document.getElementById('boardCount');
+  const all = state.data?.offers || [];
+  const offers = filteredOffers();
+  syncFilterClears('boardToolbar');
+  if (count) {
+    count.textContent = offers.length === all.length
+      ? `${all.length} contract${all.length === 1 ? '' : 's'}`
+      : `Showing ${offers.length} of ${all.length}`;
+  }
+  if (!all.length) {
     root.innerHTML = `<div class="empty-illust"><img src="${ASSET}empty-board.jpg" alt=""/><p>No open contracts — wait for the next refresh.</p></div>`;
+    return;
+  }
+  if (!offers.length) {
+    root.innerHTML = '<div class="loading">No contracts match these filters</div>';
     return;
   }
   let grid = root.querySelector('.offers-grid');
@@ -2664,6 +2826,7 @@ function renderRoster() {
   const count = document.getElementById('rosterCount');
   const all = state.data?.roster || [];
   const list = filteredRoster();
+  syncFilterClears('rosterToolbar');
 
   if (count) {
     count.textContent = all.length
@@ -3407,6 +3570,7 @@ function syncRosterNearbyToggle() {
 function setRosterNearby(on) {
   state.roster.nearby = !!on;
   syncRosterNearbyToggle();
+  syncFilterClears('rosterToolbar');
   // Full list stays in DOM; nearby only toggles visibility.
   applyNearbyVisibility();
 }
@@ -3469,6 +3633,55 @@ function syncRosterFiltersFromDom(ev) {
   renderRoster();
 }
 
+function syncBoardFiltersFromDom() {
+  state.board.q = document.getElementById('boardSearch').value || '';
+  state.board.family = document.getElementById('boardFamily').value || '';
+  state.board.zone = document.getElementById('boardZone').value || '';
+  state.board.tier = document.getElementById('boardTier').value || '';
+  state.board.sort = document.getElementById('boardSort').value || 'name';
+  renderOffers();
+}
+
+function filterClearDefault(id) {
+  if (id === 'rosterSort' || id === 'boardSort') return 'name';
+  if (id === 'rosterNearby') return false;
+  return '';
+}
+
+function filterIsActive(id) {
+  const def = filterClearDefault(id);
+  if (id === 'rosterNearby') return !!state.roster.nearby;
+  const el = document.getElementById(id);
+  if (!el) return false;
+  if (el.tagName === 'INPUT' || el.tagName === 'SELECT') {
+    return (el.value || '') !== def;
+  }
+  return false;
+}
+
+function syncFilterClears(toolbarId) {
+  const root = document.getElementById(toolbarId);
+  if (!root) return;
+  root.querySelectorAll('.filter-clear[data-clear]').forEach(btn => {
+    btn.hidden = !filterIsActive(btn.dataset.clear);
+  });
+}
+
+function setControlValue(id, value) {
+  if (id === 'rosterNearby') {
+    setRosterNearby(!!value);
+    return;
+  }
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.value = value;
+  el.dispatchEvent(new Event(el.tagName === 'INPUT' ? 'input' : 'change', { bubbles: true }));
+}
+
+function clearFilter(id) {
+  setControlValue(id, filterClearDefault(id));
+}
+
 function closeAllCombos(except) {
   document.querySelectorAll('.combo.open').forEach(c => {
     if (c === except) return;
@@ -3487,8 +3700,8 @@ function refreshComboLabel(combo, sel) {
   });
 }
 
-function enhanceRosterSelects() {
-  document.querySelectorAll('.roster-toolbar select').forEach(sel => {
+function enhancePaneSelects() {
+  document.querySelectorAll('.pane-toolbar select').forEach(sel => {
     if (sel.dataset.enhanced) return;
     sel.dataset.enhanced = '1';
     sel.classList.add('combo-native');
@@ -3533,10 +3746,21 @@ function enhanceRosterSelects() {
   document.addEventListener('click', () => closeAllCombos());
 }
 
-enhanceRosterSelects();
+enhancePaneSelects();
 document.getElementById('rosterSearch').addEventListener('input', syncRosterFiltersFromDom);
 ['rosterStatus', 'rosterSpecialty', 'rosterSkill', 'rosterSort'].forEach(id => {
   document.getElementById(id).addEventListener('change', syncRosterFiltersFromDom);
+});
+document.getElementById('boardSearch').addEventListener('input', syncBoardFiltersFromDom);
+['boardFamily', 'boardZone', 'boardTier', 'boardSort'].forEach(id => {
+  document.getElementById(id).addEventListener('change', syncBoardFiltersFromDom);
+});
+document.querySelectorAll('.pane-toolbar .filter-clear').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearFilter(btn.dataset.clear);
+  });
 });
 (() => {
   const tog = document.getElementById('rosterNearby');
@@ -3547,6 +3771,8 @@ document.getElementById('rosterSearch').addEventListener('input', syncRosterFilt
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
   });
   syncRosterNearbyToggle();
+  syncFilterClears('rosterToolbar');
+  syncFilterClears('boardToolbar');
 })();
 document.getElementById('btnStart').onclick = () => {
   if (!state.offerId || state.members.length < 1) return;

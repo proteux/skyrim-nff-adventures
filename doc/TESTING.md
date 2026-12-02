@@ -1,0 +1,127 @@
+# Mutation testing checklist
+
+Force one outcome at a time from Board → **Config**: set **any-change chance** to 100%, hit **Solo** on the id, start a short mission, then History → Debug → **force complete** (success or fail as noted). Talk the follower for the reveal. Reset Solo/chance when done.
+
+Soft deps for visuals: RaceMenu / SKEE Override + BodyMorph; overlay packs SFO / WP / TC as listed. Config shows which packs are present. Missing textures skip paint only — talk still fires. Log: `Documents/My Games/Skyrim Special Edition/SKSE/NFFAdventures.log`.
+
+Save/reload once after any visual mut: morphs, overlays, hair, and boon abilities should reappear after the short post-load grace (~3s).
+
+---
+
+## Force-test loop
+
+- [ ] Config soft-deps look right (SKEE, packs you expect)
+- [ ] Solo + 100% chance → force complete → cryptic report line
+- [ ] Follower wants talk → WantsWord reveal matches the mut
+- [ ] Visual / gear / behavior matches the row below
+- [ ] Save → reload → still applied
+
+---
+
+## Appearance (already exercised)
+
+- [x] **HairShift** — style swap (not color)
+- [x] **ScarFace** / **ScarBurn** / **ScarClaw** — SFO overlays; fail-biased for burn/claw
+
+---
+
+## Appearance — next
+
+Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
+
+| Done | Id | Success/Fail | Expect |
+|---|---|---|---|
+| [ ] | **BodyHeavy** | either | Chubby/BigTorso morphs (~0.4–0.55). Soft on stealth score. |
+| [ ] | **BodyGaunt** | fail | Skinny ~0.6. Slight power down. |
+| [ ] | **BodyMuscle** | success (tier ≥2) | Muscle morphs. Combat score bump. |
+| [ ] | **MissingEye** | fail (tier ≥3) | SFO face eye scar. Stealth up / other down. |
+| [ ] | **FalmerScarred** | fail + Falmer tag | SFO face. Same score shape as MissingEye. |
+| [ ] | **Frostbitten** | fail | SFO face + cool tint. Mild power down. |
+| [ ] | **TattooBrand** | either (tier ≥2) | WP body/face ink. |
+| [ ] | **TattooRitual** | either (tier ≥3) + Daedra bias | WP ritual marks. |
+| [ ] | **PaleEyes** | either (tier ≥3) | TC head + tint. |
+| [ ] | **VampireCosmetic** | either (tier ≥4) | TC head + dark tint. Nightlife/undead score bump. |
+| [ ] | **WereCosmetic** | either (tier ≥3) | WP marks. Combat bump. |
+| [ ] | **DraugrTouched** | either (tier ≥3) | WP bones/plates. Undead tag bump. |
+| [ ] | **SprigganMark** | either (tier ≥3) | WP body grass/bugs. Wilderness bump. |
+| [ ] | **HagravenBargain** | either (tier ≥4) | Mild Skinny 0.25 + Arcane up / Social down. Subtle morph. |
+| [ ] | **Limp** | fail (tier ≥2) | No limp anim — SpeedMult −8 once + talk. |
+
+---
+
+## Vices / habits
+
+| Done | Id | Expect |
+|---|---|---|
+| [ ] | **SkoomaHabit** | Activate: takes skooma from player or begs; withdrawal debuff if empty. |
+| [ ] | **AlcoholHabit** | Same with ale. |
+| [ ] | **GamblingItch** | Mission gold loot skimmed when they return. |
+| [ ] | **Insomnia** | Score hit on Nightlife-tagged offers (no visual). |
+| [ ] | **BloodThirst** | Combat up / Social down (no visual). |
+| [ ] | **PhobiaCaves** / **PhobiaFire** / **PhobiaFalmer** / **PhobiaUndead** | Matching offer tags → refuse-style score hit. |
+| [ ] | **ZealDivine** / **ZealDaedra** | Family score bias only. |
+
+---
+
+## Gear / skills
+
+| Done | Id | Expect |
+|---|---|---|
+| [ ] | **TrophyWeapon** | Vanilla-ish weapon on the follower. |
+| [ ] | **CursedTrophy** | Cursed weapon + combat score swing. |
+| [ ] | **DwemerScrap** | Dwemer-flavored weapon; Dig/Dwemer bias. |
+| [ ] | **DamagedKit** | One weapon/armor removed from NFF Normal chest (or actor inv). |
+| [ ] | **SkillQuirkCombat** / **Stealth** / **Arcane** / **Dig** / **Social** | One-shot family XP + score bias; Solo only rolls the quirk matching the mission family. |
+
+---
+
+## Boons
+
+| Done | Id | Expect |
+|---|---|---|
+| [ ] | **DivineFavor** | Ability + HealMysticFXS persist; Social bump. |
+| [ ] | **ArcaneAttuned** | Ability + AbsorbBlueFXS; Arcane bump. |
+| [ ] | **ShadowSoft** | Ability + Nightingale ghost shader; Stealth bump. |
+| [ ] | **Woodswalker** | Ability + AbsorbGreenFXS; Wilderness bump. |
+| [ ] | **BattleHardened** | No shader — combat XP once + Combat score bump. |
+| [ ] | **LuckyCharm** | No shader/ability — Dig score bump + talk only. |
+
+---
+
+## Rare — vamp / were paths
+
+| Done | Id | Expect |
+|---|---|---|
+| [ ] | **VampireReal** | No vamp overhaul → Sanguinare Vampiris. Overhaul present → demotes to VampireCosmetic. |
+| [ ] | **WereReal** | Always demotes to WereCosmetic (no NPC race swap). Confirm cosmetic overlays + talk. |
+
+---
+
+## Bonds (not catalog Solo)
+
+Send 2–3 followers together repeatedly (no Solo needed).
+
+- [ ] Friend affinity rises on shared success
+- [ ] Rival / lover thresholds fire talk
+- [ ] Married → gold rings on both + marriage talk
+
+---
+
+## Persistence / edge
+
+- [ ] Overlay mut re-rolls a *different* unused texture when Solo’d again (slot capacity allowing)
+- [ ] Conflicting pairs don’t stack (body morphs; vamp real/cosmetic; were real/cosmetic; opposing zeals)
+- [ ] Portrait booth clone shows current hair / overlays / morphs
+- [ ] Second mutation on same return (~12%) when not Solo’d
+
+---
+
+## Not ready / skip for now
+
+- Hair **color** (HairShift is cut/style only) — see `outstanding-tasks.md`
+- True werewolf race / full vamp overhaul integration
+- Body morph intensity randomization (currently fixed ~50% values)
+- Limp idle animation
+- Magelight player-facing trait panel (debug History only when `NFFADVENTURES_DEBUG` is ON)
+
+Catalog source: `Data/SKSE/Plugins/NFFAdventures/mutations.json`. Design notes: `doc/MUTATIONS.md`.
