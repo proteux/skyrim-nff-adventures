@@ -850,9 +850,7 @@ namespace nffa::mission {
     void Engine::Tick() {
         game::TickDepart();
         std::lock_guard lock(mx_);
-        // First post-load ticks re-enable overlay writes, then flush a few deferred actors per tick.
-        mutation::SetOverlayWritesAllowed(true);
-        mutation::FlushDeferredOverlays(mutations_);
+        mutation::TickAppearanceWrites(mutations_);
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
 
@@ -923,8 +921,9 @@ namespace nffa::mission {
                 }
             }
         }
-        // Never call NiOverride during PostLoad — that hung the game. Resolve slots, flush on Tick.
-        mutation::SetOverlayWritesAllowed(false);
+        // Never touch BodyMorph apply / NiOverride during PostLoad — skee CTDs in
+        // SKSETaskInstallOverlay. Appearance flushes after TickAppearanceWrites grace.
+        mutation::SuspendAppearanceWrites();
         mutation::ReapplyAll(mutations_);
         mutation::SanitizePendingTalks(mutations_);
         ApplyTrackSera();
@@ -936,7 +935,6 @@ namespace nffa::mission {
 
     void Engine::OnFollowerActivated(std::uint32_t formId) {
         std::lock_guard lock(mx_);
-        mutation::FlushDeferredOverlays(mutations_);
         const auto key = ActorKeyUnlocked(formId);
         if (key.empty()) {
             return;
@@ -946,8 +944,8 @@ namespace nffa::mission {
             return;
         }
         auto* actor = game::ActorByFormId(formId);
-        if (actor && !it->second.overlays.empty()) {
-            mutation::ApplyOverlays(actor, it->second);
+        if (actor && mutation::AppearanceWritesAllowed()) {
+            mutation::ApplyFollower(actor, it->second);
         }
         mutation::OnFollowerActivated(actor, &it->second, NowDays());
     }

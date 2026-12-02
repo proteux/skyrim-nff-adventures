@@ -18,8 +18,11 @@ namespace nffa::mutation {
         skee::IOverrideInterface* g_override = nullptr;
         skee::IOverrideInterfaceV1* g_override_v1 = nullptr;
 
-        // Post-load: resolve slots into state, but do not touch SKEE/Papyrus until the game is running.
-        std::atomic<bool> g_writesAllowed{ true };
+        // Default false — never touch SKEE appearance until post-load grace finishes.
+        std::atomic<bool> g_writesAllowed{ false };
+        std::atomic<int> g_graceTicks{ 0 };
+
+        AppearanceApplyFn g_appearanceHook = nullptr;
 
         std::mutex g_deferMx;
         std::unordered_set<std::uint32_t> g_deferred;
@@ -49,8 +52,6 @@ namespace nffa::mutation {
             return base && base->GetSex() == RE::SEX::kFemale;
         }
 
-        // Texture apply goes through Papyrus NiOverride only. C++ ApplyNodeOverrides(nullptr, true)
-        // hung the game on PostLoad; AddOverlays + AddNodeOverrideString is the RaceMenu-safe path.
         bool CallNiOverride(const char* fn, RE::Actor* actor, bool female, const char* node, const char* path,
             std::int32_t tint) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
@@ -106,7 +107,6 @@ namespace nffa::mutation {
             CallNiOverride("ClearOverlay", actor, female, node.c_str(), nullptr, -1);
         }
 
-        // Resolve paths/slots into state. When write=false, never call into NiOverride (load-safe).
         void RebuildAssignments(RE::Actor* actor, FollowerState& state, bool female, bool write) {
             std::vector<MutId> wanted;
             for (auto m : state.muts) {
@@ -177,6 +177,33 @@ namespace nffa::mutation {
                 WriteOne(actor, female, a);
             }
         }
+
+        void FlushOne(std::uint32_t id, Ledger& ledger) {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+            if (!actor || !actor->Is3DLoaded()) {
+                return;
+            }
+            auto ref = model::RefOfRuntimeId(id);
+            if (ref.empty()) {
+                return;
+            }
+            auto it = ledger.followers.find(ref.key());
+            if (it == ledger.followers.end()) {
+                std::lock_guard lock(g_deferMx);
+                g_deferred.erase(id);
+                return;
+            }
+            // Body morphs first (same SKEE stack that CTD'd during PostLoad), then overlays.
+            if (g_appearanceHook) {
+                g_appearanceHook(actor, it->second);
+            } else {
+                ApplyOverlays(actor, it->second);
+            }
+            {
+                std::lock_guard lock(g_deferMx);
+                g_deferred.erase(id);
+            }
+        }
     }
 
     void InitOverrideApi() {
@@ -213,19 +240,18 @@ namespace nffa::mutation {
 
     bool OverrideReady() { return g_override != nullptr || g_override_v1 != nullptr; }
 
-    void SetOverlayWritesAllowed(bool allowed) {
-        const bool prev = g_writesAllowed.exchange(allowed);
-        if (prev == allowed) {
-            return;
-        }
-        if (allowed) {
-            logger::info("Overlay: writes enabled");
-        } else {
-            logger::info("Overlay: writes suspended (post-load)");
-        }
+    void SetAppearanceApplyHook(AppearanceApplyFn fn) { g_appearanceHook = fn; }
+
+    void SuspendAppearanceWrites() {
+        g_writesAllowed.store(false);
+        // ~2–3s of quest ticks before any SKEE body/overlay touch after load.
+        g_graceTicks.store(180);
+        logger::info("Overlay: appearance writes suspended (post-load grace)");
     }
 
-    void NoteOverlayDeferred(std::uint32_t formId) {
+    bool AppearanceWritesAllowed() { return g_writesAllowed.load(); }
+
+    void NoteAppearanceDeferred(std::uint32_t formId) {
         if (!formId) {
             return;
         }
@@ -241,18 +267,10 @@ namespace nffa::mutation {
         const bool canWrite = g_writesAllowed.load() && actor->Is3DLoaded();
         RebuildAssignments(actor, state, female, canWrite);
         if (!canWrite) {
-            if (!state.overlays.empty()) {
-                NoteOverlayDeferred(actor->GetFormID());
-                NFFA_DEBUG("Overlay: defer {:08X} (writes={} 3D={})", actor->GetFormID(), g_writesAllowed.load(),
-                    actor->Is3DLoaded());
-            }
+            NoteAppearanceDeferred(actor->GetFormID());
             return;
         }
         WriteAll(actor, state, female);
-        {
-            std::lock_guard lock(g_deferMx);
-            g_deferred.erase(actor->GetFormID());
-        }
     }
 
     void ApplyOverlaysToClone(RE::Actor* clone, const FollowerState& state) {
@@ -265,17 +283,22 @@ namespace nffa::mutation {
         WriteAll(clone, state, IsFemaleActor(clone));
     }
 
-    void FlushDeferredOverlays(Ledger& ledger) {
-        if (!OverrideReady() || !g_writesAllowed.load()) {
+    void TickAppearanceWrites(Ledger& ledger) {
+        const int grace = g_graceTicks.load();
+        if (grace > 0) {
+            g_graceTicks.store(grace - 1);
             return;
         }
+        if (!g_writesAllowed.exchange(true)) {
+            logger::info("Overlay: appearance writes enabled");
+        }
+
         std::vector<std::uint32_t> ids;
         {
             std::lock_guard lock(g_deferMx);
             ids.assign(g_deferred.begin(), g_deferred.end());
         }
-        // Cap per tick so a big roster cannot stall a frame.
-        constexpr std::size_t kMaxPerFlush = 4;
+        constexpr std::size_t kMaxPerFlush = 2;
         std::size_t done = 0;
         for (auto id : ids) {
             if (done >= kMaxPerFlush) {
@@ -285,17 +308,7 @@ namespace nffa::mutation {
             if (!actor || !actor->Is3DLoaded()) {
                 continue;
             }
-            auto ref = model::RefOfRuntimeId(id);
-            if (ref.empty()) {
-                continue;
-            }
-            auto it = ledger.followers.find(ref.key());
-            if (it == ledger.followers.end()) {
-                std::lock_guard lock(g_deferMx);
-                g_deferred.erase(id);
-                continue;
-            }
-            ApplyOverlays(actor, it->second);
+            FlushOne(id, ledger);
             ++done;
         }
     }

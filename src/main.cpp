@@ -99,7 +99,7 @@ namespace {
             nffa::portrait::OnLoadGame();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
-            nffa::mutation::SetOverlayWritesAllowed(false);
+            nffa::mutation::SuspendAppearanceWrites();
             nffa::portrait::OnLoadGame();
             break;
         case SKSE::MessagingInterface::kNewGame:

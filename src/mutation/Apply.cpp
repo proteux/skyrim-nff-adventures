@@ -49,7 +49,7 @@ namespace nffa::mutation {
         }
 
         void ApplyBody(RE::Actor* actor, const FollowerState& state) {
-            if (!g_morph) {
+            if (!g_morph || !actor) {
                 return;
             }
             ClearOurMorphs(actor);
@@ -67,6 +67,12 @@ namespace nffa::mutation {
             if (state.Has(MutId::HagravenBargain)) {
                 SetMorph(actor, "Skinny", 0.25f);
             }
+        }
+
+        // Deferred post-load flush: body morphs + overlays together (never during SKSE PostLoad).
+        void ApplyAppearanceNow(RE::Actor* actor, FollowerState& state) {
+            ApplyBody(actor, state);
+            ApplyOverlays(actor, state);
         }
 
         void ApplyAvTweaksOnce(RE::Actor* actor, const FollowerState& state) {
@@ -236,6 +242,7 @@ namespace nffa::mutation {
         }
         // Override is independent — BodyMorph keeps working if this fails.
         InitOverrideApi();
+        SetAppearanceApplyHook(&ApplyAppearanceNow);
     }
 
     void ApplyFollower(RE::Actor* actor, FollowerState& state) {
@@ -243,8 +250,13 @@ namespace nffa::mutation {
             return;
         }
         const bool fresh = state.needsApply;
-        ApplyBody(actor, state);
-        ApplyOverlays(actor, state);
+        // BodyMorph ApplyBodyMorphs / NiOverride.AddOverlays during PostLoad CTD in skee
+        // (SKSETaskInstallOverlay null). Defer until TickAppearanceWrites grace finishes.
+        if (AppearanceWritesAllowed() && actor->Is3DLoaded()) {
+            ApplyAppearanceNow(actor, state);
+        } else {
+            NoteAppearanceDeferred(actor->GetFormID());
+        }
         ApplyGear(actor, state);
         ApplyVampireWere(actor, state);
         ApplyBoonAbilities(actor, state);
@@ -270,7 +282,7 @@ namespace nffa::mutation {
             auto* form = model::Resolve(ref);
             auto* actor = form ? form->As<RE::Actor>() : nullptr;
             if (actor) {
-                // Morphs/gear must survive load; do not re-bump AVs.
+                // Gear/boons only here during post-load; appearance is deferred.
                 state.needsApply = false;
                 ApplyFollower(actor, state);
             }
