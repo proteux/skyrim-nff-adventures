@@ -11,7 +11,7 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 - Nether's Follower Framework 2.8.x+
 - Soft: [Legacy of the Dragonborn](https://www.nexusmods.com/skyrimspecialedition/mods/11802) (gold bonus on success when present)
 - Soft for portraits: RaceMenu / SKEE BodyMorph, OBody NG (booth body sync)
-- Soft for adventure scars/paints: RaceMenu Override + installed overlay packs (SFO / WP / TC). Missing packs skip visuals. HairShift soft-swaps loaded hair HeadParts. Board → **Config** shows soft-deps and adventure-change odds.
+- Soft for adventure scars/paints: RaceMenu Override + installed overlay packs (SFO / WP / TC). Missing packs skip visuals. Ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) — let NFFA win that file conflict over Magic Tattoos Framework. HairShift soft-swaps loaded hair HeadParts. Board → **Config** shows soft-deps and adventure-change odds.
 
 ## Quick start
 

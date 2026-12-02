@@ -12,7 +12,7 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched red skin wash via shipped `overlays/NFFA/wash.dds` + tint/alpha; HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`); hair needs any loaded hair HeadParts |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched red skin wash via shipped `overlays/NFFA/wash.dds` + tint/alpha; HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; shipped `skee64_custom.ini`); hair needs any loaded hair HeadParts |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
@@ -36,7 +36,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 
 Appearance muts soft-map to existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). On first trigger, one path is picked at random among candidates that exist on disk; re-triggering the same overlay mut stacks another unused candidate in a free RaceMenu slot when capacity allows. Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire.
 
-Face/Hands/Feet have 3 slots each, body 6. Nodes are RaceMenu `Face/Body/Hands/Feet [ovlN]`. Lower `overlays.priority` wins when slots are full: a mut that still needs an area **evicts** a weaker (higher-number) overlay there. Whole-body washes (e.g. FelTouched at priority 0) paint face+body+hands+feet and bump a scar off the face if needed so the tint matches.
+Face/Hands/Feet have 6 slots each, body 12 (via shipped `skee64_custom.ini`; C++ `OverlaySlotCount` matches). Nodes are RaceMenu `Face/Body/Hands/Feet [ovlN]`. Lower `overlays.priority` wins when slots are full: a mut that still needs an area **evicts** a weaker (higher-number) overlay there. Whole-body washes (e.g. FelTouched at priority 0) paint face+body+hands+feet and bump a scar off the face if needed so the tint matches.
 
 ### Body morphs (Heavy / Gaunt / Muscle)
 
@@ -48,7 +48,7 @@ Writes CBBE-style slider offsets under SKEE key `NFFA` (same additive-vs-preset 
 
 Soft-scans loaded playable-compatible hair `HeadPart`s (vanilla + any hair packs), filters by sex/race, picks a stable alternate ≠ current, stores original+chosen FormRefs, and reapplies on load / portrait clones via mesh `ChangeHeadPart`. No alternate → skip visual; talk still fires.
 
-Leave RaceMenu’s `skee64.ini` at `bPlayerOnly=1` (default). This mod paints followers via scripted `NiOverride.AddOverlays` — do **not** set `bPlayerOnly=0` (RaceMenu marks it not recommended; it can hang loads). Overlay writes set texture **and** alpha/gloss (dark SFO scars stay invisible if alpha stays 0 / gloss 0 — same lesson as MTF’s sheen floor). C++ dispatches to `nffa_OverlayUtil` (ObjectReference args), not `NFFAdventures` — calling non-native globals on the native-bound script logged Papyrus “incompatible arguments” and never painted. Post-load appearance grace is wall-clock (~3s) and flushed from the player alias’s 1s `OnUpdate` — not `UpdateGameTime` (that path never expired the old 180-tick grace in normal play).
+NFFA ships `Data/SKSE/Plugins/skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) so scars/washes have room and Magic Tattoos Framework NPC tattoos keep working when this file wins the Vortex/MO2 conflict over MTF’s copy. Do not edit RaceMenu’s base `skee64.ini` — only the custom overlay. Restart Skyrim after changing slot counts (SKEE reads them at startup). Overlay writes set texture **and** alpha/gloss (dark SFO scars stay invisible if alpha stays 0 / gloss 0 — same lesson as MTF’s sheen floor). C++ dispatches to `nffa_OverlayUtil` (ObjectReference args), not `NFFAdventures` — calling non-native globals on the native-bound script logged Papyrus “incompatible arguments” and never painted. Post-load appearance grace is wall-clock (~3s) and flushed from the player alias’s 1s `OnUpdate` — not `UpdateGameTime` (that path never expired the old 180-tick grace in normal play).
 
 Bonds (friend / rival / lover / married) are affinity bumps between party pairs — not catalog mutations.
 
@@ -71,7 +71,7 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 - Magelight trait / bond panels for players (History tab shows them only when `NFFADVENTURES_DEBUG` is ON).
 - Talk-before-rejoin gates or pet bring-home.
 - Hard-depending on SFO/WP/RaceMenu (ESP still masters Skyrim only). Soft-dep packs skip visuals when missing; NFFA ships a small wash DDS under `textures/actors/character/overlays/NFFA/` for complexion muts.
-- Editing the user’s `skee64.ini` / Magic Tattoos Framework.
+- Editing RaceMenu’s base `skee64.ini` (slot/`bPlayerOnly` overrides live in shipped `skee64_custom.ini` only).
 - Auto portrait re-capture after visual change.
 - Hair **color** tint as its own mut (HairShift is cut/style only).
 - Limp idle/animation visual (SpeedMult + talk only).

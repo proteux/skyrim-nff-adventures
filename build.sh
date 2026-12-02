@@ -106,6 +106,7 @@ cp -f "$BUILD/NFFAdventures.dll" "$DIST/SKSE/Plugins/"
 cp -f "$BUILD/NFFAdventures.pdb" "$DIST/SKSE/Plugins/" 2>/dev/null || true
 # Only seed INI when absent in the live tree (deploy_tree); always put a copy in dist for packaging.
 cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures.ini" "$DIST/SKSE/Plugins/"
+cp -f "$ROOT/data/SKSE/Plugins/skee64_custom.ini" "$DIST/SKSE/Plugins/"
 mkdir -p "$DIST/SKSE/Plugins/NFFAdventures"
 cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures/mutations.json" "$DIST/SKSE/Plugins/NFFAdventures/"
 cp -f "$ROOT/data/Magelight/NFFAdventures/views/board/index.html" "$DIST/Magelight/NFFAdventures/views/board/"
@@ -211,6 +212,8 @@ deploy_tree() {
   if [[ ! -f "$dest/SKSE/Plugins/NFFAdventures.ini" ]]; then
     cp -f "$DIST/SKSE/Plugins/NFFAdventures.ini" "$dest/SKSE/Plugins/"
   fi
+  # Always overwrite — raises overlay slots + keeps MTF's bPlayerOnly=0 when we win the conflict.
+  cp -f "$DIST/SKSE/Plugins/skee64_custom.ini" "$dest/SKSE/Plugins/"
   mkdir -p "$dest/SKSE/Plugins/NFFAdventures"
   cp -f "$ROOT/README.md" "$dest/SKSE/Plugins/NFFAdventures/README.md"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures/mutations.json" "$dest/SKSE/Plugins/NFFAdventures/"

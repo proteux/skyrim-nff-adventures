@@ -60,17 +60,18 @@ namespace nffa::mutation {
     // Node name RaceMenu expects, e.g. "Face [ovl0]", "Hands [ovl0]", "Feet [ovl0]".
     std::string OverlayNodeName(OverlayArea area, std::uint8_t slot);
 
+    // Keep in sync with data/SKSE/Plugins/skee64_custom.ini iNumOverlays.
+    constexpr std::uint8_t kFaceOverlaySlots = 6;
+    constexpr std::uint8_t kBodyOverlaySlots = 12;
+    constexpr std::uint8_t kHandOverlaySlots = 6;
+    constexpr std::uint8_t kFeetOverlaySlots = 6;
+
     inline std::uint8_t OverlaySlotCount(OverlayArea area) {
         switch (area) {
-        case OverlayArea::Body: return 6;
-        case OverlayArea::Hands:
-        case OverlayArea::Feet: return 3;
-        default: return 3;  // Face
+        case OverlayArea::Body: return kBodyOverlaySlots;
+        case OverlayArea::Hands: return kHandOverlaySlots;
+        case OverlayArea::Feet: return kFeetOverlaySlots;
+        default: return kFaceOverlaySlots;
         }
     }
-
-    constexpr std::uint8_t kFaceOverlaySlots = 3;
-    constexpr std::uint8_t kBodyOverlaySlots = 6;
-    constexpr std::uint8_t kHandOverlaySlots = 3;
-    constexpr std::uint8_t kFeetOverlaySlots = 3;
 }

@@ -55,7 +55,7 @@ Wildermyth-style **themes and relationships**: every return can change a followe
 
 **What can stick:** appearance (body morphs when SKEE is present; scars/brands/marks soft-mapped onto installed RaceMenu overlay packs when present; HairShift soft HeadPart style swaps), vices and phobias, field trophies and damaged kit, skill quirks, friendships / rivalries / romance / marriage, and rare themes (cosmetic vamp/were with safe bail-outs if overhauls are installed; draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargains, and kin).
 
-**Drop-in.** Soft-deps only; missing RaceMenu/SKEE/OBody, overlay texture packs, hair HeadParts, or vamp/were overhauls degrade gracefully (talk reveals still work). Adventure overlays use per-follower `AddOverlays` with the default `bPlayerOnly=1`. Implementation detail and extension notes live in [`MUTATIONS.md`](MUTATIONS.md).
+**Drop-in.** Soft-deps only; missing RaceMenu/SKEE/OBody, overlay texture packs, hair HeadParts, or vamp/were overhauls degrade gracefully (talk reveals still work). Adventure overlays use per-follower `AddOverlays`; shipped `skee64_custom.ini` raises slots and keeps `bPlayerOnly=0` for MTF coexistence. Implementation detail and extension notes live in [`MUTATIONS.md`](MUTATIONS.md).
 
 ## Non-goals
 
