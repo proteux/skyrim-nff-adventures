@@ -12,6 +12,7 @@
 #include "mission/Progression.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
+#include "mutation/SoftDeps.h"
 #include "portrait/BoothUi.h"
 #include "portrait/Portrait.h"
 #include "portrait/Settings.h"
@@ -359,6 +360,7 @@ namespace nffa::ui {
             }
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
+            j["config"] = mutation::ConfigStatusJson();
 #ifdef NFFADVENTURES_DEBUG
             j["debugCommands"] = true;
             j["mutationsDebug"] = eng.MutationsDebugJson();

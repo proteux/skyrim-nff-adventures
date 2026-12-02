@@ -7,8 +7,11 @@ namespace nffa::mutation {
     void InitOverrideApi();
     bool OverrideReady();
 
-    // Resolve soft-map paths/slots into state.overlays and write textures via NiOverride.
-    // Skips cleanly when Override/SKEE missing or textures absent. Defers when 3D not loaded.
+    // Suspend Papyrus/SKEE overlay writes during PostLoad (resolve state only, queue flush).
+    void SetOverlayWritesAllowed(bool allowed);
+
+    // Resolve soft-map paths/slots into state.overlays and write textures via Papyrus NiOverride.
+    // Skips cleanly when Override/SKEE missing or textures absent. Defers when 3D not loaded / writes suspended.
     void ApplyOverlays(RE::Actor* actor, FollowerState& state);
 
     // Write stored overlay assignments onto another actor (portrait clone) without mutating state.

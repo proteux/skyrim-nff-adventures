@@ -1073,6 +1073,41 @@ body::before {
 .hist-panel.on { display: flex; }
 .hist-panel[hidden] { display: none !important; }
 #histPanelPrefs { overflow: auto; }
+#pane-config { overflow: auto; }
+.config-stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.config-banner {
+  display: none; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; border-radius: 8px;
+  border: 1px solid rgba(224,161,90,0.45);
+  background: rgba(224,161,90,0.1);
+  color: var(--ink); font-size: 13px; line-height: 1.4;
+}
+.config-banner.show { display: flex; }
+.config-banner.warn {
+  border-color: rgba(224,161,90,0.55);
+  background: rgba(224,161,90,0.12);
+}
+.config-banner.bad {
+  border-color: rgba(196,92,92,0.5);
+  background: rgba(196,92,92,0.12);
+}
+.config-banner .mark {
+  flex: none; font: 700 10px/1 var(--font-body);
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ember);
+  padding-top: 2px;
+}
+.config-banner.bad .mark { color: #e08a8a; }
+.config-section .frame-title { margin-bottom: 8px; }
+.config-table .status {
+  white-space: nowrap; font: 700 10px/1 var(--font-body);
+  letter-spacing: 0.1em; text-transform: uppercase;
+}
+.config-table .status.ok { color: #7ec8a0; }
+.config-table .status.miss { color: var(--faint); }
+.config-table .status.warn { color: var(--ember); }
+.config-table .role {
+  color: var(--faint); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+}
 .hist-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   flex: none;
@@ -1203,6 +1238,7 @@ body::before {
       <button class="tab" data-tab="active"><span class="num">III</span>In the Field</button>
       <button class="tab" data-tab="reports"><span class="num">IV</span>Reports</button>
       <button class="tab" data-tab="settings"><span class="num">V</span>History</button>
+      <button class="tab" data-tab="config"><span class="num">VI</span>Config</button>
     </nav>
     <div class="status">
       <span class="pill"><img src="../../assets/icon-rank.jpg" alt=""/> Adventure <strong id="statRank">—</strong></span>
@@ -1325,6 +1361,49 @@ body::before {
       <div id="pane-reports" class="center-pane">
         <div class="frame-title">Field reports</div>
         <div class="scroll" id="reports"></div>
+      </div>
+      <div id="pane-config" class="center-pane">
+        <div class="frame-title">Configuration <span class="sub" id="configSub">soft deps</span></div>
+        <div class="config-stack">
+          <div class="config-banner" id="configOverlayBanner" role="status">
+            <span class="mark" id="configOverlayMark">Overlays</span>
+            <div id="configOverlayHint"></div>
+          </div>
+          <div class="config-section">
+            <div class="frame-title">Installed plugins</div>
+            <div class="hist-scroll">
+              <table class="data-table config-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Plugin</th>
+                    <th>Role</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="configPlugins"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-section">
+            <div class="frame-title">Overlay texture packs</div>
+            <p class="hint" style="margin:0 0 8px">Adventure scars/paints soft-map to the first pack found on disk. Missing packs skip the visual only.</p>
+            <div class="hist-scroll">
+              <table class="data-table config-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Pack</th>
+                    <th>Role</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="configPacks"></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="hint" style="margin:0">Version <span id="configVersion">—</span>. This mod does not edit <code>skee64.ini</code>; change <code>bPlayerOnly</code> yourself if NPC overlays are blocked.</p>
+        </div>
       </div>
       <div id="pane-settings" class="center-pane">
         <div class="frame-title">History &amp; diagnostics <span class="sub" id="histSubLabel">preferences</span></div>
@@ -2733,6 +2812,94 @@ function renderHistDebug() {
   el.innerHTML = `Selected: <strong>${esc(m.title || m.id)}</strong> · ${esc(status)} · ${(m.members || []).length} companions`;
 }
 
+function configStatusClass(ok, warn) {
+  if (warn) return 'warn';
+  return ok ? 'ok' : 'miss';
+}
+
+function configStatusLabel(ok, warn) {
+  if (warn) return 'Warn';
+  return ok ? 'Ready' : 'Missing';
+}
+
+function renderConfigRows(tbodyId, rows) {
+  const body = document.getElementById(tbodyId);
+  if (!body) return;
+  const list = rows || [];
+  if (!list.length) {
+    body.innerHTML = '<tr><td class="empty-cell" colspan="4">No data</td></tr>';
+    return;
+  }
+  body.innerHTML = list.map(row => {
+    const st = configStatusClass(!!row.ok, !!row.warn);
+    return `<tr>
+      <td class="status ${st}">${esc(configStatusLabel(!!row.ok, !!row.warn))}</td>
+      <td class="who">${esc(row.label || row.id || '—')}</td>
+      <td class="role">${esc(row.role || '')}</td>
+      <td class="detail">${esc(row.note || '')}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderConfig() {
+  const cfg = state.data?.config || {};
+  const overlays = cfg.overlays || {};
+  const banner = document.getElementById('configOverlayBanner');
+  const hint = document.getElementById('configOverlayHint');
+  const mark = document.getElementById('configOverlayMark');
+  const sub = document.getElementById('configSub');
+  const ver = document.getElementById('configVersion');
+  if (ver) ver.textContent = state.data?.version || '—';
+
+  const playerOnly = overlays.playerOnly;
+  const npcOk = !!overlays.npcOverlaysOk;
+  const overrideOk = !!overlays.overrideReady;
+  let bannerClass = '';
+  let showBanner = false;
+  if (!overrideOk) {
+    showBanner = true;
+    bannerClass = 'warn';
+    if (mark) mark.textContent = 'Override';
+  } else if (playerOnly === 1) {
+    showBanner = true;
+    bannerClass = 'bad';
+    if (mark) mark.textContent = 'bPlayerOnly';
+  } else if (playerOnly < 0) {
+    showBanner = true;
+    bannerClass = 'warn';
+    if (mark) mark.textContent = 'INI';
+  } else if (!overlays.anyPack) {
+    showBanner = true;
+    bannerClass = 'warn';
+    if (mark) mark.textContent = 'Packs';
+  }
+  if (banner) {
+    banner.classList.toggle('show', showBanner);
+    banner.classList.toggle('warn', bannerClass === 'warn');
+    banner.classList.toggle('bad', bannerClass === 'bad');
+  }
+  if (hint) {
+    hint.textContent = overlays.hint || (npcOk
+      ? 'NPC overlays enabled.'
+      : 'Check RaceMenu Override and skee64.ini bPlayerOnly.');
+  }
+  if (sub) {
+    const missing = (cfg.plugins || []).filter(p => p.role === 'required' && !p.ok).length;
+    sub.textContent = missing ? (missing + ' required missing') : (npcOk ? 'ready' : 'overlays limited');
+  }
+
+  const plugins = (cfg.plugins || []).map(row => {
+    const copy = { ...row };
+    if (row.id === 'override' && overrideOk && playerOnly === 1) {
+      copy.warn = true;
+      copy.note = 'Ready, but bPlayerOnly=1 hides NPC overlays';
+    }
+    return copy;
+  });
+  renderConfigRows('configPlugins', plugins);
+  renderConfigRows('configPacks', cfg.packs || []);
+}
+
 function renderMutationDebug() {
   const d = state.data;
   const md = d?.mutationsDebug || {};
@@ -2871,6 +3038,7 @@ function render() {
     togTrack.setAttribute('aria-checked', d.trackSera ? 'true' : 'false');
   }
   renderMutationDebug();
+  renderConfig();
 
   renderCoach();
   renderAttention();

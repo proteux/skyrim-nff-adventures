@@ -1,3 +1,5 @@
 - train in specific skills
 - the "in the field" UI sucks
   - arrived, working, returning progress steps
+- mutations that change hair color
+- actually changing them to a vamp or warewolf

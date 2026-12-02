@@ -6,9 +6,8 @@
 #include "mutation/SKEEOverlay.h"
 #include "portrait/Settings.h"
 
-#include <Windows.h>
-
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -18,6 +17,9 @@ namespace nffa::mutation {
     namespace {
         skee::IOverrideInterface* g_override = nullptr;
         skee::IOverrideInterfaceV1* g_override_v1 = nullptr;
+
+        // Post-load: resolve slots into state, but do not touch SKEE/Papyrus until the game is running.
+        std::atomic<bool> g_writesAllowed{ true };
 
         std::mutex g_deferMx;
         std::unordered_set<std::uint32_t> g_deferred;
@@ -47,6 +49,8 @@ namespace nffa::mutation {
             return base && base->GetSex() == RE::SEX::kFemale;
         }
 
+        // Texture apply goes through Papyrus NiOverride only. C++ ApplyNodeOverrides(nullptr, true)
+        // hung the game on PostLoad; AddOverlays + AddNodeOverrideString is the RaceMenu-safe path.
         bool CallNiOverride(const char* fn, RE::Actor* actor, bool female, const char* node, const char* path,
             std::int32_t tint) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
@@ -71,34 +75,6 @@ namespace nffa::mutation {
             return false;
         }
 
-        // SEH helpers must not contain C++ objects that require unwinding (MSVC C2712).
-#if defined(_MSC_VER)
-        bool AddNodeOverride_SEH(skee::IOverrideInterface* ov, RE::TESObjectREFR* refr, bool female, const char* node,
-            skee::skee_u16 key, skee::skee_u8 index, skee::IOverrideInterface::SetVariant* value) {
-            __try {
-                ov->AddNodeOverride(refr, female, node, key, index, *value);
-                return true;
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                return false;
-            }
-        }
-
-        bool ApplyNodeOverrides_SEH(skee::IOverrideInterface* ov, RE::TESObjectREFR* refr) {
-            __try {
-                ov->ApplyNodeOverrides(refr, nullptr, true);
-                return true;
-            } __except (EXCEPTION_EXECUTE_HANDLER) {
-                return false;
-            }
-        }
-#else
-        bool AddNodeOverride_SEH(skee::IOverrideInterface*, RE::TESObjectREFR*, bool, const char*, skee::skee_u16,
-            skee::skee_u8, skee::IOverrideInterface::SetVariant*) {
-            return false;
-        }
-        bool ApplyNodeOverrides_SEH(skee::IOverrideInterface*, RE::TESObjectREFR*) { return false; }
-#endif
-
         bool SlotTakenByUs(OverlayArea area, std::uint8_t slot, const FollowerState& state) {
             return std::any_of(state.overlays.begin(), state.overlays.end(),
                 [&](const OverlayAssignment& a) { return a.area == area && a.slot == slot; });
@@ -114,33 +90,8 @@ namespace nffa::mutation {
             return -1;
         }
 
-        bool WriteViaOverrideV2(RE::Actor* actor, bool female, const OverlayAssignment& a) {
-            if (!g_override || !actor || a.path.empty()) {
-                return false;
-            }
-            const auto node = OverlayNodeName(a.area, a.slot);
-            skee::StringVariant tex{ a.path.c_str() };
-            if (!AddNodeOverride_SEH(g_override, actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
-                    0, &tex)) {
-                logger::warn("Overlay: v2 AddNodeOverride SEH on {} — disabling Override v2", node);
-                g_override = nullptr;
-                return false;
-            }
-            if (a.tint >= 0) {
-                skee::IntVariant tint{ a.tint };
-                AddNodeOverride_SEH(g_override, actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor,
-                    static_cast<skee::skee_u8>(-1), &tint);
-            }
-            ApplyNodeOverrides_SEH(g_override, actor);
-            return true;
-        }
-
         void WriteOne(RE::Actor* actor, bool female, const OverlayAssignment& a) {
             if (!actor || a.path.empty()) {
-                return;
-            }
-            CallNiOverride("EnsureOverlays", actor, female, nullptr, nullptr, -1);
-            if (WriteViaOverrideV2(actor, female, a)) {
                 return;
             }
             const auto node = OverlayNodeName(a.area, a.slot);
@@ -155,7 +106,8 @@ namespace nffa::mutation {
             CallNiOverride("ClearOverlay", actor, female, node.c_str(), nullptr, -1);
         }
 
-        void RebuildAssignments(RE::Actor* actor, FollowerState& state, bool female) {
+        // Resolve paths/slots into state. When write=false, never call into NiOverride (load-safe).
+        void RebuildAssignments(RE::Actor* actor, FollowerState& state, bool female, bool write) {
             std::vector<MutId> wanted;
             for (auto m : state.muts) {
                 if (OverlayPriority(m) < 99) {
@@ -170,7 +122,7 @@ namespace nffa::mutation {
                 const bool stillHas = std::find(wanted.begin(), wanted.end(), old.mutId) != wanted.end();
                 if (stillHas && !old.path.empty() && TextureExists(old.path)) {
                     kept.push_back(old);
-                } else if (actor) {
+                } else if (write && actor) {
                     ClearOne(actor, female, old);
                 }
             }
@@ -189,11 +141,8 @@ namespace nffa::mutation {
                         placedAny = true;
                         continue;
                     }
-                    if (placedAny) {
-                        // Extra area only when a free slot remains.
-                        if (FindFreeSlot(area, state) < 0) {
-                            continue;
-                        }
+                    if (placedAny && FindFreeSlot(area, state) < 0) {
+                        continue;
                     }
                     auto path = ResolveOverlayPath(mut, area, female, ExistsForward);
                     if (path.empty()) {
@@ -220,7 +169,7 @@ namespace nffa::mutation {
         }
 
         void WriteAll(RE::Actor* actor, const FollowerState& state, bool female) {
-            if (!actor) {
+            if (!actor || state.overlays.empty()) {
                 return;
             }
             CallNiOverride("EnsureOverlays", actor, female, nullptr, nullptr, -1);
@@ -241,7 +190,6 @@ namespace nffa::mutation {
         skee::InterfaceExchangeMessage msg{};
         if (!messaging->Dispatch(skee::InterfaceExchangeMessage::kMessage_ExchangeInterface, &msg, sizeof(msg), "skee") ||
             !msg.interfaceMap) {
-            // Retry on PostPostLoad — SKEE may not be ready yet.
             return;
         }
         auto* iface = msg.interfaceMap->QueryInterface("Override");
@@ -252,18 +200,30 @@ namespace nffa::mutation {
         const auto version = iface->GetVersion();
         if (version >= skee::IOverrideInterface::kPluginVersion2) {
             g_override = static_cast<skee::IOverrideInterface*>(iface);
-            logger::info("Overlay: SKEE Override ready (v{})", version);
+            logger::info("Overlay: SKEE Override ready (v{}) — texture writes via Papyrus NiOverride", version);
             return;
         }
         if (version == skee::IOverrideInterface::kPluginVersion1) {
             g_override_v1 = reinterpret_cast<skee::IOverrideInterfaceV1*>(iface);
-            logger::info("Overlay: SKEE Override v1 (legacy) — textures via Papyrus NiOverride");
+            logger::info("Overlay: SKEE Override v1 — texture writes via Papyrus NiOverride");
             return;
         }
         logger::warn("Overlay: Override interface v{} unsupported", version);
     }
 
     bool OverrideReady() { return g_override != nullptr || g_override_v1 != nullptr; }
+
+    void SetOverlayWritesAllowed(bool allowed) {
+        const bool prev = g_writesAllowed.exchange(allowed);
+        if (prev == allowed) {
+            return;
+        }
+        if (allowed) {
+            logger::info("Overlay: writes enabled");
+        } else {
+            logger::info("Overlay: writes suspended (post-load)");
+        }
+    }
 
     void NoteOverlayDeferred(std::uint32_t formId) {
         if (!formId) {
@@ -274,19 +234,20 @@ namespace nffa::mutation {
     }
 
     void ApplyOverlays(RE::Actor* actor, FollowerState& state) {
-        if (!actor) {
-            return;
-        }
-        if (!OverrideReady()) {
-            return;
-        }
-        if (!actor->Is3DLoaded()) {
-            NoteOverlayDeferred(actor->GetFormID());
-            NFFA_DEBUG("Overlay: defer {:08X} (no 3D)", actor->GetFormID());
+        if (!actor || !OverrideReady()) {
             return;
         }
         const bool female = IsFemaleActor(actor);
-        RebuildAssignments(actor, state, female);
+        const bool canWrite = g_writesAllowed.load() && actor->Is3DLoaded();
+        RebuildAssignments(actor, state, female, canWrite);
+        if (!canWrite) {
+            if (!state.overlays.empty()) {
+                NoteOverlayDeferred(actor->GetFormID());
+                NFFA_DEBUG("Overlay: defer {:08X} (writes={} 3D={})", actor->GetFormID(), g_writesAllowed.load(),
+                    actor->Is3DLoaded());
+            }
+            return;
+        }
         WriteAll(actor, state, female);
         {
             std::lock_guard lock(g_deferMx);
@@ -295,7 +256,7 @@ namespace nffa::mutation {
     }
 
     void ApplyOverlaysToClone(RE::Actor* clone, const FollowerState& state) {
-        if (!clone || !OverrideReady() || state.overlays.empty()) {
+        if (!clone || !OverrideReady() || state.overlays.empty() || !g_writesAllowed.load()) {
             return;
         }
         if (!clone->Is3DLoaded()) {
@@ -305,7 +266,7 @@ namespace nffa::mutation {
     }
 
     void FlushDeferredOverlays(Ledger& ledger) {
-        if (!OverrideReady()) {
+        if (!OverrideReady() || !g_writesAllowed.load()) {
             return;
         }
         std::vector<std::uint32_t> ids;
@@ -313,7 +274,13 @@ namespace nffa::mutation {
             std::lock_guard lock(g_deferMx);
             ids.assign(g_deferred.begin(), g_deferred.end());
         }
+        // Cap per tick so a big roster cannot stall a frame.
+        constexpr std::size_t kMaxPerFlush = 4;
+        std::size_t done = 0;
         for (auto id : ids) {
+            if (done >= kMaxPerFlush) {
+                break;
+            }
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
             if (!actor || !actor->Is3DLoaded()) {
                 continue;
@@ -329,6 +296,7 @@ namespace nffa::mutation {
                 continue;
             }
             ApplyOverlays(actor, it->second);
+            ++done;
         }
     }
 }

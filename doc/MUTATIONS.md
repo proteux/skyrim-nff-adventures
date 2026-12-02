@@ -12,7 +12,7 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); HairShift deferred | SKEE BodyMorph + Override / RaceMenu; NPC overlays need `bPlayerOnly=0` in `skee64.ini` |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); HairShift deferred | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`) |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
@@ -36,7 +36,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 
 Appearance muts soft-map to the first existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire. **HairShift** is not overlay-based and stays deferred.
 
-RaceMenu’s `skee64.ini` often ships with `bPlayerOnly=1`, which hides overlays on NPCs. Set `bPlayerOnly=0` yourself if you want follower scars/paints to show; this mod does not edit that INI.
+Leave RaceMenu’s `skee64.ini` at `bPlayerOnly=1` (default). This mod paints followers via scripted `NiOverride.AddOverlays` — do **not** set `bPlayerOnly=0` (RaceMenu marks it not recommended; it can hang loads).
 
 Bonds (friend / rival / lover / married) are affinity bumps between party pairs — not catalog mutations.
 

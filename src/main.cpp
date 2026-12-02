@@ -7,6 +7,7 @@
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
 #include "mutation/Apply.h"
+#include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/Portrait.h"
 #include "ui/Board.h"
@@ -87,6 +88,8 @@ namespace {
         case SKSE::MessagingInterface::kPostPostLoad:
             nffa::portrait::InitBodyApis();
             nffa::mutation::InitAppearanceApis();
+            // Re-log after Override probe (often not ready at kDataLoaded).
+            nffa::mutation::LogSoftDeps();
             break;
         case SKSE::MessagingInterface::kSaveGame:
             nffa::portrait::OnSaveGame();
@@ -96,6 +99,9 @@ namespace {
             nffa::portrait::OnLoadGame();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
+            nffa::mutation::SetOverlayWritesAllowed(false);
+            nffa::portrait::OnLoadGame();
+            break;
         case SKSE::MessagingInterface::kNewGame:
             nffa::portrait::OnLoadGame();
             break;

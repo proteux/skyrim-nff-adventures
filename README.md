@@ -11,7 +11,7 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 - Nether's Follower Framework 2.8.x+
 - Soft: [Legacy of the Dragonborn](https://www.nexusmods.com/skyrimspecialedition/mods/11802) (gold bonus on success when present)
 - Soft for portraits: RaceMenu / SKEE BodyMorph, OBody NG (booth body sync)
-- Soft for adventure scars/paints: RaceMenu Override + installed overlay packs (SFO / WP / TC). Missing packs skip visuals. For NPC overlays, set `bPlayerOnly=0` in `skee64.ini` (this mod does not change that file).
+- Soft for adventure scars/paints: RaceMenu Override + installed overlay packs (SFO / WP / TC). Missing packs skip visuals. Leave `skee64.ini` `bPlayerOnly=1` (default) — this mod calls `NiOverride.AddOverlays` per follower; setting `0` is not recommended by RaceMenu and can hang loads. Board → **Config** shows soft-dep and `bPlayerOnly` status.
 
 ## Quick start
 
