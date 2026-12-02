@@ -171,6 +171,7 @@ for script in "${SCRIPTS[@]}"; do
 done
 unset MSYS_NO_PATHCONV
 
+mkdir -p "$DIST/Scripts/Source"
 for script in "${SCRIPTS[@]}"; do
   if [[ ! -f "$DIST/Scripts/$script.pex" ]]; then
     echo "Missing $script.pex" >&2

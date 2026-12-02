@@ -96,6 +96,8 @@ namespace nffa::mutation {
                 return;
             }
             const auto node = OverlayNodeName(a.area, a.slot);
+            logger::info("Overlay: write {} {} slot {} → {}", MutIdName(a.mutId), OverlayAreaName(a.area),
+                static_cast<int>(a.slot), a.path);
             CallNiOverride("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint);
         }
 

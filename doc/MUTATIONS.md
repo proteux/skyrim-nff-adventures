@@ -36,7 +36,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 
 Appearance muts soft-map to the first existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire. **HairShift** is not overlay-based and stays deferred.
 
-Leave RaceMenu’s `skee64.ini` at `bPlayerOnly=1` (default). This mod paints followers via scripted `NiOverride.AddOverlays` — do **not** set `bPlayerOnly=0` (RaceMenu marks it not recommended; it can hang loads).
+Leave RaceMenu’s `skee64.ini` at `bPlayerOnly=1` (default). This mod paints followers via scripted `NiOverride.AddOverlays` — do **not** set `bPlayerOnly=0` (RaceMenu marks it not recommended; it can hang loads). Overlay writes set texture **and** alpha/gloss (dark SFO scars stay invisible if alpha stays 0 / gloss 0 — same lesson as MTF’s sheen floor).
 
 Bonds (friend / rival / lover / married) are affinity bumps between party pairs — not catalog mutations.
 

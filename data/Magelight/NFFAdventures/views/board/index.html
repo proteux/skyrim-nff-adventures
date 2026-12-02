@@ -1074,7 +1074,7 @@ body::before {
 .hist-panel[hidden] { display: none !important; }
 #histPanelPrefs { overflow: auto; }
 #pane-config { overflow: auto; }
-.config-stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.config-stack { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .config-banner {
   display: none; gap: 10px; align-items: flex-start;
   padding: 12px 14px; border-radius: 8px;
@@ -1097,18 +1097,31 @@ body::before {
   padding-top: 2px;
 }
 .config-banner.bad .mark { color: #e08a8a; }
-.config-section .frame-title { margin-bottom: 8px; }
-.config-mut-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.config-section {
+  border: 1px solid rgba(126,184,212,0.16);
+  border-radius: 10px;
+  background: rgba(0,0,0,0.22);
+  padding: 14px;
+  display: flex; flex-direction: column; gap: 10px;
 }
-.config-mut-label { color: var(--faint); font-size: 0.85rem; min-width: 5rem; }
-.config-mut-row input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--ember); }
+.config-section .frame-title { margin: 0; }
+.config-section > .hint { margin: 0; }
+.config-gate {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(126,184,212,0.14);
+  background: rgba(6, 10, 16, 0.45);
+}
+.config-mut-label {
+  color: var(--muted); font-size: 12px; font-weight: 600;
+  letter-spacing: 0.04em; min-width: 7.5rem;
+}
+.config-gate input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--ember); }
 .config-mut-val {
   min-width: 3.2rem;
   text-align: right;
+  font: 600 12px/1 var(--font-body);
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -1118,46 +1131,104 @@ body::before {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  margin-top: 4px;
+}
+.config-mut-weights-head .frame-title { margin: 0; font-size: 10px; color: var(--muted); }
+.config-mut-weights-head .btn {
+  padding: 7px 10px; font-size: 11px; letter-spacing: 0.06em;
 }
 .config-mut-weights {
-  max-height: 280px;
-  margin-top: 4px;
+  max-height: min(42vh, 360px);
+  padding: 4px 8px 8px;
 }
 .config-mut-weight-row {
   display: grid;
-  grid-template-columns: minmax(7rem, 1.2fr) minmax(80px, 1.4fr) 3.2rem auto auto;
-  gap: 8px;
+  grid-template-columns: minmax(9rem, 1fr) minmax(100px, 1.6fr) 2.8rem auto;
+  gap: 10px 12px;
   align-items: center;
-  padding: 4px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  padding: 8px 6px;
+  border-bottom: 1px solid rgba(126,184,212,0.1);
+}
+.config-mut-weight-row:last-child { border-bottom: 0; }
+.config-mut-weight-row .meta {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
 }
 .config-mut-weight-row .id {
-  font-size: 0.82rem;
-  color: var(--ink);
+  font-size: 13px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.config-mut-weight-row .def {
+.config-mut-weight-row .chips {
+  display: flex; flex-wrap: wrap; gap: 4px;
+}
+.config-chip {
+  display: inline-flex; align-items: center;
+  padding: 1px 6px; border-radius: 999px;
+  border: 1px solid rgba(126,184,212,0.2);
+  background: rgba(0,0,0,0.28);
+  font: 700 9px/1.2 var(--font-body);
+  letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--faint);
-  font-size: 0.75rem;
-  margin-left: 0.35rem;
 }
+.config-chip.ok { color: var(--ok); border-color: rgba(124,184,138,0.35); }
+.config-chip.fail { color: var(--bad); border-color: rgba(208,112,96,0.35); }
+.config-chip.tier { color: var(--frost); border-color: rgba(126,184,212,0.35); }
 .config-mut-weight-row input[type="range"] { width: 100%; accent-color: var(--ember); }
+.config-seg {
+  display: inline-flex; align-items: stretch;
+  border: 1px solid var(--line); border-radius: 7px;
+  overflow: hidden; background: rgba(0,0,0,0.28); flex: none;
+}
+.config-seg button {
+  appearance: none; cursor: pointer;
+  margin: 0; border: 0; border-right: 1px solid rgba(126,184,212,0.14);
+  background: transparent; color: var(--muted);
+  font: 700 10px/1 var(--font-body);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 7px 9px;
+  transition: color 0.15s, background 0.15s;
+}
+.config-seg button:last-child { border-right: 0; }
+.config-seg button:hover { color: var(--ink); background: rgba(126,184,212,0.08); }
+.config-seg button.on {
+  color: var(--ember);
+  background: rgba(224,161,90,0.14);
+}
+.config-seg button.solo.on {
+  color: #f5e6c8;
+  background: rgba(224,161,90,0.28);
+}
 .config-mut-group {
-  margin: 10px 0 2px;
+  position: sticky; top: 0; z-index: 2;
+  margin: 10px -2px 2px;
+  padding: 7px 8px 6px;
   font: 700 10px/1.2 var(--font-body);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--frost);
+  background: rgba(12, 18, 26, 0.94);
+  border-bottom: 1px solid rgba(126,184,212,0.18);
 }
-.config-table .status {
-  white-space: nowrap; font: 700 10px/1 var(--font-body);
-  letter-spacing: 0.1em; text-transform: uppercase;
+.config-mut-group:first-child { margin-top: 2px; }
+.config-table { table-layout: fixed; }
+.config-table th:nth-child(1),
+.config-table td:nth-child(1) { width: 5.5rem; }
+.config-table th:nth-child(2),
+.config-table td:nth-child(2) { width: 34%; }
+.config-table th:nth-child(3),
+.config-table td:nth-child(3) { width: 6.5rem; }
+.config-table .status { padding-right: 4px; }
+.config-table .role-chip {
+  display: inline-flex; align-items: center;
+  padding: 2px 7px; border-radius: 999px;
+  border: 1px solid rgba(126,184,212,0.2);
+  background: rgba(0,0,0,0.28);
+  color: var(--faint); font: 700 9px/1 var(--font-body);
+  letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
 }
-.config-table .status.ok { color: #7ec8a0; }
-.config-table .status.miss { color: var(--faint); }
-.config-table .status.warn { color: var(--ember); }
-.config-table .role {
-  color: var(--faint); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+.config-table .role-chip.required {
+  color: var(--ember); border-color: rgba(224,161,90,0.35);
 }
+.config-table .detail { color: var(--muted); }
 .hist-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   flex: none;
@@ -1421,18 +1492,20 @@ body::before {
           </div>
           <div class="config-section">
             <div class="frame-title">Adventure changes</div>
-            <p class="hint" style="margin:0 0 8px">Gate chance each return picks up <em>any</em> change. <strong>Auto</strong> = tier table (~9–32%). Use <strong>Solo</strong> on a weight below to force that one result (sets gate to 100% and zeroes the rest).</p>
-            <div class="config-mut-row">
+            <p class="hint">Chance a return picks up any change. Auto follows the tier table (~9–32%). Solo on a weight forces that result.</p>
+            <div class="config-gate">
               <label class="config-mut-label" for="configMutChance">Any-change gate</label>
               <input type="range" id="configMutChance" min="0" max="100" step="5" value="15" />
               <span class="config-mut-val" id="configMutChanceVal">Auto</span>
-              <button type="button" class="ghost" id="configMutChanceAuto">Auto</button>
+              <div class="config-seg">
+                <button type="button" id="configMutChanceAuto">Auto</button>
+              </div>
             </div>
             <div class="config-mut-weights-head">
-              <span class="frame-title" style="margin:12px 0 0">Mutation weights</span>
-              <button type="button" class="ghost" id="configMutWeightsReset">Reset all weights</button>
+              <span class="frame-title">Mutation weights</span>
+              <button type="button" class="btn ghost" id="configMutWeightsReset">Reset all</button>
             </div>
-            <p class="hint" style="margin:6px 0 8px">Rows come from <code>SKSE/Plugins/NFFAdventures/mutations.json</code>. <strong>Auto</strong> = catalog. <strong>0</strong> = never. <strong>Solo</strong> forces that one.</p>
+            <p class="hint">Auto = catalog default. Off = never. Solo = only this outcome.</p>
             <div class="hist-scroll config-mut-weights" id="configMutWeights"></div>
           </div>
           <div class="config-section">
@@ -1453,7 +1526,7 @@ body::before {
           </div>
           <div class="config-section">
             <div class="frame-title">Overlay texture packs</div>
-            <p class="hint" style="margin:0 0 8px">Adventure scars/paints soft-map to the first pack found on disk. Missing packs skip the visual only.</p>
+            <p class="hint">Scars and paints use the first pack found on disk. Missing packs skip the visual only.</p>
             <div class="hist-scroll">
               <table class="data-table config-table">
                 <thead>
@@ -2898,10 +2971,15 @@ function renderConfigRows(tbodyId, rows) {
   }
   body.innerHTML = list.map(row => {
     const st = configStatusClass(!!row.ok, !!row.warn);
+    const role = String(row.role || '').trim();
+    const roleClass = role.toLowerCase() === 'required' ? ' required' : '';
+    const roleHtml = role
+      ? `<span class="role-chip${roleClass}">${esc(role)}</span>`
+      : '<span class="muted">—</span>';
     return `<tr>
-      <td class="status ${st}">${esc(configStatusLabel(!!row.ok, !!row.warn))}</td>
+      <td class="status"><span class="pill-tag ${st === 'ok' ? 'ok' : st === 'warn' ? 'trait' : 'bad'}">${esc(configStatusLabel(!!row.ok, !!row.warn))}</span></td>
       <td class="who">${esc(row.label || row.id || '—')}</td>
-      <td class="role">${esc(row.role || '')}</td>
+      <td>${roleHtml}</td>
       <td class="detail">${esc(row.note || '')}</td>
     </tr>`;
   }).join('');
@@ -2960,9 +3038,12 @@ function mutChanceLabel(pct) {
 function syncMutChanceControls(pct) {
   const slider = document.getElementById('configMutChance');
   const val = document.getElementById('configMutChanceVal');
+  const autoBtn = document.getElementById('configMutChanceAuto');
+  const isAuto = pct == null || pct < 0;
   if (val) val.textContent = mutChanceLabel(pct);
+  if (autoBtn) autoBtn.classList.toggle('on', isAuto);
   if (!slider) return;
-  if (pct == null || pct < 0) {
+  if (isAuto) {
     // Visual mid-ish for "auto" without claiming a fixed percent.
     if (document.activeElement !== slider) slider.value = '15';
   } else if (document.activeElement !== slider) {
@@ -2982,6 +3063,7 @@ function bindMutChanceControls() {
       const pct = Number(slider.value);
       const val = document.getElementById('configMutChanceVal');
       if (val) val.textContent = mutChanceLabel(pct);
+      if (autoBtn) autoBtn.classList.remove('on');
     });
     slider.addEventListener('change', () => {
       call('setMutationChance', String(slider.value));
@@ -3005,6 +3087,21 @@ function mutWeightLabel(w, defW) {
   return String(Math.round(w * 10) / 10);
 }
 
+function mutWeightMode(w) {
+  if (w == null || w < 0) return 'auto';
+  if (Number(w) === 0) return 'off';
+  if (Number(w) >= 100) return 'solo';
+  return 'custom';
+}
+
+function mutWeightChips(row) {
+  const chips = [];
+  if (row.onSuccess) chips.push('<span class="config-chip ok">ok</span>');
+  if (row.onFail) chips.push('<span class="config-chip fail">fail</span>');
+  if (row.minTier) chips.push(`<span class="config-chip tier">T${esc(String(row.minTier))}+</span>`);
+  return chips.length ? `<div class="chips">${chips.join('')}</div>` : '';
+}
+
 function renderMutationWeightControls(rows) {
   const host = document.getElementById('configMutWeights');
   if (!host) return;
@@ -3026,18 +3123,21 @@ function renderMutationWeightControls(rows) {
     const defW = Number(row.defaultWeight || 0);
     const w = row.weight;
     const auto = (w == null || w < 0);
+    const mode = mutWeightMode(w);
     const shown = auto ? Math.min(100, Math.max(0, defW)) : Math.min(100, Math.max(0, Number(w)));
-    const when = [
-      row.onSuccess ? 'ok✓' : '',
-      row.onFail ? 'fail✓' : '',
-      row.minTier ? ('T' + row.minTier + '+') : '',
-    ].filter(Boolean).join(' ');
-    html += `<div class="config-mut-weight-row" data-id="${esc(id)}">
-      <div class="id">${esc(label)}<span class="def">def ${esc(String(defW))}${when ? ' · ' + esc(when) : ''}</span></div>
+    const title = `Catalog default: ${defW}`;
+    html += `<div class="config-mut-weight-row" data-id="${esc(id)}" title="${esc(title)}">
+      <div class="meta">
+        <div class="id">${esc(label)}</div>
+        ${mutWeightChips(row)}
+      </div>
       <input type="range" min="0" max="100" step="1" value="${shown}" ${auto ? 'data-auto="1"' : ''} />
       <span class="config-mut-val">${esc(mutWeightLabel(w, defW))}</span>
-      <button type="button" class="ghost mut-auto">Auto</button>
-      <button type="button" class="ghost mut-solo">Solo</button>
+      <div class="config-seg" role="group" aria-label="${esc(label)} weight mode">
+        <button type="button" class="mut-off${mode === 'off' ? ' on' : ''}" data-mode="off">Off</button>
+        <button type="button" class="mut-auto${mode === 'auto' ? ' on' : ''}" data-mode="auto">Auto</button>
+        <button type="button" class="mut-solo solo${mode === 'solo' ? ' on' : ''}" data-mode="solo">Solo</button>
+      </div>
     </div>`;
   }
   host.innerHTML = html;
@@ -3046,14 +3146,23 @@ function renderMutationWeightControls(rows) {
     const id = row.dataset.id;
     const slider = row.querySelector('input[type="range"]');
     const val = row.querySelector('.config-mut-val');
+    const offBtn = row.querySelector('.mut-off');
     const autoBtn = row.querySelector('.mut-auto');
     const soloBtn = row.querySelector('.mut-solo');
     if (slider) {
       slider.addEventListener('input', () => {
         if (val) val.textContent = mutWeightLabel(Number(slider.value));
+        offBtn?.classList.toggle('on', Number(slider.value) === 0);
+        autoBtn?.classList.remove('on');
+        soloBtn?.classList.toggle('on', Number(slider.value) >= 100);
       });
       slider.addEventListener('change', () => {
         call('setMutationWeight', { id, weight: Number(slider.value) });
+      });
+    }
+    if (offBtn) {
+      offBtn.addEventListener('click', () => {
+        call('setMutationWeight', { id, weight: 0 });
       });
     }
     if (autoBtn) {
