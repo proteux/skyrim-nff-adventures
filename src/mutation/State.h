@@ -53,6 +53,8 @@ namespace nffa::mutation {
         std::vector<MutId> pendingOverlayStacks;
         model::FormRef hairOriginal;  // HeadPart before HairShift
         model::FormRef hairChosen;    // HeadPart style assigned for HairShift
+        // Accumulated BodyHeavy/Gaunt/Muscle strength under SKEE key "NFFA" (0..1). Additive vs OBody.
+        float bodyIntensity = 0.0f;
         bool needsApply = false;
         bool attractionToMen = true;
         bool attractionToWomen = true;
@@ -78,6 +80,38 @@ namespace nffa::mutation {
             }
             pendingOverlayStacks.push_back(id);
             needsApply = true;
+        }
+
+        // First hit or re-trigger: add delta to bodyIntensity (clamped 0..1) under the same body MutId.
+        bool StackBodyMorph(MutId id, float delta) {
+            if (!IsBodyMorphMut(id) || delta <= 0.0f) {
+                return false;
+            }
+            if (!Has(id)) {
+                muts.push_back(id);
+            }
+            bodyIntensity = std::min(1.0f, bodyIntensity + delta);
+            needsApply = true;
+            return true;
+        }
+
+        // Silent heal: BodyHeavy/BodyGaunt move 25% toward baseline each return. Muscle is permanent.
+        // Returns true if intensity/muts changed (caller should ApplyFollower). No talk queued.
+        bool DecayBodyTowardBaseline() {
+            const bool heavy = Has(MutId::BodyHeavy);
+            const bool gaunt = Has(MutId::BodyGaunt);
+            if (!heavy && !gaunt) {
+                return false;
+            }
+            bodyIntensity *= 0.75f;
+            if (bodyIntensity < 0.05f) {
+                bodyIntensity = 0.0f;
+                muts.erase(std::remove_if(muts.begin(), muts.end(),
+                               [](MutId id) { return id == MutId::BodyHeavy || id == MutId::BodyGaunt; }),
+                    muts.end());
+            }
+            needsApply = true;
+            return true;
         }
 
         bool WantsTalk() const { return !pendingTalks.empty(); }
@@ -246,8 +280,9 @@ namespace nffa::mutation {
         }
         j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
             { "overlays", s.overlays }, { "pendingOverlayStacks", stacks }, { "hairOriginal", s.hairOriginal },
-            { "hairChosen", s.hairChosen }, { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen },
-            { "attractWomen", s.attractionToWomen }, { "withdrawalUntil", s.withdrawalUntilDays } };
+            { "hairChosen", s.hairChosen }, { "bodyIntensity", s.bodyIntensity }, { "needsApply", s.needsApply },
+            { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
+            { "withdrawalUntil", s.withdrawalUntilDays } };
     }
 
     inline void from_json(const nlohmann::json& j, FollowerState& s) {
@@ -315,6 +350,12 @@ namespace nffa::mutation {
         }
         if (j.contains("hairChosen")) {
             from_json(j["hairChosen"], s.hairChosen);
+        }
+        s.bodyIntensity = j.value("bodyIntensity", 0.0f);
+        // Legacy saves had a fixed ~mid morph with no intensity field — treat as half strength.
+        if (s.bodyIntensity <= 0.0f &&
+            (s.Has(MutId::BodyHeavy) || s.Has(MutId::BodyGaunt) || s.Has(MutId::BodyMuscle))) {
+            s.bodyIntensity = 0.5f;
         }
         s.needsApply = j.value("needsApply", false);
         s.attractionToMen = j.value("attractMen", true);

@@ -147,6 +147,11 @@ namespace nffa::mutation {
         return MutId::None;
     }
 
+    // BodyHeavy / BodyGaunt / BodyMuscle — keyed SKEE morphs that stack intensity under "NFFA".
+    inline bool IsBodyMorphMut(MutId id) {
+        return id == MutId::BodyHeavy || id == MutId::BodyGaunt || id == MutId::BodyMuscle;
+    }
+
     inline const char* RelKindName(RelKind k) {
         switch (k) {
         case RelKind::Friend: return "Friend";

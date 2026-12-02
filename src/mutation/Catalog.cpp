@@ -27,10 +27,7 @@ namespace nffa::mutation {
         if (a == b) {
             return true;
         }
-        auto body = [](MutId m) {
-            return m == MutId::BodyHeavy || m == MutId::BodyGaunt || m == MutId::BodyMuscle;
-        };
-        if (body(a) && body(b)) {
+        if (IsBodyMorphMut(a) && IsBodyMorphMut(b)) {
             return true;
         }
         auto vamp = [](MutId m) {
@@ -68,6 +65,10 @@ namespace nffa::mutation {
             if (m == id) {
                 // Overlay muts may re-trigger to stack another unused texture.
                 if (IsOverlayMut(id)) {
+                    continue;
+                }
+                // Body morphs may re-trigger until intensity hits the 1.0 cap.
+                if (IsBodyMorphMut(id) && s.bodyIntensity < 0.999f) {
                     continue;
                 }
                 return true;

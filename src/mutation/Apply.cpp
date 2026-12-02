@@ -54,19 +54,23 @@ namespace nffa::mutation {
                 return;
             }
             ClearOurMorphs(actor);
-            if (state.Has(MutId::BodyHeavy)) {
-                SetMorph(actor, "BigTorso", 0.55f);
-                SetMorph(actor, "ChubbyArms", 0.4f);
-                SetMorph(actor, "ChubbyLegs", 0.4f);
-            } else if (state.Has(MutId::BodyGaunt)) {
-                SetMorph(actor, "Skinny", 0.6f);
-            } else if (state.Has(MutId::BodyMuscle)) {
-                SetMorph(actor, "MuscleAbs", 0.5f);
-                SetMorph(actor, "MuscleArms", 0.45f);
-                SetMorph(actor, "MuscleLegs", 0.4f);
+            // bodyIntensity 0..1 scales full-strength slider targets (1.0 = +100 BodySlide under "NFFA").
+            // Additive vs OBody/RaceMenu keys — same pattern as MTF's proteux-mtf.racemenu key.
+            const float t = std::clamp(state.bodyIntensity, 0.0f, 1.0f);
+            if (state.Has(MutId::BodyHeavy) && t > 0.0f) {
+                SetMorph(actor, "BigTorso", 1.0f * t);
+                SetMorph(actor, "ChubbyArms", 0.85f * t);
+                SetMorph(actor, "ChubbyLegs", 0.85f * t);
+            } else if (state.Has(MutId::BodyGaunt) && t > 0.0f) {
+                SetMorph(actor, "Skinny", 1.0f * t);
+            } else if (state.Has(MutId::BodyMuscle) && t > 0.0f) {
+                SetMorph(actor, "MuscleAbs", 1.0f * t);
+                SetMorph(actor, "MuscleArms", 0.9f * t);
+                SetMorph(actor, "MuscleLegs", 0.85f * t);
             }
             if (state.Has(MutId::HagravenBargain)) {
-                SetMorph(actor, "Skinny", 0.25f);
+                const float skinny = g_morph->GetMorph(actor, "Skinny", kMorphKey);
+                SetMorph(actor, "Skinny", skinny + 0.25f);
             }
         }
 

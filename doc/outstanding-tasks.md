@@ -5,5 +5,5 @@
 - actually changing them to a vamp or warewolf
 - when a set of followers return from a mission don't block them from going back out until loot is collected
 - multiple scars to pick from for each category so that they don't all look the same and so that multiple can be applied
-- some changes go away with time
-- body mutations shouldn't be 100%, it should either be a 50% relative or a random 0-100
+- some changes go away with time (Heavy/Gaunt already heal 25%/return; extend to other muts)
+- we have an armor rating, but maybe we need a weapon rating too

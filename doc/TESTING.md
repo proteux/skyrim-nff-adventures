@@ -31,9 +31,9 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 
 | Done | Id | Success/Fail | Expect |
 |---|---|---|---|
-| [ ] | **BodyHeavy** | either | Chubby/BigTorso morphs (~0.4–0.55). Soft on stealth score. |
-| [ ] | **BodyGaunt** | fail | Skinny ~0.6. Slight power down. |
-| [ ] | **BodyMuscle** | success (tier ≥2) | Muscle morphs. Combat score bump. |
+| [ ] | **BodyHeavy** | either | Chubby/BigTorso under `NFFA` (+0.15–0.55). Soft on stealth. Solo again grows (after silent ×0.75 heal). |
+| [ ] | **BodyGaunt** | fail | Skinny scales with intensity; silent heal each return like Heavy. |
+| [ ] | **BodyMuscle** | success (tier ≥2) | Muscle morphs scale with intensity; **no** heal decay. Combat score bump. |
 | [ ] | **MissingEye** | fail (tier ≥3) | SFO face eye scar. Stealth up / other down. |
 | [ ] | **FalmerScarred** | fail + Falmer tag | SFO face. Same score shape as MissingEye. |
 | [ ] | **Frostbitten** | fail | SFO face + cool tint. Mild power down. |
@@ -110,7 +110,9 @@ Send 2–3 followers together repeatedly (no Solo needed).
 ## Persistence / edge
 
 - [ ] Overlay mut re-rolls a *different* unused texture when Solo’d again (slot capacity allowing)
-- [ ] Conflicting pairs don’t stack (body morphs; vamp real/cosmetic; were real/cosmetic; opposing zeals)
+- [ ] BodyHeavy/Gaunt Solo again can still grow after ×0.75 heal; Muscle Solo grows with no heal; Heavy vs Gaunt exclusive
+- [ ] Uneventful returns (no new body mut) visibly ease Heavy/Gaunt toward normal; no talk for heal alone
+- [ ] Conflicting pairs don’t stack (opposite body directions; vamp real/cosmetic; were real/cosmetic; opposing zeals)
 - [ ] Portrait booth clone shows current hair / overlays / morphs
 - [ ] Second mutation on same return (~12%) when not Solo’d
 

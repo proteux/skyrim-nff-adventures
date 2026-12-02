@@ -726,6 +726,8 @@ namespace nffa::mission {
                 continue;
             }
             auto& st = mutations_.Ensure(key);
+            // Silent Heavy/Gaunt heal toward baseline before any new roll this return.
+            const bool bodyDecayed = st.DecayBodyTowardBaseline();
             mutation::RollContext ctx;
             ctx.family = m.family;
             ctx.tier = m.tier;
@@ -763,9 +765,11 @@ namespace nffa::mission {
             if (!rolled.reportFragment.empty() && cryptic.empty()) {
                 cryptic = rolled.reportFragment;
             }
-            if (!rolled.applied.empty()) {
-                auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
+            auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
+            if (bodyDecayed || !rolled.applied.empty()) {
                 mutation::ApplyFollower(actor, st);
+            }
+            if (!rolled.applied.empty()) {
                 std::string detail;
                 for (std::size_t k = 0; k < rolled.applied.size(); ++k) {
                     if (k) {

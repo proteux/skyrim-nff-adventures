@@ -240,12 +240,82 @@ int main() {
         CHECK(Conflicts(MutId::DivineFavor, MutId::ZealDaedra));
         CHECK(!Conflicts(MutId::ScarFace, MutId::SkoomaHabit));
         CHECK(!Conflicts(MutId::DivineFavor, MutId::ZealDivine));
+        CHECK(nffa::mutation::IsBodyMorphMut(MutId::BodyHeavy));
+        CHECK(!nffa::mutation::IsBodyMorphMut(MutId::ScarFace));
 
         FollowerState st;
         st.key = "Skyrim.esm:000014";
         CHECK(st.Add(MutId::VampireCosmetic));
         CHECK(ConflictsWithState(st, MutId::WereReal));
         CHECK(!ConflictsWithState(st, MutId::ScarFace));
+
+        // Body morph intensity stacks under one direction; opposites still conflict.
+        {
+            FollowerState body;
+            body.key = "body:1";
+            CHECK(body.StackBodyMorph(MutId::BodyHeavy, 0.3f));
+            CHECK(body.Has(MutId::BodyHeavy));
+            CHECK(body.bodyIntensity > 0.29f && body.bodyIntensity < 0.31f);
+            CHECK(!ConflictsWithState(body, MutId::BodyHeavy));
+            CHECK(ConflictsWithState(body, MutId::BodyGaunt));
+            CHECK(body.StackBodyMorph(MutId::BodyHeavy, 0.4f));
+            CHECK(body.bodyIntensity > 0.69f && body.bodyIntensity < 0.71f);
+            CHECK(body.StackBodyMorph(MutId::BodyHeavy, 0.5f));
+            CHECK(body.bodyIntensity == 1.0f);
+            CHECK(ConflictsWithState(body, MutId::BodyHeavy));  // capped
+
+            FollowerState bodyRoll;
+            bodyRoll.key = "body:2";
+            bodyRoll.StackBodyMorph(MutId::BodyGaunt, 0.25f);
+            const float before = bodyRoll.bodyIntensity;
+            RollContext bodyCtx;
+            bodyCtx.rngSeed = 11;
+            bodyCtx.anyChanceOverride = 1.0f;
+            bodyCtx.maxMuts = 1;
+            for (const auto& def : MutationCatalog()) {
+                bodyCtx.weightOverrides[def.id] = 0.0f;
+            }
+            bodyCtx.weightOverrides[MutId::BodyGaunt] = 100.0f;
+            auto bodyAgain = RollForFollower(bodyRoll, bodyCtx);
+            CHECK(!bodyAgain.applied.empty());
+            CHECK(bodyAgain.applied[0] == MutId::BodyGaunt);
+            CHECK(bodyRoll.bodyIntensity > before);
+            CHECK(bodyRoll.bodyIntensity <= 1.0f);
+
+            // Cosave round-trip keeps intensity; legacy mut-without-field → 0.5.
+            Ledger bodyL;
+            bodyL.followers["body:1"] = body;
+            auto bj = LedgerToJson(bodyL);
+            Ledger bodyL2;
+            LedgerFromJson(bj, bodyL2);
+            CHECK(bodyL2.followers["body:1"].bodyIntensity == 1.0f);
+            nlohmann::json legacy = { { "followers", nlohmann::json::array(
+                                                   { { { "key", "legacy:1" }, { "muts", { "BodyMuscle" } } } }) } };
+            Ledger bodyL3;
+            LedgerFromJson(legacy, bodyL3);
+            CHECK(bodyL3.followers["legacy:1"].Has(MutId::BodyMuscle));
+            CHECK(bodyL3.followers["legacy:1"].bodyIntensity == 0.5f);
+
+            // Silent Heavy/Gaunt heal: ×0.75 toward baseline; clear under 0.05. Muscle untouched.
+            FollowerState heal;
+            heal.key = "body:heal";
+            heal.StackBodyMorph(MutId::BodyHeavy, 0.8f);
+            CHECK(heal.DecayBodyTowardBaseline());
+            CHECK(heal.Has(MutId::BodyHeavy));
+            CHECK(heal.bodyIntensity > 0.59f && heal.bodyIntensity < 0.61f);
+            CHECK(heal.pendingTalks.empty());
+            heal.bodyIntensity = 0.06f;
+            CHECK(heal.DecayBodyTowardBaseline());
+            CHECK(!heal.Has(MutId::BodyHeavy));
+            CHECK(heal.bodyIntensity == 0.0f);
+
+            FollowerState muscle;
+            muscle.key = "body:muscle";
+            muscle.StackBodyMorph(MutId::BodyMuscle, 0.8f);
+            CHECK(!muscle.DecayBodyTowardBaseline());
+            CHECK(muscle.Has(MutId::BodyMuscle));
+            CHECK(muscle.bodyIntensity > 0.79f && muscle.bodyIntensity < 0.81f);
+        }
 
         RollContext ctx;
         ctx.family = nffa::mission::Family::Combat;

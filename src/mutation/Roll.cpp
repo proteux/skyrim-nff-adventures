@@ -135,7 +135,13 @@ namespace nffa::mutation {
             if (chosen == MutId::None) {
                 chosen = pool.back().id;
             }
-            if (state.Has(chosen) && IsOverlayMut(chosen)) {
+            if (IsBodyMorphMut(chosen)) {
+                // Additive chunk under SKEE key "NFFA" (stacks across returns until intensity cap).
+                std::uniform_real_distribution<float> bodyDelta(0.15f, 0.55f);
+                if (!state.StackBodyMorph(chosen, bodyDelta(rng))) {
+                    break;
+                }
+            } else if (state.Has(chosen) && IsOverlayMut(chosen)) {
                 // Same scar/mark again → queue another unused overlay texture.
                 state.StackOverlay(chosen);
             } else if (!state.Add(chosen)) {

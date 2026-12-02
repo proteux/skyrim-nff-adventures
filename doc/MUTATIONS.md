@@ -12,7 +12,7 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`); hair needs any loaded hair HeadParts |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`); hair needs any loaded hair HeadParts |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
@@ -35,6 +35,12 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 ### RaceMenu overlays
 
 Appearance muts soft-map to existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). On first trigger, one path is picked at random among candidates that exist on disk; re-triggering the same overlay mut stacks another unused candidate in a free RaceMenu slot when capacity allows. Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire.
+
+### Body morphs (Heavy / Gaunt / Muscle)
+
+Writes CBBE-style slider offsets under SKEE key `NFFA` (same additive-vs-preset model as MTF’s RaceMenu connector). Each roll adds a random **0.15–0.55** to persisted `bodyIntensity` (cap **1.0**); re-triggers are allowed until the cap. Opposing body muts still conflict. `HagravenBargain` adds **+0.25 Skinny** on the same key. Legacy cosaves with a body mut but no intensity field migrate to **0.5**.
+
+**Heal over time:** on each mission return (before the mutation roll), **BodyHeavy** / **BodyGaunt** silently move **25%** toward baseline (`bodyIntensity *= 0.75`). Below **0.05** the mut drops and morphs clear. No talk / history. **BodyMuscle** does not decay.
 
 ### HairShift
 
