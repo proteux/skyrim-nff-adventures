@@ -8,13 +8,18 @@
 
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 namespace nffa::game {
     namespace {
         constexpr float kWalkUnits = 2500.0f;
+        constexpr float kDoorApproachUnits = 1200.0f;
         constexpr float kArriveUnits = 200.0f;
+        constexpr float kDoorArriveUnits = 250.0f;
+        constexpr float kBesideUnits = 80.0f;
         constexpr auto kWalkTimeout = std::chrono::seconds(18);
+        constexpr auto kDoorWalkTimeout = std::chrono::seconds(28);
 
         // Skyrim.esm XMarkerHeading
         constexpr RE::FormID kXMarkerHeading = 0x34;
@@ -25,10 +30,18 @@ namespace nffa::game {
             std::chrono::steady_clock::time_point deadline{};
         };
 
+        enum class ReturnPhase : std::uint8_t {
+            WalkExterior = 0,
+            WalkToDoor = 1,
+            WalkFromDoor = 2,
+        };
+
         struct ReturnJob {
             std::uint32_t actorId = 0;
             RE::ObjectRefHandle marker;
+            RE::ObjectRefHandle interiorDoor;
             std::chrono::steady_clock::time_point deadline{};
+            ReturnPhase phase = ReturnPhase::WalkExterior;
         };
 
         struct PendingDepart {
@@ -55,7 +68,6 @@ namespace nffa::game {
                 logger::warn("Depart: no VM handle for {:08X}", actor->GetFormID());
                 return;
             }
-            // Literals/rvalues required — MakeFunctionArguments rejects float lvalues.
             auto* args =
                 RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(dest), float{ walkRunPercent });
             RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
@@ -75,16 +87,38 @@ namespace nffa::game {
             job.marker.reset();
         }
 
-        void FinishReturnJob(ReturnJob& job) {
-            if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId)) {
-                actor->EnableAI(true);
-                actor->EvaluatePackage(false, false);
+        void PlaceBesidePlayer(RE::Actor* actor) {
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!actor || !player) {
+                return;
             }
-            if (auto marker = job.marker.get()) {
-                marker->Disable();
-                marker->SetDelete(true);
+            actor->MoveTo(player);
+            const auto p = player->GetPosition();
+            const float ang = static_cast<float>(actor->GetFormID() % 8) * (std::numbers::pi_v<float> / 4.0f);
+            actor->SetPosition(
+                RE::NiPoint3{ p.x + std::cos(ang) * kBesideUnits, p.y + std::sin(ang) * kBesideUnits, p.z }, true);
+        }
+
+        void SettleBesidePlayer(RE::Actor* actor) {
+            if (!actor) {
+                return;
             }
-            job.marker.reset();
+            if (actor->IsDisabled()) {
+                actor->Enable(false);
+            }
+            actor->EnableAI(true);
+            UnmarkParked(actor);
+            PlaceBesidePlayer(actor);
+            actor->EvaluatePackage(false, false);
+        }
+
+        bool NearRef(RE::Actor* actor, RE::TESObjectREFR* dest, float units) {
+            if (!actor || !dest) {
+                return true;
+            }
+            const auto a = actor->GetPosition();
+            const auto d = dest->GetPosition();
+            return mission::Distance2D(a.x, a.y, d.x, d.y) <= units;
         }
 
         bool DepartJobDone(const DepartJob& job) {
@@ -107,23 +141,23 @@ namespace nffa::game {
         bool ReturnJobDone(const ReturnJob& job) {
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId);
             auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!actor || !player || !actor->Is3DLoaded()) {
+            if (!actor || !player) {
                 return true;
             }
             if (std::chrono::steady_clock::now() >= job.deadline) {
                 return true;
             }
-            // Prefer marker if still valid; else walk toward the player.
             if (auto marker = job.marker.get()) {
-                const auto a = actor->GetPosition();
-                const auto m = marker->GetPosition();
-                if (mission::Distance2D(a.x, a.y, m.x, m.y) <= kArriveUnits) {
+                const float limit = job.phase == ReturnPhase::WalkToDoor ? kDoorArriveUnits : kArriveUnits;
+                if (NearRef(actor, marker.get(), limit)) {
                     return true;
                 }
+                if (job.phase == ReturnPhase::WalkFromDoor && NearRef(actor, player, kArriveUnits)) {
+                    return true;
+                }
+                return false;
             }
-            const auto a = actor->GetPosition();
-            const auto p = player->GetPosition();
-            return mission::Distance2D(a.x, a.y, p.x, p.y) <= kArriveUnits;
+            return true;
         }
 
         RE::TESObjectREFR* PlaceWalkMarker(RE::Actor* actor, float destX, float destY) {
@@ -165,27 +199,178 @@ namespace nffa::game {
             return marker;
         }
 
-        void AppearAtHomeInterior(RE::Actor* actor, RE::TESObjectREFR* home) {
+        bool FindHomeEntryDoors(RE::TESObjectCELL* interior, RE::Actor* player, RE::TESObjectREFR*& outInteriorDoor,
+            RE::TESObjectREFR*& outExteriorDoor) {
+            outInteriorDoor = nullptr;
+            outExteriorDoor = nullptr;
+            if (!interior || !player) {
+                return false;
+            }
+            float best = std::numeric_limits<float>::max();
+            const auto pp = player->GetPosition();
+            interior->ForEachReference([&](RE::TESObjectREFR* refr) {
+                if (!refr) {
+                    return RE::BSContainer::ForEachResult::kContinue;
+                }
+                auto* base = refr->GetBaseObject();
+                if (!base || !base->As<RE::TESObjectDOOR>()) {
+                    return RE::BSContainer::ForEachResult::kContinue;
+                }
+                const auto linked = refr->extraList.GetTeleportLinkedDoor().get();
+                if (!linked || !linked->GetWorldspace()) {
+                    return RE::BSContainer::ForEachResult::kContinue;
+                }
+                const auto ip = refr->GetPosition();
+                const float d = mission::Distance2D(pp.x, pp.y, ip.x, ip.y);
+                if (d < best) {
+                    best = d;
+                    outInteriorDoor = refr;
+                    outExteriorDoor = linked.get();
+                }
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
+            return outInteriorDoor && outExteriorDoor;
+        }
+
+        void StartIndoorWalkFromDoor(RE::Actor* actor, RE::TESObjectREFR* interiorDoor, ReturnJob& job) {
             auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!actor || !player || !interiorDoor) {
+                SettleBesidePlayer(actor);
+                if (auto old = job.marker.get()) {
+                    old->Disable();
+                    old->SetDelete(true);
+                }
+                job.marker.reset();
+                job.interiorDoor.reset();
+                job.phase = ReturnPhase::WalkExterior;
+                return;
+            }
+            if (actor->IsDisabled()) {
+                actor->Enable(false);
+            }
+            actor->EnableAI(true);
+            actor->MoveTo(interiorDoor);
+            const auto doorPos = interiorDoor->GetPosition();
+            const float ang = static_cast<float>(actor->GetFormID() % 8) * (std::numbers::pi_v<float> / 4.0f);
+            actor->SetPosition(
+                RE::NiPoint3{ doorPos.x + std::cos(ang) * kBesideUnits, doorPos.y + std::sin(ang) * kBesideUnits,
+                    doorPos.z },
+                true);
+
+            if (auto old = job.marker.get()) {
+                old->Disable();
+                old->SetDelete(true);
+            }
+            job.marker.reset();
+
+            auto* marker = PlaceMarkerAt(actor, player->GetPosition());
+            if (!marker) {
+                SettleBesidePlayer(actor);
+                job.interiorDoor.reset();
+                job.phase = ReturnPhase::WalkExterior;
+                return;
+            }
+            CallPathTo(actor, marker, 0.0f);
+            job.marker = marker->CreateRefHandle();
+            job.phase = ReturnPhase::WalkFromDoor;
+            job.deadline = std::chrono::steady_clock::now() + kWalkTimeout;
+            job.interiorDoor.reset();
+            NFFA_DEBUG("Return indoor walk {:08X} from door", actor->GetFormID());
+        }
+
+        void FinishReturnJob(ReturnJob& job) {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId);
+            if (job.phase == ReturnPhase::WalkToDoor && actor) {
+                if (auto interior = job.interiorDoor.get()) {
+                    StartIndoorWalkFromDoor(actor, interior.get(), job);
+                    if (job.phase == ReturnPhase::WalkFromDoor && job.marker) {
+                        std::lock_guard lock(g_mx);
+                        g_returnJobs.push_back(std::move(job));
+                        return;
+                    }
+                }
+                SettleBesidePlayer(actor);
+            } else if (actor) {
+                actor->EnableAI(true);
+                if (job.phase == ReturnPhase::WalkFromDoor) {
+                    auto* player = RE::PlayerCharacter::GetSingleton();
+                    if (player && !NearRef(actor, player, kArriveUnits)) {
+                        PlaceBesidePlayer(actor);
+                    }
+                }
+                actor->EvaluatePackage(false, false);
+            }
+            if (auto marker = job.marker.get()) {
+                marker->Disable();
+                marker->SetDelete(true);
+            }
+            job.marker.reset();
+            job.interiorDoor.reset();
+        }
+
+        void AppearAtHomeInterior(RE::Actor* actor, RE::TESObjectREFR* home) {
+            if (!actor) {
+                return;
+            }
+            SettleBesidePlayer(actor);
+            if (!RE::PlayerCharacter::GetSingleton() && home) {
+                actor->MoveTo(home);
+            }
+            NFFA_DEBUG("Return appear interior {:08X}", actor->GetFormID());
+        }
+
+        bool StartReturnWalkViaDoor(RE::Actor* actor, RE::TESObjectREFR* home) {
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            auto* cell = home ? home->GetParentCell() : nullptr;
+            if (!actor || !player || !cell) {
+                return false;
+            }
+            RE::TESObjectREFR* interiorDoor = nullptr;
+            RE::TESObjectREFR* exteriorDoor = nullptr;
+            if (!FindHomeEntryDoors(cell, player, interiorDoor, exteriorDoor)) {
+                NFFA_DEBUG("Return: no exterior door for home cell {:08X}", cell->GetFormID());
+                return false;
+            }
+
             if (actor->IsDisabled()) {
                 actor->Enable(false);
             }
             actor->EnableAI(true);
             UnmarkParked(actor);
-            // Prefer beside the player so they are findable; fall back to home.
-            if (player) {
-                actor->MoveTo(player);
-                const auto p = player->GetPosition();
-                const float ang =
-                    static_cast<float>(actor->GetFormID() % 8) * (std::numbers::pi_v<float> / 4.0f);
-                constexpr float kBeside = 80.0f;
-                actor->SetPosition(
-                    RE::NiPoint3{ p.x + std::cos(ang) * kBeside, p.y + std::sin(ang) * kBeside, p.z }, true);
-            } else if (home) {
-                actor->MoveTo(home);
+
+            actor->MoveTo(exteriorDoor);
+            const auto doorPos = exteriorDoor->GetPosition();
+            const float ang = static_cast<float>(actor->GetFormID() % 12) * (std::numbers::pi_v<float> / 6.0f);
+            actor->SetPosition(RE::NiPoint3{ doorPos.x + std::cos(ang) * kDoorApproachUnits,
+                                         doorPos.y + std::sin(ang) * kDoorApproachUnits, doorPos.z },
+                true);
+
+            auto* marker = PlaceMarkerAt(actor, doorPos);
+            if (!marker) {
+                ReturnJob bounce;
+                bounce.actorId = actor->GetFormID();
+                StartIndoorWalkFromDoor(actor, interiorDoor, bounce);
+                if (bounce.phase == ReturnPhase::WalkFromDoor && bounce.marker) {
+                    std::lock_guard lock(g_mx);
+                    g_returnJobs.push_back(std::move(bounce));
+                    return true;
+                }
+                return false;
             }
-            actor->EvaluatePackage(false, false);
-            NFFA_DEBUG("Return appear interior {:08X}", actor->GetFormID());
+            CallPathTo(actor, marker, 0.0f);
+
+            ReturnJob job;
+            job.actorId = actor->GetFormID();
+            job.marker = marker->CreateRefHandle();
+            job.interiorDoor = interiorDoor->CreateRefHandle();
+            job.deadline = std::chrono::steady_clock::now() + kDoorWalkTimeout;
+            job.phase = ReturnPhase::WalkToDoor;
+            {
+                std::lock_guard lock(g_mx);
+                g_returnJobs.push_back(std::move(job));
+            }
+            NFFA_DEBUG("Return walk-to-door {:08X} via {:08X}", actor->GetFormID(), exteriorDoor->GetFormID());
+            return true;
         }
 
         bool StartReturnWalkExterior(RE::Actor* actor, RE::TESObjectREFR* home) {
@@ -199,7 +384,6 @@ namespace nffa::game {
             actor->EnableAI(true);
             UnmarkParked(actor);
 
-            // Enter the home worldspace, then stand off so PathTo can walk them in.
             actor->MoveTo(home);
             const auto dest = player->GetPosition();
             const float ang =
@@ -210,17 +394,16 @@ namespace nffa::game {
 
             auto* marker = PlaceMarkerAt(actor, dest);
             if (!marker) {
-                // Still nearby — settle without a path.
                 actor->EvaluatePackage(false, false);
                 return true;
             }
-            // Tired: walk, don't run.
             CallPathTo(actor, marker, 0.0f);
 
             ReturnJob job;
             job.actorId = actor->GetFormID();
             job.marker = marker->CreateRefHandle();
             job.deadline = std::chrono::steady_clock::now() + kWalkTimeout;
+            job.phase = ReturnPhase::WalkExterior;
             {
                 std::lock_guard lock(g_mx);
                 g_returnJobs.push_back(std::move(job));
@@ -247,11 +430,12 @@ namespace nffa::game {
 
             const bool homeInterior = home->GetParentCell() && !home->GetWorldspace();
             if (homeInterior) {
-                AppearAtHomeInterior(actor, home);
+                if (!StartReturnWalkViaDoor(actor, home)) {
+                    AppearAtHomeInterior(actor, home);
+                }
                 return;
             }
 
-            // Exterior home + player in same worldspace (PlayerNearNffHome already gated).
             if (!StartReturnWalkExterior(actor, home)) {
                 ReturnActorToNffHome(actor);
             }
