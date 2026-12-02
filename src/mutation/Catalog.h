@@ -27,6 +27,9 @@ namespace nffa::mutation {
         std::vector<std::string> offerTags;  // "undead", "falmer", ...
         std::uint32_t rngSeed = 1;
         int maxMuts = 2;
+        // < 0 = default tier formula / 12% second; else absolute 0..1 chances (Config tab).
+        float anyChanceOverride = -1.0f;
+        float secondChanceOverride = -1.0f;
     };
 
     Tag TagFromString(std::string_view s);

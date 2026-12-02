@@ -175,6 +175,20 @@ namespace nffa::mission {
         showChanceDetails_ = v;
     }
 
+    int Engine::MutationChancePercent() const {
+        std::lock_guard lock(mx_);
+        return mutationChancePercent_;
+    }
+
+    void Engine::SetMutationChancePercent(int percent) {
+        std::lock_guard lock(mx_);
+        if (percent < 0) {
+            mutationChancePercent_ = -1;
+            return;
+        }
+        mutationChancePercent_ = std::clamp(percent, 0, 100);
+    }
+
     void Engine::ResetAll() {
         std::vector<std::uint32_t> toReturn;
         {
@@ -200,6 +214,7 @@ namespace nffa::mission {
             nextMissionSeq_ = 1;
             showChanceDetails_ = false;
             trackSera_ = false;
+            // Keep mutationChancePercent_ — Config preference for testing.
             RefreshOffersUnlocked(true);
         }
         for (auto id : toReturn) {
@@ -651,6 +666,13 @@ namespace nffa::mission {
             ctx.offerTags = tags;
             ctx.rngSeed = seedBase + static_cast<std::uint32_t>(mi) * 97u;
             ctx.maxMuts = 2;
+            if (mutationChancePercent_ >= 0) {
+                ctx.anyChanceOverride = static_cast<float>(mutationChancePercent_) / 100.0f;
+                // At 100%, also force the second-mut roll so testing overlays is fast.
+                if (mutationChancePercent_ >= 100) {
+                    ctx.secondChanceOverride = 1.0f;
+                }
+            }
             auto rolled = mutation::RollForFollower(st, ctx);
             if (!rolled.reportFragment.empty() && cryptic.empty()) {
                 cryptic = rolled.reportFragment;
@@ -1223,6 +1245,7 @@ namespace nffa::mission {
         j["nextMissionSeq"] = nextMissionSeq_;
         j["showChanceDetails"] = showChanceDetails_;
         j["trackSera"] = trackSera_;
+        j["mutationChancePercent"] = mutationChancePercent_;
         j["active"] = nlohmann::json::array();
         for (const auto& m : active_) {
             nlohmann::json members = nlohmann::json::array();
@@ -1331,6 +1354,10 @@ namespace nffa::mission {
         nextMissionSeq_ = j.value("nextMissionSeq", 1u);
         showChanceDetails_ = j.value("showChanceDetails", false);
         trackSera_ = j.value("trackSera", false);
+        mutationChancePercent_ = j.value("mutationChancePercent", -1);
+        if (mutationChancePercent_ > 100) {
+            mutationChancePercent_ = 100;
+        }
         active_.clear();
         if (j.contains("active")) {
             for (const auto& a : j["active"]) {

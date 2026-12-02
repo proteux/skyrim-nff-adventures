@@ -360,7 +360,9 @@ namespace nffa::ui {
             }
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
+            j["mutationChancePercent"] = eng.MutationChancePercent();
             j["config"] = mutation::ConfigStatusJson();
+            j["config"]["mutationChancePercent"] = eng.MutationChancePercent();
 #ifdef NFFADVENTURES_DEBUG
             j["debugCommands"] = true;
             j["mutationsDebug"] = eng.MutationsDebugJson();
@@ -544,6 +546,17 @@ namespace nffa::ui {
             }
             if (cmd == "setShowChance") {
                 eng.SetShowChanceDetails(req.text == "1" || req.text == "true");
+                SendState();
+                return;
+            }
+            if (cmd == "setMutationChance") {
+                int pct = -1;
+                try {
+                    pct = std::stoi(req.text);
+                } catch (...) {
+                    pct = -1;
+                }
+                eng.SetMutationChancePercent(pct);
                 SendState();
                 return;
             }

@@ -65,11 +65,19 @@ namespace nffa::mutation {
         std::uniform_real_distribution<float> uni(0.0f, 1.0f);
 
         // Chance to get any mutation at all — uncommon story beat, not every outing.
-        const float anyChance = ctx.success ? (0.06f + 0.03f * static_cast<float>(ctx.tier))
-                                            : (0.12f + 0.04f * static_cast<float>(ctx.tier));
+        // Config tab can override with an absolute 0..1 (100% = every return).
+        float anyChance = ctx.success ? (0.06f + 0.03f * static_cast<float>(ctx.tier))
+                                      : (0.12f + 0.04f * static_cast<float>(ctx.tier));
+        if (ctx.anyChanceOverride >= 0.0f) {
+            anyChance = std::clamp(ctx.anyChanceOverride, 0.0f, 1.0f);
+        }
         if (uni(rng) > anyChance) {
             return out;
         }
+
+        const float secondChance = ctx.secondChanceOverride >= 0.0f
+                                       ? std::clamp(ctx.secondChanceOverride, 0.0f, 1.0f)
+                                       : 0.12f;
 
         for (int n = 0; n < ctx.maxMuts; ++n) {
             float total = 0.0f;
@@ -114,8 +122,8 @@ namespace nffa::mutation {
             state.pendingTalks.push_back(PendingTalk{ TalkKind::Mutation, chosen, variant });
             AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
 
-            // Second mut is rare even when the first lands.
-            if (n + 1 < ctx.maxMuts && uni(rng) > 0.12f) {
+            // Second mut is rare even when the first lands (unless Config overrides).
+            if (n + 1 < ctx.maxMuts && uni(rng) > secondChance) {
                 break;
             }
         }

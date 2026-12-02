@@ -5,8 +5,6 @@
 #include "mutation/OverlayApply.h"
 #include "portrait/Settings.h"
 
-#include <SimpleIni.h>
-
 #include <filesystem>
 
 namespace nffa::mutation {
@@ -20,17 +18,6 @@ namespace nffa::mutation {
             const auto full = portrait::GameDir() / "Data" / "Textures" / std::string(forwardRel);
             std::error_code ec;
             return std::filesystem::is_regular_file(full, ec);
-        }
-
-        int ReadSkeePlayerOnly() {
-            const auto path = portrait::GameDir() / "Data" / "SKSE" / "Plugins" / "skee64.ini";
-            CSimpleIniW ini;
-            ini.SetUnicode();
-            if (ini.LoadFile(path.c_str()) < 0) {
-                return -1;
-            }
-            // Default in RaceMenu's sample INI is 1 (player-only).
-            return static_cast<int>(ini.GetLongValue(L"Overlays", L"bPlayerOnly", 1));
         }
 
         nlohmann::json PluginRow(const char* id, const char* label, bool ok, const char* role, const char* note = "") {
@@ -65,8 +52,6 @@ namespace nffa::mutation {
         d.wpTextures = TextureExists("Actors/Character/overlays/WP/013_TribalRavager_femalebody.dds") ||
                        TextureExists("Actors/Character/overlays/WP/006_Bonesy_femalebody.dds");
         d.tcTextures = TextureExists("Actors/Character/overlays/TC/NA/001_Mourning_femalehead.dds");
-
-        d.skeePlayerOnly = ReadSkeePlayerOnly();
     }
 
     void LogSoftDeps() {
@@ -74,14 +59,9 @@ namespace nffa::mutation {
         const auto& d = Deps();
         logger::info(
             "Soft-deps: NFF={} Magelight={} RaceMenu={} Override={} OBody={} LotD={} "
-            "SFO={} WP={} TC={} bPlayerOnly={} Sacrosanct={} BetterVampires={} Growl={} Moonlight={}",
+            "SFO={} WP={} TC={} Sacrosanct={} BetterVampires={} Growl={} Moonlight={}",
             d.nff, d.magelight, d.raceMenu, d.skeeOverride, d.obody, d.lotd, d.sfoTextures, d.wpTextures, d.tcTextures,
-            d.skeePlayerOnly, d.sacrosanct, d.betterVampires, d.growl, d.moonlightTales);
-        if (d.skeeOverride && d.skeePlayerOnly == 1) {
-            logger::info(
-                "RaceMenu bPlayerOnly=1 (default) — OK; NFFA applies overlays per follower via NiOverride.AddOverlays. "
-                "Do not set bPlayerOnly=0 (RaceMenu warns it and it can hang loads).");
-        }
+            d.sacrosanct, d.betterVampires, d.growl, d.moonlightTales);
     }
 
     nlohmann::json ConfigStatusJson() {
@@ -108,25 +88,20 @@ namespace nffa::mutation {
             "WereReal stays cosmetic"));
 
         nlohmann::json packs = nlohmann::json::array();
-        packs.push_back(PluginRow("sfo", "SFO Skin Feature Overlays", d.sfoTextures, "overlay",
-            "Scar textures"));
+        packs.push_back(PluginRow("sfo", "SFO Skin Feature Overlays", d.sfoTextures, "overlay", "Scar textures"));
         packs.push_back(PluginRow("wp", "WP war paints", d.wpTextures, "overlay", "Brand / ritual / marks"));
         packs.push_back(PluginRow("tc", "TC/NA paints", d.tcTextures, "overlay", "Pale / vamp cosmetics"));
 
         nlohmann::json overlays{
-            { "playerOnly", d.skeePlayerOnly },
-            { "npcOverlaysOk", d.NpcOverlaysEnabled() },
             { "overrideReady", d.skeeOverride },
             { "anyPack", d.OverlayTexturesOk() },
         };
-        if (d.skeePlayerOnly < 0) {
-            overlays["hint"] = "Could not read Data/SKSE/Plugins/skee64.ini";
-        } else if (d.skeePlayerOnly == 1) {
-            overlays["hint"] =
-                "bPlayerOnly=1 (recommended). Per-follower AddOverlays still paints adventure scars; leave this at 1.";
+        if (!d.skeeOverride) {
+            overlays["hint"] = "SKEE Override missing — adventure scars/paints disabled.";
+        } else if (!d.OverlayTexturesOk()) {
+            overlays["hint"] = "No SFO/WP/TC overlay textures found — talk reveals still work.";
         } else {
-            overlays["hint"] =
-                "bPlayerOnly=0 enables global NPC overlays (RaceMenu: not recommended; can hang loads). Prefer 1.";
+            overlays["hint"] = "Override ready — scars paint via AddOverlays when a pack maps.";
         }
 
         return nlohmann::json{

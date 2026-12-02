@@ -251,6 +251,23 @@ int main() {
         rolled.key = "mod.esp:ABCDEF";
         auto result = RollForFollower(rolled, ctx);
         CHECK(result.applied.size() <= 2);
+
+        // Config 100%: first gate always opens (and second forced when Engine sets override).
+        FollowerState forced;
+        forced.key = "mod.esp:FFFF01";
+        RollContext always = ctx;
+        always.rngSeed = 7;
+        always.anyChanceOverride = 1.0f;
+        always.secondChanceOverride = 1.0f;
+        auto forcedRoll = RollForFollower(forced, always);
+        CHECK(!forcedRoll.applied.empty());
+        CHECK(forcedRoll.applied.size() <= 2);
+
+        FollowerState never;
+        never.key = "mod.esp:FFFF02";
+        RollContext zero = ctx;
+        zero.anyChanceOverride = 0.0f;
+        CHECK(RollForFollower(never, zero).applied.empty());
         for (auto id : result.applied) {
             CHECK(rolled.Has(id));
             CHECK(!ConflictsWithState(rolled, id) || true);  // already applied to self

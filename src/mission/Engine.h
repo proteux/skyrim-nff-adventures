@@ -83,6 +83,10 @@ namespace nffa::mission {
         bool ShowChanceDetails() const;
         void SetShowChanceDetails(bool v);
 
+        // -1 = default tier table; 0..100 = absolute any-change percent (100 also forces a second try).
+        int MutationChancePercent() const;
+        void SetMutationChancePercent(int percent);
+
     private:
         Engine() = default;
         float NowDays() const;
@@ -117,6 +121,7 @@ namespace nffa::mission {
         std::vector<InjuryRecord> injuries_;
         bool showChanceDetails_ = false;
         bool trackSera_ = false;
+        int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
         mutation::Ledger mutations_;
     };
 }

@@ -1098,6 +1098,20 @@ body::before {
 }
 .config-banner.bad .mark { color: #e08a8a; }
 .config-section .frame-title { margin-bottom: 8px; }
+.config-mut-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.config-mut-label { color: var(--faint); font-size: 0.85rem; min-width: 5rem; }
+.config-mut-row input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--ember); }
+.config-mut-val {
+  min-width: 3.2rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
 .config-table .status {
   white-space: nowrap; font: 700 10px/1 var(--font-body);
   letter-spacing: 0.1em; text-transform: uppercase;
@@ -1370,6 +1384,16 @@ body::before {
             <div id="configOverlayHint"></div>
           </div>
           <div class="config-section">
+            <div class="frame-title">Adventure changes</div>
+            <p class="hint" style="margin:0 0 8px">Chance each returning companion picks up a lasting change. <strong>Auto</strong> uses the tier table (~9–32%). <strong>100%</strong> forces at least one change (and a second roll) — handy for testing scars.</p>
+            <div class="config-mut-row">
+              <label class="config-mut-label" for="configMutChance">Likelihood</label>
+              <input type="range" id="configMutChance" min="0" max="100" step="5" value="15" />
+              <span class="config-mut-val" id="configMutChanceVal">Auto</span>
+              <button type="button" class="ghost" id="configMutChanceAuto">Auto</button>
+            </div>
+          </div>
+          <div class="config-section">
             <div class="frame-title">Installed plugins</div>
             <div class="hist-scroll">
               <table class="data-table config-table">
@@ -1402,7 +1426,7 @@ body::before {
               </table>
             </div>
           </div>
-          <p class="hint" style="margin:0">Version <span id="configVersion">—</span>. This mod does not edit <code>skee64.ini</code>; change <code>bPlayerOnly</code> yourself if NPC overlays are blocked.</p>
+          <p class="hint" style="margin:0">Version <span id="configVersion">—</span>.</p>
         </div>
       </div>
       <div id="pane-settings" class="center-pane">
@@ -2851,8 +2875,6 @@ function renderConfig() {
   const ver = document.getElementById('configVersion');
   if (ver) ver.textContent = state.data?.version || '—';
 
-  const playerOnly = overlays.playerOnly;
-  const npcOk = !!overlays.npcOverlaysOk;
   const overrideOk = !!overlays.overrideReady;
   let bannerClass = '';
   let showBanner = false;
@@ -2860,14 +2882,6 @@ function renderConfig() {
     showBanner = true;
     bannerClass = 'warn';
     if (mark) mark.textContent = 'Override';
-  } else if (playerOnly === 1) {
-    showBanner = true;
-    bannerClass = 'bad';
-    if (mark) mark.textContent = 'bPlayerOnly';
-  } else if (playerOnly < 0) {
-    showBanner = true;
-    bannerClass = 'warn';
-    if (mark) mark.textContent = 'INI';
   } else if (!overlays.anyPack) {
     showBanner = true;
     bannerClass = 'warn';
@@ -2876,28 +2890,64 @@ function renderConfig() {
   if (banner) {
     banner.classList.toggle('show', showBanner);
     banner.classList.toggle('warn', bannerClass === 'warn');
-    banner.classList.toggle('bad', bannerClass === 'bad');
+    banner.classList.toggle('bad', false);
   }
   if (hint) {
-    hint.textContent = overlays.hint || (npcOk
-      ? 'NPC overlays enabled.'
-      : 'Check RaceMenu Override and skee64.ini bPlayerOnly.');
+    hint.textContent = overlays.hint || (overrideOk
+      ? 'Override ready — scars paint via AddOverlays.'
+      : 'Check RaceMenu Override.');
   }
   if (sub) {
     const missing = (cfg.plugins || []).filter(p => p.role === 'required' && !p.ok).length;
-    sub.textContent = missing ? (missing + ' required missing') : (npcOk ? 'ready' : 'overlays limited');
+    const mutPct = state.data?.mutationChancePercent;
+    const mutLabel = (mutPct == null || mutPct < 0) ? 'auto odds' : (mutPct + '% odds');
+    sub.textContent = missing ? (missing + ' required missing') : mutLabel;
   }
 
-  const plugins = (cfg.plugins || []).map(row => {
-    const copy = { ...row };
-    if (row.id === 'override' && overrideOk && playerOnly === 1) {
-      copy.warn = true;
-      copy.note = 'Ready, but bPlayerOnly=1 hides NPC overlays';
-    }
-    return copy;
-  });
-  renderConfigRows('configPlugins', plugins);
+  syncMutChanceControls(state.data?.mutationChancePercent);
+  renderConfigRows('configPlugins', cfg.plugins || []);
   renderConfigRows('configPacks', cfg.packs || []);
+}
+
+function mutChanceLabel(pct) {
+  if (pct == null || pct < 0) return 'Auto';
+  return pct + '%';
+}
+
+function syncMutChanceControls(pct) {
+  const slider = document.getElementById('configMutChance');
+  const val = document.getElementById('configMutChanceVal');
+  if (val) val.textContent = mutChanceLabel(pct);
+  if (!slider) return;
+  if (pct == null || pct < 0) {
+    // Visual mid-ish for "auto" without claiming a fixed percent.
+    if (document.activeElement !== slider) slider.value = '15';
+  } else if (document.activeElement !== slider) {
+    slider.value = String(pct);
+  }
+}
+
+let mutChanceBound = false;
+function bindMutChanceControls() {
+  if (mutChanceBound) return;
+  mutChanceBound = true;
+  const slider = document.getElementById('configMutChance');
+  const autoBtn = document.getElementById('configMutChanceAuto');
+  if (slider) {
+    slider.addEventListener('input', () => {
+      const pct = Number(slider.value);
+      const val = document.getElementById('configMutChanceVal');
+      if (val) val.textContent = mutChanceLabel(pct);
+    });
+    slider.addEventListener('change', () => {
+      call('setMutationChance', String(slider.value));
+    });
+  }
+  if (autoBtn) {
+    autoBtn.addEventListener('click', () => {
+      call('setMutationChance', '-1');
+    });
+  }
 }
 
 function renderMutationDebug() {
@@ -3285,6 +3335,7 @@ document.getElementById('btnClear').onclick = () => { clearStaging(); preview();
 document.getElementById('btnReset').onclick = () => {
   if (confirm('Reset all Adventures state?')) call('resetAll', '');
 };
+bindMutChanceControls();
 document.getElementById('togChance').onclick = () => {
   call('setShowChance', state.data && state.data.showChanceDetails ? '0' : '1');
 };
