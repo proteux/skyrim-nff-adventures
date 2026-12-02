@@ -11,6 +11,12 @@ namespace nffa::game {
 
     bool ParkActor(RE::Actor* actor);
     bool ReturnActorToNffHome(RE::Actor* actor);
+    // HomeChest, else NormalOutfitChest (same anchor ReturnActorToNffHome uses).
+    RE::TESObjectREFR* NffHomeAnchor(RE::Actor* actor);
+    // True when the player is in the follower's home cell / nearby exterior.
+    bool PlayerNearNffHome(RE::Actor* actor);
+    // Drop parked tracking without moving (return walks).
+    void UnmarkParked(RE::Actor* actor);
     bool IsParked(std::uint32_t formId);
     bool IsInHoldingCell(RE::Actor* actor);
     // True when parked in the hold cell, or Disable()-fallback park.

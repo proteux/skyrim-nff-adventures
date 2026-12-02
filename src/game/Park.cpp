@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "game/Nff.h"
+#include "mission/TravelMath.h"
 
 namespace nffa::game {
     namespace {
@@ -60,6 +61,51 @@ namespace nffa::game {
         return true;
     }
 
+    RE::TESObjectREFR* NffHomeAnchor(RE::Actor* actor) {
+        if (!actor) {
+            return nullptr;
+        }
+        if (auto* home = HomeChest(actor)) {
+            return home;
+        }
+        return NormalOutfitChest(actor);
+    }
+
+    bool PlayerNearNffHome(RE::Actor* actor) {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* home = NffHomeAnchor(actor);
+        if (!player || !home) {
+            return false;
+        }
+
+        auto* homeWs = home->GetWorldspace();
+        auto* playerWs = player->GetWorldspace();
+        auto* homeCell = home->GetParentCell();
+        auto* playerCell = player->GetParentCell();
+
+        // Interior home: player must share that cell.
+        if (homeCell && !homeWs) {
+            return playerCell && playerCell->GetFormID() == homeCell->GetFormID();
+        }
+
+        // Exterior home: same worldspace within a short city-block radius.
+        constexpr float kNearHomeUnits = 4096.0f;
+        if (homeWs && playerWs && homeWs == playerWs) {
+            const auto h = home->GetPosition();
+            const auto p = player->GetPosition();
+            return mission::Distance2D(h.x, h.y, p.x, p.y) <= kNearHomeUnits;
+        }
+        return false;
+    }
+
+    void UnmarkParked(RE::Actor* actor) {
+        if (!actor) {
+            return;
+        }
+        std::lock_guard lock(g_parkMx);
+        g_parked.erase(actor->GetFormID());
+    }
+
     bool ReturnActorToNffHome(RE::Actor* actor) {
         if (!actor) {
             return false;
@@ -68,19 +114,13 @@ namespace nffa::game {
             actor->Enable(false);
         }
         actor->EnableAI(true);
-        RE::TESObjectREFR* home = HomeChest(actor);
-        if (!home) {
-            home = NormalOutfitChest(actor);
-        }
+        RE::TESObjectREFR* home = NffHomeAnchor(actor);
         if (home) {
             actor->MoveTo(home);
         } else {
             logger::warn("No NFF home/outfit chest for {:08X} — package eval only", actor->GetFormID());
         }
-        {
-            std::lock_guard lock(g_parkMx);
-            g_parked.erase(actor->GetFormID());
-        }
+        UnmarkParked(actor);
         actor->EvaluatePackage(false, false);
         NFFA_DEBUG("Returned {:08X} to NFF home", actor->GetFormID());
         return true;

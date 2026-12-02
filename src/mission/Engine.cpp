@@ -19,6 +19,7 @@
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
 #include "mutation/Ids.h"
+#include "mutation/HairApply.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
@@ -623,10 +624,7 @@ namespace nffa::mission {
         m.success = success;
         m.recalled = false;
 
-        for (auto id : m.memberFormIds) {
-            game::CancelDepart(id);
-            game::ReturnActorToNffHome(game::ActorByFormId(id));
-        }
+        game::BeginMissionReturn(m.memberFormIds);
 
         const std::vector<std::string>& tags = m.tags;
 
@@ -914,10 +912,7 @@ namespace nffa::mission {
         if (player && refund > 0) {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, refund, nullptr);
         }
-        for (auto id : m->memberFormIds) {
-            game::CancelDepart(id);
-            game::ReturnActorToNffHome(game::ActorByFormId(id));
-        }
+        game::BeginMissionReturn(m->memberFormIds);
         reports_.push_back(
             { m->id, m->title, false, true, NowDays(), m->memberFormIds, "Recalled - rewards forfeited, 50% cost refunded" });
         Notify("Mission recalled");
@@ -941,6 +936,7 @@ namespace nffa::mission {
 
     void Engine::Tick() {
         game::TickDepart();
+        game::TickReturn();
         std::lock_guard lock(mx_);
         mutation::TickAppearanceWrites(mutations_);
         ClearInjuryIfDueUnlocked();
@@ -1054,10 +1050,15 @@ namespace nffa::mission {
             return;
         }
         auto it = mutations_.followers.find(key);
-        if (it == mutations_.followers.end() || it->second.overlays.empty()) {
+        if (it == mutations_.followers.end()) {
             return;
         }
-        mutation::ApplyOverlaysToClone(clone, it->second);
+        if (!it->second.overlays.empty()) {
+            mutation::ApplyOverlaysToClone(clone, it->second);
+        }
+        if (!it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift)) {
+            mutation::ApplyHairToClone(clone, it->second);
+        }
     }
 
     std::vector<std::string> Engine::PendingTalkKeysUnlocked() const {

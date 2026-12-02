@@ -4,6 +4,7 @@
 #include "game/Nff.h"
 #include "game/Rewards.h"
 #include "model/FormRef.h"
+#include "mutation/HairApply.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/SKEEBodyMorph.h"
@@ -69,10 +70,11 @@ namespace nffa::mutation {
             }
         }
 
-        // Deferred post-load flush: body morphs + overlays together (never during SKSE PostLoad).
+        // Deferred post-load flush: morphs + overlays + hair together (never during SKSE PostLoad).
         void ApplyAppearanceNow(RE::Actor* actor, FollowerState& state) {
             ApplyBody(actor, state);
             ApplyOverlays(actor, state);
+            ApplyHair(actor, state);
         }
 
         void ApplyAvTweaksOnce(RE::Actor* actor, const FollowerState& state) {

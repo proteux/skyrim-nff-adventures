@@ -12,6 +12,7 @@
 #include <cstring>
 #include <filesystem>
 #include <mutex>
+#include <random>
 #include <unordered_set>
 
 namespace nffa::mutation {
@@ -123,7 +124,7 @@ namespace nffa::mutation {
         void RebuildAssignments(RE::Actor* actor, FollowerState& state, bool female, bool write) {
             std::vector<MutId> wanted;
             for (auto m : state.muts) {
-                if (OverlayPriority(m) < 99) {
+                if (IsOverlayMut(m)) {
                     wanted.push_back(m);
                 }
             }
@@ -141,42 +142,82 @@ namespace nffa::mutation {
             }
             state.overlays = std::move(kept);
 
-            auto alreadyCovered = [&](MutId id, OverlayArea area) {
-                return std::any_of(state.overlays.begin(), state.overlays.end(),
-                    [&](const OverlayAssignment& a) { return a.mutId == id && a.area == area; });
+            auto pathsUsedBy = [&](MutId id) {
+                std::vector<std::string> used;
+                for (const auto& a : state.overlays) {
+                    if (a.mutId == id && !a.path.empty()) {
+                        used.push_back(a.path);
+                    }
+                }
+                return used;
             };
 
+            auto countFor = [&](MutId id, OverlayArea area) {
+                return static_cast<int>(std::count_if(state.overlays.begin(), state.overlays.end(),
+                    [&](const OverlayAssignment& a) { return a.mutId == id && a.area == area; }));
+            };
+
+            auto tryPlace = [&](MutId mut, OverlayArea area, std::uint32_t seed) -> bool {
+                auto exclude = pathsUsedBy(mut);
+                auto path = ResolveOverlayPath(mut, area, female, ExistsForward, seed, exclude);
+                if (path.empty()) {
+                    return false;
+                }
+                const auto slot = FindFreeSlot(area, state);
+                if (slot < 0) {
+                    return false;
+                }
+                OverlayAssignment a;
+                a.mutId = mut;
+                a.area = area;
+                a.slot = static_cast<std::uint8_t>(slot);
+                a.path = std::move(path);
+                a.tint = OverlayTintFor(mut);
+                state.overlays.push_back(std::move(a));
+                return true;
+            };
+
+            // First acquisition: one random texture per mapped area (face and/or body).
+            std::uint32_t seedBase = static_cast<std::uint32_t>(state.key.size() * 2654435761u);
+            for (char c : state.key) {
+                seedBase = seedBase * 131u + static_cast<unsigned char>(c);
+            }
+            seedBase ^= static_cast<std::uint32_t>(state.overlays.size() * 17u);
+
+            int placeIdx = 0;
             for (auto mut : wanted) {
                 const auto areas = OverlayAreasFor(mut);
-                bool placedAny = false;
                 for (auto area : areas) {
-                    if (alreadyCovered(mut, area)) {
-                        placedAny = true;
+                    if (countFor(mut, area) > 0) {
                         continue;
                     }
-                    if (placedAny && FindFreeSlot(area, state) < 0) {
-                        continue;
+                    if (!tryPlace(mut, area, seedBase + static_cast<std::uint32_t>(++placeIdx) * 97u)) {
+                        NFFA_DEBUG("Overlay: no texture/slot for {} / {}", MutIdName(mut), OverlayAreaName(area));
                     }
-                    auto path = ResolveOverlayPath(mut, area, female, ExistsForward);
-                    if (path.empty()) {
-                        NFFA_DEBUG("Overlay: no texture for {} / {}", MutIdName(mut), OverlayAreaName(area));
-                        continue;
+                }
+            }
+
+            // Re-triggers: each pending stack adds one more unused candidate (any free area).
+            std::vector<MutId> stacks = std::move(state.pendingOverlayStacks);
+            state.pendingOverlayStacks.clear();
+            for (auto mut : stacks) {
+                if (!IsOverlayMut(mut) || std::find(wanted.begin(), wanted.end(), mut) == wanted.end()) {
+                    continue;
+                }
+                bool placed = false;
+                auto areas = OverlayAreasFor(mut);
+                // Shuffle area order by seed so stacks don't always prefer face.
+                std::mt19937 areaRng(seedBase ^ (static_cast<std::uint32_t>(mut) * 0x9E3779B9u) ^
+                                     static_cast<std::uint32_t>(++placeIdx));
+                std::shuffle(areas.begin(), areas.end(), areaRng);
+                for (auto area : areas) {
+                    if (tryPlace(mut, area, seedBase + static_cast<std::uint32_t>(++placeIdx) * 131u)) {
+                        placed = true;
+                        break;
                     }
-                    const auto slot = FindFreeSlot(area, state);
-                    if (slot < 0) {
-                        if (!placedAny) {
-                            logger::info("Overlay: no free {} slot for {}", OverlayAreaName(area), MutIdName(mut));
-                        }
-                        continue;
-                    }
-                    OverlayAssignment a;
-                    a.mutId = mut;
-                    a.area = area;
-                    a.slot = static_cast<std::uint8_t>(slot);
-                    a.path = std::move(path);
-                    a.tint = OverlayTintFor(mut);
-                    state.overlays.push_back(std::move(a));
-                    placedAny = true;
+                }
+                if (!placed) {
+                    logger::info("Overlay: no free unused candidate to stack for {}", MutIdName(mut));
                 }
             }
         }

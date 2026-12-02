@@ -6,6 +6,7 @@
 #include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
+#include "mutation/HairCatalog.h"
 #include "mutation/OverlayCatalog.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
@@ -13,9 +14,11 @@
 #include "portrait/Crop.h"
 
 #include <cstdio>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <vector>
 
 namespace {
     int failures = 0;
@@ -395,28 +398,90 @@ int main() {
         };
         auto exists = [&](std::string_view p) { return fakeFs.count(std::string(p)) > 0; };
 
-        auto cheekF = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, true, exists);
+        // Single candidate still resolves (random among one).
+        auto cheekF = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, true, exists, 1);
         CHECK(cheekF.find("Face Scar Slashed Cheek.dds") != std::string::npos);
-        auto cheekM = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, false, exists);
+        auto cheekM = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, false, exists, 1);
         CHECK(cheekM.find("Face Scar Slashed Cheek M.dds") != std::string::npos);
 
-        auto eye = ResolveOverlayPath(MutId::MissingEye, OverlayArea::Face, true, exists);
+        auto eye = ResolveOverlayPath(MutId::MissingEye, OverlayArea::Face, true, exists, 1);
         CHECK(eye.find("Face Scar Eye.dds") != std::string::npos);
 
-        auto clawBody = ResolveOverlayPath(MutId::ScarClaw, OverlayArea::Body, true, exists);
+        auto clawBody = ResolveOverlayPath(MutId::ScarClaw, OverlayArea::Body, true, exists, 1);
         CHECK(clawBody.find("Scars Clawed Back.dds") != std::string::npos);
 
-        auto brand = ResolveOverlayPath(MutId::TattooBrand, OverlayArea::Body, true, exists);
+        auto brand = ResolveOverlayPath(MutId::TattooBrand, OverlayArea::Body, true, exists, 1);
         CHECK(brand.find("013_TribalRavager_femalebody.dds") != std::string::npos);
 
-        auto pale = ResolveOverlayPath(MutId::PaleEyes, OverlayArea::Face, true, exists);
+        auto pale = ResolveOverlayPath(MutId::PaleEyes, OverlayArea::Face, true, exists, 1);
         CHECK(pale.find("001_Mourning_femalehead.dds") != std::string::npos);
 
         // Missing pack → empty path (talk reveal still applies in-game).
-        auto empty = ResolveOverlayPath(MutId::ScarBurn, OverlayArea::Face, true, exists);
+        auto empty = ResolveOverlayPath(MutId::ScarBurn, OverlayArea::Face, true, exists, 1);
         CHECK(empty.empty());
-        auto none = ResolveOverlayPath(MutId::HairShift, OverlayArea::Face, true, exists);
+        auto none = ResolveOverlayPath(MutId::HairShift, OverlayArea::Face, true, exists, 1);
         CHECK(none.empty());
+
+        // Exclude already-used path → empty when only one candidate.
+        auto excluded = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, true, exists, 1,
+            { R"(Actors\Character\overlays\SFO\Face\Face Scar Slashed Cheek.dds)" });
+        CHECK(excluded.empty());
+
+        // Overlay muts can re-trigger to stack (ConflictsWithState allows self).
+        {
+            nffa::mutation::FollowerState st;
+            st.key = "x";
+            CHECK(st.Add(MutId::ScarFace));
+            CHECK(!nffa::mutation::ConflictsWithState(st, MutId::ScarFace));
+            nffa::mutation::RollContext ctx;
+            ctx.rngSeed = 42;
+            ctx.anyChanceOverride = 1.0f;
+            ctx.maxMuts = 1;
+            ctx.weightOverrides[MutId::ScarFace] = 100.0f;
+            auto rolled = nffa::mutation::RollForFollower(st, ctx);
+            CHECK(!rolled.applied.empty());
+            CHECK(rolled.applied[0] == MutId::ScarFace);
+            CHECK(st.pendingOverlayStacks.size() == 1);
+            CHECK(st.pendingOverlayStacks[0] == MutId::ScarFace);
+        }
+    }
+
+    {
+        using nffa::mutation::StableHairIndex;
+        using nffa::mutation::StablePickHairFormId;
+
+        CHECK(StableHairIndex("a:000001", 0) == 0);
+        CHECK(StableHairIndex("a:000001", 5) < 5);
+        CHECK(StableHairIndex("a:000001", 5) == StableHairIndex("a:000001", 5));
+
+        std::vector<std::uint32_t> cands = { 0x10, 0x20, 0x30, 0x40 };
+        auto pick = StablePickHairFormId("follower:ABCDEF", 0x20, cands);
+        CHECK(pick != 0);
+        CHECK(pick != 0x20);
+        CHECK(StablePickHairFormId("follower:ABCDEF", 0x20, cands) == pick);
+
+        CHECK(StablePickHairFormId("x", 0x10, { 0x10 }) == 0);
+        CHECK(StablePickHairFormId("x", 0, {}) == 0);
+
+        // Cosave round-trip for hair FormRefs.
+        using nffa::mutation::FollowerState;
+        using nffa::mutation::Ledger;
+        using nffa::mutation::LedgerFromJson;
+        using nffa::mutation::LedgerToJson;
+        using nffa::mutation::MutId;
+        Ledger L;
+        auto& st = L.Ensure("hair:000001");
+        st.Add(MutId::HairShift);
+        st.hairOriginal.plugin = "Skyrim.esm";
+        st.hairOriginal.localId = 0x12345;
+        st.hairChosen.plugin = "Skyrim.esm";
+        st.hairChosen.localId = 0x6789A;
+        auto j = LedgerToJson(L);
+        Ledger L2;
+        LedgerFromJson(j, L2);
+        CHECK(L2.followers["hair:000001"].hairOriginal.localId == 0x12345);
+        CHECK(L2.followers["hair:000001"].hairChosen.localId == 0x6789A);
+        CHECK(L2.followers["hair:000001"].Has(MutId::HairShift));
     }
 
     CheckRect("mugshot 1080p", MugshotRect(1920, 1080, 0.3), { 798, 378, 324, 324 });

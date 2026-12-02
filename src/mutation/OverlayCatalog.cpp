@@ -3,6 +3,7 @@
 #include "mutation/CatalogData.h"
 
 #include <algorithm>
+#include <random>
 
 namespace nffa::mutation {
     namespace {
@@ -167,21 +168,56 @@ namespace nffa::mutation {
         return "Face [ovl" + std::to_string(slot) + "]";
     }
 
-    std::string ResolveOverlayPath(MutId id, OverlayArea area, bool female,
+    namespace {
+        std::string NormNiKey(std::string_view p) {
+            std::string out(p);
+            for (char& c : out) {
+                if (c == '/') {
+                    c = '\\';
+                }
+            }
+            return out;
+        }
+
+        bool Excluded(const std::string& niPath, const std::vector<std::string>& exclude) {
+            const auto key = NormNiKey(niPath);
+            return std::any_of(exclude.begin(), exclude.end(),
+                [&](const std::string& e) { return NormNiKey(e) == key; });
+        }
+    }
+
+    std::vector<std::string> ListOverlayPaths(MutId id, OverlayArea area, bool female,
         const std::function<bool(std::string_view)>& exists) {
+        std::vector<std::string> out;
         if (!exists) {
-            return {};
+            return out;
         }
         const auto* def = FindMutDef(id);
         if (!def) {
-            return {};
+            return out;
         }
         const auto& cands = area == OverlayArea::Body ? def->bodyCandidates : def->faceCandidates;
         for (const auto& c : cands) {
             if (auto p = ResolveCandidate(c, area, female, exists); !p.empty()) {
-                return p;
+                if (std::find(out.begin(), out.end(), p) == out.end()) {
+                    out.push_back(std::move(p));
+                }
             }
         }
-        return {};
+        return out;
+    }
+
+    std::string ResolveOverlayPath(MutId id, OverlayArea area, bool female,
+        const std::function<bool(std::string_view)>& exists, std::uint32_t rngSeed,
+        const std::vector<std::string>& exclude) {
+        auto paths = ListOverlayPaths(id, area, female, exists);
+        std::erase_if(paths, [&](const std::string& p) { return Excluded(p, exclude); });
+        if (paths.empty()) {
+            return {};
+        }
+        std::mt19937 rng(rngSeed ^ (static_cast<std::uint32_t>(id) * 0x9E3779B9u) ^
+                         (static_cast<std::uint32_t>(area) * 0x85EBCA6Bu));
+        std::uniform_int_distribution<std::size_t> dist(0, paths.size() - 1);
+        return paths[dist(rng)];
     }
 }

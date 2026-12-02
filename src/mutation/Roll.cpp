@@ -135,13 +135,17 @@ namespace nffa::mutation {
             if (chosen == MutId::None) {
                 chosen = pool.back().id;
             }
-            if (!state.Add(chosen)) {
+            if (state.Has(chosen) && IsOverlayMut(chosen)) {
+                // Same scar/mark again → queue another unused overlay texture.
+                state.StackOverlay(chosen);
+            } else if (!state.Add(chosen)) {
                 break;
+            } else {
+                AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
             }
             out.applied.push_back(chosen);
             const std::uint8_t variant = static_cast<std::uint8_t>(rng() & 1u);
             state.pendingTalks.push_back(PendingTalk{ TalkKind::Mutation, chosen, variant });
-            AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
 
             // Second mut is rare even when the first lands (unless Config overrides).
             if (n + 1 < ctx.maxMuts && uni(rng) > secondChance) {

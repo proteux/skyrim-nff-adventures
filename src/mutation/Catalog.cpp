@@ -65,6 +65,13 @@ namespace nffa::mutation {
 
     bool ConflictsWithState(const FollowerState& s, MutId id) {
         for (auto m : s.muts) {
+            if (m == id) {
+                // Overlay muts may re-trigger to stack another unused texture.
+                if (IsOverlayMut(id)) {
+                    continue;
+                }
+                return true;
+            }
             if (Conflicts(m, id)) {
                 return true;
             }

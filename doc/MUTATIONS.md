@@ -12,7 +12,7 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); HairShift deferred | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`) |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; leave `bPlayerOnly=1`); hair needs any loaded hair HeadParts |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
@@ -28,13 +28,17 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 1. Mission completes (`CompleteMissionUnlocked`) — not on recall.
 2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings.
 3. Each member has a low chance of 0–2 mutations (skewed weights: scars/trophies common, habits uncommon, rare themes scarce).
-4. World apply: morphs, RaceMenu overlays (when Override + texture files exist), chest gear, boon abilities (persist shaders), AV tweaks (once), vampire disease when safe.
+4. World apply: morphs, RaceMenu overlays (when Override + texture files exist), HairShift HeadPart swap, chest gear, boon abilities (persist shaders), AV tweaks (once), vampire disease when safe.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
-6. Talk quest + WantsWord dialogue delivers first-person reveals; activate still handles vice beg/take. On load: re-apply morphs/overlays/gear.
+6. Talk quest + WantsWord dialogue delivers first-person reveals; activate still handles vice beg/take. On load: re-apply morphs/overlays/hair/gear.
 
 ### RaceMenu overlays
 
-Appearance muts soft-map to the first existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire. **HairShift** is not overlay-based and stays deferred.
+Appearance muts soft-map to existing DDS under `Data/Textures` (SFO scars, WP/TC paints; makeup packs only as last resort). On first trigger, one path is picked at random among candidates that exist on disk; re-triggering the same overlay mut stacks another unused candidate in a free RaceMenu slot when capacity allows. Chosen path + overlay slot are stored on the follower and reapplied after load / on portrait clones. Missing packs skip the visual only — talk reveals still fire.
+
+### HairShift
+
+Soft-scans loaded playable-compatible hair `HeadPart`s (vanilla + any hair packs), filters by sex/race, picks a stable alternate ≠ current, stores original+chosen FormRefs, and reapplies on load / portrait clones via mesh `ChangeHeadPart`. No alternate → skip visual; talk still fires.
 
 Leave RaceMenu’s `skee64.ini` at `bPlayerOnly=1` (default). This mod paints followers via scripted `NiOverride.AddOverlays` — do **not** set `bPlayerOnly=0` (RaceMenu marks it not recommended; it can hang loads). Overlay writes set texture **and** alpha/gloss (dark SFO scars stay invisible if alpha stays 0 / gloss 0 — same lesson as MTF’s sheen floor). C++ dispatches to `nffa_OverlayUtil` (ObjectReference args), not `NFFAdventures` — calling non-native globals on the native-bound script logged Papyrus “incompatible arguments” and never painted. Post-load appearance grace is wall-clock (~3s) and flushed from the player alias’s 1s `OnUpdate` — not `UpdateGameTime` (that path never expired the old 180-tick grace in normal play).
 
@@ -61,4 +65,5 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 - Shipping custom overlay DDS or hard-depending on SFO/WP/RaceMenu (ESP still masters Skyrim only).
 - Editing the user’s `skee64.ini` / Magic Tattoos Framework.
 - Auto portrait re-capture after visual change.
-- Hair form / tint swaps for HairShift.
+- Hair **color** tint as its own mut (HairShift is cut/style only).
+- Limp idle/animation visual (SpeedMult + talk only).

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "model/FormRef.h"
 #include "mutation/Ids.h"
 #include "mutation/OverlayCatalog.h"
 
@@ -48,6 +49,10 @@ namespace nffa::mutation {
         std::vector<GearDelta> gear;
         std::vector<PendingTalk> pendingTalks;  // cleared after reveal dialogue
         std::vector<OverlayAssignment> overlays;
+        // Each entry = paint one more unused overlay candidate for that mut on next apply.
+        std::vector<MutId> pendingOverlayStacks;
+        model::FormRef hairOriginal;  // HeadPart before HairShift
+        model::FormRef hairChosen;    // HeadPart style assigned for HairShift
         bool needsApply = false;
         bool attractionToMen = true;
         bool attractionToWomen = true;
@@ -64,6 +69,15 @@ namespace nffa::mutation {
             muts.push_back(id);
             needsApply = true;
             return true;
+        }
+
+        // Re-trigger of an overlay mut: queue another texture they don't already wear.
+        void StackOverlay(MutId id) {
+            if (id == MutId::None || !IsOverlayMut(id)) {
+                return;
+            }
+            pendingOverlayStacks.push_back(id);
+            needsApply = true;
         }
 
         bool WantsTalk() const { return !pendingTalks.empty(); }
@@ -226,8 +240,13 @@ namespace nffa::mutation {
         for (auto m : s.muts) {
             muts.push_back(MutIdName(m));
         }
+        nlohmann::json stacks = nlohmann::json::array();
+        for (auto m : s.pendingOverlayStacks) {
+            stacks.push_back(MutIdName(m));
+        }
         j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
-            { "overlays", s.overlays }, { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen },
+            { "overlays", s.overlays }, { "pendingOverlayStacks", stacks }, { "hairOriginal", s.hairOriginal },
+            { "hairChosen", s.hairChosen }, { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen },
             { "attractWomen", s.attractionToWomen }, { "withdrawalUntil", s.withdrawalUntilDays } };
     }
 
@@ -277,6 +296,25 @@ namespace nffa::mutation {
                     s.overlays.push_back(std::move(a));
                 }
             }
+        }
+        s.pendingOverlayStacks.clear();
+        if (j.contains("pendingOverlayStacks")) {
+            for (const auto& m : j["pendingOverlayStacks"]) {
+                if (m.is_string()) {
+                    auto id = MutIdFromName(m.get<std::string>());
+                    if (id != MutId::None) {
+                        s.pendingOverlayStacks.push_back(id);
+                    }
+                }
+            }
+        }
+        s.hairOriginal = {};
+        s.hairChosen = {};
+        if (j.contains("hairOriginal")) {
+            from_json(j["hairOriginal"], s.hairOriginal);
+        }
+        if (j.contains("hairChosen")) {
+            from_json(j["hairChosen"], s.hairChosen);
         }
         s.needsApply = j.value("needsApply", false);
         s.attractionToMen = j.value("attractMen", true);

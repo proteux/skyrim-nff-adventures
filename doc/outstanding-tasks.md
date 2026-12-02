@@ -3,5 +3,5 @@
   - arrived, working, returning progress steps
 - mutations that change hair color
 - actually changing them to a vamp or warewolf
-- have followers walk back in the door if you're at the location they left from
+- when a set of followers return from a mission don't block them from going back out until loot is collected
 - multiple scars to pick from for each category so that they don't all look the same and so that multiple can be applied
