@@ -397,9 +397,9 @@ body::before {
   padding-right: 0;
 }
 .bay {
-  display: flex; flex-direction: column; gap: 10px;
+  display: flex; flex-direction: column; gap: 12px;
   min-height: 0; height: 100%;
-  padding: 14px 14px 14px 16px;
+  padding: 16px 16px 16px 18px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: linear-gradient(165deg, rgba(18,28,38,0.95), rgba(10,16,22,0.88));
@@ -426,102 +426,150 @@ body::before {
 .bay.selected::before { background: var(--ember); }
 .bay.empty {
   cursor: default;
-  align-items: center; justify-content: center;
+  align-items: center; justify-content: center; gap: 14px;
   background: linear-gradient(165deg, rgba(14,20,28,0.55), rgba(10,14,20,0.7));
   border-style: dashed;
 }
 .bay.empty::before { display: none; }
 .bay.empty img {
-  width: min(72%, 160px); max-height: 42%; object-fit: cover;
-  border-radius: 8px; opacity: 0.55; margin-bottom: 10px;
+  width: min(88%, 220px); flex: 1 1 auto; max-height: 58%;
+  object-fit: cover; border-radius: 10px; opacity: 0.6;
   border: 1px solid var(--line);
 }
 .bay.empty p {
-  margin: 0; font: 600 11px/1 var(--font-display);
+  margin: 0; font: 600 12px/1 var(--font-display);
   letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint);
 }
 .bay-head {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  flex-shrink: 0;
 }
 .bay-head h3 {
   margin: 0; flex: 1; min-width: 0;
-  font: 600 16px/1.25 var(--font-body); color: var(--ink);
+  font: 600 17px/1.25 var(--font-body); color: var(--ink);
 }
-.bay .tier { text-align: center; min-width: 52px; flex-shrink: 0; }
-.bay .tier .n { font: 700 26px/1 var(--font-display); color: var(--ember); }
+.bay .tier { text-align: center; min-width: 56px; flex-shrink: 0; }
+.bay .tier .n { font: 700 28px/1 var(--font-display); color: var(--ember); }
 .bay .tier .l { font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase; }
 .bay-zone {
   font: 600 11px/1 var(--font-display);
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--frost);
+  flex-shrink: 0;
 }
 .bay-crew {
-  display: flex; flex-wrap: wrap; gap: 8px;
-  min-height: 56px;
+  display: flex; gap: 10px;
+  flex: 1 1 auto;
+  min-height: 140px;
+  max-height: 46%;
+  align-items: stretch;
 }
 .bay-crew .mate {
-  width: 52px; text-align: center;
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 .bay-crew .mate img, .bay-crew .mate .ph {
-  width: 48px; height: 48px; border-radius: 50%;
-  object-fit: cover; border: 1px solid var(--line);
-  display: block; margin: 0 auto 4px;
+  width: 100%; flex: 1 1 auto; min-height: 100px;
+  aspect-ratio: 1; max-height: 180px;
+  border-radius: 12px;
+  object-fit: cover; object-position: top center;
+  border: 1px solid var(--line);
+  display: block;
   background: rgba(0,0,0,0.35);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.35);
 }
 .bay-crew .mate .ph {
   display: flex; align-items: center; justify-content: center;
-  font-size: 10px; color: var(--faint);
+  font-size: 12px; color: var(--faint);
 }
 .bay-crew .mate .nm {
-  font-size: 10px; color: var(--muted); white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; max-width: 52px;
+  flex-shrink: 0;
+  font: 600 12px/1.2 var(--font-body); color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 100%; text-align: center;
+}
+.bay-status {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  flex-shrink: 0;
 }
 .bay-phase-name {
-  font: 700 13px/1.2 var(--font-display);
-  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ember);
+  font: 700 14px/1.2 var(--font-display);
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ember);
 }
+.bay-eta {
+  font: 600 13px/1 var(--font-body); color: var(--muted);
+  white-space: nowrap;
+}
+.bay-eta img { width: 14px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
 .phase-track {
-  display: flex; gap: 4px; height: 44px; flex-shrink: 0;
+  display: flex; gap: 6px; height: 78px; flex-shrink: 0;
 }
 .phase-track .seg {
   position: relative; flex: 1 1 0; min-width: 0;
-  border-radius: 6px; overflow: hidden;
-  background: rgba(126,184,212,0.1);
-  border: 1px solid rgba(126,184,212,0.15);
-  display: flex; align-items: flex-end; justify-content: center;
-  padding-bottom: 4px;
+  border-radius: 8px; overflow: hidden;
+  background: rgba(126,184,212,0.08);
+  border: 1px solid rgba(126,184,212,0.18);
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px 6px;
+  transition: border-color 0.2s, background 0.2s;
 }
 .phase-track .seg .fill {
   position: absolute; left: 0; top: 0; bottom: 0;
-  background: linear-gradient(180deg, rgba(224,161,90,0.55), rgba(168,116,56,0.75));
-  box-shadow: 0 0 12px rgba(224,161,90,0.25);
+  background: linear-gradient(180deg, rgba(224,161,90,0.45), rgba(168,116,56,0.7));
+  box-shadow: 0 0 12px rgba(224,161,90,0.2);
 }
 .phase-track .seg.done .fill {
   width: 100% !important;
-  background: linear-gradient(180deg, rgba(124,184,138,0.45), rgba(80,130,95,0.65));
+  background: linear-gradient(180deg, rgba(124,184,138,0.4), rgba(80,130,95,0.6));
   box-shadow: none;
 }
 .phase-track .seg.future .fill { width: 0 !important; }
+.phase-track .seg.on {
+  border-color: rgba(224,161,90,0.45);
+  box-shadow: inset 0 0 0 1px rgba(224,161,90,0.15);
+}
 .phase-track .seg.delayed {
-  border-color: rgba(212,168,74,0.45);
+  border-color: rgba(224,161,90,0.75);
+  background: rgba(224,161,90,0.2);
+  box-shadow: 0 0 16px rgba(224,161,90,0.18);
+}
+.phase-track .seg.delayed .fill {
+  background: linear-gradient(180deg, rgba(224,161,90,0.7), rgba(200,120,40,0.85));
+}
+.phase-track .seg.delayed .seg-body em,
+.phase-track .seg.delayed .seg-time {
+  color: #f0c27a;
+}
+.phase-track .seg .seg-body {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  text-align: center;
 }
 .phase-track .seg em {
-  position: relative; z-index: 1;
-  font: 600 9px/1 var(--font-display);
-  letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--ink); opacity: 0.9;
+  font: 700 10px/1 var(--font-display);
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink);
   text-shadow: 0 1px 2px rgba(0,0,0,0.65);
 }
+.phase-track .seg .seg-time {
+  font: 600 12px/1 var(--font-body);
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+}
+.phase-track .seg.future .seg-time { color: var(--faint); text-shadow: none; }
+.phase-track .seg.future em { color: var(--muted); text-shadow: none; }
 .bay-meta {
   display: flex; flex-wrap: wrap; gap: 6px;
+  flex-shrink: 0;
 }
 .bay-setback {
-  font-size: 12px; line-height: 1.35; color: var(--warn);
-  padding: 8px 10px; border-radius: 6px;
-  border: 1px solid rgba(212,168,74,0.35);
-  background: rgba(212,168,74,0.08);
+  font-size: 13px; line-height: 1.35; color: #f0c27a;
+  padding: 10px 12px; border-radius: 8px;
+  border: 1px solid rgba(224,161,90,0.5);
+  background: rgba(224,161,90,0.14);
+  flex-shrink: 0;
 }
 .bay-setback[hidden] { display: none; }
-.bay-actions { margin-top: auto; }
+.bay-actions { margin-top: auto; flex-shrink: 0; }
 .bay-actions .btn { width: 100%; justify-content: center; }
 /* Reports still use compact mission-like cards via .report-card elsewhere */
 .report-detail {
@@ -3543,6 +3591,9 @@ function phaseSegWeights(m) {
     out: one + (running ? Number(m.delayOutbound || 0) : 0),
     work: work + (workRevealed ? Number(m.delayWork || 0) : 0),
     ret: one + (retRevealed ? Number(m.delayReturn || 0) : 0),
+    outActual: one + Number(m.delayOutbound || 0),
+    workActual: work + Number(m.delayWork || 0),
+    retActual: one + Number(m.delayReturn || 0),
     outDelayed: running && Number(m.delayOutbound || 0) > 0,
     workDelayed: workRevealed && Number(m.delayWork || 0) > 0,
     retDelayed: retRevealed && Number(m.delayReturn || 0) > 0,
@@ -3561,6 +3612,43 @@ function segFillPct(phase, seg, phaseProgress) {
   return Math.round(Math.max(0, Math.min(1, Number(phaseProgress || 0))) * 100);
 }
 
+function phaseElapsedHours(m, w) {
+  if (m.pending) return 0;
+  const actual = [w.outActual, w.workActual, w.retActual];
+  if (m.completed || w.phase === 'done') return actual[0] + actual[1] + actual[2];
+  const pp = Math.max(0, Math.min(1, Number(m.phaseProgress || 0)));
+  if (w.phase === 'outbound') return pp * actual[0];
+  if (w.phase === 'working') return actual[0] + pp * actual[1];
+  if (w.phase === 'returning') return actual[0] + actual[1] + pp * actual[2];
+  return 0;
+}
+
+function phaseTimeLabel(elapsed, expected, future) {
+  const exp = Math.max(0, expected);
+  if (future) return `— / ${exp.toFixed(1)}h`;
+  const elap = Math.max(0, Math.min(elapsed, exp));
+  return `${elap.toFixed(1)} / ${exp.toFixed(1)}h`;
+}
+
+function phaseTimeTexts(m) {
+  const w = phaseSegWeights(m);
+  const order = ['outbound', 'working', 'returning'];
+  const expected = [w.out, w.work, w.ret];
+  const actual = [w.outActual, w.workActual, w.retActual];
+  const totalElapsed = phaseElapsedHours(m, w);
+  const cur = order.indexOf(w.phase === 'done' ? 'returning' : w.phase);
+  return order.map((key, i) => {
+    const start = i === 0 ? 0 : actual[0] + (i > 1 ? actual[1] : 0);
+    const end = start + actual[i];
+    const future = w.phase === 'pending' || (cur >= 0 && i > cur && w.phase !== 'done');
+    let into = 0;
+    if (w.phase === 'done' || m.completed || totalElapsed >= end) into = expected[i];
+    else if (totalElapsed <= start) into = 0;
+    else into = Math.min(expected[i], totalElapsed - start);
+    return { key, text: phaseTimeLabel(into, expected[i], future) };
+  });
+}
+
 function bayCrewHtml(m) {
   const roster = state.data?.roster || [];
   const ids = m.members || [];
@@ -3571,7 +3659,7 @@ function bayCrewHtml(m) {
     const hex = f?.formIdHex;
     const rev = f?.portraitRev || 0;
     const shot = hex
-      ? `<img src="${esc(portrait(hex, rev))}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>`
+      ? `<img src="${esc(dossier(hex, rev))}" alt="" data-mug="${esc(portrait(hex, rev))}" onerror="fallbackShot(this)"/>`
       : `<div class="ph">NPC</div>`;
     return `<div class="mate">${shot}<div class="nm" title="${esc(name)}">${esc(name)}</div></div>`;
   });
@@ -3598,6 +3686,8 @@ function bayStatusText(m) {
 
 function patchBayLive(el, m) {
   const w = phaseSegWeights(m);
+  const times = phaseTimeTexts(m);
+  const timeBy = Object.fromEntries(times.map(t => [t.key, t.text]));
   const segs = [
     ['outbound', w.out, w.outDelayed],
     ['working', w.work, w.workDelayed],
@@ -3617,6 +3707,8 @@ function patchBayLive(el, m) {
     seg.classList.toggle('on', key === cur && w.phase !== 'done' && w.phase !== 'pending');
     const fill = seg.querySelector('.fill');
     if (fill) fill.style.width = segFillPct(w.phase, key, m.phaseProgress) + '%';
+    const time = seg.querySelector('[data-seg-time]');
+    if (time) time.textContent = timeBy[key] || '';
   });
   const rem = el.querySelector('[data-rem]');
   if (rem) rem.textContent = bayRemText(m);
@@ -3629,7 +3721,7 @@ function patchBayLive(el, m) {
   if (setback) {
     const text = (m.setback || '').trim();
     setback.hidden = !text;
-    setback.textContent = text;
+    setback.textContent = text ? `Setback — ${text}` : '';
   }
 }
 
@@ -3642,6 +3734,8 @@ function fillActiveCard(el, m) {
   el.removeAttribute('aria-hidden');
   const w = phaseSegWeights(m);
   const rem = bayRemText(m);
+  const times = phaseTimeTexts(m);
+  const timeBy = Object.fromEntries(times.map(t => [t.key, t.text]));
   const slipped = Number(m.revealedDurationHours || 0) > Number(m.baselineDurationHours || 0) + 0.01;
   const setback = (m.setback || '').trim();
   const seg = (key, label, flex, delayed) => {
@@ -3656,7 +3750,9 @@ function fillActiveCard(el, m) {
     const cls = ['seg', done ? 'done' : '', future ? 'future' : '', on ? 'on' : '', delayed ? 'delayed' : '']
       .filter(Boolean).join(' ');
     return `<div class="${cls}" data-seg="${key}" style="flex:${Math.max(0.01, flex)} 1 0">
-      <span class="fill" style="width:${fill}%"></span><em>${label}</em></div>`;
+      <span class="fill" style="width:${fill}%"></span>
+      <div class="seg-body"><em>${label}</em><span class="seg-time" data-seg-time>${timeBy[key] || ''}</span></div>
+    </div>`;
   };
   el.innerHTML = `
     <div class="bay-head">
@@ -3665,7 +3761,10 @@ function fillActiveCard(el, m) {
     </div>
     <div class="bay-zone">${esc(m.zone || 'Unknown')}</div>
     ${bayCrewHtml(m)}
-    <div class="bay-phase-name" data-phase-name>${esc(bayStatusText(m))}</div>
+    <div class="bay-status">
+      <div class="bay-phase-name" data-phase-name>${esc(bayStatusText(m))}</div>
+      ${rem ? `<div class="bay-eta"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></div>` : '<div class="bay-eta" hidden><span data-rem></span></div>'}
+    </div>
     <div class="phase-track">
       ${seg('outbound', 'Arriving', w.out, w.outDelayed)}
       ${seg('working', 'Working', w.work, w.workDelayed)}
@@ -3674,11 +3773,9 @@ function fillActiveCard(el, m) {
     <div class="bay-meta">
       <span class="chip ember">Tier ${m.tier}</span>
       <span class="chip">${esc(family)}</span>
-      ${(m.members || []).length ? `<span class="chip">${(m.members || []).length} companions</span>` : ''}
-      ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></span>` : ''}
       <span class="chip warn" data-delayed-chip ${slipped ? '' : 'hidden'}>Delayed</span>
     </div>
-    <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${esc(setback)}</div>`;
+    <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${setback ? `Setback — ${esc(setback)}` : ''}</div>`;
   if (!m.completed) {
     const row = document.createElement('div');
     row.className = 'bay-actions';
