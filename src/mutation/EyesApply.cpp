@@ -5,6 +5,7 @@
 #include "mutation/CatalogData.h"
 #include "mutation/HairCatalog.h"
 #include "mutation/Ids.h"
+#include "mutation/OverlayApply.h"
 
 #include <algorithm>
 #include <cctype>
@@ -118,7 +119,42 @@ namespace nffa::mutation {
             return form ? form->As<RE::BGSHeadPart>() : nullptr;
         }
 
-        void WriteEyeSwap(RE::Actor* actor, RE::BGSHeadPart* from, RE::BGSHeadPart* to) {
+        RE::BGSTextureSet* TextureForEyes(RE::BGSHeadPart* hp) {
+            return hp ? hp->textureSet : nullptr;
+        }
+
+        bool CallEyesUtil(RE::Actor* actor, RE::BGSTextureSet* tex) {
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (!vm || !actor || !tex) {
+                return false;
+            }
+            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor),
+                static_cast<RE::TESForm*>(tex));
+            const bool ok = vm->DispatchStaticCall("nffa_EyesUtil", "SetEyes", args, callback);
+            if (!ok) {
+                logger::warn("Eyes: DispatchStaticCall nffa_EyesUtil.SetEyes failed");
+            }
+            return ok;
+        }
+
+        // Soft path: Actor.SetEyeTexture (FaceGen-safe). No ChangeHeadPart remesh.
+        bool WriteEyeTextureSoft(RE::Actor* actor, RE::BGSHeadPart* eyes) {
+            if (!actor || !eyes) {
+                return false;
+            }
+            auto* tex = TextureForEyes(eyes);
+            if (!tex) {
+                return false;
+            }
+            if (!AppearanceWritesAllowed()) {
+                return false;
+            }
+            return CallEyesUtil(actor, tex);
+        }
+
+        // Last resort — can disturb FaceGen custom hair. Prefer soft texture path.
+        void WriteEyeSwapRemesh(RE::Actor* actor, RE::BGSHeadPart* from, RE::BGSHeadPart* to) {
             if (!actor || !to) {
                 return;
             }
@@ -213,14 +249,35 @@ namespace nffa::mutation {
             return true;
         }
 
+        void ApplyEyeHeadPart(RE::Actor* actor, RE::BGSHeadPart* eyes, bool remeshFallback) {
+            if (!actor || !eyes) {
+                return;
+            }
+            if (WriteEyeTextureSoft(actor, eyes)) {
+                return;
+            }
+            if (!remeshFallback) {
+                NFFA_DEBUG("Eyes: soft texture deferred/unavailable for {:08X}", actor->GetFormID());
+                return;
+            }
+            // No TNAM on HeadPart — remesh is the only option.
+            if (!TextureForEyes(eyes)) {
+                auto* cur = CurrentEyes(actor);
+                WriteEyeSwapRemesh(actor, cur, eyes);
+                logger::info("Eyes: remesh fallback (no TextureSet) on {:08X}", actor->GetFormID());
+            }
+        }
+
         void RestoreEyes(RE::Actor* actor, FollowerState& state) {
             if (state.eyesChosen.empty()) {
                 return;
             }
-            auto* cur = CurrentEyes(actor);
             auto* orig = ResolveEyes(state.eyesOriginal);
-            if (orig && cur != orig) {
-                WriteEyeSwap(actor, cur, orig);
+            if (orig) {
+                ApplyEyeHeadPart(actor, orig, /*remeshFallback=*/true);
+            } else if (auto* cur = CurrentEyes(actor); cur && TextureForEyes(cur)) {
+                // No stored original — re-push current base eyes texture to clear soft override.
+                WriteEyeTextureSoft(actor, cur);
             }
             state.eyesOriginal = {};
             state.eyesChosen = {};
@@ -252,10 +309,8 @@ namespace nffa::mutation {
             state.eyesChosen = {};
             return;
         }
-        auto* cur = CurrentEyes(actor);
-        if (cur != chosen) {
-            WriteEyeSwap(actor, cur, chosen);
-        }
+        // Always soft-apply when assigned (SetEyeTexture does not persist across 3D reload).
+        ApplyEyeHeadPart(actor, chosen, /*remeshFallback=*/true);
     }
 
     void ApplyEyesToClone(RE::Actor* clone, const FollowerState& state) {
@@ -266,9 +321,7 @@ namespace nffa::mutation {
         if (!chosen) {
             return;
         }
-        auto* cur = CurrentEyes(clone);
-        if (cur != chosen) {
-            WriteEyeSwap(clone, cur, chosen);
-        }
+        // Never remesh the booth clone for eyes — preserves FaceGen custom hair.
+        ApplyEyeHeadPart(clone, chosen, /*remeshFallback=*/false);
     }
 }

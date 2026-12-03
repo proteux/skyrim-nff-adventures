@@ -39,3 +39,6 @@ Function EquipItem(Form akItem, bool abPreventRemoval = false, bool abSilent = f
 Function UnequipItem(Form akItem, bool abPreventEquip = false, bool abSilent = false) native
 
 Function QueueNiNodeUpdate() native
+
+; Soft eye recolor (vampire-turn style). Lasts until 3D reloads — reapply from C++.
+Function SetEyeTexture(TextureSet akNewTexture) native

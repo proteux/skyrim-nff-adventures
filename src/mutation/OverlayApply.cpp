@@ -425,6 +425,8 @@ namespace nffa::mutation {
 
     bool OverrideReady() { return g_override != nullptr || g_override_v1 != nullptr; }
 
+    skee::IOverrideInterface* GetOverrideApi() { return g_override; }
+
     void SetAppearanceApplyHook(AppearanceApplyFn fn) { g_appearanceHook = fn; }
 
     void SuspendAppearanceWrites() {

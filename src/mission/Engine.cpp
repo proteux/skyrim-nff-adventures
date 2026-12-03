@@ -1284,23 +1284,22 @@ namespace nffa::mission {
         if (!it->second.overlays.empty()) {
             mutation::ApplyOverlaysToClone(clone, it->second);
         }
-        bool headTouch = false;
-        if (!it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift)) {
+        // HairShift intentionally remeshes HeadParts; FaceGen refresh is OK there.
+        const bool hairShift =
+            !it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift);
+        if (hairShift) {
             mutation::ApplyHairToClone(clone, it->second);
-            headTouch = true;
         }
-        // Eyes are independent of HairShift (e.g. ZealDivine is tint + white eyes only).
+        // Eyes independent of HairShift (e.g. ZealDivine). No FaceGen remesh — that would
+        // replace custom FaceGen hair with ActorBase HeadPart hair.
         if (!it->second.eyesChosen.empty()) {
             mutation::ApplyEyesToClone(clone, it->second);
-            headTouch = true;
         }
+        // Soft NiOverride/material tint — preserves FaceGen custom styles.
         if (it->second.hairTintRgb >= 0) {
             mutation::ApplyHairTintToClone(clone, it->second);
-            headTouch = true;
         }
-        // Magelight can delay Papyrus QueueNiNodeUpdate; force a mesh rebuild so the
-        // booth clone doesn't keep the FaceGen-baked old hair/eyes/color.
-        if (headTouch) {
+        if (hairShift) {
             mutation::RefreshFaceGenAppearance(clone);
             clone->DoReset3D(false);
             clone->Update3DModel();

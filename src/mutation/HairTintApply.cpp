@@ -3,12 +3,24 @@
 #include "Debug.h"
 #include "model/FormRef.h"
 #include "mutation/CatalogData.h"
+#include "mutation/OverlayApply.h"
+#include "mutation/SKEEOverlay.h"
+
+#include <RE/B/BSLightingShaderMaterialHairTint.h>
+#include <RE/B/BSLightingShaderProperty.h>
+#include <RE/B/BSShaderMaterial.h>
+#include <RE/B/BSShaderProperty.h>
+#include <RE/B/BSVisit.h>
 
 #include <cstdint>
+#include <string>
+#include <unordered_set>
+#include <vector>
 
 namespace nffa::mutation {
     namespace {
         constexpr const char* kEsp = "NFFAdventures.esp";
+        constexpr skee::skee_u8 kNoIndex = skee::OverrideParam::kIndexMax;
 
         // PluginGen local IDs — RGB must match mutations.json hairTint values.
         struct TintForm {
@@ -18,9 +30,13 @@ namespace nffa::mutation {
         constexpr TintForm kTintForms[] = {
             { 0x5A0C14, 0x870 },  // BloodThirst
             { 0x7A7A5A, 0x871 },  // HagravenBargain
-            { 0xB8B8C0, 0x872 },  // Insomnia
+            { 0xB8B8C0, 0x872 },  // Insomnia / ZealDivine / VampireReal
             { 0x3A1458, 0x873 },  // ZealDaedra
         };
+
+        // Extra well-known names for HeadPart-built hair (non-FaceGen). FaceGen hair is
+        // discovered via kHairTint materials (e.g. 0_hairPaola).
+        constexpr const char* kFallbackHairNodes[] = { "Hair", "Hairline", "FacialHair" };
 
         RE::BGSColorForm* CurrentHairColor(RE::Actor* actor) {
             auto* base = actor ? actor->GetActorBase() : nullptr;
@@ -75,6 +91,86 @@ namespace nffa::mutation {
             return -1;
         }
 
+        bool IsFemaleActor(RE::Actor* actor) {
+            auto* base = actor ? actor->GetActorBase() : nullptr;
+            return base && base->GetSex() == RE::SEX::kFemale;
+        }
+
+        RE::NiColor NiColorFromRgb(std::uint32_t rgb) {
+            return RE::NiColor{ static_cast<float>((rgb >> 16) & 0xFF) / 255.0f,
+                static_cast<float>((rgb >> 8) & 0xFF) / 255.0f, static_cast<float>(rgb & 0xFF) / 255.0f };
+        }
+
+        std::int32_t RgbFromColorForm(RE::BGSColorForm* color) {
+            if (!color) {
+                return -1;
+            }
+            const auto c = color->color;
+            return static_cast<std::int32_t>((c.red << 16) | (c.green << 8) | c.blue);
+        }
+
+        bool IsHairGeometry(RE::BSGeometry* geom) {
+            if (!geom) {
+                return false;
+            }
+            auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
+            auto* lighting = shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
+            if (!lighting) {
+                return false;
+            }
+            if (lighting->flags.any(RE::BSShaderProperty::EShaderPropertyFlag::kHairTint)) {
+                return true;
+            }
+            auto* mat = lighting->material;
+            return mat && mat->GetFeature() == RE::BSShaderMaterial::Feature::kHairTint;
+        }
+
+        std::vector<std::string> CollectHairNodeNames(RE::Actor* actor) {
+            std::vector<std::string> out;
+            std::unordered_set<std::string> seen;
+            auto add = [&](const char* name) {
+                if (!name || !*name) {
+                    return;
+                }
+                if (seen.insert(name).second) {
+                    out.emplace_back(name);
+                }
+            };
+
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            if (root) {
+                RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
+                    if (IsHairGeometry(geom)) {
+                        add(geom->name.c_str());
+                    }
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                });
+            }
+            for (const char* name : kFallbackHairNodes) {
+                add(name);
+            }
+            return out;
+        }
+
+        void WriteMaterialHairTint(RE::Actor* actor, const RE::NiColor& tint) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            if (!root) {
+                return;
+            }
+            RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
+                if (!IsHairGeometry(geom)) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
+                auto* lighting = shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
+                auto* mat = lighting ? lighting->material : nullptr;
+                if (mat && mat->GetFeature() == RE::BSShaderMaterial::Feature::kHairTint) {
+                    static_cast<RE::BSLightingShaderMaterialHairTint*>(mat)->tintColor = tint;
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+        }
+
         bool CallHairUtilRefresh(RE::Actor* actor) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm || !actor) {
@@ -89,16 +185,88 @@ namespace nffa::mutation {
             return ok;
         }
 
-        void WriteHairColor(RE::Actor* actor, RE::BGSColorForm* color) {
+        // ColorForm only — never flips FaceGen preprocessed heads (that remeshes custom hair).
+        void SetBaseHairColor(RE::Actor* actor, RE::BGSColorForm* color) {
             if (!actor) {
                 return;
             }
-            auto* base = actor->GetActorBase();
-            if (!base) {
+            if (auto* base = actor->GetActorBase()) {
+                base->SetHairColor(color);
+            }
+        }
+
+        bool ApplyOverrideHairTint(RE::Actor* actor, std::int32_t rgb) {
+            auto* ov = GetOverrideApi();
+            if (!ov || !actor || rgb < 0) {
+                return false;
+            }
+            const bool female = IsFemaleActor(actor);
+            const auto nodes = CollectHairNodeNames(actor);
+            if (nodes.empty()) {
+                return false;
+            }
+            skee::IntVariant tint(static_cast<skee::skee_i32>(rgb & 0x00FFFFFFu));
+            for (const auto& node : nodes) {
+                ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor, kNoIndex,
+                    tint);
+            }
+            if (auto* root = actor->Get3D(false)) {
+                ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
+            }
+            WriteMaterialHairTint(actor, NiColorFromRgb(static_cast<std::uint32_t>(rgb)));
+            return true;
+        }
+
+        void ClearOverrideHairTint(RE::Actor* actor) {
+            auto* ov = GetOverrideApi();
+            if (!ov || !actor) {
                 return;
             }
-            base->SetHairColor(color);
-            // FaceGen NPCs need QueueNiNodeUpdate with preprocessed heads off; Papyrus handles that.
+            const bool female = IsFemaleActor(actor);
+            const auto nodes = CollectHairNodeNames(actor);
+            for (const auto& node : nodes) {
+                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor,
+                    kNoIndex);
+            }
+            if (auto* root = actor->Get3D(false)) {
+                ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
+            }
+        }
+
+        // Soft path: NiOverride + live HairTint material. Preserves FaceGen custom styles.
+        bool WriteHairTintSoft(RE::Actor* actor, std::int32_t rgb) {
+            if (!actor || rgb < 0) {
+                return false;
+            }
+            if (!AppearanceWritesAllowed()) {
+                return false;
+            }
+            if (!actor->Get3D(false)) {
+                return false;
+            }
+            InitOverrideApi();
+            if (ApplyOverrideHairTint(actor, rgb)) {
+                return true;
+            }
+            // No Override ABI — still tint live HairTint materials without remeshing.
+            WriteMaterialHairTint(actor, NiColorFromRgb(static_cast<std::uint32_t>(rgb)));
+            return true;
+        }
+
+        void ClearHairTintSoft(RE::Actor* actor, RE::BGSColorForm* origColor) {
+            if (!actor || !AppearanceWritesAllowed()) {
+                return;
+            }
+            InitOverrideApi();
+            ClearOverrideHairTint(actor);
+            if (origColor) {
+                WriteMaterialHairTint(actor, NiColorFromRgb(static_cast<std::uint32_t>(RgbFromColorForm(origColor))));
+            }
+        }
+
+        // Last-resort remesh (no soft path / no 3D). Can replace FaceGen custom hair with HeadPart hair.
+        void WriteHairColorRemesh(RE::Actor* actor, RE::BGSColorForm* color) {
+            SetBaseHairColor(actor, color);
             if (!CallHairUtilRefresh(actor)) {
                 actor->DoReset3D(false);
                 actor->Update3DModel();
@@ -127,11 +295,9 @@ namespace nffa::mutation {
                 return;
             }
             auto* orig = ResolveColor(state.hairColorOriginal);
-            // Restore even when original was null (race default / unset).
-            if (CurrentHairColor(actor) != orig || state.hairTintRgb >= 0) {
-                WriteHairColor(actor, orig);
-                logger::info("HairTint: {} restored", state.key);
-            }
+            ClearHairTintSoft(actor, orig);
+            SetBaseHairColor(actor, orig);
+            logger::info("HairTint: {} restored (soft)", state.key);
             state.hairColorOriginal = {};
             state.hairTintRgb = -1;
             return;
@@ -152,9 +318,19 @@ namespace nffa::mutation {
             }
         }
 
-        if (CurrentHairColor(actor) != tintForm || state.hairTintRgb != static_cast<std::int32_t>(rgb)) {
-            WriteHairColor(actor, tintForm);
-            logger::info("HairTint: {} -> {:06X}", state.key, rgb);
+        SetBaseHairColor(actor, tintForm);
+        const bool soft = WriteHairTintSoft(actor, static_cast<std::int32_t>(rgb));
+        if (!soft) {
+            // Defer remesh: prefer waiting for 3D + Override. Only remesh when writes are allowed
+            // and soft path cannot run (keeps FaceGen hair for RaceMenu users).
+            if (AppearanceWritesAllowed() && !GetOverrideApi() && actor->Get3D(false) == nullptr) {
+                WriteHairColorRemesh(actor, tintForm);
+                logger::info("HairTint: {} -> {:06X} (remesh fallback)", state.key, rgb);
+            } else {
+                NFFA_DEBUG("HairTint: {} -> {:06X} deferred soft (3D/grace)", state.key, rgb);
+            }
+        } else if (state.hairTintRgb != static_cast<std::int32_t>(rgb)) {
+            logger::info("HairTint: {} -> {:06X} (NiOverride/material)", state.key, rgb);
         }
         state.hairTintRgb = static_cast<std::int32_t>(rgb);
     }
@@ -163,12 +339,9 @@ namespace nffa::mutation {
         if (!clone || state.hairTintRgb < 0) {
             return;
         }
-        auto* tintForm = ColorFormForRgb(static_cast<std::uint32_t>(state.hairTintRgb));
-        if (!tintForm) {
-            return;
+        // Do not FaceGen-remesh the clone — that replaces custom FaceGen hair with HeadPart hair.
+        if (!WriteHairTintSoft(clone, state.hairTintRgb)) {
+            WriteMaterialHairTint(clone, NiColorFromRgb(static_cast<std::uint32_t>(state.hairTintRgb)));
         }
-        // Always write+refresh. Shared ActorBase may already hold the tint from the live
-        // follower while the clone's FaceGen mesh still shows the preprocessed bake.
-        WriteHairColor(clone, tintForm);
     }
 }

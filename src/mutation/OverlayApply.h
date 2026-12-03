@@ -1,10 +1,13 @@
 #pragma once
 
+#include "mutation/SKEEOverlay.h"
 #include "mutation/State.h"
 
 namespace nffa::mutation {
     void InitOverrideApi();
     bool OverrideReady();
+    // nullptr when Override missing or only v1 (hair tint needs wrapper ABI AddNodeOverride).
+    skee::IOverrideInterface* GetOverrideApi();
 
     // Post-load: block NiOverride / BodyMorph apply until grace ticks elapse.
     void SuspendAppearanceWrites();

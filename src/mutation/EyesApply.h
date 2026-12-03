@@ -3,10 +3,10 @@
 #include "mutation/State.h"
 
 namespace nffa::mutation {
-    // Soft kEyes HeadPart swap from catalog `eyes` keywords (blue/green/white/vampire).
-    // Skip if no ValidRaces match. Most recent eyes mut wins; restore when none remain.
+    // Catalog `eyes` keywords (blue/green/white/vampire): pick a matching kEyes HeadPart,
+    // then soft-apply via Actor.SetEyeTexture (FaceGen-safe). Remesh only if HeadPart has no TNAM.
     void ApplyEyes(RE::Actor* actor, FollowerState& state);
 
-    // Portrait clone: write stored chosen eyes without mutating state.
+    // Portrait clone: soft SetEyeTexture only — never remesh (keeps FaceGen hair).
     void ApplyEyesToClone(RE::Actor* clone, const FollowerState& state);
 }
