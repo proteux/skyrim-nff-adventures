@@ -1499,21 +1499,32 @@ body::before {
   display: flex; flex-wrap: wrap; gap: 4px;
 }
 .mut-list .pill-tag { text-transform: none; letter-spacing: 0.02em; font-weight: 600; }
+#histPanelDebug { overflow: hidden; }
 .debug-grid {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; gap: 12px;
+  overflow: hidden;
+}
+.debug-actions {
   display: grid; gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  flex: none;
 }
 .debug-card {
   border: 1px solid var(--line); border-radius: 10px;
   background: rgba(0,0,0,0.22); padding: 14px;
   display: flex; flex-direction: column; gap: 10px;
+  min-height: 0;
 }
 .debug-card h4 {
   margin: 0; font: 700 12px/1 var(--font-display);
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--frost);
+  flex: none;
 }
-.debug-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.debug-card .actions { margin-top: 2px; }
+.debug-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; flex: none; }
+.debug-card .actions { margin-top: 2px; flex: none; }
+.debug-card-muts { flex: 1; min-height: 0; overflow: hidden; }
+.debug-card-muts .hist-search { flex: none; width: 100%; box-sizing: border-box; }
 .debug-selected {
   font-size: 12px; color: var(--ink);
   padding: 8px 10px; border-radius: 7px;
@@ -1521,6 +1532,27 @@ body::before {
   background: rgba(126,184,212,0.06);
 }
 .debug-selected strong { color: var(--ember); }
+.debug-mut-list {
+  display: flex; flex-direction: column; gap: 8px;
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+.debug-mut-list::-webkit-scrollbar { width: 6px; height: 6px; }
+.debug-mut-list::-webkit-scrollbar-thumb { background: rgba(126,184,212,0.25); border-radius: 4px; }
+.debug-mut-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: 7px;
+  border: 1px solid rgba(224,161,90,0.16);
+  background: rgba(224,161,90,0.05);
+  flex: none;
+}
+.debug-mut-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.debug-mut-meta strong { font-size: 13px; color: var(--ink); }
+.debug-mut-meta .muted { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.data-table .actions-cell { width: 1%; white-space: nowrap; }
+.data-table .actions-cell .btn { padding: 4px 10px; font-size: 11px; }
 
 .loading {
   flex: 1; display: grid; place-items: center;
@@ -1957,11 +1989,13 @@ body::before {
               <option value="Alchemy">Alchemy</option>
               <option value="Enchanting">Enchanting</option>
               <option value="Speech">Speech</option>
-              <option value="ResistFire">Fire Resist</option>
-              <option value="ResistFrost">Frost Resist</option>
-              <option value="ResistShock">Shock Resist</option>
-              <option value="ResistMagic">Magic Resist</option>
+              <option value="DamageResist">Damage Resist</option>
+              <option value="ResistDisease">Disease Resist</option>
               <option value="PoisonResist">Poison Resist</option>
+              <option value="ResistFire">Fire Resist</option>
+              <option value="ResistShock">Shock Resist</option>
+              <option value="ResistFrost">Frost Resist</option>
+              <option value="ResistMagic">Magic Resist</option>
             </select>
           </div>
           <div class="field">
@@ -2155,6 +2189,7 @@ body::before {
                     <th>Traits</th>
                     <th>Gear</th>
                     <th>Talks</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody id="mutationTraits"></tbody>
@@ -2185,24 +2220,39 @@ body::before {
 
           <div class="hist-panel" id="histPanelDebug" data-hist-panel="debug" role="tabpanel" hidden>
             <div class="debug-grid" id="debugBlock">
-              <div class="debug-card">
-                <h4>Force complete</h4>
-                <p>Complete the mission selected on Active Missions — success or failure — without waiting for the clock.</p>
-                <div class="debug-selected" id="debugSelected">No mission selected.</div>
-                <div class="actions">
-                  <button class="btn" id="btnForceOk">Force success</button>
-                  <button class="btn" id="btnForceFail">Force fail</button>
+              <div class="debug-actions">
+                <div class="debug-card">
+                  <h4>Force complete</h4>
+                  <p>Complete the mission selected on Active Missions — success or failure — without waiting for the clock.</p>
+                  <div class="debug-selected" id="debugSelected">No mission selected.</div>
+                  <div class="actions">
+                    <button class="btn" id="btnForceOk">Force success</button>
+                    <button class="btn" id="btnForceFail">Force fail</button>
+                  </div>
+                </div>
+                <div class="debug-card">
+                  <h4>Unstick followers</h4>
+                  <p>Pull every roster/parked follower who is not on a mission to you and force their 3D visible (fixes invisible markers after return).</p>
+                  <div class="actions">
+                    <button class="btn" id="btnUnstick">Unstick everyone</button>
+                  </div>
+                </div>
+                <div class="debug-card">
+                  <h4>Reset</h4>
+                  <p>Wipe offers, active missions, reports, and mutation ledger for this save’s Adventures state.</p>
+                  <div class="actions">
+                    <button class="btn ghost" id="btnReset">Reset all state</button>
+                  </div>
                 </div>
               </div>
-              <div class="debug-card">
-                <h4>Reset</h4>
-                <p>Wipe offers, active missions, reports, and mutation ledger for this save’s Adventures state.</p>
-                <div class="actions">
-                  <button class="btn ghost" id="btnReset">Reset all state</button>
-                </div>
+              <div class="debug-card debug-card-muts">
+                <h4>Reset mutations</h4>
+                <p>Strip one follower’s mutations and restore hair / eyes / overlays / morphs / boons so you can Solo-repro a visual.</p>
+                <input class="hist-search" id="debugMutSearch" type="search" placeholder="Filter by name or mutation…" autocomplete="off"/>
+                <div class="debug-mut-list" id="debugMutFollowers"></div>
               </div>
             </div>
-            <p class="hint" style="margin:0">Debug panels and the event/traits/relationships tables are compile-time only (<code>NFFADVENTURES_DEBUG</code>). Players never see them.</p>
+            <p class="hint" style="margin:0; flex:none">Debug panels and the event/traits/relationships tables are compile-time only (<code>NFFADVENTURES_DEBUG</code>). Players never see them.</p>
           </div>
         </div>
       </div>
@@ -2291,7 +2341,7 @@ const state = {
   roster: { q: '', status: '', location: '', specialty: '', skill: '', sort: 'name', party: false, nearby: false },
   board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'name' },
   cardTab: {}, // formId -> general|skills|equipment
-  hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '' },
+  hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '' },
   config: { mutQ: '' },
 };
 
@@ -2309,8 +2359,9 @@ const SKILL_LABEL = {
   Lockpicking: 'Lockpicking', Destruction: 'Destruction', Conjuration: 'Conjuration',
   Alteration: 'Alteration', Illusion: 'Illusion', Restoration: 'Restoration',
   Smithing: 'Smithing', Alchemy: 'Alchemy', Enchanting: 'Enchanting', Speech: 'Speech',
-  ResistFire: 'Fire Resist', ResistFrost: 'Frost Resist', ResistShock: 'Shock Resist',
-  ResistMagic: 'Magic Resist', PoisonResist: 'Poison Resist',
+  DamageResist: 'Damage Resist', ResistDisease: 'Disease Resist',
+  PoisonResist: 'Poison Resist', ResistFire: 'Fire Resist', ResistShock: 'Shock Resist',
+  ResistFrost: 'Frost Resist', ResistMagic: 'Magic Resist',
 };
 const SKILL_KEY_BY_LABEL = Object.fromEntries(
   Object.entries(SKILL_LABEL).map(([k, v]) => [v, k])
@@ -2322,7 +2373,11 @@ const FAMILY_SKILLS = {
   Arcane: ['Destruction', 'Conjuration', 'Restoration', 'Alteration', 'Illusion'],
   Excavation: ['Smithing', 'Alchemy', 'Enchanting', 'Speech'],
 };
-const RESIST_KEYS = ['ResistFire', 'ResistFrost', 'ResistShock', 'ResistMagic', 'PoisonResist'];
+// Full Skyrim resist set (Damage = armor rating; Shock = ElectricResist).
+const RESIST_KEYS = [
+  'DamageResist', 'ResistDisease', 'PoisonResist', 'ResistFire',
+  'ResistShock', 'ResistFrost', 'ResistMagic',
+];
 
 // Keys are Engine tutorialStep after the prior objective is done:
 // 20 = board open, still need to start; 30 = need to claim.
@@ -4082,6 +4137,14 @@ function renderHistEvents() {
   }).join('');
 }
 
+function resetFollowerMutations(formId, key, name) {
+  const id = Number(formId) || 0;
+  const k = String(key || '');
+  if (!id && !k) return;
+  // No window.confirm — Magelight CEF often swallows it and the click never reaches native.
+  call('resetMutations', { formId: id, key: k });
+}
+
 function renderHistTraits() {
   const body = document.getElementById('mutationTraits');
   const meta = document.getElementById('histTraitMeta');
@@ -4099,11 +4162,11 @@ function renderHistTraits() {
       : `Showing ${filtered.length} of ${followers.length}`;
   }
   if (!followers.length) {
-    body.innerHTML = `<tr><td class="empty-cell" colspan="4">No lasting traits on the roster yet.</td></tr>`;
+    body.innerHTML = `<tr><td class="empty-cell" colspan="5">No lasting traits on the roster yet.</td></tr>`;
     return;
   }
   if (!filtered.length) {
-    body.innerHTML = `<tr><td class="empty-cell" colspan="4">No traits match this filter.</td></tr>`;
+    body.innerHTML = `<tr><td class="empty-cell" colspan="5">No traits match this filter.</td></tr>`;
     return;
   }
   body.innerHTML = filtered.map(f => {
@@ -4113,13 +4176,22 @@ function renderHistTraits() {
       : `<span class="muted">—</span>`;
     const talks = f.pendingTalks != null ? String(f.pendingTalks) : '0';
     const gear = f.gear != null ? String(f.gear) : '0';
+    const formId = Number(f.formId) || 0;
+    const key = f.key || '';
+    const resetBtn = (formId || key)
+      ? `<button type="button" class="btn ghost btn-reset-mut" data-formid="${formId}" data-key="${esc(key)}" data-name="${esc(f.name || key || '')}">Reset</button>`
+      : `<span class="muted">—</span>`;
     return `<tr>
       <td class="who">${esc(f.name || f.key || '?')}</td>
       <td>${mutHtml}</td>
       <td class="muted">${esc(gear)}</td>
       <td class="muted">${esc(talks)}</td>
+      <td class="actions-cell">${resetBtn}</td>
     </tr>`;
   }).join('');
+  body.querySelectorAll('.btn-reset-mut').forEach(btn => {
+    btn.onclick = () => resetFollowerMutations(btn.dataset.formid, btn.dataset.key, btn.dataset.name);
+  });
 }
 
 function renderHistRels() {
@@ -4160,16 +4232,52 @@ function renderHistRels() {
 
 function renderHistDebug() {
   const el = document.getElementById('debugSelected');
-  if (!el) return;
-  const m = activeMissionLabel();
-  if (!m) {
-    el.innerHTML = 'No mission selected. Open <strong>Active Missions</strong> and click a running contract first.';
+  if (el) {
+    const m = activeMissionLabel();
+    if (!m) {
+      el.innerHTML = 'No mission selected. Open <strong>Active Missions</strong> and click a running contract first.';
+    } else {
+      const status = m.completed
+        ? (m.success ? 'awaiting claim' : 'failed')
+        : (m.pending ? 'pending' : 'in progress');
+      el.innerHTML = `Selected: <strong>${esc(m.title || m.id)}</strong> · ${esc(status)} · ${(m.members || []).length} companions`;
+    }
+  }
+  const list = document.getElementById('debugMutFollowers');
+  if (!list) return;
+  const followers = state.data?.mutationsDebug?.followers || [];
+  const q = histQuery(state.hist.mutQ);
+  const filtered = !q ? followers : followers.filter(f => {
+    const hay = [f.name, f.key, ...(f.muts || [])].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  if (!followers.length) {
+    list.innerHTML = '<p class="hint" style="margin:0">No mutated followers on the ledger.</p>';
     return;
   }
-  const status = m.completed
-    ? (m.success ? 'awaiting claim' : 'failed')
-    : (m.pending ? 'pending' : 'in progress');
-  el.innerHTML = `Selected: <strong>${esc(m.title || m.id)}</strong> · ${esc(status)} · ${(m.members || []).length} companions`;
+  if (!filtered.length) {
+    list.innerHTML = '<p class="hint" style="margin:0">No followers match this filter.</p>';
+    return;
+  }
+  list.innerHTML = filtered.map(f => {
+    const formId = Number(f.formId) || 0;
+    const key = f.key || '';
+    const name = f.name || key || '?';
+    const muts = (f.muts || []).join(', ') || '—';
+    const btn = (formId || key)
+      ? `<button type="button" class="btn ghost btn-reset-mut" data-formid="${formId}" data-key="${esc(key)}" data-name="${esc(name)}">Reset</button>`
+      : '';
+    return `<div class="debug-mut-row">
+      <div class="debug-mut-meta">
+        <strong>${esc(name)}</strong>
+        <span class="muted">${esc(muts)}</span>
+      </div>
+      ${btn}
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.btn-reset-mut').forEach(btn => {
+    btn.onclick = () => resetFollowerMutations(btn.dataset.formid, btn.dataset.key, btn.dataset.name);
+  });
 }
 
 function configStatusClass(ok, warn) {
@@ -4936,6 +5044,7 @@ document.getElementById('btnForceFail').onclick = () => {
   const m = activeMissionLabel();
   if (m) call('forceComplete', { id: m.id, success: false });
 };
+document.getElementById('btnUnstick').onclick = () => call('unstickFollowers', '');
 
 document.querySelectorAll('.hist-sub').forEach(btn => {
   btn.onclick = () => setHistSub(btn.dataset.hist);
@@ -4965,6 +5074,13 @@ if (histRelSearch) {
   histRelSearch.addEventListener('input', () => {
     state.hist.relQ = histRelSearch.value || '';
     renderHistRels();
+  });
+}
+const debugMutSearch = document.getElementById('debugMutSearch');
+if (debugMutSearch) {
+  debugMutSearch.addEventListener('input', () => {
+    state.hist.mutQ = debugMutSearch.value || '';
+    renderHistDebug();
   });
 }
 

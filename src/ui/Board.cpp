@@ -163,11 +163,14 @@ namespace nffa::ui {
                 { "Alchemy", ActorSkill(actor, AV::kAlchemy) },
                 { "Enchanting", ActorSkill(actor, AV::kEnchanting) },
                 { "Speech", ActorSkill(actor, AV::kSpeech) },
-                { "ResistFire", ActorResist(actor, AV::kResistFire) },
-                { "ResistFrost", ActorResist(actor, AV::kResistFrost) },
-                { "ResistShock", ActorResist(actor, AV::kResistShock) },
-                { "ResistMagic", ActorResist(actor, AV::kResistMagic) },
+                // Full Skyrim resist set (Damage = armor rating points; rest are %).
+                { "DamageResist", ActorResist(actor, AV::kDamageResist) },
+                { "ResistDisease", ActorResist(actor, AV::kResistDisease) },
                 { "PoisonResist", ActorResist(actor, AV::kPoisonResist) },
+                { "ResistFire", ActorResist(actor, AV::kResistFire) },
+                { "ResistShock", ActorResist(actor, AV::kResistShock) },
+                { "ResistFrost", ActorResist(actor, AV::kResistFrost) },
+                { "ResistMagic", ActorResist(actor, AV::kResistMagic) },
             };
         }
 
@@ -644,9 +647,60 @@ namespace nffa::ui {
 #endif
                 return;
             }
+            if (cmd == "unstickFollowers") {
+#ifdef NFFADVENTURES_DEBUG
+                const auto result = eng.UnstickFollowers();
+                if (result.starts_with("ok ")) {
+                    Notify(std::format("Unstuck {} follower(s) near you", result.substr(3)));
+                } else {
+                    Notify(result);
+                }
+                SendState();
+#else
+                Notify("Debug commands disabled");
+#endif
+                return;
+            }
             if (cmd == "resetAll") {
 #ifdef NFFADVENTURES_DEBUG
                 eng.ResetAll();
+                SendState();
+#else
+                Notify("Debug commands disabled");
+#endif
+                return;
+            }
+            if (cmd == "resetMutations") {
+#ifdef NFFADVENTURES_DEBUG
+                std::string key;
+                std::uint32_t id = 0;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    if (j.is_object()) {
+                        key = j.value("key", "");
+                        id = j.value("formId", 0u);
+                        if (id == 0 && j.contains("formId") && j["formId"].is_string()) {
+                            id = ParseFormId(j["formId"].get<std::string>());
+                        }
+                    } else if (j.is_number_unsigned() || j.is_number_integer()) {
+                        id = j.get<std::uint32_t>();
+                    } else if (j.is_string()) {
+                        key = j.get<std::string>();
+                        if (key.find(':') == std::string::npos) {
+                            id = ParseFormId(key);
+                            key.clear();
+                        }
+                    }
+                } catch (...) {
+                    id = ParseFormId(req.text);
+                }
+                logger::info("Board: resetMutations key='{}' formId={:08X}", key, id);
+                const auto err = eng.ClearFollowerMutations(key, id);
+                if (err != "ok") {
+                    Notify(err);
+                } else {
+                    Notify("Mutations cleared");
+                }
                 SendState();
 #else
                 Notify("Debug commands disabled");

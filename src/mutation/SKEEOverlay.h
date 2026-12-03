@@ -116,6 +116,16 @@ namespace skee {
         const char* _v;
     };
 
+    class FloatVariant : public IOverrideInterface::SetVariant {
+    public:
+        explicit FloatVariant(float v) noexcept : _v(v) {}
+        Type GetType() override { return Type::Float; }
+        float Float() override { return _v; }
+
+    private:
+        float _v;
+    };
+
     class IntVariant : public IOverrideInterface::SetVariant {
     public:
         explicit IntVariant(skee_i32 v) noexcept : _v(v) {}

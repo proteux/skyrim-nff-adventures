@@ -69,6 +69,9 @@ namespace nffa::mission {
         void ActivatePendingMissions();
         std::string RecallMission(const std::string& missionId);
         std::string ForceComplete(const std::string& missionId, bool success);
+        // Debug: plop every non-mission roster/parked follower at the player and force 3D.
+        // Returns "ok N" or an error string.
+        std::string UnstickFollowers();
         // Deposit all unclaimed hauls into Order Haul chest and open it (does not finalize claim).
         std::string OpenHaulForSpeaker(std::uint32_t speakerFormId);
         // Sell remaining staged haul in the chest for gold and mark all pending claims settled.
@@ -96,6 +99,9 @@ namespace nffa::mission {
 
         // Debug History tab only — full ledger + event lines (names resolved when possible).
         nlohmann::json MutationsDebugJson() const;
+        // Debug: strip one follower's mutations and restore appearance (hair/eyes/overlays/morphs/boons).
+        // Prefer stable ledger `key` (plugin:localId); formId is a fallback. Returns "ok" or a short error.
+        std::string ClearFollowerMutations(const std::string& key, std::uint32_t formId = 0);
 
         nlohmann::json ToJson() const;
         void FromJson(const nlohmann::json& j);

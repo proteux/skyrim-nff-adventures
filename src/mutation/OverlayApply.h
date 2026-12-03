@@ -14,8 +14,11 @@ namespace nffa::mutation {
 
     void ApplyOverlays(RE::Actor* actor, FollowerState& state);
     void ApplyOverlaysToClone(RE::Actor* clone, const FollowerState& state);
+    // Debug / strip: clear every stored overlay assignment on the actor now (C++ + Papyrus).
+    void ForceClearOverlays(RE::Actor* actor, FollowerState& state);
 
     void NoteAppearanceDeferred(std::uint32_t formId);
+    void ClearAppearanceDeferred(std::uint32_t formId);
 
     // Used by Apply.cpp flush — body morphs must run in the same deferred pass as overlays.
     using AppearanceApplyFn = void (*)(RE::Actor*, FollowerState&);

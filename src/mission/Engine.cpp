@@ -1140,6 +1140,22 @@ namespace nffa::mission {
         return "ok";
     }
 
+    std::string Engine::UnstickFollowers() {
+        std::unordered_set<std::uint32_t> skip;
+        {
+            std::lock_guard lock(mx_);
+            for (const auto& m : active_) {
+                if (m.completed) {
+                    continue;
+                }
+                skip.insert(m.memberFormIds.begin(), m.memberFormIds.end());
+            }
+        }
+        // Trackers refresh when the queued unstick pump finishes (one actor per frame).
+        const auto n = game::UnstickFollowersNearPlayer(skip);
+        return std::format("ok {}", n);
+    }
+
     void Engine::Tick() {
         game::TickDepart();
         game::TickReturn();
@@ -1453,22 +1469,101 @@ namespace nffa::mission {
         }
     }
 
+    std::string Engine::ClearFollowerMutations(const std::string& keyIn, std::uint32_t formId) {
+        std::lock_guard lock(mx_);
+        logger::info("Debug: resetMutations request key='{}' formId={:08X}", keyIn, formId);
+
+        auto it = mutations_.followers.end();
+        if (!keyIn.empty()) {
+            it = mutations_.followers.find(keyIn);
+        }
+        if (it == mutations_.followers.end() && formId != 0) {
+            const auto fromId = ActorKeyUnlocked(formId);
+            if (!fromId.empty()) {
+                it = mutations_.followers.find(fromId);
+            }
+        }
+        if (it == mutations_.followers.end() && formId != 0) {
+            // Last resort: scan ledger for a row whose resolved actor matches the runtime id.
+            for (auto scan = mutations_.followers.begin(); scan != mutations_.followers.end(); ++scan) {
+                model::FormRef ref;
+                const auto colon = scan->first.find(':');
+                if (colon == std::string::npos) {
+                    continue;
+                }
+                ref.plugin = scan->first.substr(0, colon);
+                try {
+                    ref.localId = static_cast<std::uint32_t>(std::stoul(scan->first.substr(colon + 1), nullptr, 16));
+                } catch (...) {
+                    continue;
+                }
+                auto* form = model::Resolve(ref);
+                if (form && form->GetFormID() == formId) {
+                    it = scan;
+                    break;
+                }
+            }
+        }
+        if (it == mutations_.followers.end()) {
+            logger::warn("Debug: resetMutations — no ledger row (key='{}' formId={:08X}, followers={})", keyIn,
+                formId, mutations_.followers.size());
+            return "No mutations recorded";
+        }
+
+        const std::string key = it->first;
+        RE::Actor* actor = nullptr;
+        if (formId != 0) {
+            actor = game::ActorByFormId(formId);
+        }
+        if (!actor) {
+            model::FormRef ref;
+            const auto colon = key.find(':');
+            if (colon != std::string::npos) {
+                ref.plugin = key.substr(0, colon);
+                try {
+                    ref.localId = static_cast<std::uint32_t>(std::stoul(key.substr(colon + 1), nullptr, 16));
+                } catch (...) {
+                }
+                auto* form = model::Resolve(ref);
+                actor = form ? form->As<RE::Actor>() : nullptr;
+            }
+        }
+        if (!actor) {
+            logger::warn("Debug: resetMutations — actor missing for {}", key);
+            return "Follower not found";
+        }
+
+        // Strip mesh/state while the row still holds overlay/hair originals, then drop the row
+        // so History → Debug removes them immediately.
+        mutation::StripFollowerMutations(actor, it->second);
+        mutations_.followers.erase(it);
+        SyncTalkTrackUnlocked();
+        logger::info("Debug: cleared mutations for {} ({})", actor->GetDisplayFullName()
+                ? actor->GetDisplayFullName()
+                : key.c_str(),
+            key);
+        return "ok";
+    }
+
     nlohmann::json Engine::MutationsDebugJson() const {
         std::lock_guard lock(mx_);
-        auto resolveName = [](const std::string& key) -> std::string {
+        auto resolveActor = [](const std::string& key) -> RE::Actor* {
             model::FormRef ref;
             const auto colon = key.find(':');
             if (colon == std::string::npos) {
-                return key;
+                return nullptr;
             }
             ref.plugin = key.substr(0, colon);
             try {
                 ref.localId = static_cast<std::uint32_t>(std::stoul(key.substr(colon + 1), nullptr, 16));
             } catch (...) {
-                return key;
+                return nullptr;
             }
             auto* form = model::Resolve(ref);
-            auto* actor = form ? form->As<RE::Actor>() : nullptr;
+            return form ? form->As<RE::Actor>() : nullptr;
+        };
+        auto resolveName = [&](const std::string& key) -> std::string {
+            auto* actor = resolveActor(key);
             if (actor && actor->GetDisplayFullName() && actor->GetDisplayFullName()[0]) {
                 return actor->GetDisplayFullName();
             }
@@ -1489,8 +1584,10 @@ namespace nffa::mission {
             for (auto id : s.muts) {
                 muts.push_back(mutation::MutIdName(id));
             }
-            j["followers"].push_back({ { "key", key }, { "name", resolveName(key) }, { "muts", muts },
-                { "pendingTalks", s.pendingTalks.size() }, { "gear", s.gear.size() } });
+            auto* actor = resolveActor(key);
+            const std::uint32_t formId = actor ? actor->GetFormID() : 0u;
+            j["followers"].push_back({ { "key", key }, { "formId", formId }, { "name", resolveName(key) },
+                { "muts", muts }, { "pendingTalks", s.pendingTalks.size() }, { "gear", s.gear.size() } });
         }
         j["bonds"] = nlohmann::json::array();
         for (const auto& [_, e] : mutations_.bonds) {

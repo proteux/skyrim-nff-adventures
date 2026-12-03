@@ -332,6 +332,45 @@ namespace nffa::mutation {
                 }
             }
         }
+
+        bool CallHairUtilRefresh(RE::Actor* actor) {
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (!vm || !actor) {
+                return false;
+            }
+            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor));
+            return vm->DispatchStaticCall("nffa_HairUtil", "RefreshAppearance", args, callback);
+        }
+
+        void StripFollowerMutationsImpl(RE::Actor* actor, FollowerState& state) {
+            if (!actor) {
+                return;
+            }
+            state.muts.clear();
+            state.gear.clear();
+            state.pendingTalks.clear();
+            state.pendingOverlayStacks.clear();
+            state.bodyIntensity = 0.0f;
+            state.vampHemomancyRank = 0;
+            state.withdrawalUntilDays = 0.0f;
+            state.needsApply = false;
+
+            // Overlays first while assignments are still known — never drop them without ClearOne.
+            ForceClearOverlays(actor, state);
+            ApplyBody(actor, state);
+            ApplyHair(actor, state);
+            ApplyHairTint(actor, state);
+            ApplyEyes(actor, state);
+            ApplyVampireWere(actor, state);
+            ApplyBoonAbilities(actor, state);
+
+            // Magelight can delay Papyrus QueueNiNodeUpdate; force a mesh rebuild now.
+            CallHairUtilRefresh(actor);
+            actor->DoReset3D(false);
+            actor->Update3DModel();
+            logger::info("Mutation: stripped appearance for {}", state.key);
+        }
     }
 
     void InitAppearanceApis() {
@@ -375,6 +414,10 @@ namespace nffa::mutation {
             ApplyAvTweaksOnce(actor, state);
         }
         state.needsApply = false;
+    }
+
+    void StripFollowerMutations(RE::Actor* actor, FollowerState& state) {
+        StripFollowerMutationsImpl(actor, state);
     }
 
     void ReapplyAll(Ledger& ledger) {

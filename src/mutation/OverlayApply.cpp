@@ -165,11 +165,34 @@ namespace nffa::mutation {
             CallOverlayUtil("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint, a.alpha);
         }
 
+        void ClearOneCpp(RE::Actor* actor, bool female, const OverlayAssignment& a) {
+            if (!g_override || !actor) {
+                return;
+            }
+            const auto node = OverlayNodeName(a.area, a.slot);
+            // Match Papyrus ClearOverlay: default.dds + zero alpha/gloss/specular, then apply.
+            skee::StringVariant tex("actors\\character\\overlays\\default.dds");
+            skee::FloatVariant zero(0.0f);
+            constexpr skee::skee_u8 kNoIndex = skee::OverrideParam::kIndexMax;
+            g_override->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture, 0,
+                tex);
+            g_override->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderAlpha, kNoIndex,
+                zero);
+            g_override->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderGlossiness,
+                kNoIndex, zero);
+            g_override->AddNodeOverride(actor, female, node.c_str(),
+                skee::OverrideParam::kParam_ShaderSpecularStrength, kNoIndex, zero);
+            if (auto* root = actor->Get3D()) {
+                g_override->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
+            }
+        }
+
         void ClearOne(RE::Actor* actor, bool female, const OverlayAssignment& a) {
             if (!actor) {
                 return;
             }
             const auto node = OverlayNodeName(a.area, a.slot);
+            ClearOneCpp(actor, female, a);
             CallOverlayUtil("ClearOverlay", actor, female, node.c_str(), nullptr, -1);
         }
 
@@ -203,6 +226,10 @@ namespace nffa::mutation {
                     kept.push_back(std::move(refreshed));
                 } else if (write && actor) {
                     ClearOne(actor, female, old);
+                } else {
+                    // Can't write yet — keep the assignment so a later flush can ClearOne.
+                    // Dropping here left tattoos on the mesh with nothing left to clear.
+                    kept.push_back(old);
                 }
             }
             state.overlays = std::move(kept);
@@ -416,6 +443,36 @@ namespace nffa::mutation {
         }
         std::lock_guard lock(g_deferMx);
         g_deferred.insert(formId);
+    }
+
+    void ClearAppearanceDeferred(std::uint32_t formId) {
+        if (!formId) {
+            return;
+        }
+        std::lock_guard lock(g_deferMx);
+        g_deferred.erase(formId);
+    }
+
+    void ForceClearOverlays(RE::Actor* actor, FollowerState& state) {
+        if (!actor) {
+            state.overlays.clear();
+            state.pendingOverlayStacks.clear();
+            return;
+        }
+        const bool female = IsFemaleActor(actor);
+        if (OverrideReady()) {
+            CallOverlayUtil("EnsureOverlays", actor, female, nullptr, nullptr, -1);
+            for (const auto& a : state.overlays) {
+                ClearOne(actor, female, a);
+                logger::info("Overlay: force-clear {} {} slot {}", MutIdName(a.mutId), OverlayAreaName(a.area),
+                    static_cast<int>(a.slot));
+            }
+        } else {
+            logger::warn("Overlay: force-clear skipped (Override not ready) for {}", state.key);
+        }
+        state.overlays.clear();
+        state.pendingOverlayStacks.clear();
+        ClearAppearanceDeferred(actor->GetFormID());
     }
 
     void ApplyOverlays(RE::Actor* actor, FollowerState& state) {

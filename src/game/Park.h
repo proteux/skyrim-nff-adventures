@@ -2,6 +2,7 @@
 
 #include "model/FormRef.h"
 
+#include <unordered_set>
 #include <vector>
 
 namespace nffa::game {
@@ -31,4 +32,8 @@ namespace nffa::game {
     void ClearParked();
     // Enable/return anyone still tracked as parked but not on an active mission.
     void ReconcileParked(const std::vector<std::uint32_t>& stillOnMission);
+
+    // Debug: pull every roster/parked follower not in skipIds to the player and force 3D.
+    // Returns how many were queued for relocate.
+    std::size_t UnstickFollowersNearPlayer(const std::unordered_set<std::uint32_t>& skipIds);
 }

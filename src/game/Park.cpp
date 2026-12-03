@@ -2,9 +2,11 @@
 
 #include "Debug.h"
 #include "game/Nff.h"
+#include "game/TutorialNotify.h"
 #include "mission/TravelMath.h"
 
 #include <cmath>
+#include <memory>
 #include <numbers>
 
 namespace nffa::game {
@@ -313,5 +315,128 @@ namespace nffa::game {
                 g_parked.erase(id);
             }
         }
+    }
+
+    namespace {
+        bool NearPlayerForUnstick(RE::Actor* actor, RE::Actor* player) {
+            if (!actor || !player) {
+                return false;
+            }
+            auto* aCell = actor->GetParentCell();
+            auto* pCell = player->GetParentCell();
+            if (aCell && pCell && aCell->GetFormID() == pCell->GetFormID()) {
+                return true;
+            }
+            auto* aWs = actor->GetWorldspace();
+            auto* pWs = player->GetWorldspace();
+            if (!aWs || !pWs || aWs != pWs) {
+                return false;
+            }
+            constexpr float kNearUnits = 4096.0f;
+            const auto a = actor->GetPosition();
+            const auto p = player->GetPosition();
+            return mission::Distance2D(a.x, a.y, p.x, p.y) <= kNearUnits;
+        }
+
+        bool NeedsUnstick(RE::Actor* actor, std::uint32_t id, RE::Actor* player) {
+            if (!actor || actor->IsDead()) {
+                return false;
+            }
+            if (actor->IsDisabled() || IsInHoldingCell(actor) || IsParked(id)) {
+                return true;
+            }
+            // Invisible-but-present (quest marker, no body) — only if already near the player.
+            if (NearPlayerForUnstick(actor, player) && (!actor->Is3DLoaded() || !actor->Get3D(false))) {
+                return true;
+            }
+            return false;
+        }
+
+        struct UnstickJob {
+            std::vector<std::uint32_t> ids;
+            std::size_t i = 0;
+        };
+
+        void PumpUnstick(std::shared_ptr<UnstickJob> job) {
+            if (!job) {
+                return;
+            }
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!player || job->i >= job->ids.size()) {
+                ScheduleForceRefreshTrackers();
+                return;
+            }
+
+            const auto id = job->ids[job->i++];
+            if (auto* actor = ActorByFormId(id)) {
+                const bool stranded = actor->IsDisabled() || IsInHoldingCell(actor) || IsParked(id);
+                if (stranded) {
+                    logger::info("Unstick: relocate {:08X} near player", id);
+                    RelocateActor(actor, player, true);
+                } else {
+                    // Light path for invisible-in-place — avoid Disable/MoveTo storms.
+                    logger::info("Unstick: force 3D on {:08X}", id);
+                    actor->EnableAI(true);
+                    if (!EnsureVisible3D(actor)) {
+                        actor->DoReset3D(false);
+                        if (!EnsureVisible3D(actor)) {
+                            logger::info("Unstick: light path failed for {:08X} — relocate", id);
+                            RelocateActor(actor, player, true);
+                        }
+                    }
+                }
+            }
+
+            if (auto* tasks = SKSE::GetTaskInterface()) {
+                tasks->AddTask([job] { PumpUnstick(job); });
+            } else {
+                PumpUnstick(job);
+            }
+        }
+    }
+
+    std::size_t UnstickFollowersNearPlayer(const std::unordered_set<std::uint32_t>& skipIds) {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return 0;
+        }
+
+        std::unordered_set<std::uint32_t> candidates;
+        for (auto* a : EnumerateStoredFollowers()) {
+            if (a) {
+                candidates.insert(a->GetFormID());
+            }
+        }
+        for (const auto& ref : ParkedRefs()) {
+            if (auto id = model::ResolveRuntimeId(ref)) {
+                candidates.insert(id);
+            }
+        }
+
+        auto job = std::make_shared<UnstickJob>();
+        job->ids.reserve(candidates.size());
+        for (auto id : candidates) {
+            if (skipIds.contains(id)) {
+                continue;
+            }
+            auto* actor = ActorByFormId(id);
+            if (!NeedsUnstick(actor, id, player)) {
+                continue;
+            }
+            job->ids.push_back(id);
+        }
+
+        if (job->ids.empty()) {
+            return 0;
+        }
+
+        logger::info("Unstick: queued {} follower(s), one per frame", job->ids.size());
+        // Don't Disable/MoveTo everyone in one Magelight tick — that hung the game.
+        if (auto* tasks = SKSE::GetTaskInterface()) {
+            tasks->AddTask([job] { PumpUnstick(job); });
+        } else {
+            PumpUnstick(job);
+        }
+        return job->ids.size();
     }
 }
