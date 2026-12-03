@@ -68,6 +68,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mutation/Apply.cpp
         src/mutation/OverlayApply.cpp
         src/mutation/HairApply.cpp
+        src/mutation/HairTintApply.cpp
         src/portrait/Settings.cpp
         src/portrait/Capture.cpp
         src/portrait/Writer.cpp

@@ -10,7 +10,7 @@ namespace nffa::portrait {
         bool operator==(const Rect&) const = default;
     };
 
-    // A square of fraction * screen height, centred on the screen centre (the reticle).
+    // A square of fraction * screen height; reticle at 60% down so the face sits below centre.
     Rect MugshotRect(int screenWidth, int screenHeight, double fraction);
 
     // The largest 2:3 rectangle that keeps the reticle a third of the way down.

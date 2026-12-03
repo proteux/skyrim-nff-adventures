@@ -640,13 +640,37 @@ int main() {
         CHECK(L2.followers["hair:000001"].hairOriginal.localId == 0x12345);
         CHECK(L2.followers["hair:000001"].hairChosen.localId == 0x6789A);
         CHECK(L2.followers["hair:000001"].Has(MutId::HairShift));
+
+        // Cosave round-trip for hair tint + catalog hairTint parse.
+        using nffa::mutation::HairTintFor;
+        using nffa::mutation::IsHairTintMut;
+        CHECK(IsHairTintMut(MutId::BloodThirst));
+        CHECK(IsHairTintMut(MutId::Insomnia));
+        CHECK(IsHairTintMut(MutId::HagravenBargain));
+        CHECK(IsHairTintMut(MutId::ZealDaedra));
+        CHECK(!IsHairTintMut(MutId::HairShift));
+        CHECK(HairTintFor(MutId::BloodThirst) == 0x5A0C14);
+        CHECK(HairTintFor(MutId::Insomnia) == static_cast<std::int32_t>(0xB8B8C0));
+
+        Ledger Lt;
+        auto& tintSt = Lt.Ensure("hairtint:000001");
+        tintSt.Add(MutId::BloodThirst);
+        tintSt.hairColorOriginal.plugin = "Skyrim.esm";
+        tintSt.hairColorOriginal.localId = 0xA1432;
+        tintSt.hairTintRgb = 0x5A0C14;
+        auto jt = LedgerToJson(Lt);
+        Ledger Lt2;
+        LedgerFromJson(jt, Lt2);
+        CHECK(Lt2.followers["hairtint:000001"].hairColorOriginal.localId == 0xA1432);
+        CHECK(Lt2.followers["hairtint:000001"].hairTintRgb == 0x5A0C14);
+        CHECK(Lt2.followers["hairtint:000001"].Has(MutId::BloodThirst));
     }
 
-    CheckRect("mugshot 1080p", MugshotRect(1920, 1080, 0.3), { 798, 378, 324, 324 });
-    CheckRect("mugshot 1440p", MugshotRect(2560, 1440, 0.3), { 1064, 504, 432, 432 });
-    CheckRect("mugshot 4K", MugshotRect(3840, 2160, 0.3), { 1596, 756, 648, 648 });
+    CheckRect("mugshot 1080p", MugshotRect(1920, 1080, 0.3), { 798, 346, 324, 324 });
+    CheckRect("mugshot 1440p", MugshotRect(2560, 1440, 0.3), { 1064, 461, 432, 432 });
+    CheckRect("mugshot 4K", MugshotRect(3840, 2160, 0.3), { 1596, 691, 648, 648 });
     CheckRect("mugshot too big", MugshotRect(1920, 1080, 1.5), { 420, 0, 1080, 1080 });
-    CheckRect("mugshot narrow screen", MugshotRect(600, 1080, 1.0), { 0, 240, 600, 600 });
+    CheckRect("mugshot narrow screen", MugshotRect(600, 1080, 1.0), { 0, 180, 600, 600 });
 
     CheckRect("dossier 1080p", DossierRect(1920, 1080), { 690, 270, 540, 810 });
     CheckRect("dossier 1440p", DossierRect(2560, 1440), { 920, 360, 720, 1080 });

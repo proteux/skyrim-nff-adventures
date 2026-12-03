@@ -396,6 +396,16 @@ body::before {
   overflow: hidden;
   padding-right: 0;
 }
+.field-dispatch {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 12px;
+  padding-top: 4px;
+}
+.field-dispatch .btn {
+  min-width: 220px;
+}
 .bay {
   display: flex; flex-direction: column; gap: 12px;
   min-height: 0; height: 100%;
@@ -1888,6 +1898,15 @@ body::before {
           </div>
           <div class="field">
             <div class="field-head">
+              <label for="rosterLocation">Location</label>
+              <button type="button" class="filter-clear" data-clear="rosterLocation" hidden title="Clear">×</button>
+            </div>
+            <select id="rosterLocation">
+              <option value="">All</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
               <label for="rosterSpecialty">Specialty</label>
               <button type="button" class="filter-clear" data-clear="rosterSpecialty" hidden title="Clear">×</button>
             </div>
@@ -1958,11 +1977,11 @@ body::before {
         <div class="scroll" id="roster"></div>
       </div>
       <div id="pane-active" class="center-pane">
-        <div class="field-head" style="align-items:center;margin-bottom:10px">
-          <div class="frame-title" style="margin:0">In the field <span class="sub">3 mission bays</span></div>
+        <div class="frame-title">In the field <span class="sub">3 mission bays</span></div>
+        <div class="field-bays" id="active"></div>
+        <div class="field-dispatch">
           <button class="btn primary" id="btnDispatch" disabled title="Close the board and send all pending teams">Dispatch Teams</button>
         </div>
-        <div class="field-bays" id="active"></div>
       </div>
       <div id="pane-reports" class="center-pane">
         <div class="frame-title">Field reports</div>
@@ -2246,7 +2265,7 @@ const ASSET = '../../assets/';
 const state = {
   data: null, offerId: null, editMissionId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
   chancePct: null,
-  roster: { q: '', status: '', specialty: '', skill: '', sort: 'name', nearby: false },
+  roster: { q: '', status: '', location: '', specialty: '', skill: '', sort: 'name', nearby: false },
   board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'name' },
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '' },
@@ -3322,12 +3341,19 @@ function cardTabOf(formId) {
   return state.cardTab[formId] || 'general';
 }
 
+const ROSTER_AWAY = '__away__';
+
 function filteredRoster() {
   const ui = state.roster;
   const q = (ui.q || '').trim().toLowerCase();
   let list = (state.data?.roster || []).slice();
   if (q) list = list.filter(f => (f.name || '').toLowerCase().includes(q));
   if (ui.status) list = list.filter(f => f.status === ui.status);
+  if (ui.location === ROSTER_AWAY) {
+    list = list.filter(f => !(f.location || '').trim());
+  } else if (ui.location) {
+    list = list.filter(f => (f.location || '').trim() === ui.location);
+  }
   if (ui.specialty) list = list.filter(f => f.specialty === ui.specialty);
   if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= 25);
   // Nearby is visibility-only (applyNearbyVisibility) so ticks don't rebuild cards.
@@ -3527,10 +3553,77 @@ function updateRosterCard(el, f) {
   bindRosterCard(el, f);
 }
 
+function rosterLocationChoices() {
+  const places = new Set();
+  let hasAway = false;
+  for (const f of state.data?.roster || []) {
+    const loc = (f.location || '').trim();
+    if (loc) places.add(loc);
+    else hasAway = true;
+  }
+  return {
+    places: Array.from(places).sort((a, b) => a.localeCompare(b)),
+    hasAway,
+  };
+}
+
+function rebuildSelectCombo(sel) {
+  const combo = sel.closest('.combo');
+  if (!combo) return;
+  const menu = combo.querySelector('.combo-menu');
+  if (!menu) return;
+  menu.innerHTML = '';
+  Array.from(sel.options).forEach(opt => {
+    const li = document.createElement('li');
+    li.dataset.value = opt.value;
+    li.textContent = opt.textContent;
+    li.onclick = (e) => {
+      e.stopPropagation();
+      sel.value = opt.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      refreshComboLabel(combo, sel);
+      closeAllCombos();
+    };
+    menu.appendChild(li);
+  });
+  refreshComboLabel(combo, sel);
+}
+
+function syncRosterLocationSelect() {
+  const sel = document.getElementById('rosterLocation');
+  if (!sel) return;
+  const prev = state.roster.location || sel.value || '';
+  const { places, hasAway } = rosterLocationChoices();
+  const next = [{ value: '', label: 'All' }];
+  if (hasAway) next.push({ value: ROSTER_AWAY, label: 'Away' });
+  places.forEach(p => next.push({ value: p, label: p }));
+
+  const same = sel.options.length === next.length &&
+    Array.from(sel.options).every((o, i) => o.value === next[i].value && o.textContent === next[i].label);
+  if (!same) {
+    sel.innerHTML = '';
+    next.forEach(({ value, label }) => {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = label;
+      sel.appendChild(opt);
+    });
+    rebuildSelectCombo(sel);
+  }
+
+  const valid = next.some(o => o.value === prev);
+  const keep = valid ? prev : '';
+  if (sel.value !== keep) sel.value = keep;
+  state.roster.location = keep;
+  const combo = sel.closest('.combo');
+  if (combo) refreshComboLabel(combo, sel);
+}
+
 function renderRoster() {
   const root = document.getElementById('roster');
   const count = document.getElementById('rosterCount');
   const all = state.data?.roster || [];
+  syncRosterLocationSelect();
   const list = filteredRoster();
   syncFilterClears('rosterToolbar');
 
@@ -4593,6 +4686,7 @@ function syncRosterFiltersFromDom(ev) {
   const prevSkill = state.roster.skill;
   state.roster.q = document.getElementById('rosterSearch').value || '';
   state.roster.status = document.getElementById('rosterStatus').value || '';
+  state.roster.location = document.getElementById('rosterLocation').value || '';
   state.roster.specialty = document.getElementById('rosterSpecialty').value || '';
   state.roster.skill = document.getElementById('rosterSkill').value || '';
   state.roster.sort = document.getElementById('rosterSort').value || 'name';
@@ -4721,7 +4815,7 @@ function enhancePaneSelects() {
 
 enhancePaneSelects();
 document.getElementById('rosterSearch').addEventListener('input', syncRosterFiltersFromDom);
-['rosterStatus', 'rosterSpecialty', 'rosterSkill', 'rosterSort'].forEach(id => {
+['rosterStatus', 'rosterLocation', 'rosterSpecialty', 'rosterSkill', 'rosterSort'].forEach(id => {
   document.getElementById(id).addEventListener('change', syncRosterFiltersFromDom);
 });
 document.getElementById('boardSearch').addEventListener('input', syncBoardFiltersFromDom);

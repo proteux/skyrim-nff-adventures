@@ -349,7 +349,8 @@
       "reveal": [
         "Sleep won't take me. Circles under the eyes aren't for show. If I'm short with you, that's why.",
         "The nights stretch forever. I hear every board creak. Exhausted and wide awake - Divines help me."
-      ]
+      ],
+      "hairTint": "0xB8B8C0"
     },
     {
       "id": "BloodThirst",
@@ -364,7 +365,8 @@
         "Something in me wants blood. I haven't acted on it. Don't leave me alone with open wounds."
       ],
       "tag": "Undead",
-      "tagBias": 3.0
+      "tagBias": 3.0,
+      "hairTint": "0x5A0C14"
     },
     {
       "id": "PhobiaCaves",
@@ -454,7 +456,8 @@
         "I bargained with something that isn't of the Divines. The words stick. Pull me up if I start sounding like a shrine."
       ],
       "tag": "Daedra",
-      "tagBias": 3.0
+      "tagBias": 3.0,
+      "hairTint": "0x3A1458"
     },
     {
       "id": "TrophyWeapon",
@@ -788,7 +791,8 @@
         "Hagraven terms. A gift with teeth. Stronger, emptier. Ask before you envy it."
       ],
       "tag": "Daedra",
-      "tagBias": 2.0
+      "tagBias": 2.0,
+      "hairTint": "0x7A7A5A"
     },
     {
       "id": "Frostbitten",

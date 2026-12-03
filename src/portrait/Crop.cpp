@@ -26,7 +26,9 @@ namespace nffa::portrait {
         }
         fraction = std::clamp(fraction, 0.01, 1.0);
         const double side = std::round(fraction * screenHeight);
-        return Anchor(screenWidth, screenHeight, side, side, 0.5, 0.5);
+        // Reticle sits below the crop centre so the circle keeps headroom above the face
+        // (a centred square cuts the crown once hair/forehead sit above the eyes).
+        return Anchor(screenWidth, screenHeight, side, side, 0.5, 0.6);
     }
 
     Rect DossierRect(int screenWidth, int screenHeight) {

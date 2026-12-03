@@ -21,6 +21,7 @@
 #include "mutation/CatalogData.h"
 #include "mutation/Ids.h"
 #include "mutation/HairApply.h"
+#include "mutation/HairTintApply.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
@@ -1260,6 +1261,9 @@ namespace nffa::mission {
         }
         if (!it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift)) {
             mutation::ApplyHairToClone(clone, it->second);
+        }
+        if (it->second.hairTintRgb >= 0) {
+            mutation::ApplyHairTintToClone(clone, it->second);
         }
     }
 

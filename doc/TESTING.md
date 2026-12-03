@@ -21,7 +21,7 @@ Save/reload once after any visual mut: morphs, overlays, hair, and boon abilitie
 ## Features
 
 - [ ] Followers leave after UI closes
-- [ ] Followers return through doors
+- [ ] Followers plop nearby on return (when at their home)
 - [ ] Body Mods decay
 - [ ] Roster and Mission Filters
 
@@ -55,7 +55,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | [ ] | **WereCosmetic** | either (tier ≥3) | WP marks. Combat bump. |
 | [ ] | **DraugrTouched** | either (tier ≥3) | WP bones/plates. Undead tag bump. |
 | [ ] | **SprigganMark** | either (tier ≥3) | WP body grass/bugs. Wilderness bump. |
-| [ ] | **HagravenBargain** | either (tier ≥4) | Mild Skinny 0.25 + Arcane up / Social down. Subtle morph. |
+| [ ] | **HagravenBargain** | either (tier ≥4) | Mild Skinny 0.25 + sickly grey-olive hair tint + Arcane up / Social down. |
 | [ ] | **Limp** | fail (tier ≥2) | No limp anim — SpeedMult −8 once + talk. |
 
 ---
@@ -67,10 +67,10 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | [ ] | **SkoomaHabit** | Activate: takes skooma from player or begs; withdrawal debuff if empty. |
 | [ ] | **AlcoholHabit** | Same with ale. |
 | [ ] | **GamblingItch** | Mission gold loot skimmed when they return. |
-| [ ] | **Insomnia** | Score hit on Nightlife-tagged offers (no visual). |
-| [ ] | **BloodThirst** | Combat up / Social down (no visual). |
+| [ ] | **Insomnia** | Score hit on Nightlife-tagged offers; ashen hair tint. |
+| [ ] | **BloodThirst** | Combat up / Social down; deep blood-red hair tint. |
 | [ ] | **PhobiaCaves** / **PhobiaFire** / **PhobiaFalmer** / **PhobiaUndead** | Matching offer tags → refuse-style score hit. |
-| [ ] | **ZealDivine** / **ZealDaedra** | Family score bias only. |
+| [ ] | **ZealDivine** / **ZealDaedra** | Family score bias; ZealDaedra also dark-violet hair tint. |
 
 ---
 

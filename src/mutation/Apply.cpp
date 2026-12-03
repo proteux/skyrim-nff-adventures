@@ -5,6 +5,7 @@
 #include "game/Rewards.h"
 #include "model/FormRef.h"
 #include "mutation/HairApply.h"
+#include "mutation/HairTintApply.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/SKEEBodyMorph.h"
@@ -101,6 +102,7 @@ namespace nffa::mutation {
             ApplyBody(actor, state);
             ApplyOverlays(actor, state);
             ApplyHair(actor, state);
+            ApplyHairTint(actor, state);
         }
 
         void ApplyAvTweaksOnce(RE::Actor* actor, const FollowerState& state) {

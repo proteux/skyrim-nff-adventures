@@ -307,6 +307,12 @@ var (shadowSoftFx, shadowSoftAb) = MakePersistShaderAbility(
 var (woodswalkerFx, woodswalkerAb) = MakePersistShaderAbility(
     Key(0x846), Key(0x847), "nffa_Woodswalker", "Woodswalker", 0x0ABF07); // AbsorbGreenFXS
 
+// Hair tint ColorForms — RGB must match mutations.json hairTint + HairTintApply.cpp table.
+var hairTintBlood = MakeHairTint(Key(0x870), "nffa_HairTintBlood", "NFFA Hair Blood", 0x5A, 0x0C, 0x14);
+var hairTintHag = MakeHairTint(Key(0x871), "nffa_HairTintHag", "NFFA Hair Hag", 0x7A, 0x7A, 0x5A);
+var hairTintAsh = MakeHairTint(Key(0x872), "nffa_HairTintAsh", "NFFA Hair Ash", 0xB8, 0xB8, 0xC0);
+var hairTintDaedra = MakeHairTint(Key(0x873), "nffa_HairTintDaedra", "NFFA Hair Daedra", 0x3A, 0x14, 0x58);
+
 // Map-marker track for Sera — started/hidden from Magelight History toggle (not SEQ).
 var trackQuest = new Quest(Key(0x834), SkyrimRelease.SkyrimSE)
 {
@@ -664,6 +670,10 @@ mod.Spells.Add(divineFavorAb);
 mod.Spells.Add(arcaneAttunedAb);
 mod.Spells.Add(shadowSoftAb);
 mod.Spells.Add(woodswalkerAb);
+mod.Colors.Add(hairTintBlood);
+mod.Colors.Add(hairTintHag);
+mod.Colors.Add(hairTintAsh);
+mod.Colors.Add(hairTintDaedra);
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.DialogTopics.Add(introTopic);
@@ -742,6 +752,17 @@ void KeepSkinToneTintsOnly(Npc npc, ISkyrimModGetter skyrim)
                 if (cell.FormKey == cellKey)
                     return (cell, block.BlockNumber, sub.BlockNumber);
     throw new InvalidOperationException($"Cell {cellKey} not found in Skyrim.esm");
+}
+
+ColorRecord MakeHairTint(FormKey key, string editorId, string name, byte r, byte g, byte b)
+{
+    return new ColorRecord(key, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorId,
+        Name = name,
+        Color = System.Drawing.Color.FromArgb(255, r, g, b),
+        Playable = false,
+    };
 }
 
 MagicEffect MakePowerEffect(FormKey key, string editorId, string name)

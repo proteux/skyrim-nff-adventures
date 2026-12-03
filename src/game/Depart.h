@@ -25,9 +25,9 @@ namespace nffa::game {
     // Drop walk jobs without parking (mission complete/recall handles the actor).
     void CancelDepart(std::uint32_t actorId);
 
-    // Per member: if player is at that follower's NFF home, walk/appear in; else teleport home.
+    // Per member: if player is at that follower's NFF home, plop nearby; else teleport home.
     void BeginMissionReturn(const std::vector<std::uint32_t>& memberIds);
 
-    // Finish return walks that arrived / timed out. Call from Engine::Tick.
+    // No-op (return is instant). Kept so Engine::Tick can call it symmetrically with TickDepart.
     void TickReturn();
 }

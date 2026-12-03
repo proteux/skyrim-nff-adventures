@@ -142,6 +142,9 @@ namespace nffa::mutation {
                     ParseCandidates(ov.value("hands", nlohmann::json::array()), def.handsCandidates);
                     ParseCandidates(ov.value("feet", nlohmann::json::array()), def.feetCandidates);
                 }
+                if (row.contains("hairTint")) {
+                    def.hairTint = ParseTint(row["hairTint"]);
+                }
                 next.push_back(std::move(def));
             }
 
@@ -212,5 +215,12 @@ namespace nffa::mutation {
             return nullptr;
         }
         return &g_catalog[it->second];
+    }
+
+    std::int32_t HairTintFor(MutId id) {
+        if (const auto* def = FindMutDef(id)) {
+            return def->hairTint;
+        }
+        return -1;
     }
 }

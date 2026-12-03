@@ -37,3 +37,5 @@ bool Function HasSpell(Form akForm) native
 Function EquipItem(Form akItem, bool abPreventRemoval = false, bool abSilent = false) native
 
 Function UnequipItem(Form akItem, bool abPreventEquip = false, bool abSilent = false) native
+
+Function QueueNiNodeUpdate() native

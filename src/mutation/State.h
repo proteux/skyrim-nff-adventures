@@ -54,6 +54,8 @@ namespace nffa::mutation {
         std::vector<MutId> pendingOverlayStacks;
         model::FormRef hairOriginal;  // HeadPart before HairShift
         model::FormRef hairChosen;    // HeadPart style assigned for HairShift
+        model::FormRef hairColorOriginal;  // ColorForm before our tint (empty = was none)
+        std::int32_t hairTintRgb = -1;     // currently applied 0x00RRGGBB; -1 = none
         // Accumulated BodyHeavy/Gaunt/Muscle strength under SKEE key "NFFA" (0..1). Additive vs OBody.
         float bodyIntensity = 0.0f;
         bool needsApply = false;
@@ -282,7 +284,8 @@ namespace nffa::mutation {
         }
         j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
             { "overlays", s.overlays }, { "pendingOverlayStacks", stacks }, { "hairOriginal", s.hairOriginal },
-            { "hairChosen", s.hairChosen }, { "bodyIntensity", s.bodyIntensity }, { "needsApply", s.needsApply },
+            { "hairChosen", s.hairChosen }, { "hairColorOriginal", s.hairColorOriginal },
+            { "hairTintRgb", s.hairTintRgb }, { "bodyIntensity", s.bodyIntensity }, { "needsApply", s.needsApply },
             { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
             { "withdrawalUntil", s.withdrawalUntilDays } };
     }
@@ -347,12 +350,17 @@ namespace nffa::mutation {
         }
         s.hairOriginal = {};
         s.hairChosen = {};
+        s.hairColorOriginal = {};
         if (j.contains("hairOriginal")) {
             from_json(j["hairOriginal"], s.hairOriginal);
         }
         if (j.contains("hairChosen")) {
             from_json(j["hairChosen"], s.hairChosen);
         }
+        if (j.contains("hairColorOriginal")) {
+            from_json(j["hairColorOriginal"], s.hairColorOriginal);
+        }
+        s.hairTintRgb = j.value("hairTintRgb", -1);
         s.bodyIntensity = j.value("bodyIntensity", 0.0f);
         // Legacy saves had a fixed ~mid morph with no intensity field — treat as half strength.
         if (s.bodyIntensity <= 0.0f &&

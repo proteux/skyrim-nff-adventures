@@ -13,3 +13,5 @@ int[] Function CreateIntArray(int size, int fill = 0) global native
 bool[] Function CreateBoolArray(int size, bool fill = false) global native
 
 Form[] Function CreateFormArray(int size, Form fill = None) global native
+
+Function SetINIBool(string ini, bool value) global native

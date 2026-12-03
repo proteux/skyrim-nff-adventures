@@ -1,5 +1,5 @@
 using Mutagen.Bethesda.Skyrim;
-
-Console.WriteLine("QuestAlias.Flag:");
-foreach (var n in Enum.GetNames(typeof(QuestAlias.Flag)))
-    Console.WriteLine("  " + n + "=" + Convert.ToInt64(Enum.Parse(typeof(QuestAlias.Flag), n)));
+using Mutagen.Bethesda.Plugins;
+var mod = new SkyrimMod(ModKey.FromFileName("NFFAdventures.esp"), SkyrimRelease.SkyrimSE);
+foreach (var p in typeof(SkyrimMod).GetProperties().Where(p => p.Name.Contains("Color") || p.Name.Contains("Colors")).OrderBy(p => p.Name))
+  Console.WriteLine($"{p.Name} : {p.PropertyType}");
