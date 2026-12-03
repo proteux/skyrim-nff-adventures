@@ -12,9 +12,13 @@
 #include "mutation/ScoreMods.h"
 #include "mutation/State.h"
 #include "portrait/Crop.h"
+#include "portrait/History.h"
 
 #include <cstdio>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -572,6 +576,85 @@ int main() {
     CheckRect("dossier 4K", DossierRect(3840, 2160), { 1380, 540, 1080, 1620 });
     CheckRect("dossier narrow screen", DossierRect(400, 1080), { 0, 340, 400, 600 });
     CheckRect("dossier empty screen", DossierRect(0, 0), {});
+
+    {
+        using nffa::portrait::AcceptPending;
+        using nffa::portrait::ArchiveFileName;
+        using nffa::portrait::DeleteEntry;
+        using nffa::portrait::DeletePending;
+        using nffa::portrait::LatestFileName;
+        using nffa::portrait::ListPortraits;
+        using nffa::portrait::ParseArchiveFileName;
+        using nffa::portrait::PendingFileName;
+
+        CHECK(LatestFileName("skyrim_000d62") == "skyrim_000d62.png");
+        CHECK(PendingFileName("skyrim_000d62") == "skyrim_000d62.pending.png");
+        CHECK(ArchiveFileName("skyrim_000d62", 1710000000000ull) == "skyrim_000d62.1710000000000.png");
+        std::uint64_t ms = 0;
+        CHECK(ParseArchiveFileName("skyrim_000d62", "skyrim_000d62.1710000000000.png", &ms) && ms == 1710000000000ull);
+        CHECK(!ParseArchiveFileName("skyrim_000d62", "skyrim_000d62.pending.png", &ms));
+        CHECK(!ParseArchiveFileName("skyrim_000d62", "skyrim_000d62.png", &ms));
+        CHECK(!ParseArchiveFileName("skyrim_000d62", "other_000001.1.png", &ms));
+
+        const auto root = std::filesystem::temp_directory_path() / "nffa_portrait_history_test";
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+        std::filesystem::create_directories(root / "portraits", ec);
+        std::filesystem::create_directories(root / "dossiers", ec);
+        const std::string stem = "skyrim_000d62";
+        auto touch = [&](const char* folder, const std::string& file, const char* contents) {
+            std::ofstream out(root / folder / file, std::ios::binary);
+            out << contents;
+        };
+
+        touch("portraits", PendingFileName(stem), "mug-pending-1");
+        touch("dossiers", PendingFileName(stem), "dos-pending-1");
+        CHECK(AcceptPending(root, stem));
+        CHECK(std::filesystem::exists(root / "dossiers" / LatestFileName(stem)));
+        CHECK(!std::filesystem::exists(root / "dossiers" / PendingFileName(stem)));
+        {
+            auto list = ListPortraits(root, stem);
+            CHECK(list.size() == 1);
+            CHECK(list[0].id.empty());
+        }
+
+        touch("portraits", PendingFileName(stem), "mug-pending-2");
+        touch("dossiers", PendingFileName(stem), "dos-pending-2");
+        CHECK(AcceptPending(root, stem));
+        {
+            auto list = ListPortraits(root, stem);
+            CHECK(list.size() == 2);
+            CHECK(list[0].id.empty());
+            CHECK(!list[1].id.empty());
+            // Latest content is the second accept.
+            std::ifstream in(root / "dossiers" / LatestFileName(stem));
+            std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK(body == "dos-pending-2");
+        }
+
+        CHECK(DeletePending(root, stem));  // no pending — still ok
+        touch("portraits", PendingFileName(stem), "mug-discard");
+        touch("dossiers", PendingFileName(stem), "dos-discard");
+        CHECK(DeletePending(root, stem));
+        CHECK(!std::filesystem::exists(root / "dossiers" / PendingFileName(stem)));
+        CHECK(ListPortraits(root, stem).size() == 2);
+
+        // Delete latest → promote archive.
+        CHECK(DeleteEntry(root, stem, ""));
+        {
+            auto list = ListPortraits(root, stem);
+            CHECK(list.size() == 1);
+            CHECK(list[0].id.empty());
+            std::ifstream in(root / "dossiers" / LatestFileName(stem));
+            std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK(body == "dos-pending-1");
+        }
+
+        CHECK(DeleteEntry(root, stem, ""));
+        CHECK(ListPortraits(root, stem).empty());
+
+        std::filesystem::remove_all(root, ec);
+    }
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

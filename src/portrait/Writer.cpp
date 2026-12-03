@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "portrait/Crop.h"
+#include "portrait/History.h"
 #include "portrait/Settings.h"
 #include "portrait/Stem.h"
 
@@ -87,11 +88,9 @@ namespace nffa::portrait {
     }
 
     void DeletePortraitFiles(const std::wstring& formIdHexStem) {
-        const auto& root = Settings::Get().outputRoot;
-        const auto file = formIdHexStem + L".png";
-        std::error_code ec;
-        std::filesystem::remove(root / L"portraits" / file, ec);
-        std::filesystem::remove(root / L"dossiers" / file, ec);
+        std::string stem;
+        std::ranges::transform(formIdHexStem, std::back_inserter(stem), [](wchar_t c) { return static_cast<char>(c); });
+        DeleteLatest(Settings::Get().outputRoot, stem);
     }
 
     void SaveImages(const Job& job, DirectX::ScratchImage& frame) {
@@ -109,16 +108,17 @@ namespace nffa::portrait {
             const DirectX::Image& image = *rgba.GetImage(0, 0, 0);
             const int width = static_cast<int>(image.width);
             const int height = static_cast<int>(image.height);
-            const std::wstring file = job.slug + L".png";
             std::string stem;  // ASCII by construction (sanitized plugin name + hex)
             std::ranges::transform(job.slug, std::back_inserter(stem), [](wchar_t c) { return static_cast<char>(c); });
             MigrateLegacyStem(settings.outputRoot, stem, job.legacy);
 
+            const auto pending = PendingFileName(stem);
+            const std::wstring pendingWide(pending.begin(), pending.end());
             error = SaveOne(image, MugshotRect(width, height, settings.mugshotFraction), settings.mugshotSize, settings.mugshotSize,
-                settings.outputRoot / L"portraits" / file);
+                settings.outputRoot / L"portraits" / pendingWide);
             if (error.empty()) {
                 error = SaveOne(image, DossierRect(width, height), settings.dossierWidth, settings.dossierHeight,
-                    settings.outputRoot / L"dossiers" / file);
+                    settings.outputRoot / L"dossiers" / pendingWide);
             }
         }
 

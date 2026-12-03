@@ -27,6 +27,7 @@ configure_file(src/mutation/EmbeddedMutations.h.in "${CMAKE_CURRENT_BINARY_DIR}/
 # Pure logic shared with offline tests (no RE:: / SKSE).
 add_library(nffa_core STATIC
     src/portrait/Crop.cpp
+    src/portrait/History.cpp
     src/mutation/Bonds.cpp
     src/mutation/Catalog.cpp
     src/mutation/CatalogData.cpp

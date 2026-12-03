@@ -15,6 +15,7 @@
 #include "model/FormRef.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/BoothUi.h"
+#include "portrait/History.h"
 #include "portrait/Portrait.h"
 #include "portrait/Settings.h"
 #include "portrait/Stem.h"
@@ -35,6 +36,45 @@ namespace nffa::ui {
 
         std::string DumpJson(const nlohmann::json& j) {
             return j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        }
+
+        nlohmann::json PortraitListJson(std::string_view stem) {
+            nlohmann::json arr = nlohmann::json::array();
+            if (stem.empty()) {
+                return arr;
+            }
+            for (const auto& e : portrait::ListPortraits(portrait::Settings::Get().outputRoot, stem)) {
+                const auto mugName = e.mug.filename().string();
+                const auto dosName = e.dossier.filename().string();
+                const auto q = e.rev ? std::format("?v={}", e.rev) : std::string{};
+                arr.push_back({
+                    { "id", e.id },
+                    { "mug", std::format("../../portraits/{}{}", mugName, q) },
+                    { "dossier", std::format("../../dossiers/{}{}", dosName, q) },
+                    { "rev", e.rev },
+                });
+            }
+            return arr;
+        }
+
+        void PushPortraitList(std::string_view stem) {
+            if (!g_view || !g_mod.v4()) {
+                return;
+            }
+            const auto script = std::format(
+                "window.__nffa && window.__nffa.setPortraits && window.__nffa.setPortraits({})",
+                DumpJson(PortraitListJson(stem)));
+            g_mod.v4()->InvokeJS(g_view, script.c_str());
+        }
+
+        std::string StemForFormId(std::uint32_t id) {
+            auto* actor = id ? game::ActorByFormId(id) : nullptr;
+            if (actor) {
+                const auto stem = portrait::StemFor(actor);
+                portrait::MigrateLegacyStem(portrait::Settings::Get().outputRoot, stem, portrait::LegacyStem(id));
+                return stem;
+            }
+            return portrait::LegacyStem(id);
         }
 
         float ActorSkill(RE::Actor* actor, RE::ActorValue av) {
@@ -667,6 +707,34 @@ namespace nffa::ui {
                         Notify(error.empty() ? "Could not capture portrait" : error);
                     }
                 });
+                return;
+            }
+            if (cmd == "listPortraits") {
+                const auto id = ParseFormId(req.text);
+                PushPortraitList(StemForFormId(id));
+                return;
+            }
+            if (cmd == "deletePortrait") {
+                std::uint32_t id = 0;
+                std::string entryId;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    id = j.value("formId", 0u);
+                    if (id == 0 && j.contains("formId") && j["formId"].is_string()) {
+                        id = ParseFormId(j["formId"].get<std::string>());
+                    }
+                    entryId = j.value("id", "");
+                } catch (...) {
+                    Notify("Could not delete portrait");
+                    return;
+                }
+                const auto stem = StemForFormId(id);
+                if (stem.empty() || !portrait::DeleteEntry(portrait::Settings::Get().outputRoot, stem, entryId)) {
+                    Notify("Portrait not found");
+                }
+                PushPortraitList(stem);
+                // Refresh roster mtimes so the card shot updates after deleting latest.
+                SendState();
                 return;
             }
         }

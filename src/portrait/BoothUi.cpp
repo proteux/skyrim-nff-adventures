@@ -4,6 +4,7 @@
 #include "Version.h"
 #include "game/Nff.h"
 #include "game/Task.h"
+#include "portrait/History.h"
 #include "portrait/Portrait.h"
 #include "portrait/Settings.h"
 #include "portrait/Stage.h"
@@ -33,22 +34,24 @@ namespace nffa::portrait {
             if (g_pendingStem.empty()) {
                 return;
             }
-            const auto& root = Settings::Get().outputRoot;
-            const auto file = std::wstring(g_pendingStem.begin(), g_pendingStem.end()) + L".png";
-            std::error_code ec;
-            std::filesystem::remove(root / L"portraits" / file, ec);
-            std::filesystem::remove(root / L"dossiers" / file, ec);
+            DeletePending(Settings::Get().outputRoot, g_pendingStem);
             logger::info("Portrait review: deleted pending PNGs for {}", g_pendingStem);
         }
 
-        void AcceptPending() {
+        void FinishAccept() {
             const auto name = g_pendingName.empty() ? std::string("follower") : g_pendingName;
+            const auto stem = g_pendingStem;
             const bool reopen = g_reopenBoardAfterReview;
             g_reopenBoardAfterReview = false;
             HideReview();
             g_pendingStem.clear();
             g_pendingName.clear();
-            Notify(std::format("Portrait saved for {}", name));
+            if (!stem.empty() && !AcceptPending(Settings::Get().outputRoot, stem)) {
+                logger::error("Portrait accept failed to promote pending for {}", stem);
+                Notify(std::format("Portrait save failed for {}", name));
+            } else {
+                Notify(std::format("Portrait saved for {}", name));
+            }
             if (reopen) {
                 // Defer one game task: ExitUIMode is async; OpenBoard uses kUIModeFlagQueue
                 // so Magelight hands UI mode to the board after Booth releases it.
@@ -69,7 +72,7 @@ namespace nffa::portrait {
             if (cmd == "retake") {
                 game::PostFromMagelight(g_mod.v4(), [] { Retake(); });
             } else if (cmd == "accept") {
-                game::PostFromMagelight(g_mod.v4(), [] { AcceptPending(); });
+                game::PostFromMagelight(g_mod.v4(), [] { FinishAccept(); });
             }
         }
     }
@@ -139,15 +142,22 @@ namespace nffa::portrait {
         g_pendingStem = stem;
         g_pendingName = name;
         if (!g_review || !g_mod.v4()) {
-            Notify(std::format("Portrait saved for {}", name.empty() ? "follower" : name));
+            // No review UI — promote pending to latest immediately.
+            if (!AcceptPending(Settings::Get().outputRoot, stem)) {
+                logger::error("Portrait auto-accept failed for {}", stem);
+                Notify(std::format("Portrait save failed for {}", name.empty() ? "follower" : name));
+            } else {
+                Notify(std::format("Portrait saved for {}", name.empty() ? "follower" : name));
+            }
             g_pendingStem.clear();
             g_pendingName.clear();
             return;
         }
         g_reviewOpen = true;
         const auto stamp = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
-        const auto portraitUrl = std::format("../../portraits/{}.png?t={}", stem, stamp);
-        const auto dossierUrl = std::format("../../dossiers/{}.png?t={}", stem, stamp);
+        const auto pending = PendingFileName(stem);
+        const auto portraitUrl = std::format("../../portraits/{}?t={}", pending, stamp);
+        const auto dossierUrl = std::format("../../dossiers/{}?t={}", pending, stamp);
         const auto script = std::format(
             "window.__nffaBooth && window.__nffaBooth.setReview && window.__nffaBooth.setReview({{name:{}, mugshot:{}, "
             "dossier:{}}})",
