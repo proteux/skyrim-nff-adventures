@@ -1145,7 +1145,7 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [](const ActiveMission& m) { return m.completed && (m.claimed || m.recalled || !m.success); });
-        // Do not SyncTalkTrack every tick — re-displaying objectives stacks HUD lines and blanks alias names.
+        // Do not SyncTalkTrack every tick — TalkFollowers early-outs on signature, but skip the Papyrus hop.
     }
 
     void Engine::ReconcileAfterLoad() {

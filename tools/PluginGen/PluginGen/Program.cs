@@ -341,10 +341,12 @@ trackQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 });
 
 // Talk-required returns — ForceRef aliases filled at runtime from pendingTalks.
+// Start-game-enabled (SEQ) and left running: Stop/Start blanks markers and alias names.
 var talkQuest = new Quest(Key(0x851), SkyrimRelease.SkyrimSE)
 {
     EditorID = "nffa_TalkFollowers",
     Name = "A Word with Your Followers",
+    Flags = Quest.Flag.StartGameEnabled,
     Priority = 40,
     NextAliasID = 8,
     Type = Quest.TypeEnum.Misc,
@@ -661,6 +663,7 @@ using (var seq = File.Create(seqPath))
 using (var writer = new BinaryWriter(seq))
 {
     writer.Write(quest.FormKey.ID);
+    writer.Write(talkQuest.FormKey.ID);
 }
 Console.WriteLine($"Wrote {seqPath}");
 

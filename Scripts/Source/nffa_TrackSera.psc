@@ -6,9 +6,8 @@ Function ShowTrack()
 	If !IsRunning()
 		Start()
 	EndIf
-	If !IsObjectiveDisplayed(0)
-		SetObjectiveDisplayed(0, true)
-	EndIf
+	; abForce so the map pin reattaches after hide / cell change (ST-style).
+	SetObjectiveDisplayed(0, true, true)
 EndFunction
 
 Function HideTrack()

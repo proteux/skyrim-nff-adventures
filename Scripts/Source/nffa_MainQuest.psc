@@ -71,6 +71,11 @@ Function EnsureSeraRecruitable(Actor sera)
 	If !sera
 		Return
 	EndIf
+	; Keep Essential even if NFF/hire clears the base flag — she is the Order's contact.
+	ActorBase seraBase = sera.GetActorBase()
+	If seraBase && !seraBase.IsEssential()
+		seraBase.SetEssential(true)
+	EndIf
 	Faction pot = Game.GetFormFromFile(0x5C84D, "Skyrim.esm") as Faction ; PotentialFollowerFaction
 	Faction cur = Game.GetFormFromFile(0x5C84E, "Skyrim.esm") as Faction ; CurrentFollowerFaction
 	If pot && !sera.IsInFaction(pot)
