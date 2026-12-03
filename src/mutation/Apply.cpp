@@ -33,45 +33,68 @@ namespace nffa::mutation {
                 return;
             }
             g_morph->SetMorph(actor, name, kMorphKey, v);
-            g_morph->ApplyBodyMorphs(actor, true);
-            g_morph->UpdateModelWeight(actor, false);
+        }
+
+        void FlushMorphs(RE::Actor* actor) {
+            if (!g_morph || !actor) {
+                return;
+            }
+            // Apply all pending keyed offsets, then force an immediate weight rebuild so
+            // armor/clothes pick up the change without waiting for another equip event.
+            g_morph->ApplyBodyMorphs(actor, false);
+            g_morph->UpdateModelWeight(actor, true);
         }
 
         void ClearOurMorphs(RE::Actor* actor) {
             if (!g_morph || !actor) {
                 return;
             }
-            for (const char* n : { "BigTorso", "ChubbyArms", "ChubbyLegs", "Skinny", "MuscleAbs", "MuscleArms",
-                     "MuscleLegs" }) {
+            for (const char* n : { "BigTorso", "ChubbyArms", "ChubbyLegs", "BreastBigger", "BreastSmaller", "Skinny",
+                     "MuscleAbs", "MuscleArms", "MuscleLegs", "Shoulders", "Arms", "Waist" }) {
                 g_morph->ClearMorph(actor, n, kMorphKey);
             }
-            g_morph->ApplyBodyMorphs(actor, true);
-            g_morph->UpdateModelWeight(actor, false);
         }
 
         void ApplyBody(RE::Actor* actor, const FollowerState& state) {
             if (!g_morph || !actor) {
+                NFFA_DEBUG("BodyMorph: skip {} (morphApi={} actor={})", state.key, g_morph != nullptr,
+                    actor != nullptr);
                 return;
             }
             ClearOurMorphs(actor);
-            // bodyIntensity 0..1 scales full-strength slider targets (1.0 = +100 BodySlide under "NFFA").
+            // bodyIntensity 0..1 scales loud diagnostic slider targets under "NFFA".
+            // Targets intentionally overshoot BodySlide 100 so a single hit is obvious
+            // under armor (dial back once we've confirmed the pipeline works).
             // Additive vs OBody/RaceMenu keys — same pattern as MTF's proteux-mtf.racemenu key.
             const float t = std::clamp(state.bodyIntensity, 0.0f, 1.0f);
+            const char* kind = "none";
             if (state.Has(MutId::BodyHeavy) && t > 0.0f) {
-                SetMorph(actor, "BigTorso", 1.0f * t);
-                SetMorph(actor, "ChubbyArms", 0.85f * t);
-                SetMorph(actor, "ChubbyLegs", 0.85f * t);
+                kind = "Heavy";
+                SetMorph(actor, "BigTorso", 2.2f * t);
+                SetMorph(actor, "ChubbyArms", 2.0f * t);
+                SetMorph(actor, "ChubbyLegs", 2.0f * t);
+                SetMorph(actor, "BreastBigger", 1.6f * t);
+                SetMorph(actor, "Waist", 1.4f * t);
             } else if (state.Has(MutId::BodyGaunt) && t > 0.0f) {
-                SetMorph(actor, "Skinny", 1.0f * t);
+                kind = "Gaunt";
+                SetMorph(actor, "Skinny", 2.4f * t);
+                SetMorph(actor, "BreastSmaller", 1.8f * t);
+                SetMorph(actor, "Waist", -1.6f * t);
+                SetMorph(actor, "Arms", -1.2f * t);
             } else if (state.Has(MutId::BodyMuscle) && t > 0.0f) {
-                SetMorph(actor, "MuscleAbs", 1.0f * t);
-                SetMorph(actor, "MuscleArms", 0.9f * t);
-                SetMorph(actor, "MuscleLegs", 0.85f * t);
+                kind = "Muscle";
+                SetMorph(actor, "MuscleAbs", 2.2f * t);
+                SetMorph(actor, "MuscleArms", 2.0f * t);
+                SetMorph(actor, "MuscleLegs", 2.0f * t);
+                SetMorph(actor, "Shoulders", 1.8f * t);
+                SetMorph(actor, "Arms", 1.4f * t);
             }
             if (state.Has(MutId::HagravenBargain)) {
                 const float skinny = g_morph->GetMorph(actor, "Skinny", kMorphKey);
-                SetMorph(actor, "Skinny", skinny + 0.25f);
+                SetMorph(actor, "Skinny", skinny + 0.6f);
             }
+            FlushMorphs(actor);
+            NFFA_DEBUG("BodyMorph: {} {} intensity={:.2f}", state.key, kind, t);
         }
 
         // Deferred post-load flush: morphs + overlays + hair together (never during SKSE PostLoad).
@@ -94,6 +117,12 @@ namespace nffa::mutation {
             }
             if (state.Has(MutId::FelTouched)) {
                 av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFire, 25.0f);
+            }
+            if (state.Has(MutId::Frostbitten)) {
+                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFrost, 25.0f);
+            }
+            if (state.Has(MutId::DaedraTouched)) {
+                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistMagic, 25.0f);
             }
             if (state.Has(MutId::SkillQuirkCombat)) {
                 game::ApplySkillXp(actor, mission::Family::Combat, 2);

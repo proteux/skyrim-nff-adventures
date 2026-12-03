@@ -136,10 +136,17 @@ namespace nffa::mutation {
                 bumpFam(mission::Family::Social, 0.85f, 1.0f);
                 break;
             case MutId::Frostbitten:
-                m.powerMult *= 0.96f;
+                if (HasTag(offerTags, "frost")) {
+                    m.powerMult *= 1.08f;
+                }
                 break;
             case MutId::FelTouched:
                 if (HasTag(offerTags, "fire")) {
+                    m.powerMult *= 1.08f;
+                }
+                break;
+            case MutId::DaedraTouched:
+                if (HasTag(offerTags, "daedra")) {
                     m.powerMult *= 1.08f;
                 }
                 break;

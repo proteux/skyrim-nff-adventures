@@ -18,6 +18,7 @@ namespace nffa::mutation {
         if (lower == "wilderness") return Tag::Wilderness;
         if (lower == "cave") return Tag::Cave;
         if (lower == "fire") return Tag::Fire;
+        if (lower == "frost") return Tag::Frost;
         if (lower == "daedra") return Tag::Daedra;
         if (lower == "divine") return Tag::Divine;
         return Tag::None;
@@ -56,8 +57,11 @@ namespace nffa::mutation {
         if ((a == MutId::DivineFavor && b == MutId::ZealDaedra) || (b == MutId::DivineFavor && a == MutId::ZealDaedra)) {
             return true;
         }
-        if ((a == MutId::FelTouched && b == MutId::Frostbitten) ||
-            (b == MutId::FelTouched && a == MutId::Frostbitten)) {
+        // Wash-resist complexion muts are exclusive (one skin wash).
+        auto washResist = [](MutId m) {
+            return m == MutId::FelTouched || m == MutId::Frostbitten || m == MutId::DaedraTouched;
+        };
+        if (washResist(a) && washResist(b)) {
             return true;
         }
         (void)phobia;

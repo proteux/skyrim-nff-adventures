@@ -237,10 +237,14 @@ int main() {
         CHECK(std::string(MutIdName(MutId::BattleHardened)) == "BattleHardened");
         CHECK(std::string(MutIdName(MutId::FelTouched)) == "FelTouched");
         CHECK(MutIdFromName("FelTouched") == MutId::FelTouched);
+        CHECK(std::string(MutIdName(MutId::DaedraTouched)) == "DaedraTouched");
+        CHECK(MutIdFromName("DaedraTouched") == MutId::DaedraTouched);
         CHECK(Conflicts(MutId::VampireReal, MutId::WereCosmetic));
         CHECK(Conflicts(MutId::BodyHeavy, MutId::BodyGaunt));
         CHECK(Conflicts(MutId::DivineFavor, MutId::ZealDaedra));
         CHECK(Conflicts(MutId::FelTouched, MutId::Frostbitten));
+        CHECK(Conflicts(MutId::FelTouched, MutId::DaedraTouched));
+        CHECK(Conflicts(MutId::Frostbitten, MutId::DaedraTouched));
         CHECK(!Conflicts(MutId::ScarFace, MutId::SkoomaHabit));
         CHECK(!Conflicts(MutId::DivineFavor, MutId::ZealDivine));
         CHECK(nffa::mutation::IsBodyMorphMut(MutId::BodyHeavy));

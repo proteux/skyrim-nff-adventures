@@ -12,12 +12,12 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched red skin wash via shipped `overlays/NFFA/wash.dds` + tint/alpha; HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; shipped `skee64_custom.ini`); hair needs any loaded hair HeadParts |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched / Frostbitten / DaedraTouched skin washes via shipped `overlays/NFFA/wash.dds` + tint/alpha (exclusive); HairShift soft HeadPart style swap | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; shipped `skee64_custom.ini`); hair needs any loaded hair HeadParts |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
 | Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
-| Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbite, fel-touched (red wash + ResistFire), spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |
+| Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbitten (blue wash + ResistFrost), fel-touched (red wash + ResistFire), daedra-touched (violet wash + ResistMagic), spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |
 
 ### Persistent shaders (boons)
 
@@ -40,7 +40,7 @@ Face/Hands/Feet have 6 slots each, body 12 (via shipped `skee64_custom.ini`; C++
 
 ### Body morphs (Heavy / Gaunt / Muscle)
 
-Writes CBBE-style slider offsets under SKEE key `NFFA` (same additive-vs-preset model as MTF’s RaceMenu connector). Each roll adds a random **0.15–0.55** to persisted `bodyIntensity` (cap **1.0**); re-triggers are allowed until the cap. Opposing body muts still conflict. `HagravenBargain` adds **+0.25 Skinny** on the same key. Legacy cosaves with a body mut but no intensity field migrate to **0.5**.
+Writes CBBE-style slider offsets under SKEE key `NFFA` (same additive-vs-preset model as MTF’s RaceMenu connector). Each roll adds a random **0.85–1.0** to persisted `bodyIntensity` (cap **1.0**); re-triggers are allowed until the cap. Apply targets intentionally overshoot BodySlide 100 (Heavy/Gaunt/Muscle ~2× plus breast/waist/shoulder helpers) so a single hit reads under armor — dial back once the pipeline is confirmed. Opposing body muts still conflict. `HagravenBargain` adds **+0.6 Skinny** on the same key. Legacy cosaves with a body mut but no intensity field migrate to **0.5**.
 
 **Heal over time:** on each mission return (before the mutation roll), **BodyHeavy** / **BodyGaunt** silently move **25%** toward baseline (`bodyIntensity *= 0.75`). Below **0.05** the mut drops and morphs clear. No talk / history. **BodyMuscle** does not decay.
 

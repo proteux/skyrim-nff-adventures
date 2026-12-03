@@ -796,24 +796,39 @@
       "onSuccess": false,
       "onFail": true,
       "group": "Rare",
-      "cryptic": "Fingers still bluish at the tips.",
+      "cryptic": "A blue wash sits under their skin.",
       "reveal": [
-        "Fingers stay bluish. Cold nested in them. Fine for gripping steel. Bad for delicate work.",
-        "Frostbite that wouldn't leave. Tips numb, then stabbing. Gloves help. Fire helps more."
+        "Cold nested under the skin - blue wash that won't leave. Frost sits easier now. Fire helps the rest of me.",
+        "Came back bluish, like frostbite that settled in. Cold doesn't bite like it used to. People stare."
       ],
-      "tag": "Wilderness",
-      "tagBias": 2.0,
+      "tag": "Frost",
+      "tagBias": 2.5,
       "overlays": {
-        "priority": 2,
-        "tint": "0x8899AA",
+        "priority": 0,
+        "tint": "0x6699CC",
+        "alpha": 0.45,
         "face": [
           {
-            "kind": "sfo-face",
-            "name": "Face Freckles 1"
-          },
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "body": [
           {
-            "kind": "sfo-face",
-            "name": "Face Scar Mysterious"
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "hands": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "feet": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
           }
         ]
       }
@@ -835,6 +850,50 @@
       "overlays": {
         "priority": 0,
         "tint": "0xFF0000",
+        "alpha": 0.45,
+        "face": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "body": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "hands": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "feet": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ]
+      }
+    },
+    {
+      "id": "DaedraTouched",
+      "weight": 0.2,
+      "minTier": 3,
+      "onSuccess": true,
+      "onFail": true,
+      "group": "Rare",
+      "cryptic": "A violet wash sits under their skin.",
+      "reveal": [
+        "Something Oblivion brushed me. Skin went wrong-violet. Magic sits easier now - wards don't sting like they used to.",
+        "Came back purple-tinged, like a bruise that never healed. Spells glance off more. People stare harder."
+      ],
+      "tag": "Daedra",
+      "tagBias": 2.5,
+      "overlays": {
+        "priority": 0,
+        "tint": "0x8844CC",
         "alpha": 0.45,
         "face": [
           {

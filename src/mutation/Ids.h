@@ -53,6 +53,7 @@ namespace nffa::mutation {
         Frostbitten,
         SprigganMark,
         FelTouched,
+        DaedraTouched,
         // Success-leaning boons
         DivineFavor,
         ArcaneAttuned,
@@ -81,6 +82,7 @@ namespace nffa::mutation {
         Wilderness,
         Cave,
         Fire,
+        Frost,
         Daedra,
         Divine,
     };
@@ -129,6 +131,7 @@ namespace nffa::mutation {
         case MutId::Frostbitten: return "Frostbitten";
         case MutId::SprigganMark: return "SprigganMark";
         case MutId::FelTouched: return "FelTouched";
+        case MutId::DaedraTouched: return "DaedraTouched";
         case MutId::DivineFavor: return "DivineFavor";
         case MutId::ArcaneAttuned: return "ArcaneAttuned";
         case MutId::BattleHardened: return "BattleHardened";

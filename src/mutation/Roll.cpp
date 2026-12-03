@@ -137,7 +137,8 @@ namespace nffa::mutation {
             }
             if (IsBodyMorphMut(chosen)) {
                 // Additive chunk under SKEE key "NFFA" (stacks across returns until intensity cap).
-                std::uniform_real_distribution<float> bodyDelta(0.15f, 0.55f);
+                // Loud diagnostic range: one hit is nearly maxed so shape change is obvious.
+                std::uniform_real_distribution<float> bodyDelta(0.85f, 1.0f);
                 if (!state.StackBodyMorph(chosen, bodyDelta(rng))) {
                     break;
                 }
