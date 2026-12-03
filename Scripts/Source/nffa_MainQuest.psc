@@ -282,6 +282,7 @@ Function CacheFollowerChests()
 	EndIf
 
 	; Home-base assignees (dismissed company still in the framework).
+	; Cache nwsHomeMarkers[HomeFac rank] — NFF packages sandbox around these, not outfit chests.
 	nwsFollowerHomeScript homes = Game.GetFormFromFile(0xCE392, "nwsFollowerFramework.esp") as nwsFollowerHomeScript
 	If homes && homes.homeActors
 		Int i = 0
@@ -290,6 +291,15 @@ Function CacheFollowerChests()
 			Actor a = homes.homeActors[i] as Actor
 			If a
 				NFFAdventures.RegisterStoredFollower(a)
+				If homes.nwsFF_HomeFac && a.IsInFaction(homes.nwsFF_HomeFac) && homes.nwsHomeMarkers
+					Int hq = a.GetFactionRank(homes.nwsFF_HomeFac)
+					If hq >= 0 && hq < homes.nwsHomeMarkers.Length
+						ObjectReference marker = homes.nwsHomeMarkers[hq]
+						If marker
+							NFFAdventures.CacheHomeMarker(a, marker)
+						EndIf
+					EndIf
+				EndIf
 			EndIf
 			i += 1
 		EndWhile

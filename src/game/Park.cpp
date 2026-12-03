@@ -15,56 +15,9 @@ namespace nffa::game {
         std::mutex g_parkMx;
         std::unordered_set<std::uint32_t> g_parked;
 
-        // Small nudge so a party doesn't stack; navmesh snap fixes walls/terrain.
+        // NFF warp-style offset so a party doesn't stack on the player.
         constexpr float kReturnPlopInterior = 128.0f;
         constexpr float kReturnPlopExterior = 256.0f;
-
-        void ForceFadeVisible(RE::Actor* actor) {
-            if (!actor) {
-                return;
-            }
-            actor->SetAlpha(1.0f);
-            if (auto* process = actor->GetActorRuntimeData().currentProcess; process && process->high) {
-                process->high->fadeState = RE::HighProcessData::FADE_STATE::kNormal;
-                process->high->fadeAlpha = 1.0f;
-            }
-        }
-
-        // Disable→MoveTo→Enable often leaves high-process fade/3D stale (marker present, body gone).
-        // Same Load3D + fade reset the portrait booth uses after cloning.
-        bool EnsureVisible3D(RE::Actor* actor) {
-            if (!actor) {
-                return false;
-            }
-            auto* cell = actor->GetParentCell();
-            if (!cell || !cell->IsAttached()) {
-                return false;
-            }
-            actor->MoveToHigh();
-            if (!actor->Is3DLoaded() || !actor->Get3D(false)) {
-                actor->Load3D(false);
-            }
-            ForceFadeVisible(actor);
-            if (actor->Is3DLoaded()) {
-                actor->Update3DModel();
-                ForceFadeVisible(actor);
-                actor->Update3DPosition(true);
-            }
-            return actor->Is3DLoaded() && actor->Get3D(false) != nullptr;
-        }
-
-        void ApplyPlopNearPlayer(RE::Actor* actor, RE::Actor* player) {
-            if (!actor || !player) {
-                return;
-            }
-            const auto p = player->GetPosition();
-            const float dist = player->GetWorldspace() ? kReturnPlopExterior : kReturnPlopInterior;
-            const float ang = static_cast<float>(actor->GetFormID() % 12) * (std::numbers::pi_v<float> / 6.0f);
-            actor->SetPosition(
-                RE::NiPoint3{ p.x + std::cos(ang) * dist, p.y + std::sin(ang) * dist, p.z }, true);
-            actor->MoveToNearestNavmesh(0.0f);
-            EnsureVisible3D(actor);
-        }
 
         bool StillStranded(RE::Actor* actor) {
             return actor && (actor->IsDisabled() || IsInHoldingCell(actor));
@@ -75,26 +28,32 @@ namespace nffa::game {
             if (!actor) {
                 return;
             }
-            actor->Enable(false);
+            // Disable-fallback park only — Enable once, never Disable on return.
+            if (actor->IsDisabled()) {
+                actor->Enable(false);
+            }
             actor->EnableAI(true);
-            EnsureVisible3D(actor);
 
             auto* player = RE::PlayerCharacter::GetSingleton();
             if (plopNearPlayer && player) {
-                ApplyPlopNearPlayer(actor, player);
+                const auto p = player->GetPosition();
+                const float dist = player->GetWorldspace() ? kReturnPlopExterior : kReturnPlopInterior;
+                const float ang = static_cast<float>(id % 12) * (std::numbers::pi_v<float> / 6.0f);
+                // Plain MoveTo with offset — same pattern as NFF sandbox warp.
+                actor->MoveTo(player);
+                actor->SetPosition(
+                    RE::NiPoint3{ p.x + std::cos(ang) * dist, p.y + std::sin(ang) * dist, p.z }, true);
+                actor->MoveToNearestNavmesh(0.0f);
             }
 
             // MoveTo from the hold can fail silently when there was no usable dest — pull to player.
             if (StillStranded(actor) && player) {
                 logger::warn("Return {:08X} still in hold/disabled — falling back to player", id);
-                if (!actor->IsDisabled()) {
-                    actor->Disable();
+                if (actor->IsDisabled()) {
+                    actor->Enable(false);
                 }
                 actor->EnableAI(true);
                 actor->MoveTo(player);
-                actor->Enable(false);
-                EnsureVisible3D(actor);
-                ApplyPlopNearPlayer(actor, player);
             }
 
             if (StillStranded(actor)) {
@@ -102,21 +61,8 @@ namespace nffa::game {
             }
             UnmarkParked(actor);
             actor->EvaluatePackage(false, false);
-
-            // One more frame: Enable can leave fade/3D unfinished until the next process tick.
-            if (auto* tasks = SKSE::GetTaskInterface()) {
-                tasks->AddTask([id] {
-                    if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id)) {
-                        if (!EnsureVisible3D(a)) {
-                            logger::warn("Return {:08X} still has no 3D after retry", id);
-                            a->DoReset3D(false);
-                            EnsureVisible3D(a);
-                        }
-                    }
-                });
-            }
-            NFFA_DEBUG("Return settled {:08X} plop={} visible3d={}", id, plopNearPlayer,
-                actor->Is3DLoaded() && actor->Get3D(false) != nullptr);
+            NFFA_DEBUG("Return settled {:08X} plop={} cell={:08X}", id, plopNearPlayer,
+                actor->GetParentCell() ? actor->GetParentCell()->GetFormID() : 0);
         }
     }
 
@@ -171,40 +117,8 @@ namespace nffa::game {
     }
 
     RE::TESObjectREFR* NffHomeAnchor(RE::Actor* actor) {
-        if (!actor) {
-            return nullptr;
-        }
-        if (auto* home = HomeChest(actor)) {
-            return home;
-        }
-        return NormalOutfitChest(actor);
-    }
-
-    bool PlayerNearNffHome(RE::Actor* actor) {
-        auto* player = RE::PlayerCharacter::GetSingleton();
-        auto* home = NffHomeAnchor(actor);
-        if (!player || !home) {
-            return false;
-        }
-
-        auto* homeWs = home->GetWorldspace();
-        auto* playerWs = player->GetWorldspace();
-        auto* homeCell = home->GetParentCell();
-        auto* playerCell = player->GetParentCell();
-
-        // Interior home: player must share that cell.
-        if (homeCell && !homeWs) {
-            return playerCell && playerCell->GetFormID() == homeCell->GetFormID();
-        }
-
-        // Exterior home: same worldspace within a short city-block radius.
-        constexpr float kNearHomeUnits = 4096.0f;
-        if (homeWs && playerWs && homeWs == playerWs) {
-            const auto h = home->GetPosition();
-            const auto p = player->GetPosition();
-            return mission::Distance2D(h.x, h.y, p.x, p.y) <= kNearHomeUnits;
-        }
-        return false;
+        // Real NFF home-base marker only — outfit chests are for gear score, not return.
+        return HomeMarker(actor);
     }
 
     void UnmarkParked(RE::Actor* actor) {
@@ -219,10 +133,9 @@ namespace nffa::game {
         if (!actor || !dest) {
             return;
         }
-        // Same frame: detach + MoveTo. Enable/promote/plop next task — same-frame
-        // Disable/Enable is the Papyrus anti-pattern and often leaves 3D stale.
-        if (!actor->IsDisabled()) {
-            actor->Disable();
+        // NFF warp style: never Disable on leave. Enable only if Disable-fallback park left them off.
+        if (actor->IsDisabled()) {
+            actor->Enable(false);
         }
         actor->EnableAI(true);
         actor->MoveTo(dest);
@@ -244,7 +157,7 @@ namespace nffa::game {
         if (home) {
             RelocateActor(actor, home, false);
         } else if (player) {
-            logger::warn("No NFF home/outfit chest for {:08X} — returning near player", actor->GetFormID());
+            logger::warn("No NFF home marker for {:08X} — returning near player", actor->GetFormID());
             RelocateActor(actor, player, true);
         } else {
             if (actor->IsDisabled()) {
@@ -255,7 +168,6 @@ namespace nffa::game {
             actor->EvaluatePackage(false, false);
             logger::warn("No NFF home and no player for {:08X} — package eval only", actor->GetFormID());
         }
-        // UnmarkParked / EvaluatePackage run in FinishRelocate when RelocateActor ran.
         return true;
     }
 
@@ -369,22 +281,9 @@ namespace nffa::game {
 
             const auto id = job->ids[job->i++];
             if (auto* actor = ActorByFormId(id)) {
-                const bool stranded = actor->IsDisabled() || IsInHoldingCell(actor) || IsParked(id);
-                if (stranded) {
-                    logger::info("Unstick: relocate {:08X} near player", id);
-                    RelocateActor(actor, player, true);
-                } else {
-                    // Light path for invisible-in-place — avoid Disable/MoveTo storms.
-                    logger::info("Unstick: force 3D on {:08X}", id);
-                    actor->EnableAI(true);
-                    if (!EnsureVisible3D(actor)) {
-                        actor->DoReset3D(false);
-                        if (!EnsureVisible3D(actor)) {
-                            logger::info("Unstick: light path failed for {:08X} — relocate", id);
-                            RelocateActor(actor, player, true);
-                        }
-                    }
-                }
+                // Same path as mission return — no Disable, plain MoveTo near player.
+                logger::info("Unstick: relocate {:08X} near player", id);
+                RelocateActor(actor, player, true);
             }
 
             if (auto* tasks = SKSE::GetTaskInterface()) {
@@ -431,7 +330,6 @@ namespace nffa::game {
         }
 
         logger::info("Unstick: queued {} follower(s), one per frame", job->ids.size());
-        // Don't Disable/MoveTo everyone in one Magelight tick — that hung the game.
         if (auto* tasks = SKSE::GetTaskInterface()) {
             tasks->AddTask([job] { PumpUnstick(job); });
         } else {

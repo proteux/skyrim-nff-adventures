@@ -12,13 +12,11 @@ namespace nffa::game {
 
     bool ParkActor(RE::Actor* actor);
     bool ReturnActorToNffHome(RE::Actor* actor);
-    // Leave hold into dest's cell. Same-frame Disable+MoveTo; next task Enable +
-    // MoveToHigh (+ optional near-player plop). Retries to the player if still in hold.
+    // NFF-style leave hold: Enable-if-disabled + EnableAI + plain MoveTo + EvaluatePackage.
+    // No Disable/Enable storm (that leaves fade/3D stale). plopNearPlayer offsets like NFF warp.
     void RelocateActor(RE::Actor* actor, RE::TESObjectREFR* dest, bool plopNearPlayer = false);
-    // HomeChest, else NormalOutfitChest (same anchor ReturnActorToNffHome uses).
+    // Cached nwsHomeMarkers[HomeFac rank] — NFF sandbox destination, not outfit chests.
     RE::TESObjectREFR* NffHomeAnchor(RE::Actor* actor);
-    // True when the player is in the follower's home cell / nearby exterior.
-    bool PlayerNearNffHome(RE::Actor* actor);
     // Drop parked tracking without moving (return walks).
     void UnmarkParked(RE::Actor* actor);
     bool IsParked(std::uint32_t formId);
@@ -33,7 +31,7 @@ namespace nffa::game {
     // Enable/return anyone still tracked as parked but not on an active mission.
     void ReconcileParked(const std::vector<std::uint32_t>& stillOnMission);
 
-    // Debug: pull every roster/parked follower not in skipIds to the player and force 3D.
+    // Debug: pull every roster/parked follower not in skipIds to the player (NFF warp style).
     // Returns how many were queued for relocate.
     std::size_t UnstickFollowersNearPlayer(const std::unordered_set<std::uint32_t>& skipIds);
 }

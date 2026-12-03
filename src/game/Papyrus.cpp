@@ -70,6 +70,10 @@ namespace nffa::game {
             CacheHomeChest(actor, chest);
         }
 
+        void CacheHomeMarkerNative(RE::StaticFunctionTag*, RE::Actor* actor, RE::TESObjectREFR* marker) {
+            CacheHomeMarker(actor, marker);
+        }
+
         void BeginStoredRosterNative(RE::StaticFunctionTag*) { BeginStoredRoster(); }
 
         void RegisterStoredFollowerNative(RE::StaticFunctionTag*, RE::Actor* actor) {
@@ -133,6 +137,7 @@ namespace nffa::game {
         vm->RegisterFunction("NffIsPresent", "NFFAdventures", NffIsPresent);
         vm->RegisterFunction("CacheNormalChest", "NFFAdventures", CacheNormalChestNative);
         vm->RegisterFunction("CacheHomeChest", "NFFAdventures", CacheHomeChestNative);
+        vm->RegisterFunction("CacheHomeMarker", "NFFAdventures", CacheHomeMarkerNative);
         vm->RegisterFunction("BeginStoredRoster", "NFFAdventures", BeginStoredRosterNative);
         vm->RegisterFunction("RegisterStoredFollower", "NFFAdventures", RegisterStoredFollowerNative);
         vm->RegisterFunction("SyncGuildMasterTalk", "NFFAdventures", SyncGuildMasterTalkNative);

@@ -8,6 +8,7 @@ Bool Function ClaimFromSpeaker(Actor akSpeaker) Global Native
 Bool Function NffIsPresent() Global Native
 Function CacheNormalChest(Actor akActor, ObjectReference akChest) Global Native
 Function CacheHomeChest(Actor akActor, ObjectReference akChest) Global Native
+Function CacheHomeMarker(Actor akActor, ObjectReference akMarker) Global Native
 Function BeginStoredRoster() Global Native
 Function RegisterStoredFollower(Actor akActor) Global Native
 Function SyncGuildMasterTalk() Global Native

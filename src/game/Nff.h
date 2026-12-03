@@ -20,6 +20,9 @@ namespace nffa::game {
     void CacheNormalChest(RE::Actor* actor, RE::TESObjectREFR* chest);
     RE::TESObjectREFR* HomeChest(RE::Actor* actor);
     void CacheHomeChest(RE::Actor* actor, RE::TESObjectREFR* chest);
+    // NFF home-base sandbox marker (nwsHomeMarkers[HomeFac rank]).
+    RE::TESObjectREFR* HomeMarker(RE::Actor* actor);
+    void CacheHomeMarker(RE::Actor* actor, RE::TESObjectREFR* marker);
     // Papyrus rebuilds from NFF party aliases + homeActors + outfitActors.
     void BeginStoredRoster();
     void RegisterStoredFollower(RE::Actor* actor);

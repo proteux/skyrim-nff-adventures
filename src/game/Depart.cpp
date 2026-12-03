@@ -60,16 +60,6 @@ namespace nffa::game {
             job.marker.reset();
         }
 
-        void SettleNearPlayer(RE::Actor* actor) {
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!actor || !player) {
-                return;
-            }
-            // RelocateActor defers Enable/plop/UnmarkParked/EvaluatePackage.
-            RelocateActor(actor, player, true);
-            NFFA_DEBUG("Return plop near player {:08X}", actor->GetFormID());
-        }
-
         bool DepartJobDone(const DepartJob& job) {
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId);
             if (!actor || !actor->Is3DLoaded() || !CanDepartWalk(actor)) {
@@ -117,13 +107,18 @@ namespace nffa::game {
                 return;
             }
             actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
-            // Home path only when we have a cached NFF chest AND the player is away from it.
-            // No anchor → always plop near player (otherwise they stay in the hold forever).
-            if (NffHomeAnchor(actor) && !PlayerNearNffHome(actor)) {
+            // NFF-native: home marker when assigned, else near-player warp. No near-home plop branch.
+            if (NffHomeAnchor(actor)) {
                 ReturnActorToNffHome(actor);
                 return;
             }
-            SettleNearPlayer(actor);
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (player) {
+                RelocateActor(actor, player, true);
+                NFFA_DEBUG("Return near player (no home marker) {:08X}", actor->GetFormID());
+            } else {
+                ReturnActorToNffHome(actor);
+            }
         }
     }
 
