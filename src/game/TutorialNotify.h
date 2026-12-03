@@ -9,4 +9,6 @@ namespace nffa::game {
     void NotifyTalkFollowers(const char* functionName);
     // Call nffa_TrackFollowers SyncFromNative for manual roster map markers.
     void NotifyRosterTrack(const char* functionName);
+    // Nested SKSE tasks: wait for RelocateActor Enable, then ForceRefreshTracked on both.
+    void ScheduleForceRefreshTrackers();
 }

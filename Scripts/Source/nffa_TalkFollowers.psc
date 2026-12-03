@@ -77,3 +77,23 @@ Function RefreshTrackedText()
 		j += 1
 	EndWhile
 EndFunction
+
+; After mission return (Disable/hold/MoveTo), pins go stale while the signature is
+; unchanged. Hide+force-show reattaches map markers to the post-move ref.
+Function ForceRefreshTracked()
+	LastSig = -1
+	Int j = 0
+	While j < MaxSlots
+		ReferenceAlias slot = GetAlias(j) as ReferenceAlias
+		Actor w = None
+		If slot
+			w = slot.GetReference() as Actor
+		EndIf
+		If w && IsObjectiveDisplayed(j)
+			SetObjectiveDisplayed(j, false)
+			SetObjectiveDisplayed(j, true, true)
+		EndIf
+		j += 1
+	EndWhile
+	SyncFromNative()
+EndFunction

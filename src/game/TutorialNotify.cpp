@@ -65,4 +65,27 @@ namespace nffa::game {
     void NotifyRosterTrack(const char* functionName) {
         NotifyQuest(kRosterTrackQuest, kRosterTrackScript, functionName);
     }
+
+    void ScheduleForceRefreshTrackers() {
+        auto* tasks = SKSE::GetTaskInterface();
+        if (!tasks) {
+            NotifyTalkFollowers("ForceRefreshTracked");
+            NotifyRosterTrack("ForceRefreshTracked");
+            return;
+        }
+        // RelocateActor Enable runs on the next task — nest one more so pins attach
+        // to the post-move ref, not the hold-cell one.
+        tasks->AddTask([] {
+            auto* inner = SKSE::GetTaskInterface();
+            if (!inner) {
+                NotifyTalkFollowers("ForceRefreshTracked");
+                NotifyRosterTrack("ForceRefreshTracked");
+                return;
+            }
+            inner->AddTask([] {
+                NotifyTalkFollowers("ForceRefreshTracked");
+                NotifyRosterTrack("ForceRefreshTracked");
+            });
+        });
+    }
 }

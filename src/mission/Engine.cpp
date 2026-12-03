@@ -1073,6 +1073,8 @@ namespace nffa::mission {
             reports_.erase(reports_.begin());
         }
         SyncTalkTrackUnlocked();
+        SyncRosterTrackUnlocked();
+        game::ScheduleForceRefreshTrackers();
     }
 
     std::string Engine::RecallMissionUnlocked(const std::string& missionId) {
@@ -1096,6 +1098,9 @@ namespace nffa::mission {
         reports_.push_back(
             { m->id, m->title, false, true, NowDays(), m->memberFormIds, "Recalled - rewards forfeited, 50% cost refunded" });
         Notify("Mission recalled");
+        SyncTalkTrackUnlocked();
+        SyncRosterTrackUnlocked();
+        game::ScheduleForceRefreshTrackers();
         return "ok";
     }
 

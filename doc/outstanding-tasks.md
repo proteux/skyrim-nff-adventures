@@ -7,3 +7,4 @@
 - conversations in actual dialog (for translated)?
 - adventurers are limited to those who have home bases or have outfits, not everyone you've ever met... maybe that's ok?
 - full body scale (shrink / giant)
+- can we make them partially transparent?

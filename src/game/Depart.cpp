@@ -8,15 +8,11 @@
 
 #include <chrono>
 #include <cmath>
-#include <numbers>
 
 namespace nffa::game {
     namespace {
         constexpr float kWalkUnits = 2500.0f;
         constexpr float kArriveUnits = 200.0f;
-        // Nearby return plop: far enough to read as "just arrived", close enough for small interiors.
-        constexpr float kReturnPlopInterior = 320.0f;
-        constexpr float kReturnPlopExterior = 700.0f;
         constexpr auto kWalkTimeout = std::chrono::seconds(18);
 
         // Skyrim.esm XMarkerHeading
@@ -64,31 +60,13 @@ namespace nffa::game {
             job.marker.reset();
         }
 
-        void PlaceNearPlayer(RE::Actor* actor) {
+        void SettleNearPlayer(RE::Actor* actor) {
             auto* player = RE::PlayerCharacter::GetSingleton();
             if (!actor || !player) {
                 return;
             }
-            // Relocate into the player's cell (Disable/Enable + MoveToHigh), then offset.
-            RelocateActor(actor, player);
-            const auto p = player->GetPosition();
-            const float dist = player->GetWorldspace() ? kReturnPlopExterior : kReturnPlopInterior;
-            // Spread members around the circle so a party doesn't stack on one spot.
-            const float ang = static_cast<float>(actor->GetFormID() % 12) * (std::numbers::pi_v<float> / 6.0f);
-            actor->SetPosition(
-                RE::NiPoint3{ p.x + std::cos(ang) * dist, p.y + std::sin(ang) * dist, p.z }, true);
-            if (actor->Is3DLoaded()) {
-                actor->Update3DPosition(true);
-            }
-        }
-
-        void SettleNearPlayer(RE::Actor* actor) {
-            if (!actor) {
-                return;
-            }
-            UnmarkParked(actor);
-            PlaceNearPlayer(actor);
-            actor->EvaluatePackage(false, false);
+            // RelocateActor defers Enable/plop/UnmarkParked/EvaluatePackage.
+            RelocateActor(actor, player, true);
             NFFA_DEBUG("Return plop near player {:08X}", actor->GetFormID());
         }
 
@@ -139,7 +117,9 @@ namespace nffa::game {
                 return;
             }
             actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
-            if (!PlayerNearNffHome(actor)) {
+            // Home path only when we have a cached NFF chest AND the player is away from it.
+            // No anchor → always plop near player (otherwise they stay in the hold forever).
+            if (NffHomeAnchor(actor) && !PlayerNearNffHome(actor)) {
                 ReturnActorToNffHome(actor);
                 return;
             }
@@ -237,6 +217,6 @@ namespace nffa::game {
     }
 
     void TickReturn() {
-        // Return is instant plop; no deferred walk jobs.
+        // Return finishes on the SKSE task queue (RelocateActor → FinishRelocate).
     }
 }

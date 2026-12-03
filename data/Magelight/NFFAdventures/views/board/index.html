@@ -386,7 +386,7 @@ body::before {
 .chip.ember { border-color: rgba(224,161,90,0.4); color: var(--ember); }
 .chip.warn { border-color: rgba(212,168,74,0.45); color: var(--warn); }
 
-/* In the Field — three equal mission bays */
+/* Active Missions — three equal mission bays */
 #active.field-bays {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1754,7 +1754,7 @@ body::before {
     <nav class="tabs" id="tabs">
       <button class="tab active" data-tab="board"><span class="num">I</span>Board</button>
       <button class="tab" data-tab="roster"><span class="num">II</span>Roster</button>
-      <button class="tab" data-tab="active"><span class="num">III</span>In the Field</button>
+      <button class="tab" data-tab="active"><span class="num">III</span>Active Missions</button>
       <button class="tab" data-tab="reports"><span class="num">IV</span>Reports</button>
       <button class="tab" data-tab="settings"><span class="num">V</span>History</button>
       <button class="tab" data-tab="config"><span class="num">VI</span>Config</button>
@@ -2000,7 +2000,7 @@ body::before {
         <div class="scroll" id="roster"></div>
       </div>
       <div id="pane-active" class="center-pane">
-        <div class="frame-title">In the field <span class="sub">3 mission bays</span></div>
+        <div class="frame-title">Active missions <span class="sub">3 mission bays</span></div>
         <div class="field-bays" id="active"></div>
         <div class="field-dispatch">
           <button class="btn primary" id="btnDispatch" disabled title="Send all pending teams and close the board">Dispatch Teams</button>
@@ -2187,7 +2187,7 @@ body::before {
             <div class="debug-grid" id="debugBlock">
               <div class="debug-card">
                 <h4>Force complete</h4>
-                <p>Complete the mission selected on In the Field — success or failure — without waiting for the clock.</p>
+                <p>Complete the mission selected on Active Missions — success or failure — without waiting for the clock.</p>
                 <div class="debug-selected" id="debugSelected">No mission selected.</div>
                 <div class="actions">
                   <button class="btn" id="btnForceOk">Force success</button>
@@ -2237,7 +2237,7 @@ body::before {
         <div class="cost-line" id="costLine" hidden><img src="../../assets/icon-gold.jpg" alt=""/> <span id="costText"></span></div>
       </div>
       <div class="actions">
-        <button class="btn primary" id="btnStart" disabled>Send Team</button>
+        <button class="btn primary" id="btnStart" disabled>Plan Mission</button>
         <div style="display:flex;gap:8px">
           <button class="btn" id="btnSkip" style="flex:1" disabled>Skip offer</button>
           <button class="btn ghost" id="btnClear" style="flex:1" disabled>Clear</button>
@@ -3303,7 +3303,7 @@ function stageTitle(f) {
     case 'OnMission':
       return 'Already on a mission';
     case 'Pending':
-      return 'Staged on another outing — open it under In the Field to edit';
+      return 'Staged on another outing — open it under Active Missions to edit';
     case 'Busy':
       return 'In your party (or on a dig)';
     case 'Injured': {
@@ -4163,7 +4163,7 @@ function renderHistDebug() {
   if (!el) return;
   const m = activeMissionLabel();
   if (!m) {
-    el.innerHTML = 'No mission selected. Open <strong>In the Field</strong> and click a running contract first.';
+    el.innerHTML = 'No mission selected. Open <strong>Active Missions</strong> and click a running contract first.';
     return;
   }
   const status = m.completed
@@ -4589,7 +4589,7 @@ function render() {
       : `${state.members.length}/3 companions`;
     document.getElementById('offerHint').textContent = editing
       ? 'Swap companions, then Update Team. Hit Dispatch when you are ready to send.'
-      : 'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, then send.';
+      : 'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, Plan Mission, then Dispatch.';
   } else {
     staged.hidden = true;
     stagingSub.textContent = '1–3 companions';
@@ -4606,7 +4606,7 @@ function syncStagingActions() {
   const canSend = staged && state.members.length >= 1;
   const btn = document.getElementById('btnStart');
   btn.disabled = !canSend;
-  btn.textContent = editing ? 'Update Team' : 'Send Team';
+  btn.textContent = editing ? 'Update Team' : 'Plan Mission';
   document.getElementById('btnSkip').disabled = !staged || editing;
   document.getElementById('btnClear').disabled = !staged;
 }

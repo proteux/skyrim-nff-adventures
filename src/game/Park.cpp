@@ -4,11 +4,87 @@
 #include "game/Nff.h"
 #include "mission/TravelMath.h"
 
+#include <cmath>
+#include <numbers>
+
 namespace nffa::game {
     namespace {
         RE::TESObjectREFR* g_holdMarker = nullptr;
         std::mutex g_parkMx;
         std::unordered_set<std::uint32_t> g_parked;
+
+        // Small nudge so a party doesn't stack; navmesh snap fixes walls/terrain.
+        constexpr float kReturnPlopInterior = 128.0f;
+        constexpr float kReturnPlopExterior = 256.0f;
+
+        void PromoteInAttachedCell(RE::Actor* actor) {
+            if (!actor) {
+                return;
+            }
+            auto* cell = actor->GetParentCell();
+            if (!cell || !cell->IsAttached()) {
+                return;
+            }
+            // Parked followers were AI-off in a never-attached hold cell — MoveTo alone often
+            // leaves them below high process (no 3D) until the player changes cells.
+            actor->MoveToHigh();
+            if (actor->Is3DLoaded()) {
+                actor->Update3DPosition(true);
+            }
+        }
+
+        void ApplyPlopNearPlayer(RE::Actor* actor, RE::Actor* player) {
+            if (!actor || !player) {
+                return;
+            }
+            const auto p = player->GetPosition();
+            const float dist = player->GetWorldspace() ? kReturnPlopExterior : kReturnPlopInterior;
+            const float ang = static_cast<float>(actor->GetFormID() % 12) * (std::numbers::pi_v<float> / 6.0f);
+            actor->SetPosition(
+                RE::NiPoint3{ p.x + std::cos(ang) * dist, p.y + std::sin(ang) * dist, p.z }, true);
+            actor->MoveToNearestNavmesh(0.0f);
+            if (actor->Is3DLoaded()) {
+                actor->Update3DPosition(true);
+            }
+        }
+
+        bool StillStranded(RE::Actor* actor) {
+            return actor && (actor->IsDisabled() || IsInHoldingCell(actor));
+        }
+
+        void FinishRelocate(std::uint32_t id, bool plopNearPlayer) {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+            if (!actor) {
+                return;
+            }
+            actor->Enable(false);
+            PromoteInAttachedCell(actor);
+
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (plopNearPlayer && player) {
+                ApplyPlopNearPlayer(actor, player);
+            }
+
+            // MoveTo from the hold can fail silently when there was no usable dest — pull to player.
+            if (StillStranded(actor) && player) {
+                logger::warn("Return {:08X} still in hold/disabled — falling back to player", id);
+                if (!actor->IsDisabled()) {
+                    actor->Disable();
+                }
+                actor->EnableAI(true);
+                actor->MoveTo(player);
+                actor->Enable(false);
+                PromoteInAttachedCell(actor);
+                ApplyPlopNearPlayer(actor, player);
+            }
+
+            if (StillStranded(actor)) {
+                logger::warn("Return {:08X} still stranded after player fallback", id);
+            }
+            UnmarkParked(actor);
+            actor->EvaluatePackage(false, false);
+            NFFA_DEBUG("Return settled {:08X} plop={}", id, plopNearPlayer);
+        }
     }
 
     void SetHoldMarker(RE::TESObjectREFR* marker) {
@@ -106,44 +182,23 @@ namespace nffa::game {
         g_parked.erase(actor->GetFormID());
     }
 
-    void PromoteInAttachedCell(RE::Actor* actor) {
-        if (!actor) {
-            return;
-        }
-        auto* cell = actor->GetParentCell();
-        if (!cell || !cell->IsAttached()) {
-            return;
-        }
-        // Parked followers were AI-off in a never-attached hold cell — MoveTo alone often
-        // leaves them below high process (no 3D) until the player changes cells.
-        actor->MoveToHigh();
-        if (actor->Is3DLoaded()) {
-            actor->Update3DPosition(true);
-        }
-    }
-
-    void RelocateActor(RE::Actor* actor, RE::TESObjectREFR* dest) {
+    void RelocateActor(RE::Actor* actor, RE::TESObjectREFR* dest, bool plopNearPlayer) {
         if (!actor || !dest) {
             return;
         }
-        // CK/wiki pattern: Disable → MoveTo → Enable forces a clean cell attach when
-        // pulling a ref out of an unloaded holding cell into the player's loaded cell.
+        // Same frame: detach + MoveTo. Enable/promote/plop next task — same-frame
+        // Disable/Enable is the Papyrus anti-pattern and often leaves 3D stale.
         if (!actor->IsDisabled()) {
             actor->Disable();
         }
         actor->EnableAI(true);
         actor->MoveTo(dest);
-        actor->Enable(false);
-        PromoteInAttachedCell(actor);
 
-        // Process lists may need a frame before high-process / 3D sticks after Enable.
         const auto id = actor->GetFormID();
         if (auto* tasks = SKSE::GetTaskInterface()) {
-            tasks->AddTask([id] {
-                if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id)) {
-                    PromoteInAttachedCell(a);
-                }
-            });
+            tasks->AddTask([id, plopNearPlayer] { FinishRelocate(id, plopNearPlayer); });
+        } else {
+            FinishRelocate(id, plopNearPlayer);
         }
     }
 
@@ -152,18 +207,22 @@ namespace nffa::game {
             return false;
         }
         RE::TESObjectREFR* home = NffHomeAnchor(actor);
+        auto* player = RE::PlayerCharacter::GetSingleton();
         if (home) {
-            RelocateActor(actor, home);
+            RelocateActor(actor, home, false);
+        } else if (player) {
+            logger::warn("No NFF home/outfit chest for {:08X} — returning near player", actor->GetFormID());
+            RelocateActor(actor, player, true);
         } else {
             if (actor->IsDisabled()) {
                 actor->Enable(false);
             }
             actor->EnableAI(true);
-            logger::warn("No NFF home/outfit chest for {:08X} — package eval only", actor->GetFormID());
+            UnmarkParked(actor);
+            actor->EvaluatePackage(false, false);
+            logger::warn("No NFF home and no player for {:08X} — package eval only", actor->GetFormID());
         }
-        UnmarkParked(actor);
-        actor->EvaluatePackage(false, false);
-        NFFA_DEBUG("Returned {:08X} to NFF home", actor->GetFormID());
+        // UnmarkParked / EvaluatePackage run in FinishRelocate when RelocateActor ran.
         return true;
     }
 
