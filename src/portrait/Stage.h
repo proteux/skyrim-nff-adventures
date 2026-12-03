@@ -27,9 +27,10 @@ namespace nffa::portrait {
     };
 
     // Clone-at-player portrait session: AI-off copy, first-person (no free-cam).
-    // Subject is placed/turned to face the camera; player look picks the background.
-    // Hold Space = live: freezeTime + UpdateAnimation settle (OBody-style). Enter/Photograph
-    // = Take, Esc = Quit. Magelight is review-only.
+    // Subject faces the camera; player look picks the background. World time stays
+    // running (FaceGen KeyframesUpdate needs dt). Hold Space = live AI + UpdateAnimation
+    // settle + reassert expression; DoNothing package (no AI reset) blocks pathing.
+    // Release = AI off. Enter/Photograph = Take, Esc = Quit. Magelight is review-only.
     class Stage {
     public:
         static Stage& Get();
@@ -57,7 +58,7 @@ namespace nffa::portrait {
         void SetExpression(Expression expression);
         void CyclePose(int delta);
         void CycleExpression(int delta);
-        void SetLive(bool live);  // hold-Space: settle anim while frozen
+        void SetLive(bool live);  // hold-Space: AI on + settle while world time runs
 
         [[nodiscard]] Pose CurrentPose() const { return pose_; }
         [[nodiscard]] Expression CurrentExpression() const { return expression_; }
@@ -81,12 +82,17 @@ namespace nffa::portrait {
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         void ApplyPose();
         void ApplyExpression();
-        void SettleAnim(int steps);  // UpdateAnimation while frozen (burst vs live tick)
-        void BoothTick();            // reframe subject to look; settle while live
-        void FreezePoseAndReframe();
-        void FaceSubject(bool forcePlace);  // place clone in view (don't rotate player)
+        [[nodiscard]] bool WriteExpression();
+        void WakeCloneAi();
+        void FreezeClone();  // AI off only — does not freeze world time
+        void PinDoNothing();  // stop package pathing without EvaluatePackage(reset)
+        [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;
+        void EnsurePoseHeld();  // re-PlayIdle only if a different idle stole the slot
+        void SettleAnim(int steps);
+        void BoothTick();
+        void FaceSubject(bool forcePlace);
         void EnsureFirstPerson();
-        void SetTimeFrozen(bool frozen);
+        void ClearTimeFrozen();  // safety: never leave Main::freezeTime on after booth
         void EnterScene();
         void LeaveScene();
         void HideOthers();
@@ -99,8 +105,9 @@ namespace nffa::portrait {
         bool copyReady_ = false;
         bool controlsLocked_ = false;
         bool wasFirstPerson_ = false;
-        bool frozeTime_ = false;
         bool live_ = false;
+        bool faceGenReady_ = false;
+        bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
         Pose pose_ = Pose::IdleStand;
         Expression expression_ = Expression::Neutral;

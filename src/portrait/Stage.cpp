@@ -16,10 +16,10 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
-        constexpr int kSettleBurstSteps = 10;   // leave A-pose quickly after PlayIdle
-        constexpr int kLiveAnimSteps = 1;       // ~realtime while Space held (was burst-per-frame)
+        constexpr int kSettleBurstSteps = 12;  // brief AI-on settle when not holding Space
+        constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
         constexpr float kSettleStep = 1.0F / 60.0F;
-        constexpr int kSmpRebindEvery = 12;     // full SMP rebind while freezeTime suspends it
+        constexpr int kSmpRebindEvery = 12;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
         using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
@@ -128,6 +128,9 @@ namespace nffa::portrait {
         pose_ = Pose::IdleStand;
         expression_ = Expression::Neutral;
         live_ = false;
+        faceGenReady_ = false;
+        doNothingPinned_ = false;
+        liveTicksSinceSmp_ = 0;
         boothTickPending_ = false;
         ++boothGen_;
 
@@ -160,6 +163,9 @@ namespace nffa::portrait {
         active_ = false;
         copyReady_ = false;
         live_ = false;
+        faceGenReady_ = false;
+        doNothingPinned_ = false;
+        liveTicksSinceSmp_ = 0;
         expression_ = Expression::Neutral;
         pose_ = Pose::IdleStand;
     }
@@ -267,7 +273,6 @@ namespace nffa::portrait {
         lastPlaceYaw_ = RE::PlayerCharacter::GetSingleton() ? RE::PlayerCharacter::GetSingleton()->GetAngleZ() : 0.0F;
         ApplyPose();
         ApplyExpression();
-        SettleAnim(kSettleBurstSteps);
         HideOthers();
         FaceSubject(true);
         copyReady_ = true;
@@ -395,8 +400,7 @@ namespace nffa::portrait {
         pose_ = pose;
         if (copyReady_) {
             ApplyPose();
-            SettleAnim(kSettleBurstSteps);
-            ApplyExpression();
+            static_cast<void>(WriteExpression());
             RefreshHints();
         }
     }
@@ -430,34 +434,100 @@ namespace nffa::portrait {
         live_ = live;
         if (live_) {
             liveTicksSinceSmp_ = 0;
-            SetTimeFrozen(true);
+            WakeCloneAi();
             ApplyPose();
-            ApplyExpression();
-            // Live always needs AI on so UpdateAnimation / idles run for every clone.
-            // ApplyPose used to leave IdleStand (and failed PlayIdle) AI-off → some subjects frozen.
-            if (auto* copy = copy_.get()) {
-                copy->EnableAI(true);
-                copy->StopMoving(0.0F);
-            }
+            static_cast<void>(WriteExpression());
             SettleAnim(kSettleBurstSteps);
             RebindPhysics(copy_.get());
         } else {
-            FreezePoseAndReframe();
+            FreezeClone();
             RebindPhysics(copy_.get());
-            SetTimeFrozen(false);
         }
         RefreshHints();
     }
 
-    void Stage::ApplyExpression() {
+    void Stage::WakeCloneAi() {
         auto* copy = copy_.get();
         if (!copy) {
             return;
         }
+        // PlayIdle / FaceGen KeyframesUpdate need AI on and world time running (no freezeTime).
+        copy->EnableAI(true);
+        PinDoNothing();
+        copy->StopMoving(0.0F);
+    }
+
+    void Stage::FreezeClone() {
+        auto* copy = copy_.get();
+        if (!copy) {
+            return;
+        }
+        copy->EnableAI(false);
+        copy->StopMoving(0.0F);
+    }
+
+    void Stage::PinDoNothing() {
+        auto* copy = copy_.get();
+        if (!copy) {
+            return;
+        }
+        // Replace sandbox/default packages so live AI cannot path away. Do NOT call
+        // EvaluatePackage(..., resetAI=true) — that froze everyone last time.
+        copy->InitiateDoNothingPackage();
+        if (!doNothingPinned_) {
+            doNothingPinned_ = true;
+            NFFA_DEBUG("Portrait: DoNothing pinned on clone {:08X}", copyId_);
+        }
+    }
+
+    RE::TESIdleForm* Stage::CurrentPoseIdle() const {
+        const char* editorId = nullptr;
+        for (const auto& def : kPoses) {
+            if (def.pose == pose_) {
+                editorId = def.editorId;
+                break;
+            }
+        }
+        if (!editorId) {
+            return nullptr;
+        }
+        return RE::TESForm::LookupByEditorID<RE::TESIdleForm>(editorId);
+    }
+
+    void Stage::EnsurePoseHeld() {
+        auto* copy = copy_.get();
+        auto* want = CurrentPoseIdle();
+        if (!copy || !want) {
+            return;
+        }
+        auto* process = copy->GetActorRuntimeData().currentProcess;
+        const auto* have = process && process->high ? process->high->currentProcessIdle : nullptr;
+        // Re-PlayIdle only when another idle stole the slot. Same-idle replay stops loops (CK).
+        if (have && have != want) {
+            NFFA_DEBUG("Portrait: pose drifted (have={} want={}), reapplying", have->GetFormEditorID(),
+                PoseName(pose_));
+            ApplyPose();
+        }
+    }
+
+    bool Stage::WriteExpression() {
+        auto* copy = copy_.get();
+        if (!copy) {
+            return false;
+        }
         auto* face = copy->GetFaceGenAnimationData();
         if (!face) {
-            logger::warn("Portrait expression: clone has no FaceGen data");
-            return;
+            if (faceGenReady_) {
+                faceGenReady_ = false;
+                logger::warn("Portrait expression: FaceGen disappeared on clone {:08X}", copyId_);
+            } else {
+                NFFA_DEBUG("Portrait expression: waiting for FaceGen on clone {:08X}", copyId_);
+            }
+            return false;
+        }
+        if (!faceGenReady_) {
+            faceGenReady_ = true;
+            logger::info("Portrait expression: FaceGen ready on clone {:08X}", copyId_);
         }
 
         std::int32_t faceIdx = -1;
@@ -469,12 +539,10 @@ namespace nffa::portrait {
         }
 
         // Match mfgfix: SetExpressionOverride only rewrites while exprOverride is false;
-        // then pin the flag so dialogue/AI cannot clear it. Without the toggle, later
-        // booth ticks (and even the first re-apply) become no-ops.
+        // then pin so dialogue/AI cannot clear it.
         {
             RE::BSSpinLockGuard lock(face->lock);
             if (faceIdx < 0) {
-                // BoothTick re-calls this every live frame — only Reset when clearing an override.
                 if (face->exprOverride) {
                     face->ClearExpressionOverride();
                     face->Reset(0.0F, true, false, false, false);
@@ -485,13 +553,18 @@ namespace nffa::portrait {
                 face->exprOverride = true;
             }
         }
+        return true;
+    }
 
-        // FaceGen morphs reach the mesh via animation update; AI-off clones often skip that.
+    void Stage::ApplyExpression() {
+        if (!WriteExpression()) {
+            return;
+        }
+        // World time stays running so FaceGen KeyframesUpdate can push morphs (tattoo path).
         if (!live_) {
-            copy->EnableAI(true);
+            WakeCloneAi();
             SettleAnim(kSettleBurstSteps);
-            copy->EnableAI(false);
-            copy->StopMoving(0.0F);
+            FreezeClone();
         }
     }
 
@@ -509,16 +582,19 @@ namespace nffa::portrait {
             }
         }
 
+        WakeCloneAi();
+
         auto* process = copy->GetActorRuntimeData().currentProcess;
         if (!editorId) {
             if (process) {
                 process->StopCurrentIdle(copy, true);
             }
-            if (live_) {
-                copy->EnableAI(true);
-                copy->StopMoving(0.0F);
+            if (!live_) {
+                SettleAnim(kSettleBurstSteps);
+                FreezeClone();
+                RebindPhysics(copy);
             } else {
-                copy->EnableAI(false);
+                copy->StopMoving(0.0F);
             }
             return;
         }
@@ -529,39 +605,27 @@ namespace nffa::portrait {
             if (process) {
                 process->StopCurrentIdle(copy, true);
             }
-            if (live_) {
-                copy->EnableAI(true);
-                copy->StopMoving(0.0F);
-            } else {
-                copy->EnableAI(false);
+            if (!live_) {
+                FreezeClone();
             }
             return;
         }
 
-        // Freeze briefly so packages can't path while AI is on for PlayIdle.
-        const bool heldFreeze = frozeTime_;
-        if (!heldFreeze) {
-            SetTimeFrozen(true);
+        bool played = process->PlayIdle(copy, idle, nullptr);
+        if (!played && !idle->animEventName.empty()) {
+            played = copy->NotifyAnimationGraph(idle->animEventName);
+            logger::warn("Portrait pose {}: PlayIdle failed, NotifyAnimationGraph({}) -> {}", editorId,
+                idle->animEventName.c_str(), played);
+        } else if (!played) {
+            logger::warn("Portrait pose {}: PlayIdle failed (no anim event)", editorId);
+        } else {
+            NFFA_DEBUG("Portrait pose {}: PlayIdle ok", editorId);
         }
-        copy->EnableAI(true);
-        if (!process->PlayIdle(copy, idle, nullptr)) {
-            logger::warn("Portrait pose {}: PlayIdle failed", editorId);
-            if (!live_) {
-                copy->EnableAI(false);
-            } else {
-                copy->StopMoving(0.0F);
-            }
-            if (!heldFreeze && !live_) {
-                SetTimeFrozen(false);
-            }
-            return;
-        }
+
         if (!live_) {
             SettleAnim(kSettleBurstSteps);
-            copy->EnableAI(false);
-            if (!heldFreeze) {
-                SetTimeFrozen(false);
-            }
+            FreezeClone();
+            RebindPhysics(copy);
         } else {
             copy->StopMoving(0.0F);
         }
@@ -600,28 +664,27 @@ namespace nffa::portrait {
     void Stage::BoothTick() {
         // Keep the subject in the player's current look so mouse aim picks the background.
         FaceSubject(false);
-        if (live_) {
-            SettleAnim(kLiveAnimSteps);
+        if (!faceGenReady_) {
             ApplyExpression();
-            // freezeTime suspends FSMP; periodic full rebind snaps hair/cloth to the new bones.
+        }
+        if (live_) {
+            if (auto* copy = copy_.get()) {
+                copy->StopMoving(0.0F);
+            }
+            EnsurePoseHeld();
+            SettleAnim(kLiveAnimSteps);
+            static_cast<void>(WriteExpression());
             if (++liveTicksSinceSmp_ >= kSmpRebindEvery) {
                 liveTicksSinceSmp_ = 0;
                 RebindPhysics(copy_.get());
             }
+        } else if (expression_ != Expression::Neutral) {
+            if (auto* copy = copy_.get()) {
+                if (auto* face = copy->GetFaceGenAnimationData(); face && !face->exprOverride) {
+                    ApplyExpression();
+                }
+            }
         }
-    }
-
-    void Stage::FreezePoseAndReframe() {
-        auto* copy = copy_.get();
-        if (!copy || !active_ || !copyReady_) {
-            return;
-        }
-        live_ = false;
-        liveTicksSinceSmp_ = 0;
-        copy->EnableAI(false);
-        copy->StopMoving(0.0F);
-        FaceSubject(true);
-        ApplyExpression();
     }
 
     void Stage::EnsureFirstPerson() {
@@ -656,26 +719,19 @@ namespace nffa::portrait {
         PlaceCopyInFront(copy);
     }
 
-    void Stage::SetTimeFrozen(bool frozen) {
+    void Stage::ClearTimeFrozen() {
+        // Booth never sets freezeTime (FaceGen needs KeyframesUpdate dt). Clear leftover if any.
         auto* main = RE::Main::GetSingleton();
         if (!main) {
             return;
         }
-        auto& data = main->GetRuntimeData();
-        if (frozen) {
-            if (!data.freezeTime) {
-                data.freezeTime = true;
-                frozeTime_ = true;
-            }
-        } else if (frozeTime_) {
-            data.freezeTime = false;
-            frozeTime_ = false;
-        }
+        main->GetRuntimeData().freezeTime = false;
     }
 
     void Stage::EnterScene() {
         LockControls(true);
         EnsureFirstPerson();
+        ClearTimeFrozen();
         if (auto* ui = RE::UI::GetSingleton()) {
             if (auto hud = ui->GetMenu(RE::HUDMenu::MENU_NAME); hud && hud->uiMovie && hud->uiMovie->GetVisible()) {
                 hud->uiMovie->SetVisible(false);
@@ -687,10 +743,11 @@ namespace nffa::portrait {
         ++boothGen_;
         boothTickPending_ = false;
         live_ = false;
+        liveTicksSinceSmp_ = 0;
         HideHints();
         ShowHidden();
         LockControls(false);
-        SetTimeFrozen(false);
+        ClearTimeFrozen();
         if (auto* ui = RE::UI::GetSingleton()) {
             if (auto hud = ui->GetMenu(RE::HUDMenu::MENU_NAME); hud && hud->uiMovie) {
                 hud->uiMovie->SetVisible(true);
@@ -808,8 +865,9 @@ namespace nffa::portrait {
             return false;
         }
         if (live_) {
-            FreezePoseAndReframe();
-            RefreshHints();
+            SetLive(false);
+        } else {
+            FreezeClone();
         }
         auto* target = target_.get();
         if (!target) {

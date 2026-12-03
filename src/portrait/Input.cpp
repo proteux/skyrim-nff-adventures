@@ -38,7 +38,7 @@ namespace nffa::portrait {
             }
             const auto code = button->GetIDCode();
 
-            // Hold Space: live while pressed so pose/expression can transition; release freezes.
+            // Hold Space: live while pressed so pose/expression can transition; release freezes AI.
             if (code == kSpace) {
                 if (!Stage::Get().Ready() || ReviewOpen()) {
                     continue;
