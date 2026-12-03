@@ -405,7 +405,6 @@ namespace nffa::portrait {
         expression_ = expression;
         if (copyReady_) {
             ApplyExpression();
-            SettleAnim(kSettleBurstSteps);
             RefreshHints();
         }
     }
@@ -434,7 +433,7 @@ namespace nffa::portrait {
             SetTimeFrozen(true);
             ApplyPose();
             ApplyExpression();
-            SettleAnim(kSettleBurstSteps);
+            SettleAnim(kSettleBurstSteps);  // live: AI already on from ApplyPose
             RebindPhysics(copy_.get());
         } else {
             FreezePoseAndReframe();
@@ -449,6 +448,12 @@ namespace nffa::portrait {
         if (!copy) {
             return;
         }
+        auto* face = copy->GetFaceGenAnimationData();
+        if (!face) {
+            logger::warn("Portrait expression: clone has no FaceGen data");
+            return;
+        }
+
         std::int32_t faceIdx = -1;
         for (const auto& def : kExpressions) {
             if (def.expression == expression_) {
@@ -456,12 +461,28 @@ namespace nffa::portrait {
                 break;
             }
         }
-        if (faceIdx < 0) {
-            copy->ClearExpressionOverride();
-            return;
+
+        // Match mfgfix: SetExpressionOverride only rewrites while exprOverride is false;
+        // then pin the flag so dialogue/AI cannot clear it. Without the toggle, later
+        // booth ticks (and even the first re-apply) become no-ops.
+        {
+            RE::BSSpinLockGuard lock(face->lock);
+            if (faceIdx < 0) {
+                face->ClearExpressionOverride();
+                face->Reset(0.0F, true, false, false, false);
+            } else {
+                face->exprOverride = false;
+                face->SetExpressionOverride(static_cast<std::uint32_t>(faceIdx), 1.0F);
+                face->exprOverride = true;
+            }
         }
-        if (auto* face = copy->GetFaceGenAnimationData()) {
-            face->SetExpressionOverride(static_cast<std::uint32_t>(faceIdx), 1.0F);
+
+        // FaceGen morphs reach the mesh via animation update; AI-off clones often skip that.
+        if (!live_) {
+            copy->EnableAI(true);
+            SettleAnim(kSettleBurstSteps);
+            copy->EnableAI(false);
+            copy->StopMoving(0.0F);
         }
     }
 
@@ -576,7 +597,6 @@ namespace nffa::portrait {
         copy->StopMoving(0.0F);
         FaceSubject(true);
         ApplyExpression();
-        SettleAnim(kSettleBurstSteps);
     }
 
     void Stage::EnsureFirstPerson() {
