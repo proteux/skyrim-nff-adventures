@@ -62,9 +62,8 @@ namespace nffa::mutation {
                 return;
             }
             ClearOurMorphs(actor);
-            // bodyIntensity 0..1 scales loud diagnostic slider targets under "NFFA".
-            // Targets intentionally overshoot BodySlide 100 so a single hit is obvious
-            // under armor (dial back once we've confirmed the pipeline works).
+            // bodyIntensity 0..1 scales ~2× BodySlide targets under "NFFA" so a single
+            // mid-intensity hit still reads under armor. Immediate FlushMorphs after.
             // Additive vs OBody/RaceMenu keys — same pattern as MTF's proteux-mtf.racemenu key.
             const float t = std::clamp(state.bodyIntensity, 0.0f, 1.0f);
             const char* kind = "none";
@@ -91,7 +90,7 @@ namespace nffa::mutation {
             }
             if (state.Has(MutId::HagravenBargain)) {
                 const float skinny = g_morph->GetMorph(actor, "Skinny", kMorphKey);
-                SetMorph(actor, "Skinny", skinny + 0.6f);
+                SetMorph(actor, "Skinny", skinny + 0.25f);
             }
             FlushMorphs(actor);
             NFFA_DEBUG("BodyMorph: {} {} intensity={:.2f}", state.key, kind, t);

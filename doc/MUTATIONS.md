@@ -40,7 +40,7 @@ Face/Hands/Feet have 6 slots each, body 12 (via shipped `skee64_custom.ini`; C++
 
 ### Body morphs (Heavy / Gaunt / Muscle)
 
-Writes CBBE-style slider offsets under SKEE key `NFFA` (same additive-vs-preset model as MTF’s RaceMenu connector). Each roll adds a random **0.85–1.0** to persisted `bodyIntensity` (cap **1.0**); re-triggers are allowed until the cap. Apply targets intentionally overshoot BodySlide 100 (Heavy/Gaunt/Muscle ~2× plus breast/waist/shoulder helpers) so a single hit reads under armor — dial back once the pipeline is confirmed. Opposing body muts still conflict. `HagravenBargain` adds **+0.6 Skinny** on the same key. Legacy cosaves with a body mut but no intensity field migrate to **0.5**.
+Writes CBBE-style slider offsets under SKEE key `NFFA` (same additive-vs-preset model as MTF’s RaceMenu connector). Each roll adds a random **0.15–0.55** to persisted `bodyIntensity` (cap **1.0**); re-triggers are allowed until the cap. Apply uses ~**2×** BodySlide targets plus breast/waist/shoulder helpers, flushed with an immediate weight rebuild so mid-intensity hits still read under armor. Opposing body muts still conflict. `HagravenBargain` adds **+0.25 Skinny** on the same key. Legacy cosaves with a body mut but no intensity field migrate to **0.5**.
 
 **Heal over time:** on each mission return (before the mutation roll), **BodyHeavy** / **BodyGaunt** silently move **25%** toward baseline (`bodyIntensity *= 0.75`). Below **0.05** the mut drops and morphs clear. No talk / history. **BodyMuscle** does not decay.
 

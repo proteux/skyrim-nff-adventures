@@ -40,9 +40,9 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 
 | Done | Id | Success/Fail | Expect |
 |---|---|---|---|
-| [ ] | **BodyHeavy** | either | Loud Chubby/BigTorso/breast/waist under `NFFA` (+0.85–1.0, ~2× targets). Soft on stealth. Solo again grows (after silent ×0.75 heal). Log: `BodyMorph: … Heavy intensity=`. |
-| [ ] | **BodyGaunt** | fail | Loud Skinny (+ breast smaller / negative waist); silent heal each return like Heavy. |
-| [ ] | **BodyMuscle** | success (tier ≥2) | Loud MuscleAbs/Arms/Legs + shoulders; **no** heal decay. Combat score bump. |
+| [ ] | **BodyHeavy** | either | Chubby/BigTorso/breast/waist under `NFFA` (+0.15–0.55, ~2× targets). Soft on stealth. Solo again grows (after silent ×0.75 heal). Log: `BodyMorph: … Heavy intensity=`. |
+| [ ] | **BodyGaunt** | fail | Skinny (+ breast smaller / negative waist) at ~2×; silent heal each return like Heavy. |
+| [ ] | **BodyMuscle** | success (tier ≥2) | MuscleAbs/Arms/Legs + shoulders at ~2×; **no** heal decay. Combat score bump. |
 | [ ] | **MissingEye** | fail (tier ≥3) | SFO face eye scar. Stealth up / other down. |
 | [ ] | **FalmerScarred** | fail + Falmer tag | SFO face. Same score shape as MissingEye. |
 | [ ] | **Frostbitten** | fail | NFFA wash + blue tint α0.45 (face+body+hands+feet). ResistFrost +25 once. Frost tag score bump. Conflicts with FelTouched / DaedraTouched. |
