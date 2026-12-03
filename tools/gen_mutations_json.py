@@ -286,6 +286,7 @@ OVERLAYS = {
     },
     "TattooBrand": {
         "priority": 1,
+        "tint": "0xFF0000",
         "body": [
             {"kind": "wp-body", "name": "013_TribalRavager"},
             {"kind": "wp-body", "name": "010_Bravery"},

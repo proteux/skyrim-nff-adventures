@@ -176,6 +176,7 @@
       ],
       "overlays": {
         "priority": 1,
+        "tint": "0xFF0000",
         "body": [
           {
             "kind": "wp-body",
