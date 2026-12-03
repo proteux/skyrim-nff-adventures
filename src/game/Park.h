@@ -11,6 +11,9 @@ namespace nffa::game {
 
     bool ParkActor(RE::Actor* actor);
     bool ReturnActorToNffHome(RE::Actor* actor);
+    // Leave hold (or re-enable) into dest's cell. Disable/Enable + MoveToHigh so 3D
+    // appears without requiring the player to zone-transfer.
+    void RelocateActor(RE::Actor* actor, RE::TESObjectREFR* dest);
     // HomeChest, else NormalOutfitChest (same anchor ReturnActorToNffHome uses).
     RE::TESObjectREFR* NffHomeAnchor(RE::Actor* actor);
     // True when the player is in the follower's home cell / nearby exterior.

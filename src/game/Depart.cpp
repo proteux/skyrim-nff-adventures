@@ -75,23 +75,23 @@ namespace nffa::game {
             if (!actor || !player) {
                 return;
             }
-            actor->MoveTo(player);
+            // Relocate into the player's cell (Disable/Enable + MoveToHigh), then offset.
+            RelocateActor(actor, player);
             const auto p = player->GetPosition();
             const float dist = player->GetWorldspace() ? kReturnPlopExterior : kReturnPlopInterior;
             // Spread members around the circle so a party doesn't stack on one spot.
             const float ang = static_cast<float>(actor->GetFormID() % 12) * (std::numbers::pi_v<float> / 6.0f);
             actor->SetPosition(
                 RE::NiPoint3{ p.x + std::cos(ang) * dist, p.y + std::sin(ang) * dist, p.z }, true);
+            if (actor->Is3DLoaded()) {
+                actor->Update3DPosition(true);
+            }
         }
 
         void SettleNearPlayer(RE::Actor* actor) {
             if (!actor) {
                 return;
             }
-            if (actor->IsDisabled()) {
-                actor->Enable(false);
-            }
-            actor->EnableAI(true);
             UnmarkParked(actor);
             PlaceNearPlayer(actor);
             actor->EvaluatePackage(false, false);

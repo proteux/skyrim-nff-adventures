@@ -106,18 +106,59 @@ namespace nffa::game {
         g_parked.erase(actor->GetFormID());
     }
 
+    void PromoteInAttachedCell(RE::Actor* actor) {
+        if (!actor) {
+            return;
+        }
+        auto* cell = actor->GetParentCell();
+        if (!cell || !cell->IsAttached()) {
+            return;
+        }
+        // Parked followers were AI-off in a never-attached hold cell — MoveTo alone often
+        // leaves them below high process (no 3D) until the player changes cells.
+        actor->MoveToHigh();
+        if (actor->Is3DLoaded()) {
+            actor->Update3DPosition(true);
+        }
+    }
+
+    void RelocateActor(RE::Actor* actor, RE::TESObjectREFR* dest) {
+        if (!actor || !dest) {
+            return;
+        }
+        // CK/wiki pattern: Disable → MoveTo → Enable forces a clean cell attach when
+        // pulling a ref out of an unloaded holding cell into the player's loaded cell.
+        if (!actor->IsDisabled()) {
+            actor->Disable();
+        }
+        actor->EnableAI(true);
+        actor->MoveTo(dest);
+        actor->Enable(false);
+        PromoteInAttachedCell(actor);
+
+        // Process lists may need a frame before high-process / 3D sticks after Enable.
+        const auto id = actor->GetFormID();
+        if (auto* tasks = SKSE::GetTaskInterface()) {
+            tasks->AddTask([id] {
+                if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id)) {
+                    PromoteInAttachedCell(a);
+                }
+            });
+        }
+    }
+
     bool ReturnActorToNffHome(RE::Actor* actor) {
         if (!actor) {
             return false;
         }
-        if (actor->IsDisabled()) {
-            actor->Enable(false);
-        }
-        actor->EnableAI(true);
         RE::TESObjectREFR* home = NffHomeAnchor(actor);
         if (home) {
-            actor->MoveTo(home);
+            RelocateActor(actor, home);
         } else {
+            if (actor->IsDisabled()) {
+                actor->Enable(false);
+            }
+            actor->EnableAI(true);
             logger::warn("No NFF home/outfit chest for {:08X} — package eval only", actor->GetFormID());
         }
         UnmarkParked(actor);

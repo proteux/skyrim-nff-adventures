@@ -497,6 +497,20 @@ body::before {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 100%; text-align: center;
 }
+.bay-crew .mate.empty .ph {
+  border-style: dashed;
+  background: rgba(0,0,0,0.2);
+  box-shadow: none;
+  color: var(--faint);
+  opacity: 0.7;
+}
+.bay-crew .mate.empty .nm {
+  color: var(--faint);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
 .bay-status {
   display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
   flex-shrink: 0;
@@ -739,11 +753,11 @@ body::before {
   flex: 0 1 160px;
   max-width: 200px;
 }
-.pane-toolbar .field.field-nearby {
+.pane-toolbar .field.field-toggle {
   flex: 0 0 auto;
   justify-content: flex-end;
 }
-.pane-toolbar .field.field-nearby .toggle {
+.pane-toolbar .field.field-toggle .toggle {
   margin-top: 2px;
 }
 .pane-toolbar .field-head {
@@ -1963,7 +1977,16 @@ body::before {
               <option value="skill">Selected skill</option>
             </select>
           </div>
-          <div class="field field-nearby">
+          <div class="field field-toggle">
+            <div class="field-head">
+              <label id="rosterPartyLabel">Active Party</label>
+              <button type="button" class="filter-clear" data-clear="rosterParty" hidden title="Clear">×</button>
+            </div>
+            <div class="toggle" id="rosterParty" role="switch" aria-checked="false"
+                 aria-labelledby="rosterPartyLabel" tabindex="0"
+                 title="Show followers currently in your party (they can't take missions)"></div>
+          </div>
+          <div class="field field-toggle">
             <div class="field-head">
               <label id="rosterNearbyLabel">Nearby</label>
               <button type="button" class="filter-clear" data-clear="rosterNearby" hidden title="Clear">×</button>
@@ -2265,7 +2288,7 @@ const ASSET = '../../assets/';
 const state = {
   data: null, offerId: null, editMissionId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
   chancePct: null,
-  roster: { q: '', status: '', location: '', specialty: '', skill: '', sort: 'name', nearby: false },
+  roster: { q: '', status: '', location: '', specialty: '', skill: '', sort: 'name', party: false, nearby: false },
   board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'name' },
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '' },
@@ -2430,22 +2453,27 @@ function patchRosterLive() {
   });
 }
 
-// Nearby = canCapture: hide without rebuilding cards (avoids vital bar refill flash).
-function applyNearbyVisibility() {
-  const on = !!state.roster.nearby;
+// Nearby / Active Party: hide without rebuilding cards (avoids vital bar refill flash).
+function applyRosterVisibility() {
+  const nearbyOn = !!state.roster.nearby;
+  const partyOn = !!state.roster.party;
+  const statusFilter = state.roster.status || '';
   const roster = state.data?.roster || [];
   let shown = 0;
   document.querySelectorAll('#roster .card[data-fid]').forEach(card => {
     const id = Number(card.getAttribute('data-fid'));
     const f = roster.find(x => x.formId === id);
-    const hide = on && !(f && f.canCapture);
+    const hideNearby = nearbyOn && !(f && f.canCapture);
+    // Busy = in party (or LotD dig). Hidden unless the toggle is on, or Status is Busy.
+    const hideParty = !partyOn && f && f.status === 'Busy' && statusFilter !== 'Busy';
+    const hide = hideNearby || hideParty;
     card.hidden = hide;
     if (!hide) shown += 1;
   });
   const count = document.getElementById('rosterCount');
   const all = roster.length;
   if (count && all) {
-    count.textContent = on
+    count.textContent = nearbyOn
       ? `${shown} of ${all} nearby · click to stage · right-click sets guild master`
       : `${shown} of ${all} shown · click to stage · right-click sets guild master`;
   }
@@ -2506,7 +2534,7 @@ window.__nffa = {
     // Soft patch only — full renderRoster on every tick restarts vital bar DOM (and used to
     // re-run barFill). Nearby filter is applied by hiding cards in place.
     patchRosterLive();
-    applyNearbyVisibility();
+    applyRosterVisibility();
     patchChromeLive();
   },
   setPreview(p) {
@@ -3356,7 +3384,7 @@ function filteredRoster() {
   }
   if (ui.specialty) list = list.filter(f => f.specialty === ui.specialty);
   if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= 25);
-  // Nearby is visibility-only (applyNearbyVisibility) so ticks don't rebuild cards.
+  // Nearby / Active Party are visibility-only (applyRosterVisibility) so ticks don't rebuild cards.
 
   const sort = ui.sort || 'name';
   list.sort((a, b) => {
@@ -3652,7 +3680,7 @@ function renderRoster() {
   reconcileKeyed(grid, list, f => f.formId,
     f => { const el = document.createElement('article'); fillRosterCard(el, f); return el; },
     updateRosterCard);
-  applyNearbyVisibility();
+  applyRosterVisibility();
 }
 
 function activeSig(m) {
@@ -3744,9 +3772,15 @@ function phaseTimeTexts(m) {
 
 function bayCrewHtml(m) {
   const roster = state.data?.roster || [];
-  const ids = m.members || [];
-  if (!ids.length) return '<div class="bay-crew"></div>';
-  const parts = ids.map(id => {
+  const ids = (m.members || []).slice(0, 3);
+  // Always three equal tiles so 1–2 member parties keep portrait framing (no stretch/crop).
+  const parts = [];
+  for (let i = 0; i < 3; i++) {
+    const id = ids[i];
+    if (!id) {
+      parts.push('<div class="mate empty"><div class="ph">Empty</div><div class="nm">Empty</div></div>');
+      continue;
+    }
     const f = roster.find(x => x.formId === id);
     const name = f?.name || 'Companion';
     const hex = f?.formIdHex;
@@ -3754,8 +3788,8 @@ function bayCrewHtml(m) {
     const shot = hex
       ? `<img src="${esc(dossier(hex, rev))}" alt="" data-mug="${esc(portrait(hex, rev))}" onerror="fallbackShot(this)"/>`
       : `<div class="ph">NPC</div>`;
-    return `<div class="mate">${shot}<div class="nm" title="${esc(name)}">${esc(name)}</div></div>`;
-  });
+    parts.push(`<div class="mate">${shot}<div class="nm" title="${esc(name)}">${esc(name)}</div></div>`);
+  }
   return `<div class="bay-crew">${parts.join('')}</div>`;
 }
 
@@ -4625,19 +4659,25 @@ document.getElementById('btnDispatch').onclick = () => {
   call('close', '');
 };
 
-function syncRosterNearbyToggle() {
-  const tog = document.getElementById('rosterNearby');
+function syncRosterToggle(id, on) {
+  const tog = document.getElementById(id);
   if (!tog) return;
-  tog.classList.toggle('on', !!state.roster.nearby);
-  tog.setAttribute('aria-checked', state.roster.nearby ? 'true' : 'false');
+  tog.classList.toggle('on', !!on);
+  tog.setAttribute('aria-checked', on ? 'true' : 'false');
 }
 
 function setRosterNearby(on) {
   state.roster.nearby = !!on;
-  syncRosterNearbyToggle();
+  syncRosterToggle('rosterNearby', state.roster.nearby);
   syncFilterClears('rosterToolbar');
-  // Full list stays in DOM; nearby only toggles visibility.
-  applyNearbyVisibility();
+  applyRosterVisibility();
+}
+
+function setRosterParty(on) {
+  state.roster.party = !!on;
+  syncRosterToggle('rosterParty', state.roster.party);
+  syncFilterClears('rosterToolbar');
+  applyRosterVisibility();
 }
 
 function skillKeyFromLabel(label) {
@@ -4711,13 +4751,14 @@ function syncBoardFiltersFromDom() {
 
 function filterClearDefault(id) {
   if (id === 'rosterSort' || id === 'boardSort') return 'name';
-  if (id === 'rosterNearby') return false;
+  if (id === 'rosterNearby' || id === 'rosterParty') return false;
   return '';
 }
 
 function filterIsActive(id) {
   const def = filterClearDefault(id);
   if (id === 'rosterNearby') return !!state.roster.nearby;
+  if (id === 'rosterParty') return !!state.roster.party;
   const el = document.getElementById(id);
   if (!el) return false;
   if (el.tagName === 'INPUT' || el.tagName === 'SELECT') {
@@ -4737,6 +4778,10 @@ function syncFilterClears(toolbarId) {
 function setControlValue(id, value) {
   if (id === 'rosterNearby') {
     setRosterNearby(!!value);
+    return;
+  }
+  if (id === 'rosterParty') {
+    setRosterParty(!!value);
     return;
   }
   const el = document.getElementById(id);
@@ -4830,14 +4875,18 @@ document.querySelectorAll('.pane-toolbar .filter-clear').forEach(btn => {
   });
 });
 (() => {
-  const tog = document.getElementById('rosterNearby');
-  if (!tog) return;
-  const flip = () => setRosterNearby(!state.roster.nearby);
-  tog.addEventListener('click', flip);
-  tog.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
-  });
-  syncRosterNearbyToggle();
+  const bindToggle = (id, get, set) => {
+    const tog = document.getElementById(id);
+    if (!tog) return;
+    const flip = () => set(!get());
+    tog.addEventListener('click', flip);
+    tog.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
+    });
+    syncRosterToggle(id, get());
+  };
+  bindToggle('rosterNearby', () => state.roster.nearby, setRosterNearby);
+  bindToggle('rosterParty', () => state.roster.party, setRosterParty);
   syncFilterClears('rosterToolbar');
   syncFilterClears('boardToolbar');
 })();
