@@ -1362,6 +1362,57 @@ body::before {
   display: flex; align-items: center; gap: 6px;
 }
 .cost-line img { width: 14px; height: 14px; border-radius: 2px; }
+
+.card .shot:has(img) { cursor: zoom-in; }
+.card .shot:has(img):hover {
+  border-color: rgba(224,161,90,0.45);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.2);
+}
+
+.dossier-lb {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: clamp(16px, 4vh, 40px);
+  background: rgba(4, 8, 12, 0.82);
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.2s ease-out;
+}
+.dossier-lb[hidden] { display: none !important; }
+.dossier-lb-frame {
+  margin: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  max-width: min(800px, 92vw);
+  max-height: 100%;
+}
+.dossier-lb-frame img {
+  display: block;
+  width: auto; height: auto;
+  max-width: min(800px, 92vw);
+  max-height: min(1200px, calc(100vh - 88px));
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid rgba(126,184,212,0.28);
+  box-shadow: 0 18px 48px rgba(0,0,0,0.55);
+  background: #070b10;
+}
+.dossier-lb-frame figcaption {
+  font: 600 13px/1.3 var(--font-display);
+  letter-spacing: 0.08em;
+  color: var(--ember);
+  text-align: center;
+}
+.dossier-lb-close {
+  position: absolute; top: 18px; right: 22px;
+  width: 36px; height: 36px; border-radius: 8px;
+  border: 1px solid rgba(126,184,212,0.28);
+  background: rgba(14,20,28,0.9);
+  color: var(--ink); font-size: 16px; line-height: 1;
+  cursor: pointer;
+}
+.dossier-lb-close:hover {
+  border-color: rgba(224,161,90,0.55);
+  color: var(--ember);
+}
 </style>
 </head>
 <body>
@@ -1852,6 +1903,14 @@ body::before {
     </aside>
   </div>
 </div>
+
+<div id="dossierLightbox" class="dossier-lb" hidden role="dialog" aria-modal="true" aria-label="Dossier">
+  <button type="button" class="dossier-lb-close" id="dossierLbClose" title="Close" aria-label="Close">✕</button>
+  <figure class="dossier-lb-frame">
+    <img id="dossierLbImg" alt=""/>
+    <figcaption id="dossierLbCap"></figcaption>
+  </figure>
+</div>
 <script>
 const ASSET = '../../assets/';
 const state = {
@@ -2145,6 +2204,30 @@ function fallbackShot(img) {
 }
 function shotImgHtml(hex, rev) {
   return `<img src="${esc(dossier(hex, rev))}" alt="" data-mug="${esc(portrait(hex, rev))}" onerror="fallbackShot(this)"/>`;
+}
+function openDossierLightbox(src, name) {
+  const lb = document.getElementById('dossierLightbox');
+  const img = document.getElementById('dossierLbImg');
+  const cap = document.getElementById('dossierLbCap');
+  if (!lb || !img || !src) return;
+  img.src = src;
+  img.alt = name ? ('Dossier — ' + name) : 'Dossier';
+  if (cap) cap.textContent = name || '';
+  lb.hidden = false;
+}
+function closeDossierLightbox() {
+  const lb = document.getElementById('dossierLightbox');
+  const img = document.getElementById('dossierLbImg');
+  if (!lb || lb.hidden) return;
+  lb.hidden = true;
+  if (img) {
+    img.removeAttribute('src');
+    img.alt = '';
+  }
+}
+function dossierLightboxOpen() {
+  const lb = document.getElementById('dossierLightbox');
+  return !!(lb && !lb.hidden);
 }
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2818,6 +2901,16 @@ function bindRosterCard(el, f) {
   el.onkeydown = disabled ? null : (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); }
   };
+  const shot = el.querySelector('.shot');
+  if (shot) {
+    shot.onclick = (e) => {
+      const img = shot.querySelector('img');
+      const src = img && (img.currentSrc || img.src);
+      if (!src) return;
+      e.stopPropagation();
+      openDossierLightbox(src, f.name);
+    };
+  }
   const capture = el.querySelector('.capture');
   if (capture) {
     capture.onclick = (e) => {
@@ -4026,6 +4119,25 @@ if (histRelSearch) {
     renderHistRels();
   });
 }
+
+(function wireDossierLightbox() {
+  const lb = document.getElementById('dossierLightbox');
+  const closeBtn = document.getElementById('dossierLbClose');
+  if (!lb) return;
+  lb.addEventListener('click', (e) => {
+    if (e.target === lb) closeDossierLightbox();
+  });
+  if (closeBtn) closeBtn.onclick = (e) => {
+    e.stopPropagation();
+    closeDossierLightbox();
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !dossierLightboxOpen()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeDossierLightbox();
+  }, true);
+})();
 
 // Full snapshot on open; slim tick while open (C++ escalates to setState on structure changes).
 call('refresh', '');
