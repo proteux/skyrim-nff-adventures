@@ -577,9 +577,6 @@ namespace nffa::mission {
 
     std::string Engine::StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
         auto unique = DedupeIds(memberIds);
-        std::vector<std::uint32_t> toDepart;
-        std::string zone;
-        ActiveMission staged;
         {
             std::lock_guard lock(mx_);
             if (!tutorialDone_) {
@@ -634,6 +631,7 @@ namespace nffa::mission {
 
             auto preview = PreviewTeamUnlocked(offerId, unique);
             const float totalHours = preview.value("durationHours", offer->durationHours);
+            ActiveMission staged;
             staged.id = std::format("m-{}", nextMissionSeq_++);
             staged.offerId = offer->id;
             staged.title = offer->title;
@@ -649,7 +647,7 @@ namespace nffa::mission {
             staged.baseGold = offer->baseGold;
             staged.demands = offer->demands;
             staged.memberFormIds = unique;
-            // Clock starts on board close (ActivatePendingMissions); keep duration for then.
+            // Clock starts on Dispatch (ActivatePendingMissions); keep duration for then.
             staged.durationHours = totalHours;
             staged.oneWayHours = std::max(0.0f, (totalHours - staged.workHours) * 0.5f);
             staged.startGameDays = 0.0f;
@@ -658,16 +656,12 @@ namespace nffa::mission {
             staged.successChance = preview.value("successChance", 50.0f);
             staged.goldSpent = goldSpent;
 
-            toDepart = unique;
-            zone = offer->zone;
             active_.push_back(staged);
             std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
             if (tutorialStep_ == 20) {
                 tutorialStep_ = 30;
             }
         }
-        // PathTo after the board closes so the player can watch them leave.
-        game::QueueMissionDepart(toDepart, zone);
         return "ok";
     }
 
@@ -726,31 +720,12 @@ namespace nffa::mission {
 
     std::string Engine::UpdatePendingMission(const std::string& missionId,
         const std::vector<std::uint32_t>& memberIds) {
-        std::vector<std::uint32_t> oldMembers;
-        std::vector<std::uint32_t> newMembers;
-        std::string zone;
-        {
-            std::lock_guard lock(mx_);
-            auto* m = FindActiveUnlocked(missionId);
-            if (!m || !m->pending || m->completed) {
-                return "Not a pending mission";
-            }
-            oldMembers = m->memberFormIds;
-            zone = m->zone;
-            const auto err = UpdatePendingMissionUnlocked(missionId, memberIds);
-            if (err != "ok") {
-                return err;
-            }
-            newMembers = m->memberFormIds;
-        }
-        for (auto id : oldMembers) {
-            game::CancelDepart(id);
-        }
-        game::QueueMissionDepart(newMembers, zone);
-        return "ok";
+        std::lock_guard lock(mx_);
+        return UpdatePendingMissionUnlocked(missionId, memberIds);
     }
 
-    void Engine::ActivatePendingMissionsUnlocked() {
+    void Engine::ActivatePendingMissionsUnlocked(
+        std::vector<std::pair<std::vector<std::uint32_t>, std::string>>* outDeparts) {
         const float now = NowDays();
         for (auto& m : active_) {
             if (!m.pending || m.completed) {
@@ -799,13 +774,22 @@ namespace nffa::mission {
             m.durationHours = hours;
             m.startGameDays = now;
             m.endGameDays = now + hours / 24.0f;
+            if (outDeparts) {
+                outDeparts->emplace_back(m.memberFormIds, m.zone);
+            }
             m.pending = false;
         }
     }
 
     void Engine::ActivatePendingMissions() {
-        std::lock_guard lock(mx_);
-        ActivatePendingMissionsUnlocked();
+        std::vector<std::pair<std::vector<std::uint32_t>, std::string>> departs;
+        {
+            std::lock_guard lock(mx_);
+            ActivatePendingMissionsUnlocked(&departs);
+        }
+        for (const auto& [members, zone] : departs) {
+            game::BeginMissionDepart(members, zone);
+        }
     }
 
     void Engine::CompleteMissionUnlocked(ActiveMission& m, bool success) {
@@ -1155,7 +1139,7 @@ namespace nffa::mission {
                     recallIds.push_back(m.id);
                     break;
                 }
-                // Pending teams are still in the world until board close — no repark yet.
+                // Pending teams stay in the world until Dispatch — no repark yet.
                 if (!m.pending && game::IsParked(id) && !game::IsSecurelyParked(a)) {
                     reparkIds.push_back(id);
                 }
@@ -1192,10 +1176,9 @@ namespace nffa::mission {
         std::vector<std::uint32_t> onMission;
         {
             std::lock_guard lock(mx_);
-            // Board close never ran (save/quit mid-UI) — start clocks now; parking below covers depart.
-            ActivatePendingMissionsUnlocked();
+            // Pending stays staged across save/close until the player hits Dispatch.
             for (const auto& m : active_) {
-                if (!m.completed) {
+                if (!m.completed && !m.pending) {
                     onMission.insert(onMission.end(), m.memberFormIds.begin(), m.memberFormIds.end());
                 }
             }

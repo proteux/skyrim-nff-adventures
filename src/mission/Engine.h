@@ -8,6 +8,8 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 #include <nlohmann/json.hpp>
 
 namespace nffa::mission {
@@ -61,9 +63,9 @@ namespace nffa::mission {
         nlohmann::json PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
         nlohmann::json PreviewPending(const std::string& missionId, const std::vector<std::uint32_t>& memberIds);
         std::string StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
-        // Swap the team on a pending outing before board close (gold already charged).
+        // Swap the team on a pending outing before Dispatch (gold already charged).
         std::string UpdatePendingMission(const std::string& missionId, const std::vector<std::uint32_t>& memberIds);
-        // Start clocks on missions staged while the board was open (call on board close / load).
+        // Start clocks + PathTo send-off for staged missions (Dispatch only — not board close/load).
         void ActivatePendingMissions();
         std::string RecallMission(const std::string& missionId);
         std::string ForceComplete(const std::string& missionId, bool success);
@@ -124,7 +126,9 @@ namespace nffa::mission {
         std::int32_t ChargeSupplies(const MissionOffer& offer, std::int32_t& goldSpentOut);
         void RefreshOffersUnlocked(bool force);
         std::string RecallMissionUnlocked(const std::string& missionId);
-        void ActivatePendingMissionsUnlocked();
+        // If outDeparts is set, fills member/zone pairs for BeginMissionDepart after the lock.
+        void ActivatePendingMissionsUnlocked(
+            std::vector<std::pair<std::vector<std::uint32_t>, std::string>>* outDeparts = nullptr);
         MissionOffer OfferSnapshotFromActive(const ActiveMission& m) const;
         nlohmann::json PreviewAgainstOfferUnlocked(const MissionOffer& offer,
             const std::vector<std::uint32_t>& memberIds);

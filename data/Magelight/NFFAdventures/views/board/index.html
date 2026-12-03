@@ -2003,7 +2003,7 @@ body::before {
         <div class="frame-title">In the field <span class="sub">3 mission bays</span></div>
         <div class="field-bays" id="active"></div>
         <div class="field-dispatch">
-          <button class="btn primary" id="btnDispatch" disabled title="Close the board and send all pending teams">Dispatch Teams</button>
+          <button class="btn primary" id="btnDispatch" disabled title="Send all pending teams and close the board">Dispatch Teams</button>
         </div>
       </div>
       <div id="pane-reports" class="center-pane">
@@ -4588,7 +4588,7 @@ function render() {
       ? `Editing pending · ${state.members.length}/3`
       : `${state.members.length}/3 companions`;
     document.getElementById('offerHint').textContent = editing
-      ? 'Swap companions, then Update Team. Close the board to send all pending outings.'
+      ? 'Swap companions, then Update Team. Hit Dispatch when you are ready to send.'
       : 'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, then send.';
   } else {
     staged.hidden = true;
@@ -4656,7 +4656,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.datase
 document.getElementById('btnClose').onclick = () => call('close', '');
 document.getElementById('btnDispatch').onclick = () => {
   if (pendingMissions().length < 1) return;
-  call('close', '');
+  call('dispatch', '');
 };
 
 function syncRosterToggle(id, on) {

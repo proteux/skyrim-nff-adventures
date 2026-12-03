@@ -13,11 +13,8 @@ namespace nffa::game {
     bool CanDepartWalk(RE::Actor* actor);
 
     // Nearby exterior: PathTo toward zone bearing then park on Tick. Otherwise ParkActor now.
+    // Call from Dispatch (ActivatePendingMissions) so closing the board alone does not send them.
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
-
-    // Hold the send-off until FlushPendingDeparts (board close) so the player can watch them leave.
-    void QueueMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
-    void FlushPendingDeparts();
 
     // Finish walks that arrived / timed out / unloaded. Call from Engine::Tick.
     void TickDepart();

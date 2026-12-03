@@ -2,7 +2,6 @@
 
 #include "Debug.h"
 #include "Version.h"
-#include "game/Depart.h"
 #include "game/Nff.h"
 #include "game/Park.h"
 #include "game/Task.h"
@@ -719,6 +718,11 @@ namespace nffa::ui {
                 SendState();
                 return;
             }
+            if (cmd == "dispatch") {
+                mission::Engine::Get().ActivatePendingMissions();
+                CloseBoard();
+                return;
+            }
             if (cmd == "close") {
                 CloseBoard();
                 return;
@@ -842,12 +846,7 @@ namespace nffa::ui {
             }
             // No BindHotkey: Magelight's toggle bypasses OpenBoard (tutorial gate
             // + SendState). Open via the lesser power or Sera.
-            g_mod.onClose(g_view, [](MAGELIGHT_API::ViewId) {
-                game::PostFromMagelight(g_mod.v4(), [] {
-                    mission::Engine::Get().ActivatePendingMissions();
-                    game::FlushPendingDeparts();
-                });
-            });
+            // No onClose activate: pending teams stay staged until Dispatch.
         }
         logger::info("Magelight board ready ({})", page);
         return true;
@@ -888,10 +887,6 @@ namespace nffa::ui {
             g_mod.v4()->ExitUIMode();
             g_mod.v4()->ShowView(g_view, false);
         }
-        // Escape also hits onClose → Activate + FlushPendingDeparts; this covers
-        // close-button / portrait paths and is idempotent if both fire.
-        mission::Engine::Get().ActivatePendingMissions();
-        game::FlushPendingDeparts();
     }
 
     void PushState() { SendState(); }

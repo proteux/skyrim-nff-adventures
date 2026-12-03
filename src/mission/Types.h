@@ -89,11 +89,11 @@ namespace nffa::mission {
         std::vector<std::uint32_t> memberFormIds;
         float startGameDays = 0.0f;
         float endGameDays = 0.0f;
-        // Total length (travel + work). Clock starts when pending clears on board close.
+        // Total length (travel + work). Clock starts when pending clears on Dispatch.
         float durationHours = 0.0f;
         float successChance = 0.5f;
         std::int32_t goldSpent = 0;
-        // Staged from the board; timers + depart flush when the UI closes.
+        // Staged from the board; timers + depart start when the player hits Dispatch.
         bool pending = false;
         bool completed = false;
         bool success = false;
