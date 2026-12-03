@@ -1,7 +1,4 @@
 - train in specific skills
-- the "in the field" UI sucks
-  - arrived, working, returning progress steps
-  - mission times are best case, some phases go wrong and take longer
 - mutations that change hair color
 - actually changing them to a vamp or warewolf
 - when a set of followers return from a mission don't block them from going back out until loot is collected

@@ -10,6 +10,7 @@
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
 #include "mission/Engine.h"
+#include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
@@ -325,11 +326,18 @@ namespace nffa::ui {
                 const float durationHours = m.durationHours > 0.0f
                     ? m.durationHours
                     : std::max(0.0001f, m.endGameDays - m.startGameDays) * 24.0f;
+                const float workHours = m.workHours > 0.0f ? m.workHours : durationHours;
+                float oneWayHours = m.oneWayHours;
+                if (oneWayHours <= 0.0f && durationHours > workHours) {
+                    oneWayHours = std::max(0.0f, (durationHours - workHours) * 0.5f);
+                }
                 float remainingHours = 0.0f;
                 float progress = 0.0f;
+                float elapsedHours = 0.0f;
                 if (m.completed) {
                     remainingHours = 0.0f;
                     progress = 1.0f;
+                    elapsedHours = durationHours;
                 } else if (m.pending) {
                     remainingHours = durationHours;
                     progress = 0.0f;
@@ -337,7 +345,16 @@ namespace nffa::ui {
                     const float span = std::max(0.0001f, m.endGameDays - m.startGameDays);
                     remainingHours = std::max(0.0f, (m.endGameDays - nowDays) * 24.0f);
                     progress = std::clamp((nowDays - m.startGameDays) / span, 0.0f, 1.0f);
+                    elapsedHours = std::max(0.0f, (nowDays - m.startGameDays) * 24.0f);
                 }
+                mission::PhaseClock clock;
+                clock.oneWayHours = oneWayHours;
+                clock.workHours = workHours;
+                clock.delayOutbound = m.delayOutbound;
+                clock.delayWork = m.delayWork;
+                clock.delayReturn = m.delayReturn;
+                const auto view = mission::ComputePhaseView(clock, elapsedHours, m.pending, m.completed,
+                    m.setbackOutbound, m.setbackWork, m.setbackReturn);
                 nlohmann::json dem = nlohmann::json::array();
                 for (const auto& d : m.demands) {
                     dem.push_back({ { "label", d.label }, { "minimum", d.minimum } });
@@ -354,7 +371,14 @@ namespace nffa::ui {
                     { "claimed", m.claimed }, { "zone", m.zone },
                     { "family", mission::FamilyName(m.family) }, { "difficulty", m.difficulty },
                     { "rarity", m.rarity }, { "rewardTypes", types }, { "requirement", m.requirement },
-                    { "workHours", m.workHours > 0.0f ? m.workHours : durationHours },
+                    { "workHours", workHours }, { "oneWayHours", oneWayHours },
+                    { "delayOutbound", m.delayOutbound }, { "delayWork", m.delayWork },
+                    { "delayReturn", m.delayReturn }, { "phase", mission::MissionPhaseName(view.phase) },
+                    { "phaseProgress", view.phaseProgress },
+                    { "baselineDurationHours", clock.BaselineDurationHours() },
+                    { "revealedDurationHours", view.revealedDurationHours },
+                    { "revealedRemainingHours", view.revealedRemainingHours },
+                    { "setback", std::string(view.setback) },
                     { "baseGold", m.baseGold }, { "goldSpent", m.goldSpent }, { "demands", dem } });
             }
             return arr;

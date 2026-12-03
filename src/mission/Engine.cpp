@@ -11,6 +11,7 @@
 #include "game/WantsWord.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
+#include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
@@ -25,6 +26,7 @@
 #include "mutation/ScoreMods.h"
 
 #include <algorithm>
+#include <random>
 
 #include <RE/M/Misc.h>
 
@@ -648,6 +650,7 @@ namespace nffa::mission {
             staged.memberFormIds = unique;
             // Clock starts on board close (ActivatePendingMissions); keep duration for then.
             staged.durationHours = totalHours;
+            staged.oneWayHours = std::max(0.0f, (totalHours - staged.workHours) * 0.5f);
             staged.startGameDays = 0.0f;
             staged.endGameDays = 0.0f;
             staged.pending = true;
@@ -715,6 +718,7 @@ namespace nffa::mission {
         auto preview = PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), unique);
         m->memberFormIds = unique;
         m->durationHours = preview.value("durationHours", m->workHours);
+        m->oneWayHours = std::max(0.0f, (m->durationHours - m->workHours) * 0.5f);
         m->successChance = preview.value("successChance", m->successChance);
         return "ok";
     }
@@ -755,6 +759,39 @@ namespace nffa::mission {
             if (hours <= 0.0f && m.endGameDays > m.startGameDays) {
                 hours = (m.endGameDays - m.startGameDays) * 24.0f;
             }
+            if (hours <= 0.0f) {
+                hours = 6.0f;
+            }
+            if (m.workHours <= 0.0f) {
+                m.workHours = hours;
+            }
+            // Best-case total was work + 2*oneWay; recover one-way before baking delays.
+            if (m.oneWayHours <= 0.0f) {
+                m.oneWayHours = std::max(0.0f, (hours - m.workHours) * 0.5f);
+            }
+
+            std::uint32_t seed = static_cast<std::uint32_t>(now * 1e5f);
+            for (unsigned char c : m.id) {
+                seed = seed * 131u + c;
+            }
+            std::mt19937 rng(seed);
+            const auto outDelay = RollPhaseDelay(m.tier, m.oneWayHours, MissionPhase::Outbound, rng);
+            const auto workDelay = RollPhaseDelay(m.tier, m.workHours, MissionPhase::Working, rng);
+            const auto retDelay = RollPhaseDelay(m.tier, m.oneWayHours, MissionPhase::Returning, rng);
+            m.delayOutbound = outDelay.hours;
+            m.delayWork = workDelay.hours;
+            m.delayReturn = retDelay.hours;
+            m.setbackOutbound = outDelay.label.empty() ? "" : std::string(outDelay.label);
+            m.setbackWork = workDelay.label.empty() ? "" : std::string(workDelay.label);
+            m.setbackReturn = retDelay.label.empty() ? "" : std::string(retDelay.label);
+
+            PhaseClock clock;
+            clock.oneWayHours = m.oneWayHours;
+            clock.workHours = m.workHours;
+            clock.delayOutbound = m.delayOutbound;
+            clock.delayWork = m.delayWork;
+            clock.delayReturn = m.delayReturn;
+            hours = clock.ActualDurationHours();
             if (hours <= 0.0f) {
                 hours = 6.0f;
             }
@@ -1688,7 +1725,11 @@ namespace nffa::mission {
                 { "recalled", m.recalled }, { "goldLoot", m.goldLoot }, { "loot", loot }, { "tags", m.tags },
                 { "difficulty", m.difficulty }, { "rarity", m.rarity }, { "rewardTypes", types },
                 { "haulDeposited", m.haulDeposited }, { "zone", m.zone }, { "requirement", m.requirement },
-                { "workHours", m.workHours }, { "baseGold", m.baseGold }, { "demands", dem } });
+                { "workHours", m.workHours }, { "oneWayHours", m.oneWayHours },
+                { "delayOutbound", m.delayOutbound }, { "delayWork", m.delayWork },
+                { "delayReturn", m.delayReturn }, { "setbackOutbound", m.setbackOutbound },
+                { "setbackWork", m.setbackWork }, { "setbackReturn", m.setbackReturn },
+                { "baseGold", m.baseGold }, { "demands", dem } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -1898,6 +1939,17 @@ namespace nffa::mission {
                 if (m.workHours <= 0.0f && m.durationHours > 0.0f) {
                     m.workHours = m.durationHours;
                 }
+                m.oneWayHours = a.value("oneWayHours", 0.0f);
+                if (m.oneWayHours <= 0.0f && m.durationHours > m.workHours) {
+                    m.oneWayHours = std::max(0.0f, (m.durationHours - m.workHours) * 0.5f);
+                }
+                // Legacy saves: no retroactive delays on in-flight missions.
+                m.delayOutbound = a.value("delayOutbound", 0.0f);
+                m.delayWork = a.value("delayWork", 0.0f);
+                m.delayReturn = a.value("delayReturn", 0.0f);
+                m.setbackOutbound = a.value("setbackOutbound", "");
+                m.setbackWork = a.value("setbackWork", "");
+                m.setbackReturn = a.value("setbackReturn", "");
                 m.baseGold = a.value("baseGold", 0);
                 m.demands.clear();
                 if (a.contains("demands")) {

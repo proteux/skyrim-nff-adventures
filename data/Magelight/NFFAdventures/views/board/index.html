@@ -376,47 +376,6 @@ body::before {
 }
 .offer.selected::before { background: var(--ember); }
 
-.mission {
-  display: grid; grid-template-columns: 1fr auto;
-  gap: 8px 12px;
-  padding: 12px 12px 12px 14px;
-  margin-bottom: 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: linear-gradient(135deg, rgba(18,28,38,0.9), rgba(12,18,26,0.7));
-  cursor: pointer;
-  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
-  position: relative; overflow: hidden;
-}
-.mission::before {
-  content: "";
-  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-  background: var(--faint);
-}
-.mission.family-Combat::before { background: #c07060; }
-.mission.family-Stealth::before { background: #6a8a9a; }
-.mission.family-Arcane::before { background: #8a7ac0; }
-.mission.family-Excavation::before { background: #b09050; }
-.mission.family-Social::before { background: #70a080; }
-.mission:hover {
-  border-color: rgba(126,184,212,0.4);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
-}
-.mission.selected {
-  border-color: var(--line-strong);
-  box-shadow: 0 0 0 1px rgba(224,161,90,0.25), 0 8px 24px rgba(0,0,0,0.3);
-  background: linear-gradient(135deg, rgba(40,30,18,0.55), rgba(14,20,28,0.9));
-}
-.mission.selected::before { background: var(--ember); }
-.mission h3 {
-  margin: 0; grid-column: 1;
-  font: 600 15px/1.25 var(--font-body); color: var(--ink);
-}
-.mission .meta {
-  grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px;
-  font-size: 12px; color: var(--muted);
-}
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 8px; border-radius: 999px;
@@ -425,12 +384,146 @@ body::before {
 }
 .chip img { width: 14px; height: 14px; border-radius: 2px; object-fit: cover; }
 .chip.ember { border-color: rgba(224,161,90,0.4); color: var(--ember); }
-.mission .tier {
-  grid-column: 2; grid-row: 1 / span 2;
-  align-self: center; text-align: center; min-width: 48px;
+.chip.warn { border-color: rgba(212,168,74,0.45); color: var(--warn); }
+
+/* In the Field — three equal mission bays */
+#active.field-bays {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding-right: 0;
 }
-.mission .tier .n { font: 700 22px/1 var(--font-display); color: var(--ember); }
-.mission .tier .l { font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase; }
+.bay {
+  display: flex; flex-direction: column; gap: 10px;
+  min-height: 0; height: 100%;
+  padding: 14px 14px 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(165deg, rgba(18,28,38,0.95), rgba(10,16,22,0.88));
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative; overflow: hidden;
+}
+.bay::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--faint);
+}
+.bay.family-Combat::before { background: #c07060; }
+.bay.family-Stealth::before { background: #6a8a9a; }
+.bay.family-Arcane::before { background: #8a7ac0; }
+.bay.family-Excavation::before { background: #b09050; }
+.bay.family-Social::before { background: #70a080; }
+.bay:hover { border-color: rgba(126,184,212,0.4); }
+.bay.selected {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.25), 0 10px 28px rgba(0,0,0,0.35);
+  background: linear-gradient(165deg, rgba(40,30,18,0.6), rgba(12,18,26,0.92));
+}
+.bay.selected::before { background: var(--ember); }
+.bay.empty {
+  cursor: default;
+  align-items: center; justify-content: center;
+  background: linear-gradient(165deg, rgba(14,20,28,0.55), rgba(10,14,20,0.7));
+  border-style: dashed;
+}
+.bay.empty::before { display: none; }
+.bay.empty img {
+  width: min(72%, 160px); max-height: 42%; object-fit: cover;
+  border-radius: 8px; opacity: 0.55; margin-bottom: 10px;
+  border: 1px solid var(--line);
+}
+.bay.empty p {
+  margin: 0; font: 600 11px/1 var(--font-display);
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint);
+}
+.bay-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+}
+.bay-head h3 {
+  margin: 0; flex: 1; min-width: 0;
+  font: 600 16px/1.25 var(--font-body); color: var(--ink);
+}
+.bay .tier { text-align: center; min-width: 52px; flex-shrink: 0; }
+.bay .tier .n { font: 700 26px/1 var(--font-display); color: var(--ember); }
+.bay .tier .l { font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase; }
+.bay-zone {
+  font: 600 11px/1 var(--font-display);
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--frost);
+}
+.bay-crew {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  min-height: 56px;
+}
+.bay-crew .mate {
+  width: 52px; text-align: center;
+}
+.bay-crew .mate img, .bay-crew .mate .ph {
+  width: 48px; height: 48px; border-radius: 50%;
+  object-fit: cover; border: 1px solid var(--line);
+  display: block; margin: 0 auto 4px;
+  background: rgba(0,0,0,0.35);
+}
+.bay-crew .mate .ph {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; color: var(--faint);
+}
+.bay-crew .mate .nm {
+  font-size: 10px; color: var(--muted); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 52px;
+}
+.bay-phase-name {
+  font: 700 13px/1.2 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--ember);
+}
+.phase-track {
+  display: flex; gap: 4px; height: 44px; flex-shrink: 0;
+}
+.phase-track .seg {
+  position: relative; flex: 1 1 0; min-width: 0;
+  border-radius: 6px; overflow: hidden;
+  background: rgba(126,184,212,0.1);
+  border: 1px solid rgba(126,184,212,0.15);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 4px;
+}
+.phase-track .seg .fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(224,161,90,0.55), rgba(168,116,56,0.75));
+  box-shadow: 0 0 12px rgba(224,161,90,0.25);
+}
+.phase-track .seg.done .fill {
+  width: 100% !important;
+  background: linear-gradient(180deg, rgba(124,184,138,0.45), rgba(80,130,95,0.65));
+  box-shadow: none;
+}
+.phase-track .seg.future .fill { width: 0 !important; }
+.phase-track .seg.delayed {
+  border-color: rgba(212,168,74,0.45);
+}
+.phase-track .seg em {
+  position: relative; z-index: 1;
+  font: 600 9px/1 var(--font-display);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink); opacity: 0.9;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+}
+.bay-meta {
+  display: flex; flex-wrap: wrap; gap: 6px;
+}
+.bay-setback {
+  font-size: 12px; line-height: 1.35; color: var(--warn);
+  padding: 8px 10px; border-radius: 6px;
+  border: 1px solid rgba(212,168,74,0.35);
+  background: rgba(212,168,74,0.08);
+}
+.bay-setback[hidden] { display: none; }
+.bay-actions { margin-top: auto; }
+.bay-actions .btn { width: 100%; justify-content: center; }
+/* Reports still use compact mission-like cards via .report-card elsewhere */
 .report-detail {
   grid-column: 1 / -1;
   margin-top: 6px;
@@ -452,7 +545,6 @@ body::before {
 .demands {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
-.mission .demands { grid-column: 1 / -1; margin-top: 2px; }
 .demand {
   font-size: 11px; padding: 3px 8px; border-radius: 4px;
   background: rgba(126,184,212,0.08); color: var(--muted);
@@ -1819,10 +1911,10 @@ body::before {
       </div>
       <div id="pane-active" class="center-pane">
         <div class="field-head" style="align-items:center;margin-bottom:10px">
-          <div class="frame-title" style="margin:0">In the field <span class="sub">up to 3 concurrent</span></div>
+          <div class="frame-title" style="margin:0">In the field <span class="sub">3 mission bays</span></div>
           <button class="btn primary" id="btnDispatch" disabled title="Close the board and send all pending teams">Dispatch Teams</button>
         </div>
-        <div class="scroll" id="active"></div>
+        <div class="field-bays" id="active"></div>
       </div>
       <div id="pane-reports" class="center-pane">
         <div class="frame-title">Field reports</div>
@@ -2211,14 +2303,11 @@ function reconcileKeyed(container, items, keyOf, build, update) {
 
 function patchActiveTimers() {
   const list = state.data?.active || [];
-  document.querySelectorAll('#active [data-mid]').forEach(el => {
+  document.querySelectorAll('#active .bay[data-mid]').forEach(el => {
     const id = el.getAttribute('data-mid');
     const m = list.find(x => String(x.id) === id);
     if (!m || m.completed || m.pending) return;
-    const rem = el.querySelector('[data-rem]');
-    const bar = el.querySelector('[data-prog] > span');
-    if (rem) rem.textContent = Number(m.remainingHours || 0).toFixed(1) + 'h left';
-    if (bar) bar.style.width = Math.round((m.progress || 0) * 100) + '%';
+    patchBayLive(el, m);
   });
 }
 
@@ -2325,6 +2414,17 @@ window.__nffa = {
       m.completed = u.completed;
       m.success = u.success;
       m.claimed = u.claimed;
+      if ('phase' in u) m.phase = u.phase;
+      if ('phaseProgress' in u) m.phaseProgress = u.phaseProgress;
+      if ('revealedDurationHours' in u) m.revealedDurationHours = u.revealedDurationHours;
+      if ('revealedRemainingHours' in u) m.revealedRemainingHours = u.revealedRemainingHours;
+      if ('baselineDurationHours' in u) m.baselineDurationHours = u.baselineDurationHours;
+      if ('setback' in u) m.setback = u.setback;
+      if ('delayOutbound' in u) m.delayOutbound = u.delayOutbound;
+      if ('delayWork' in u) m.delayWork = u.delayWork;
+      if ('delayReturn' in u) m.delayReturn = u.delayReturn;
+      if ('oneWayHours' in u) m.oneWayHours = u.oneWayHours;
+      if ('workHours' in u) m.workHours = u.workHours;
     });
     const liveBy = new Map((t.roster || []).map(f => [f.formId, f]));
     (state.data.roster || []).forEach(f => {
@@ -3416,39 +3516,172 @@ function renderRoster() {
 
 function activeSig(m) {
   return JSON.stringify({
-    title: m.title, tier: m.tier, members: m.members,
+    title: m.title, tier: m.tier, members: m.members, zone: m.zone, family: m.family,
     chance: Math.round(m.chance || 0),
     pending: !!m.pending,
     completed: m.completed, success: m.success, claimed: m.claimed,
+    delayOutbound: m.delayOutbound, delayWork: m.delayWork, delayReturn: m.delayReturn,
   });
+}
+
+function phaseLabel(phase) {
+  if (phase === 'working') return 'Working';
+  if (phase === 'returning') return 'Returning';
+  if (phase === 'done') return 'Returned';
+  if (phase === 'pending') return 'Ready to dispatch';
+  return 'Arriving';
+}
+
+function phaseSegWeights(m) {
+  const one = Math.max(0, Number(m.oneWayHours || 0));
+  const work = Math.max(0, Number(m.workHours || 0));
+  const phase = m.phase || (m.pending ? 'pending' : (m.completed ? 'done' : 'outbound'));
+  const running = !m.pending;
+  const workRevealed = phase === 'working' || phase === 'returning' || phase === 'done';
+  const retRevealed = phase === 'returning' || phase === 'done';
+  return {
+    out: one + (running ? Number(m.delayOutbound || 0) : 0),
+    work: work + (workRevealed ? Number(m.delayWork || 0) : 0),
+    ret: one + (retRevealed ? Number(m.delayReturn || 0) : 0),
+    outDelayed: running && Number(m.delayOutbound || 0) > 0,
+    workDelayed: workRevealed && Number(m.delayWork || 0) > 0,
+    retDelayed: retRevealed && Number(m.delayReturn || 0) > 0,
+    phase,
+  };
+}
+
+function segFillPct(phase, seg, phaseProgress) {
+  const order = ['outbound', 'working', 'returning'];
+  const cur = order.indexOf(phase === 'done' ? 'returning' : phase);
+  const idx = order.indexOf(seg);
+  if (phase === 'pending') return 0;
+  if (phase === 'done') return 100;
+  if (idx < cur) return 100;
+  if (idx > cur) return 0;
+  return Math.round(Math.max(0, Math.min(1, Number(phaseProgress || 0))) * 100);
+}
+
+function bayCrewHtml(m) {
+  const roster = state.data?.roster || [];
+  const ids = m.members || [];
+  if (!ids.length) return '<div class="bay-crew"></div>';
+  const parts = ids.map(id => {
+    const f = roster.find(x => x.formId === id);
+    const name = f?.name || 'Companion';
+    const hex = f?.formIdHex;
+    const rev = f?.portraitRev || 0;
+    const shot = hex
+      ? `<img src="${esc(portrait(hex, rev))}" alt="" onerror="this.outerHTML='<div class=ph>NPC</div>'"/>`
+      : `<div class="ph">NPC</div>`;
+    return `<div class="mate">${shot}<div class="nm" title="${esc(name)}">${esc(name)}</div></div>`;
+  });
+  return `<div class="bay-crew">${parts.join('')}</div>`;
+}
+
+function bayRemText(m) {
+  if (m.completed) return '';
+  if (m.pending) {
+    const h = Number(m.baselineDurationHours || m.durationHours || m.remainingHours || 0);
+    return `${h.toFixed(1)}h when sent`;
+  }
+  const h = Number(m.revealedRemainingHours != null ? m.revealedRemainingHours : m.remainingHours || 0);
+  return `${h.toFixed(1)}h left`;
+}
+
+function bayStatusText(m) {
+  if (m.completed) {
+    return m.success ? (m.claimed ? 'Claimed' : 'Complete — trade with guild master') : 'Failed';
+  }
+  if (m.pending) return state.editMissionId === m.id ? 'Editing' : 'Pending — click to edit';
+  return phaseLabel(m.phase || 'outbound');
+}
+
+function patchBayLive(el, m) {
+  const w = phaseSegWeights(m);
+  const segs = [
+    ['outbound', w.out, w.outDelayed],
+    ['working', w.work, w.workDelayed],
+    ['returning', w.ret, w.retDelayed],
+  ];
+  segs.forEach(([key, flex, delayed]) => {
+    const seg = el.querySelector(`[data-seg="${key}"]`);
+    if (!seg) return;
+    seg.style.flex = `${Math.max(0.01, flex)} 1 0`;
+    seg.classList.toggle('delayed', !!delayed);
+    const cur = w.phase === 'done' ? 'returning' : w.phase;
+    const order = ['outbound', 'working', 'returning'];
+    const idx = order.indexOf(key);
+    const curIdx = order.indexOf(cur);
+    seg.classList.toggle('done', w.phase === 'done' || (curIdx >= 0 && idx < curIdx));
+    seg.classList.toggle('future', w.phase === 'pending' || (curIdx >= 0 && idx > curIdx));
+    seg.classList.toggle('on', key === cur && w.phase !== 'done' && w.phase !== 'pending');
+    const fill = seg.querySelector('.fill');
+    if (fill) fill.style.width = segFillPct(w.phase, key, m.phaseProgress) + '%';
+  });
+  const rem = el.querySelector('[data-rem]');
+  if (rem) rem.textContent = bayRemText(m);
+  const phaseName = el.querySelector('[data-phase-name]');
+  if (phaseName) phaseName.textContent = bayStatusText(m);
+  const delayedChip = el.querySelector('[data-delayed-chip]');
+  const slipped = Number(m.revealedDurationHours || 0) > Number(m.baselineDurationHours || 0) + 0.01;
+  if (delayedChip) delayedChip.hidden = !slipped;
+  const setback = el.querySelector('[data-setback]');
+  if (setback) {
+    const text = (m.setback || '').trim();
+    setback.hidden = !text;
+    setback.textContent = text;
+  }
 }
 
 function fillActiveCard(el, m) {
   const editing = state.editMissionId === m.id;
-  el.className = 'mission' + ((state.activeId === m.id || editing) ? ' selected' : '');
+  const family = m.family || 'Combat';
+  el.className = 'bay family-' + family + ((state.activeId === m.id || editing) ? ' selected' : '');
   el.dataset.mid = m.id;
   el.tabIndex = 0;
-  const status = m.completed
-    ? (m.success ? (m.claimed ? 'Claimed' : 'Complete — trade with guild master') : 'Failed')
-    : (m.pending ? (editing ? 'Editing' : 'Pending — click to edit') : 'In progress');
-  const rem = m.completed ? ''
-    : (m.pending
-      ? `${Number(m.durationHours || m.remainingHours || 0).toFixed(1)}h when sent`
-      : `${Number(m.remainingHours || 0).toFixed(1)}h left`);
-  const prog = m.pending ? 0 : Math.round((m.progress || 0) * 100);
+  el.removeAttribute('aria-hidden');
+  const w = phaseSegWeights(m);
+  const rem = bayRemText(m);
+  const slipped = Number(m.revealedDurationHours || 0) > Number(m.baselineDurationHours || 0) + 0.01;
+  const setback = (m.setback || '').trim();
+  const seg = (key, label, flex, delayed) => {
+    const fill = segFillPct(w.phase, key, m.phaseProgress);
+    const cur = w.phase === 'done' ? 'returning' : w.phase;
+    const order = ['outbound', 'working', 'returning'];
+    const idx = order.indexOf(key);
+    const curIdx = order.indexOf(cur);
+    const done = w.phase === 'done' || (curIdx >= 0 && idx < curIdx);
+    const future = w.phase === 'pending' || (curIdx >= 0 && idx > curIdx);
+    const on = key === cur && w.phase !== 'done' && w.phase !== 'pending';
+    const cls = ['seg', done ? 'done' : '', future ? 'future' : '', on ? 'on' : '', delayed ? 'delayed' : '']
+      .filter(Boolean).join(' ');
+    return `<div class="${cls}" data-seg="${key}" style="flex:${Math.max(0.01, flex)} 1 0">
+      <span class="fill" style="width:${fill}%"></span><em>${label}</em></div>`;
+  };
   el.innerHTML = `
-    <h3>${esc(m.title)}</h3>
-    <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
-    <div class="meta">
-      <span class="chip ember">Tier ${m.tier}</span>
-      <span class="chip">${esc(status)}</span>
-      <span class="chip">${(m.members||[]).length} companions</span>
-      ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></span>` : ''}
+    <div class="bay-head">
+      <h3>${esc(m.title)}</h3>
+      <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
     </div>
-    ${m.completed || m.pending ? '' : `<div class="demands" style="width:100%"><div class="bar" data-prog style="margin:0;flex:1"><span style="width:${prog}%"></span></div></div>`}`;
+    <div class="bay-zone">${esc(m.zone || 'Unknown')}</div>
+    ${bayCrewHtml(m)}
+    <div class="bay-phase-name" data-phase-name>${esc(bayStatusText(m))}</div>
+    <div class="phase-track">
+      ${seg('outbound', 'Arriving', w.out, w.outDelayed)}
+      ${seg('working', 'Working', w.work, w.workDelayed)}
+      ${seg('returning', 'Returning', w.ret, w.retDelayed)}
+    </div>
+    <div class="bay-meta">
+      <span class="chip ember">Tier ${m.tier}</span>
+      <span class="chip">${esc(family)}</span>
+      ${(m.members || []).length ? `<span class="chip">${(m.members || []).length} companions</span>` : ''}
+      ${rem ? `<span class="chip"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></span>` : ''}
+      <span class="chip warn" data-delayed-chip ${slipped ? '' : 'hidden'}>Delayed</span>
+    </div>
+    <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${esc(setback)}</div>`;
   if (!m.completed) {
     const row = document.createElement('div');
-    row.className = 'demands';
+    row.className = 'bay-actions';
     const b = document.createElement('button');
     b.className = 'btn';
     b.textContent = m.pending ? 'Cancel (50% refund)' : 'Recall (50% refund)';
@@ -3473,19 +3706,28 @@ function fillActiveCard(el, m) {
   };
 }
 
+function fillEmptyBay(el) {
+  el.className = 'bay empty';
+  el.removeAttribute('data-mid');
+  el.removeAttribute('data-sig');
+  el.tabIndex = -1;
+  el.onclick = null;
+  el.innerHTML = `<img src="${ASSET}empty-field.jpg" alt=""/><p>Open slot</p>`;
+}
+
 function updateActiveCard(el, m) {
+  if (!m) {
+    fillEmptyBay(el);
+    return;
+  }
+  const wasEmpty = el.classList.contains('empty') || !el.dataset.mid;
   el.classList.toggle('selected', state.activeId === m.id || state.editMissionId === m.id);
   const sig = activeSig(m);
-  if (el.dataset.sig !== sig) {
+  if (wasEmpty || el.dataset.sig !== sig) {
     fillActiveCard(el, m);
     return;
   }
-  if (!m.completed && !m.pending) {
-    const rem = el.querySelector('[data-rem]');
-    const bar = el.querySelector('[data-prog] > span');
-    if (rem) rem.textContent = Number(m.remainingHours || 0).toFixed(1) + 'h left';
-    if (bar) bar.style.width = Math.round((m.progress || 0) * 100) + '%';
-  }
+  if (!m.completed && !m.pending) patchBayLive(el, m);
   el.onclick = () => {
     state.activeId = m.id;
     if (m.pending) beginEditPending(m);
@@ -3509,14 +3751,17 @@ function renderActive() {
   const root = document.getElementById('active');
   const list = state.data?.active || [];
   syncDispatchButton();
-  if (!list.length) {
-    root.innerHTML = `<div class="empty-illust"><img src="${ASSET}empty-field.jpg" alt=""/><p>No teams in the field.</p></div>`;
-    return;
+  root.classList.add('field-bays');
+  while (root.children.length < 3) {
+    root.appendChild(document.createElement('article'));
   }
-  if (root.querySelector('.empty-illust')) root.innerHTML = '';
-  reconcileKeyed(root, list, m => m.id,
-    m => { const el = document.createElement('article'); fillActiveCard(el, m); return el; },
-    updateActiveCard);
+  while (root.children.length > 3) root.lastElementChild.remove();
+  for (let i = 0; i < 3; i++) {
+    const el = root.children[i];
+    const m = list[i];
+    if (!m) fillEmptyBay(el);
+    else updateActiveCard(el, m);
+  }
 }
 
 function histQuery(s) {

@@ -109,7 +109,14 @@ namespace nffa::mission {
         // Offer snapshot for pending edit / preview after the board offer is consumed.
         std::string zone;
         float requirement = 100.0f;
-        float workHours = 0.0f;
+        float workHours = 0.0f;       // baseline on-site hours
+        float oneWayHours = 0.0f;     // baseline one-way travel
+        float delayOutbound = 0.0f;   // pre-rolled at activate
+        float delayWork = 0.0f;
+        float delayReturn = 0.0f;
+        std::string setbackOutbound;
+        std::string setbackWork;
+        std::string setbackReturn;
         std::int32_t baseGold = 0;
         std::vector<SkillDemand> demands;
     };

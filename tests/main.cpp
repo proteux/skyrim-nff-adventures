@@ -1,4 +1,5 @@
 #include "mission/Chance.h"
+#include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
@@ -19,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <random>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -169,6 +171,81 @@ int main() {
         CHECK(MissionHoursFromOneWays(4.0f, { 0.5f }) == 4.0f + 1.0f);
         CHECK(OneWayHoursFromDistance(0.0f) == kMinOneWayHours);
         CHECK(OneWayHoursFromDistance(kTravelUnitsPerHour * 100.0f) == 24.0f);
+    }
+
+    {
+        using nffa::mission::ComputePhaseView;
+        using nffa::mission::MissionPhase;
+        using nffa::mission::MissionPhaseName;
+        using nffa::mission::PhaseClock;
+        using nffa::mission::PhaseDelayChance;
+        using nffa::mission::RollPhaseDelay;
+
+        CHECK(PhaseDelayChance(1) >= 0.15f);
+        CHECK(PhaseDelayChance(5) <= 0.40f);
+        CHECK(PhaseDelayChance(1) < PhaseDelayChance(5));
+
+        PhaseClock clock;
+        clock.oneWayHours = 2.0f;
+        clock.workHours = 4.0f;
+        clock.delayOutbound = 1.0f;
+        clock.delayWork = 2.0f;
+        clock.delayReturn = 0.5f;
+        CHECK(clock.BaselineDurationHours() == 8.0f);
+        CHECK(clock.ActualDurationHours() == 11.5f);
+        CHECK(clock.OutboundHours() == 3.0f);
+        CHECK(clock.WorkingHours() == 6.0f);
+        CHECK(clock.ReturnHours() == 2.5f);
+
+        auto pending = ComputePhaseView(clock, 0.0f, true, false, "Wrong turn", "Harder", "Storm");
+        CHECK(pending.phase == MissionPhase::Pending);
+        CHECK(pending.revealedDurationHours == 8.0f);
+        CHECK(pending.revealedRemainingHours == 8.0f);
+        CHECK(pending.setback.empty());
+
+        // Outbound: only outbound delay is revealed.
+        auto out = ComputePhaseView(clock, 0.5f, false, false, "Wrong turn", "Harder", "Storm");
+        CHECK(out.phase == MissionPhase::Outbound);
+        CHECK(out.revealedDurationHours == 9.0f);
+        CHECK(out.revealedRemainingHours == 8.5f);
+        CHECK(out.setback == "Wrong turn");
+        CHECK(std::string(MissionPhaseName(out.phase)) == "outbound");
+
+        // Working: outbound + work delays revealed; return still hidden.
+        auto work = ComputePhaseView(clock, 3.5f, false, false, "Wrong turn", "Harder", "Storm");
+        CHECK(work.phase == MissionPhase::Working);
+        CHECK(work.revealedDurationHours == 11.0f);
+        CHECK(work.revealedRemainingHours == 7.5f);
+        CHECK(work.setback == "Harder");
+
+        // Returning: all delays revealed.
+        auto ret = ComputePhaseView(clock, 9.5f, false, false, "Wrong turn", "Harder", "Storm");
+        CHECK(ret.phase == MissionPhase::Returning);
+        CHECK(ret.revealedDurationHours == 11.5f);
+        CHECK(ret.revealedRemainingHours == 2.0f);
+        CHECK(ret.setback == "Storm");
+
+        auto done = ComputePhaseView(clock, 20.0f, false, true, "Wrong turn", "Harder", "Storm");
+        CHECK(done.phase == MissionPhase::Done);
+        CHECK(done.revealedRemainingHours == 0.0f);
+
+        // Deterministic no-delay when chance roll fails (seeded rng that always rolls high).
+        std::mt19937 alwaysMiss(1);
+        // Force miss by using a custom loop: RollPhaseDelay with tier that still can hit;
+        // verify hours are non-negative and label empty iff hours==0.
+        for (std::uint32_t seed = 0; seed < 40; ++seed) {
+            std::mt19937 rng(seed);
+            const auto roll = RollPhaseDelay(3, 4.0f, MissionPhase::Working, rng);
+            CHECK(roll.hours >= 0.0f);
+            if (roll.hours == 0.0f) {
+                CHECK(roll.label.empty());
+            } else {
+                CHECK(!roll.label.empty());
+                CHECK(roll.hours >= 4.0f * 0.25f - 0.001f);
+                CHECK(roll.hours <= 4.0f * 0.75f + 0.001f);
+            }
+        }
+        (void)alwaysMiss;
     }
 
     CHECK(SanitizePlugin("nwsFollowerFramework.esp") == "nwsfollowerframework_esp");
