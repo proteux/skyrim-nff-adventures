@@ -8,4 +8,8 @@ namespace nffa::mutation {
 
     // Portrait clone: write active tint without mutating state / original capture.
     void ApplyHairTintToClone(RE::Actor* clone, const FollowerState& state);
+
+    // QueueNiNodeUpdate with FaceGen preprocessed heads briefly off. Needed so unique-NPC
+    // clones rebuild hair/eyes/tint from ActorBase instead of the baked FaceGen nif.
+    void RefreshFaceGenAppearance(RE::Actor* actor);
 }

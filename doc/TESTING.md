@@ -116,7 +116,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] BodyHeavy/Gaunt Solo again can still grow after ×0.75 heal; Muscle Solo grows with no heal; Heavy vs Gaunt exclusive
 - [ ] Uneventful returns (no new body mut) visibly ease Heavy/Gaunt toward normal; no talk for heal alone
 - [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; were real/cosmetic; opposing zeals)
-- [ ] Portrait booth clone shows current hair / overlays / morphs
+- [x] Portrait booth clone shows current hair / overlays / morphs
 - [ ] Second mutation on same return (~12%) when not Solo’d
 
 ---

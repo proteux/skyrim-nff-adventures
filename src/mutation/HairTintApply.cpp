@@ -106,6 +106,16 @@ namespace nffa::mutation {
         }
     }
 
+    void RefreshFaceGenAppearance(RE::Actor* actor) {
+        if (!actor) {
+            return;
+        }
+        if (!CallHairUtilRefresh(actor)) {
+            actor->DoReset3D(false);
+            actor->Update3DModel();
+        }
+    }
+
     void ApplyHairTint(RE::Actor* actor, FollowerState& state) {
         if (!actor) {
             return;
@@ -157,8 +167,8 @@ namespace nffa::mutation {
         if (!tintForm) {
             return;
         }
-        if (CurrentHairColor(clone) != tintForm) {
-            WriteHairColor(clone, tintForm);
-        }
+        // Always write+refresh. Shared ActorBase may already hold the tint from the live
+        // follower while the clone's FaceGen mesh still shows the preprocessed bake.
+        WriteHairColor(clone, tintForm);
     }
 }
