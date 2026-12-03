@@ -10,3 +10,4 @@
 - we have an armor rating, but maybe we need a weapon rating too
 - conversations in actual dialog (for translated)?
 - adventurers are limited to those who have home bases or have outfits, not everyone you've ever met... maybe that's ok?
+- full body scale (shrink / giant)

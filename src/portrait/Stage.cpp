@@ -433,7 +433,13 @@ namespace nffa::portrait {
             SetTimeFrozen(true);
             ApplyPose();
             ApplyExpression();
-            SettleAnim(kSettleBurstSteps);  // live: AI already on from ApplyPose
+            // Live always needs AI on so UpdateAnimation / idles run for every clone.
+            // ApplyPose used to leave IdleStand (and failed PlayIdle) AI-off → some subjects frozen.
+            if (auto* copy = copy_.get()) {
+                copy->EnableAI(true);
+                copy->StopMoving(0.0F);
+            }
+            SettleAnim(kSettleBurstSteps);
             RebindPhysics(copy_.get());
         } else {
             FreezePoseAndReframe();
@@ -468,8 +474,11 @@ namespace nffa::portrait {
         {
             RE::BSSpinLockGuard lock(face->lock);
             if (faceIdx < 0) {
-                face->ClearExpressionOverride();
-                face->Reset(0.0F, true, false, false, false);
+                // BoothTick re-calls this every live frame — only Reset when clearing an override.
+                if (face->exprOverride) {
+                    face->ClearExpressionOverride();
+                    face->Reset(0.0F, true, false, false, false);
+                }
             } else {
                 face->exprOverride = false;
                 face->SetExpressionOverride(static_cast<std::uint32_t>(faceIdx), 1.0F);
@@ -505,7 +514,12 @@ namespace nffa::portrait {
             if (process) {
                 process->StopCurrentIdle(copy, true);
             }
-            copy->EnableAI(false);
+            if (live_) {
+                copy->EnableAI(true);
+                copy->StopMoving(0.0F);
+            } else {
+                copy->EnableAI(false);
+            }
             return;
         }
 
@@ -515,7 +529,12 @@ namespace nffa::portrait {
             if (process) {
                 process->StopCurrentIdle(copy, true);
             }
-            copy->EnableAI(false);
+            if (live_) {
+                copy->EnableAI(true);
+                copy->StopMoving(0.0F);
+            } else {
+                copy->EnableAI(false);
+            }
             return;
         }
 
@@ -527,7 +546,11 @@ namespace nffa::portrait {
         copy->EnableAI(true);
         if (!process->PlayIdle(copy, idle, nullptr)) {
             logger::warn("Portrait pose {}: PlayIdle failed", editorId);
-            copy->EnableAI(false);
+            if (!live_) {
+                copy->EnableAI(false);
+            } else {
+                copy->StopMoving(0.0F);
+            }
             if (!heldFreeze && !live_) {
                 SetTimeFrozen(false);
             }
@@ -539,6 +562,8 @@ namespace nffa::portrait {
             if (!heldFreeze) {
                 SetTimeFrozen(false);
             }
+        } else {
+            copy->StopMoving(0.0F);
         }
     }
 

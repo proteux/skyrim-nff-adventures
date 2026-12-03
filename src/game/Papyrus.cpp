@@ -107,6 +107,18 @@ namespace nffa::game {
             // Dialogue fragment runs on the VM thread — deliver boxes then sync immediately.
             mission::Engine::Get().DeliverTalkReveal(speaker);
         }
+
+        std::int32_t GetRosterTrackCount(RE::StaticFunctionTag*) {
+            return mission::Engine::Get().RosterTrackActorCount();
+        }
+
+        RE::Actor* GetRosterTrackActor(RE::StaticFunctionTag*, std::int32_t index) {
+            return mission::Engine::Get().RosterTrackActorAt(index);
+        }
+
+        std::int32_t GetRosterTrackSignature(RE::StaticFunctionTag*) {
+            return mission::Engine::Get().RosterTrackSignature();
+        }
     }
 
     bool RegisterPapyrus(RE::BSScript::IVirtualMachine* vm) {
@@ -132,6 +144,9 @@ namespace nffa::game {
         vm->RegisterFunction("GetPendingTalkActor", "NFFAdventures", GetPendingTalkActor);
         vm->RegisterFunction("GetPendingTalkSignature", "NFFAdventures", GetPendingTalkSignature);
         vm->RegisterFunction("DeliverTalkReveal", "NFFAdventures", DeliverTalkReveal);
+        vm->RegisterFunction("GetRosterTrackCount", "NFFAdventures", GetRosterTrackCount);
+        vm->RegisterFunction("GetRosterTrackActor", "NFFAdventures", GetRosterTrackActor);
+        vm->RegisterFunction("GetRosterTrackSignature", "NFFAdventures", GetRosterTrackSignature);
         return true;
     }
 }

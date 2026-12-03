@@ -7,4 +7,6 @@ namespace nffa::game {
     void NotifyTrackSera(const char* functionName);
     // Call nffa_TalkFollowers SyncFromNative for talk-required map objectives.
     void NotifyTalkFollowers(const char* functionName);
+    // Call nffa_TrackFollowers SyncFromNative for manual roster map markers.
+    void NotifyRosterTrack(const char* functionName);
 }

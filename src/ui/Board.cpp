@@ -292,6 +292,7 @@ namespace nffa::ui {
                     { "equipment", EquipmentJson(actor, chest) },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
+                    { "tracked", eng.IsRosterTracked(id) },
                     { "portraitRev", portraitRev }, { "location", ActorPlaceName(actor) } };
                 PushVitals(row, actor);
                 arr.push_back(std::move(row));
@@ -312,6 +313,7 @@ namespace nffa::ui {
                 arr.push_back({ { "formId", id }, { "status", FollowerStatus(actor, active) },
                     { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
+                    { "tracked", eng.IsRosterTracked(id) },
                     { "location", ActorPlaceName(actor) } });
             }
             return arr;
@@ -674,6 +676,22 @@ namespace nffa::ui {
             }
             if (cmd == "setTrackSera") {
                 eng.SetTrackSera(req.text == "1" || req.text == "true");
+                SendState();
+                return;
+            }
+            if (cmd == "toggleTrack") {
+                const auto id = ParseFormId(req.text);
+                auto* actor = id ? game::ActorByFormId(id) : nullptr;
+                if (!actor || !game::IsNffFollower(actor)) {
+                    Notify("Not an NFF follower");
+                    return;
+                }
+                const auto result = eng.ToggleRosterTrack(actor->GetFormID());
+                if (result == "full") {
+                    Notify("You can only track three followers at a time");
+                } else if (result.empty()) {
+                    Notify("Could not track follower");
+                }
                 SendState();
                 return;
             }

@@ -21,6 +21,7 @@
 - Legacy `NFFAdventuresPortrait.dll` is obsolete — `make live` removes it from Data.
 - Portrait PNGs may be Vortex hardlinks: write via temp + rename (Writer already does this), never in-place overwrite of the staging copy.
 - If skyrim is running and blocking the build just tell me to build it after I quit
+- if another agent is building skyrim wait for it to finish
 
 ## Image Generation
 - always keep a copy of the prompt

@@ -283,6 +283,7 @@ namespace nffa::mission {
             nextMissionSeq_ = 1;
             showChanceDetails_ = false;
             trackSera_ = false;
+            rosterTrackKeys_.clear();
             // Keep mutationChancePercent_ — Config preference for testing.
             RefreshOffersUnlocked(true);
         }
@@ -292,6 +293,7 @@ namespace nffa::mission {
         }
         game::ClearParked();
         ApplyTrackSera();
+        SyncRosterTrackUnlocked();
     }
 
     void Engine::SetTutorialDone(bool v) {
@@ -1183,6 +1185,7 @@ namespace nffa::mission {
             game::SyncBoardTalkToSera(seraId);
         }
         SyncTalkTrackUnlocked();
+        SyncRosterTrackUnlocked();
     }
 
     void Engine::OnFollowerActivated(std::uint32_t formId) {
@@ -1234,45 +1237,14 @@ namespace nffa::mission {
         return keys;
     }
 
-    void Engine::SyncTalkTrackUnlocked() {
-        game::SyncWantsWordFaction(mutations_, starterNpcId_);
-        game::NotifyTalkFollowers("SyncFromNative");
+    std::vector<std::string> Engine::RosterTrackKeysUnlocked() const {
+        return rosterTrackKeys_;
     }
 
-    void Engine::SyncTalkTrack() {
-        std::lock_guard lock(mx_);
-        SyncTalkTrackUnlocked();
-    }
-
-    std::int32_t Engine::PendingTalkActorCount() const {
-        std::lock_guard lock(mx_);
-        return static_cast<std::int32_t>(PendingTalkKeysUnlocked().size());
-    }
-
-    std::int32_t Engine::PendingTalkSignature() const {
-        std::lock_guard lock(mx_);
-        const auto keys = PendingTalkKeysUnlocked();
-        std::uint32_t h = 2166136261u;
-        for (const auto& key : keys) {
-            for (unsigned char c : key) {
-                h ^= c;
-                h *= 16777619u;
-            }
-            h ^= 0xFFu;
-            h *= 16777619u;
-        }
-        h ^= static_cast<std::uint32_t>(keys.size()) * 0x9E3779B9u;
-        // Keep it in signed positive range for Papyrus Int.
-        return static_cast<std::int32_t>(h & 0x7FFFFFFFu);
-    }
-
-    RE::Actor* Engine::PendingTalkActorAt(std::int32_t index) const {
-        std::lock_guard lock(mx_);
-        const auto keys = PendingTalkKeysUnlocked();
-        if (index < 0 || static_cast<std::size_t>(index) >= keys.size()) {
+    RE::Actor* Engine::ActorFromKeyUnlocked(const std::string& key) const {
+        if (key.empty()) {
             return nullptr;
         }
-        const auto& key = keys[static_cast<std::size_t>(index)];
         // Prefer the live NFF roster — more reliable than FormRef resolve for text/alias fill.
         for (auto* a : game::EnumerateStoredFollowers()) {
             if (!a) {
@@ -1295,6 +1267,107 @@ namespace nffa::mission {
         }
         auto* form = model::Resolve(ref);
         return form ? form->As<RE::Actor>() : nullptr;
+    }
+
+    std::int32_t Engine::HashKeysUnlocked(const std::vector<std::string>& keys) const {
+        std::uint32_t h = 2166136261u;
+        for (const auto& key : keys) {
+            for (unsigned char c : key) {
+                h ^= c;
+                h *= 16777619u;
+            }
+            h ^= 0xFFu;
+            h *= 16777619u;
+        }
+        h ^= static_cast<std::uint32_t>(keys.size()) * 0x9E3779B9u;
+        return static_cast<std::int32_t>(h & 0x7FFFFFFFu);
+    }
+
+    void Engine::SyncTalkTrackUnlocked() {
+        game::SyncWantsWordFaction(mutations_, starterNpcId_);
+        game::NotifyTalkFollowers("SyncFromNative");
+    }
+
+    void Engine::SyncTalkTrack() {
+        std::lock_guard lock(mx_);
+        SyncTalkTrackUnlocked();
+    }
+
+    void Engine::SyncRosterTrackUnlocked() {
+        game::NotifyRosterTrack("SyncFromNative");
+    }
+
+    void Engine::SyncRosterTrack() {
+        std::lock_guard lock(mx_);
+        SyncRosterTrackUnlocked();
+    }
+
+    bool Engine::IsRosterTracked(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return false;
+        }
+        return std::find(rosterTrackKeys_.begin(), rosterTrackKeys_.end(), key) != rosterTrackKeys_.end();
+    }
+
+    std::string Engine::ToggleRosterTrack(std::uint32_t formId) {
+        {
+            std::lock_guard lock(mx_);
+            const auto key = ActorKeyUnlocked(formId);
+            if (key.empty()) {
+                return {};
+            }
+            const auto it = std::find(rosterTrackKeys_.begin(), rosterTrackKeys_.end(), key);
+            if (it != rosterTrackKeys_.end()) {
+                rosterTrackKeys_.erase(it);
+                SyncRosterTrackUnlocked();
+                return "off";
+            }
+            if (rosterTrackKeys_.size() >= kMaxRosterTracks) {
+                return "full";
+            }
+            rosterTrackKeys_.push_back(key);
+            SyncRosterTrackUnlocked();
+            return "on";
+        }
+    }
+
+    std::int32_t Engine::PendingTalkActorCount() const {
+        std::lock_guard lock(mx_);
+        return static_cast<std::int32_t>(PendingTalkKeysUnlocked().size());
+    }
+
+    std::int32_t Engine::PendingTalkSignature() const {
+        std::lock_guard lock(mx_);
+        return HashKeysUnlocked(PendingTalkKeysUnlocked());
+    }
+
+    RE::Actor* Engine::PendingTalkActorAt(std::int32_t index) const {
+        std::lock_guard lock(mx_);
+        const auto keys = PendingTalkKeysUnlocked();
+        if (index < 0 || static_cast<std::size_t>(index) >= keys.size()) {
+            return nullptr;
+        }
+        return ActorFromKeyUnlocked(keys[static_cast<std::size_t>(index)]);
+    }
+
+    std::int32_t Engine::RosterTrackActorCount() const {
+        std::lock_guard lock(mx_);
+        return static_cast<std::int32_t>(rosterTrackKeys_.size());
+    }
+
+    std::int32_t Engine::RosterTrackSignature() const {
+        std::lock_guard lock(mx_);
+        return HashKeysUnlocked(rosterTrackKeys_);
+    }
+
+    RE::Actor* Engine::RosterTrackActorAt(std::int32_t index) const {
+        std::lock_guard lock(mx_);
+        if (index < 0 || static_cast<std::size_t>(index) >= rosterTrackKeys_.size()) {
+            return nullptr;
+        }
+        return ActorFromKeyUnlocked(rosterTrackKeys_[static_cast<std::size_t>(index)]);
     }
 
     void Engine::DeliverTalkReveal(RE::Actor* speaker) {
@@ -1560,6 +1633,23 @@ namespace nffa::mission {
         j["nextMissionSeq"] = nextMissionSeq_;
         j["showChanceDetails"] = showChanceDetails_;
         j["trackSera"] = trackSera_;
+        j["rosterTrack"] = nlohmann::json::array();
+        for (const auto& key : rosterTrackKeys_) {
+            const auto colon = key.find(':');
+            if (colon == std::string::npos) {
+                continue;
+            }
+            model::FormRef ref;
+            ref.plugin = key.substr(0, colon);
+            try {
+                ref.localId = static_cast<std::uint32_t>(std::stoul(key.substr(colon + 1), nullptr, 16));
+            } catch (...) {
+                continue;
+            }
+            if (!ref.empty()) {
+                j["rosterTrack"].push_back(ref);
+            }
+        }
         j["mutationChancePercent"] = mutationChancePercent_;
         j["mutationWeights"] = nlohmann::json::object();
         for (const auto& [name, w] : mutationWeightOverrides_) {
@@ -1679,6 +1769,34 @@ namespace nffa::mission {
         nextMissionSeq_ = j.value("nextMissionSeq", 1u);
         showChanceDetails_ = j.value("showChanceDetails", false);
         trackSera_ = j.value("trackSera", false);
+        rosterTrackKeys_.clear();
+        if (j.contains("rosterTrack") && j["rosterTrack"].is_array()) {
+            for (const auto& node : j["rosterTrack"]) {
+                if (rosterTrackKeys_.size() >= kMaxRosterTracks) {
+                    break;
+                }
+                std::string key;
+                if (node.is_string()) {
+                    key = node.get<std::string>();
+                } else if (node.is_object()) {
+                    model::FormRef ref;
+                    from_json(node, ref);
+                    if (!ref.empty()) {
+                        key = ref.key();
+                    }
+                } else {
+                    const auto id = parseId(node);
+                    key = ActorKeyUnlocked(id);
+                }
+                if (key.empty()) {
+                    continue;
+                }
+                if (std::find(rosterTrackKeys_.begin(), rosterTrackKeys_.end(), key) ==
+                    rosterTrackKeys_.end()) {
+                    rosterTrackKeys_.push_back(std::move(key));
+                }
+            }
+        }
         mutationChancePercent_ = j.value("mutationChancePercent", -1);
         if (mutationChancePercent_ > 100) {
             mutationChancePercent_ = 100;

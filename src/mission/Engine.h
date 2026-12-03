@@ -33,6 +33,15 @@ namespace nffa::mission {
         bool TrackSera() const;
         void SetTrackSera(bool v);
 
+        // Manual roster map markers (cap 3). Toggle returns: "on", "off", "full", "".
+        static constexpr std::size_t kMaxRosterTracks = 3;
+        bool IsRosterTracked(std::uint32_t formId) const;
+        std::string ToggleRosterTrack(std::uint32_t formId);
+        void SyncRosterTrack();
+        std::int32_t RosterTrackActorCount() const;
+        RE::Actor* RosterTrackActorAt(std::int32_t index) const;
+        std::int32_t RosterTrackSignature() const;
+
         int OrderRank() const;       // adventure level (from XP)
         int Successes() const;       // vanity win counter
         int AdventureXp() const;
@@ -129,7 +138,11 @@ namespace nffa::mission {
             const std::vector<std::uint32_t>& memberIds);
         void ApplyTrackSera();
         void SyncTalkTrackUnlocked();
+        void SyncRosterTrackUnlocked();
         std::vector<std::string> PendingTalkKeysUnlocked() const;
+        std::vector<std::string> RosterTrackKeysUnlocked() const;
+        RE::Actor* ActorFromKeyUnlocked(const std::string& key) const;
+        std::int32_t HashKeysUnlocked(const std::vector<std::string>& keys) const;
         // Push undeposited success hauls into the Order Haul chest (items only).
         int DepositPendingHaulsUnlocked(RE::TESObjectREFR* chest);
         // Pay goldLoot + liquidate remainder for every unclaimed success; erase them.
@@ -151,6 +164,7 @@ namespace nffa::mission {
         std::vector<InjuryRecord> injuries_;
         bool showChanceDetails_ = false;
         bool trackSera_ = false;
+        std::vector<std::string> rosterTrackKeys_;  // stable ActorKey order; max kMaxRosterTracks
         int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
         std::unordered_map<std::string, float> mutationWeightOverrides_;
         mutation::Ledger mutations_;

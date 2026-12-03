@@ -382,6 +382,46 @@ talkQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
     Flags = ScriptEntry.Flag.Local,
 });
 
+// Manual roster track (History-style map pins). Cap 3 — ST WorkerTracking pattern.
+var rosterTrackQuest = new Quest(Key(0x860), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_TrackFollowers",
+    Name = "Track Followers",
+    Flags = Quest.Flag.StartGameEnabled,
+    Priority = 35,
+    NextAliasID = 3,
+    Type = Quest.TypeEnum.Misc,
+};
+rosterTrackQuest.Stages.Add(MakeStage(0,
+    "Followers marked on the Adventures Board roster.",
+    QuestStage.Flag.StartUpStage));
+for (uint aliasId = 0; aliasId < 3; aliasId++)
+{
+    var rosterAlias = new QuestAlias
+    {
+        Name = $"TrackFollower{aliasId}",
+        ID = aliasId,
+        Type = QuestAlias.TypeEnum.Reference,
+        Flags = QuestAlias.Flag.Optional | QuestAlias.Flag.AllowReserved
+            | QuestAlias.Flag.AllowDead | QuestAlias.Flag.AllowDisabled
+            | QuestAlias.Flag.StoresText,
+    };
+    rosterTrackQuest.Aliases.Add(rosterAlias);
+    var rosterObj = new QuestObjective
+    {
+        Index = (ushort)aliasId,
+        DisplayText = $"Tracked: <Alias=TrackFollower{aliasId}>",
+    };
+    rosterObj.Targets.Add(new QuestObjectiveTarget { AliasID = (int)aliasId });
+    rosterTrackQuest.Objectives.Add(rosterObj);
+}
+rosterTrackQuest.VirtualMachineAdapter = new QuestAdapter { Version = 5, ObjectFormat = 2 };
+rosterTrackQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
+{
+    Name = "nffa_TrackFollowers",
+    Flags = ScriptEntry.Flag.Local,
+});
+
 var questKey = quest.FormKey;
 
 // Intro (stage 0 only, Sera): explains the system, then unlocks the board.
@@ -611,6 +651,7 @@ foreach (var block in interiorBlocks.OrderBy(kv => kv.Key).Select(kv => kv.Value
 mod.Quests.Add(quest);
 mod.Quests.Add(trackQuest);
 mod.Quests.Add(talkQuest);
+mod.Quests.Add(rosterTrackQuest);
 mod.MagicEffects.Add(openEffect);
 mod.MagicEffects.Add(portraitEffect);
 mod.MagicEffects.Add(divineFavorFx);
@@ -664,6 +705,7 @@ using (var writer = new BinaryWriter(seq))
 {
     writer.Write(quest.FormKey.ID);
     writer.Write(talkQuest.FormKey.ID);
+    writer.Write(rosterTrackQuest.FormKey.ID);
 }
 Console.WriteLine($"Wrote {seqPath}");
 

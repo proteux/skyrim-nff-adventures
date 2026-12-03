@@ -19,6 +19,9 @@ Int Function GetPendingTalkCount() Global Native
 Actor Function GetPendingTalkActor(Int aiIndex) Global Native
 Int Function GetPendingTalkSignature() Global Native
 Function DeliverTalkReveal(Actor akSpeaker) Global Native
+Int Function GetRosterTrackCount() Global Native
+Actor Function GetRosterTrackActor(Int aiIndex) Global Native
+Int Function GetRosterTrackSignature() Global Native
 
 ; Overlay helpers live in nffa_OverlayUtil — C++ DispatchStaticCall cannot reliably
 ; invoke non-native globals on this native-bound script (Papyrus "incompatible arguments").

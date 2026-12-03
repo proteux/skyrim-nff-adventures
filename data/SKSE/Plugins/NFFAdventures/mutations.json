@@ -10,8 +10,8 @@
       "group": "Appearance",
       "cryptic": "A new line crosses their face.",
       "reveal": [
-        "This line on my face? Blade got through. Healed crooked. I'll wear it - proof I walked out.",
-        "Yeah, that's new. Caught a hit I shouldn't have. Hurts less when I stop poking it."
+        "This scar across my face? Blade got past my guard. Healed crooked, but I walked out. That counts for something.",
+        "Aye, that's new. Took a hit I shouldn't have. Still hurts if I poke at it, so I leave it be."
       ],
       "failWeightMult": 1.4,
       "overlays": {
@@ -45,8 +45,8 @@
       "group": "Appearance",
       "cryptic": "The skin still smells faintly of smoke.",
       "reveal": [
-        "The burn still itches when the hearth kicks. Fire got closer than I like to admit. I'm careful around open flame now.",
-        "Smoke scent clings to the skin. We were in it too long. I flinch at sparks - can't help it."
+        "This burn itches whenever the fire's high. Got closer to the flames than I'd like. I'm careful around hearths now.",
+        "I still smell smoke on my skin. We were in that fire too long. I jump at sparks - can't help it."
       ],
       "tag": "Fire",
       "tagBias": 3.0,
@@ -84,8 +84,8 @@
       "group": "Appearance",
       "cryptic": "Something clawed them - and left a mark.",
       "reveal": [
-        "Something with claws decided I was dinner. I disagreed. The marks stay as a reminder to watch the brush.",
-        "Beast left its signature. Deep enough to remember every time weather turns."
+        "Something with claws tried to make a meal of me. I lived. These marks remind me to watch the brush.",
+        "A beast clawed me deep. I feel it every time the weather turns. Won't forget that fight."
       ],
       "tag": "Wilderness",
       "tagBias": 2.5,
@@ -119,8 +119,8 @@
       "group": "Appearance",
       "cryptic": "Their hair isn't quite how you remember it.",
       "reveal": [
-        "I know - the hair. Cut it on the road when it kept catching on my helm. Still getting used to the mirror.",
-        "Don't stare. I changed the cut while we were out. Felt like shedding an old skin."
+        "I know, the hair looks different. Cut it on the road when it kept catching in my helm. Still getting used to it.",
+        "Don't stare. I changed the cut while we were out. Felt good to leave a bit of the old look behind."
       ]
     },
     {
@@ -132,8 +132,8 @@
       "group": "Appearance",
       "cryptic": "They've put on weight since you last looked.",
       "reveal": [
-        "I've put weight on - good meals when we could get them, and less marching than I pretended. Armor's snugger.",
-        "Don't need to say it. Softened up a bit on the road. Still swing fine. Just... fuller."
+        "I've put on some weight. Good meals when we could find them, and less marching than I let on. Armor's tighter.",
+        "You don't have to say it. Softened up a bit on the road. I still swing fine. Just... fuller."
       ]
     },
     {
@@ -145,8 +145,8 @@
       "group": "Appearance",
       "cryptic": "Their cheeks are thinner. The road was hard.",
       "reveal": [
-        "Rations ran thin. Sleep ran thinner. I know I look hollow - I'm eating again. Give it time.",
-        "The road chewed me down. Cheeks, belts, all of it. I'm not proud, but I'm here."
+        "Rations ran thin out there. Sleep ran thinner. I know I look hollow. I'm eating again - give it time.",
+        "The road chewed me down. Not proud of how I look, but I'm still standing."
       ]
     },
     {
@@ -158,8 +158,8 @@
       "group": "Appearance",
       "cryptic": "There's new muscle under the armor.",
       "reveal": [
-        "Hauling, fighting, climbing - it stacked on. Feel stronger in the shoulders. Kit sits different.",
-        "Worked hard out there. Muscle followed. Not showing off - just saying the gear fits tighter across the chest."
+        "All that hauling and fighting put muscle on me. Feel stronger in the shoulders. Kit sits different now.",
+        "Worked hard out there. Not bragging - just saying the chestplate fits tighter across the chest."
       ]
     },
     {
@@ -171,8 +171,8 @@
       "group": "Appearance",
       "cryptic": "Fresh ink - or a brand - peeks from the collar.",
       "reveal": [
-        "Ink - or a brand, hard to tell. Got it when the night ran strange. It's mine now. Means I walked through.",
-        "Fresh mark under the collar. Didn't plan it. Won't scrape it off either."
+        "This mark - ink or brand, hard to tell. Got it when the night went strange. It's mine now.",
+        "Fresh mark under the collar. Didn't plan on it. Won't scrape it off, either."
       ],
       "overlays": {
         "priority": 1,
@@ -215,8 +215,8 @@
       "group": "Appearance",
       "cryptic": "Ritual marks crawl along their skin.",
       "reveal": [
-        "Ritual lines. Someone's idea of a bargain. They crawl a little when I dream. Daytime I'm myself.",
-        "These marks weren't decorative. Rite on the road. Power hummed once. Now they're just skin that remembers."
+        "These are ritual marks. Someone's idea of a bargain. They bother me a little when I sleep. By day I'm myself.",
+        "Weren't put on for looking pretty. There was a rite on the road. Power hummed once - now it's just a reminder on the skin."
       ],
       "tag": "Daedra",
       "tagBias": 3.0,
@@ -269,8 +269,8 @@
       "group": "Appearance",
       "cryptic": "They keep turning their good side toward you.",
       "reveal": [
-        "Lost the eye. Patch helps. Depth's a liar now - keep me on your good side in a scrap.",
-        "One eye's gone. I turn so you don't have to look at it. Still shoot. Still watch the door."
+        "Lost the eye. The patch helps. Depth's hard to judge now - keep me on your good side in a fight.",
+        "One eye's gone. I turn so you don't have to look at it. I still shoot straight. Still watch the door."
       ],
       "overlays": {
         "priority": 1,
@@ -291,8 +291,8 @@
       "group": "Appearance",
       "cryptic": "They favor one leg now.",
       "reveal": [
-        "Leg took a bad hit. Healer said walk on it. So I limp. Slow on stairs - not soft in a fight.",
-        "I favor this side now. Won't ask you to wait. Just don't make me sprint for fun."
+        "Leg took a bad hit. Healer said walk on it, so I limp. Slow on stairs - not soft in a fight.",
+        "I favor this side now. Won't ask you to wait up. Just don't make me sprint for the fun of it."
       ],
       "failWeightMult": 1.4
     },
@@ -305,8 +305,8 @@
       "group": "Vices",
       "cryptic": "Their hands tremble until they find a bottle.",
       "reveal": [
-        "I need skooma more than I want to say. Hands shake without it. If you've got a bottle - I'm not proud.",
-        "The road put sugar-glass in my veins. I can work without it. I don't want to. Ask soft if you can spare any."
+        "I need skooma more than I want to say. Hands shake without it. If you've got a bottle... I'm not proud.",
+        "The road put a thirst in me I can't shake. I can work without it. I just don't want to. Ask soft if you can spare any."
       ],
       "tag": "Nightlife",
       "tagBias": 2.5
@@ -320,8 +320,8 @@
       "group": "Vices",
       "cryptic": "You catch the sour sweet of mead on their breath.",
       "reveal": [
-        "Mead takes the edge off. Without it the nights get loud. Spare drink keeps me civil.",
-        "I've been leaning on the bottle. Not falling-down drunk - just... needing it. You'll smell it. Sorry."
+        "Mead takes the edge off. Without it the nights get loud in my head. A spare drink keeps me civil.",
+        "I've been leaning on the bottle. Not falling-down drunk - just needing it. You'll smell it. Sorry."
       ]
     },
     {
@@ -333,8 +333,8 @@
       "group": "Vices",
       "cryptic": "They're already talking about the next wager.",
       "reveal": [
-        "Every quiet stretch turns into odds in my head. Next wager, next toss. I'll try not to bet the haul.",
-        "Can't sit still without thinking about a stake. Luck felt close out there. Still chasing it."
+        "Every quiet stretch, I'm already thinking about the next wager. I'll try not to bet the haul.",
+        "Can't sit still without wanting a stake on the table. Luck felt close out there. Still chasing it."
       ]
     },
     {
@@ -346,8 +346,8 @@
       "group": "Vices",
       "cryptic": "Dark circles. They say the night won't let them rest.",
       "reveal": [
-        "Sleep won't take me. Circles under the eyes aren't fashion. If I'm short, that's why.",
-        "Nights stretch. I hear every board creak. Exhausted and wide awake - charming combination."
+        "Sleep won't take me. Circles under the eyes aren't for show. If I'm short with you, that's why.",
+        "The nights stretch forever. I hear every board creak. Exhausted and wide awake - Divines help me."
       ]
     },
     {
@@ -359,8 +359,8 @@
       "group": "Vices",
       "cryptic": "They glance too long at a cut on your hand.",
       "reveal": [
-        "Cuts draw my eye too long. Hunger that isn't food. I'm keeping it leashed. Tell me if I stare.",
-        "Something in me wants red. I haven't acted on it. Don't leave me alone with open wounds and no warning."
+        "Cuts draw my eye too long. It's a hunger that isn't for food. I'm keeping it leashed. Tell me if I stare.",
+        "Something in me wants blood. I haven't acted on it. Don't leave me alone with open wounds."
       ],
       "tag": "Undead",
       "tagBias": 3.0
@@ -374,8 +374,8 @@
       "group": "Vices",
       "cryptic": "They stiffen at the mention of closed stone.",
       "reveal": [
-        "Closed stone makes my chest lock. Caves, crypts - I'll go if I must. Don't expect me cheerful about it.",
-        "Mention a deep tunnel and my jaw sets. We spent too long underground. Air and sky first, always."
+        "Closed stone makes my chest lock up. Caves, crypts - I'll go if I must. Don't expect me cheerful about it.",
+        "Mention a deep tunnel and my jaw sets. We spent too long underground. I'd rather have sky overhead."
       ],
       "tag": "Cave",
       "tagBias": 3.0
@@ -389,8 +389,8 @@
       "group": "Vices",
       "cryptic": "They flinch when the hearth pops.",
       "reveal": [
-        "Hearth pops and I jump. Fire did real work on us. I'll hold a torch. Just... don't surprise me with flame.",
-        "Open fire sits wrong now. Useful, necessary, hated. Keep the campfire small when I'm near."
+        "Hearth pops and I jump. Fire did real work on us. I'll hold a torch - just don't surprise me with flame.",
+        "Open fire sits wrong with me now. Useful, necessary, hated. Keep the campfire small when I'm near."
       ],
       "tag": "Fire",
       "tagBias": 3.0
@@ -404,8 +404,8 @@
       "group": "Vices",
       "cryptic": "Say \"Falmer\" and watch their jaw lock.",
       "reveal": [
-        "Falmer. Even the word. I freeze. Blind or not, I hear them in quiet halls. Warn me before that country.",
-        "We brushed their dark. I still feel fingers that aren't there. Don't send me ahead into falmer ground."
+        "Falmer. Even the word freezes me. Blind or not, I hear them in quiet halls. Warn me before we go that way.",
+        "We brushed their dark. I still feel fingers that aren't there. Don't send me ahead into Falmer ground."
       ],
       "tag": "Falmer",
       "tagBias": 4.0
@@ -419,8 +419,8 @@
       "group": "Vices",
       "cryptic": "Barrows make them quieter than usual.",
       "reveal": [
-        "Barrows hush me. Draugr voices stick. I'll fight undead - after a breath, and not alone if I can help it.",
-        "Dead that walk make my tongue dry. Crypts first, courage second. Stay close if we go that way."
+        "Barrows hush me. Draugr voices stick in the ears. I'll fight undead - after a breath, and not alone if I can help it.",
+        "Dead that walk make my tongue dry. Stay close if we go into a crypt. I need a moment before I can be brave."
       ],
       "tag": "Undead",
       "tagBias": 4.0
@@ -434,7 +434,7 @@
       "group": "Vices",
       "cryptic": "They mutter a prayer under their breath.",
       "reveal": [
-        "I've been praying without meaning to. Divine names on the breath. Comfort, not a sermon - unless you ask.",
+        "I've been praying without meaning to. Divine names just come out on the breath. Comfort, not a sermon - unless you ask.",
         "A blessing caught and stayed. I mutter thanks at dawn. Laugh if you want. It steadies me."
       ],
       "tag": "Divine",
@@ -449,8 +449,8 @@
       "group": "Vices",
       "cryptic": "A Daedric name slips out like a habit.",
       "reveal": [
-        "A Daedric name slips out when I'm tired. Not a cult story - a habit from dark help we took. Watching myself.",
-        "I bargained tone with something that isn't Aedra. Words stick. Pull me up if I sound like a shrine."
+        "A Daedric name slips out when I'm tired. Not a cult story - a habit from dark help we took. I'm watching myself.",
+        "I bargained with something that isn't of the Divines. The words stick. Pull me up if I start sounding like a shrine."
       ],
       "tag": "Daedra",
       "tagBias": 3.0
@@ -464,8 +464,8 @@
       "group": "Gear",
       "cryptic": "They're carrying something that wasn't theirs before.",
       "reveal": [
-        "This blade wasn't mine when we left. Owner doesn't need it. Balance is good. I'll keep it honest.",
-        "Picked up a weapon off the field. Trophy, maybe. Tool, definitely. Don't ask whose blood first."
+        "This blade wasn't mine when we left. The owner doesn't need it anymore. Balance is good. I'll keep it honest.",
+        "Picked up a weapon off the field. Trophy, maybe. Tool, for certain. Don't ask whose blood first."
       ]
     },
     {
@@ -477,8 +477,8 @@
       "group": "Gear",
       "cryptic": "Their kit looks worse for wear.",
       "reveal": [
-        "Kit's chewed up - straps, plates, the lot. Fought hard, packed light coming home. Need repairs before the next send.",
-        "Look at the gear. Road won a few rounds. Still serviceable. Barely."
+        "My kit's chewed up - straps, plates, the lot. Fought hard, packed light coming home. Need a smith before you send me out again.",
+        "Look at the gear. The road won a few rounds. Still serviceable. Barely."
       ],
       "failWeightMult": 1.4
     },
@@ -491,8 +491,8 @@
       "group": "Gear",
       "cryptic": "The new blade hums wrong in the quiet.",
       "reveal": [
-        "New blade hums wrong in quiet rooms. Sharp, hungry, not entirely mine. I sleep with it sheathed.",
-        "Took a prize that whispers. Power's real. So is the unease. Tell me if it changes how I stand."
+        "This new blade hums wrong in quiet rooms. Sharp, hungry, not entirely mine. I sleep with it sheathed.",
+        "Took a prize that whispers. The power's real. So is the unease. Tell me if it changes how I stand."
       ],
       "tag": "Daedra",
       "tagBias": 2.5
@@ -506,8 +506,8 @@
       "group": "Skills",
       "cryptic": "They move like the fight taught them something.",
       "reveal": [
-        "Fight taught me something - timing, footwork. I move like the scrap never ended. Useful. A little loud in taverns.",
-        "I came back sharper in a brawl. Muscle memory got rewritten. Spar me sometime - you'll see."
+        "The fighting taught me something about timing and footwork. I still move like the scrap never ended. Useful - a little loud in taverns.",
+        "Came back sharper in a brawl. Body remembers what I learned out there. Spar me sometime - you'll see."
       ],
       "skillFamily": "Combat"
     },
@@ -534,8 +534,8 @@
       "group": "Skills",
       "cryptic": "Sparks linger at their fingertips.",
       "reveal": [
-        "Sparks answer quicker. Fingertips tingle near foci. Not a master - just tuned tighter after what we touched.",
-        "Magic left a residue. Cantrips come easier. Don't flinch if a spark jumps when I'm mad."
+        "Sparks answer quicker than they used to. Fingertips tingle near a focus. Not a master - just tuned tighter after what we touched.",
+        "Magic left a residue on me. Cantrips come easier. Don't flinch if a spark jumps when I'm mad."
       ],
       "skillFamily": "Arcane"
     },
@@ -548,7 +548,7 @@
       "group": "Skills",
       "cryptic": "Dust of old ruins still sits in the seams of their gear.",
       "reveal": [
-        "Ruin dust in every seam. I read stone better - seams, traps, old work. Dig sites feel like home now.",
+        "I've got ruin dust in every seam of my gear. I read stone better now - seams, traps, old work. Dig sites feel like home.",
         "We lived in rubble. I know Dwemer joints and barrow packing by feel. Useful if you keep sending me down."
       ],
       "skillFamily": "Dig"
@@ -562,8 +562,8 @@
       "group": "Skills",
       "cryptic": "Their tongue's sharper - or kinder - than before.",
       "reveal": [
-        "Tongue got sharper - or kinder, depending who you ask. Talk opened doors steel wouldn't. Still calibrating.",
-        "I practiced people like a skill. Smiles, threats, bargains. Comes out automatic. Say if it's too much."
+        "My tongue got sharper - or kinder, depending who you ask. Talk opened doors steel wouldn't. Still figuring the balance.",
+        "I practiced people like a craft. Smiles, threats, bargains. Comes out automatic now. Say if it's too much."
       ],
       "skillFamily": "Social"
     },
@@ -576,8 +576,8 @@
       "group": "Rare",
       "cryptic": "Their eyes catch the light strangely.",
       "reveal": [
-        "Light hits my eyes wrong now. People notice. I notice. Came on after that dark stretch - hasn't left.",
-        "Something in the dark stuck behind my eyes. Pale catch in the lamp. Still see fine. Looks cursed, I know."
+        "Light hits my eyes wrong now. People notice. I notice. Came on after that dark stretch, and it hasn't left.",
+        "Something in the dark stuck behind my eyes. Pale catch in the lamp-light. Still see fine. Looks cursed, I know."
       ],
       "tag": "Undead",
       "tagBias": 2.0,
@@ -605,8 +605,8 @@
       "group": "Rare",
       "cryptic": "There's a wildness in how they hold themselves.",
       "reveal": [
-        "I carry myself different - shoulders higher, scent sharper. No full moon story. Just a wildness that won't shake off.",
-        "There's a restlessness under the skin. Howl's a joke until you feel it in your bones. I'm managing."
+        "I carry myself different - shoulders higher, senses sharper. No full moon story. Just a wildness that won't shake off.",
+        "There's a restlessness under the skin. Howling's a joke until you feel it in your bones. I'm managing."
       ],
       "tag": "Wilderness",
       "tagBias": 3.0,
@@ -643,8 +643,8 @@
       "group": "Rare",
       "cryptic": "Pale. Hungrier somehow.",
       "reveal": [
-        "Pale, hungrier look. Not the full curse - echo of it. Mirrors are unkind. Appetite's... pointed.",
-        "Something vampiric brushed me and left makeup on the soul. I pass for mortal. Barely."
+        "I look pale. Hungrier somehow. Not the full curse - just an echo of it. Mirrors are unkind. Appetite's... pointed.",
+        "Something vampiric brushed past me and left its stain. I pass for mortal. Barely."
       ],
       "tag": "Undead",
       "tagBias": 3.0,
@@ -672,8 +672,8 @@
       "group": "Rare",
       "cryptic": "The sun doesn't sit well on them anymore.",
       "reveal": [
-        "Sun sits wrong on me. Thirst is real. I won't dress it up. Keep me shaded and fed, and I stay your ally.",
-        "It's in the blood now - not a story. Daylight burns patience. Night feels honest. Trust me carefully."
+        "The sun sits wrong on me. The thirst is real. I won't dress it up. Keep me shaded and fed, and I stay your ally.",
+        "It's in the blood now - not a story. Daylight burns my patience. Night feels honest. Trust me carefully."
       ],
       "tag": "Undead",
       "tagBias": 4.0
@@ -687,7 +687,7 @@
       "group": "Rare",
       "cryptic": "On bad nights, they ask to be left alone.",
       "reveal": [
-        "Bad nights I need space. Moon pulls hard. Chains and distance beat surprises. I'll warn you when it's close.",
+        "On bad nights I need space. The moon pulls hard. Chains and distance beat surprises. I'll warn you when it's close.",
         "The change is real. I come back to myself after. Don't corner me on those nights."
       ],
       "tag": "Wilderness",
@@ -702,8 +702,8 @@
       "group": "Rare",
       "cryptic": "Their voice sounds like it came from a barrow.",
       "reveal": [
-        "Voice sounds barrow-deep even to me. Cold in the throat. Words come out older than they should.",
-        "Crypt air stuck in my chest. I speak and hear stone. Still me - just echoing."
+        "My voice sounds like it came out of a barrow. Cold in the throat. Words come out older than they should.",
+        "Crypt air stuck in my chest. When I speak I hear stone. Still me - just echoing."
       ],
       "tag": "Undead",
       "tagBias": 3.0,
@@ -740,8 +740,8 @@
       "group": "Rare",
       "cryptic": "One eye doesn't track the light the same.",
       "reveal": [
-        "One eye doesn't track light the same - falmer gift. Depth lies. I'll call distances twice.",
-        "Blind ones marked me. Vision's skewed on that side. Keep threats on the good eye."
+        "One eye doesn't track the light the same - a gift from the Falmer. Depth lies. I'll call distances twice.",
+        "The blind ones marked me. Vision's skewed on that side. Keep threats on the good eye."
       ],
       "tag": "Falmer",
       "tagBias": 4.0,
@@ -768,8 +768,8 @@
       "group": "Rare",
       "cryptic": "Brass and oil - a scavenged weapon from the deep.",
       "reveal": [
-        "Brass and oil - scavenged deep work. Weapon's ugly and precise. Dwemer don't waste edges.",
-        "Pulled scrap from the gears. It cuts. Hums like a machine dreaming. Better in my hand than theirs."
+        "Brass and oil - scavenged from the deep. Weapon's ugly and precise. Dwemer don't waste an edge.",
+        "Pulled scrap from the gears. It cuts clean. Better in my hand than left down there."
       ],
       "tag": "Dwemer",
       "tagBias": 4.0
@@ -783,8 +783,8 @@
       "group": "Rare",
       "cryptic": "Power, yes. But something was traded away.",
       "reveal": [
-        "Power, yes. Something got traded - warmth, maybe a piece of luck. I don't regret walking out. I do notice the hole.",
-        "Hagraven terms. Gift with teeth. Stronger, emptier. Ask before you envy it."
+        "There's power in it, yes. Something got traded away - warmth, maybe a piece of luck. I don't regret walking out. I do notice the hole.",
+        "Hagraven terms. A gift with teeth. Stronger, emptier. Ask before you envy it."
       ],
       "tag": "Daedra",
       "tagBias": 2.0
@@ -798,7 +798,7 @@
       "group": "Rare",
       "cryptic": "A blue wash sits under their skin.",
       "reveal": [
-        "Cold nested under the skin - blue wash that won't leave. Frost sits easier now. Fire helps the rest of me.",
+        "Cold nested under my skin - a blue wash that won't leave. Frost sits easier now. Fire helps the rest of me.",
         "Came back bluish, like frostbite that settled in. Cold doesn't bite like it used to. People stare."
       ],
       "tag": "Frost",
@@ -842,8 +842,8 @@
       "group": "Rare",
       "cryptic": "A red wash sits under their skin.",
       "reveal": [
-        "Something fel brushed me. Skin went wrong-red. Heat sits easier now - fires don't bite like they used to.",
-        "Came back ruddy, like fever that never broke. Embers don't scare me. People do, when they stare."
+        "Something of fire brushed me. Skin went wrong-red. Heat sits easier now - flames don't bite like they used to.",
+        "Came back ruddy, like a fever that never broke. Embers don't scare me. People do, when they stare."
       ],
       "tag": "Fire",
       "tagBias": 2.5,
@@ -886,7 +886,7 @@
       "group": "Rare",
       "cryptic": "A violet wash sits under their skin.",
       "reveal": [
-        "Something Oblivion brushed me. Skin went wrong-violet. Magic sits easier now - wards don't sting like they used to.",
+        "Something of Oblivion brushed me. Skin went wrong-violet. Magic sits easier now - wards don't sting like they used to.",
         "Came back purple-tinged, like a bruise that never healed. Spells glance off more. People stare harder."
       ],
       "tag": "Daedra",
@@ -930,8 +930,8 @@
       "group": "Rare",
       "cryptic": "Bark-like mottling along the forearm.",
       "reveal": [
-        "Bark mottling on the arm. Grove left a signature. Itches before rain. Animals watch me longer.",
-        "Spriggan touch under the skin. Greenish when light's kind. Nature's not done with me."
+        "See these marks on my arm? Like bark. A spriggan grove left them. They itch before rain, and animals watch me longer than they should.",
+        "A spriggan touched me under the skin. Goes greenish when the light's kind. Feels like the wild isn't done with me."
       ],
       "tag": "Wilderness",
       "tagBias": 3.0,
@@ -958,8 +958,8 @@
       "group": "Boons",
       "cryptic": "There's a quiet light about them - like a blessing that stuck.",
       "reveal": [
-        "Quiet light sticks to me - a blessing that didn't fade. Wounds close a hair faster. I try to deserve it.",
-        "Divines left a fingerprint. Calm in the chest when things go loud. Not invincible. Just held."
+        "A quiet light sticks to me - a blessing that didn't fade. Wounds close a hair faster. I try to deserve it.",
+        "The Divines left their mark. Calm in the chest when things go loud. Not invincible. Just... held."
       ],
       "tag": "Divine",
       "tagBias": 3.0
@@ -973,8 +973,8 @@
       "group": "Boons",
       "cryptic": "Sparks answer them a little too eagerly now.",
       "reveal": [
-        "Sparks answer too eagerly. Magicka feels close to the skin. Good for casting. Bad for wet powder nearby.",
-        "Attuned - that's the word. Arcane currents tug when I focus. Useful. A little showy."
+        "Sparks answer too eagerly. Magicka feels close to the skin. Good for casting. Bad near wet powder.",
+        "Attuned - that's the College word for it. Arcane currents tug when I focus. Useful. A little showy."
       ],
       "familyBias": {
         "Arcane": 2.5
@@ -989,8 +989,8 @@
       "group": "Boons",
       "cryptic": "They stand like the fight never quite left them.",
       "reveal": [
-        "Fight never quite left my stance. Sleep in armor habits. I'll soften in town. Eventually.",
-        "Hardened. Less flinch, more forward. Tavern jokes bounce off. That's the cost."
+        "The fight never quite left my stance. I sleep in armor habits. I'll soften in town. Eventually.",
+        "Hardened. Less flinch, more forward. Tavern jokes bounce off. That's the cost of coming back alive."
       ],
       "familyBias": {
         "Combat": 2.5
@@ -1005,7 +1005,7 @@
       "group": "Boons",
       "cryptic": "Edges go soft around them when they want them to.",
       "reveal": [
-        "Edges go soft when I want them to. Shadows like me better. Don't startle when I vanish mid-hall.",
+        "Edges go soft when I want them to. Shadows like me better now. Don't startle when I vanish mid-hall.",
         "Night taught me to blur. Stepping into dark feels like a door. I'll use it for us - not on you."
       ],
       "tag": "Nightlife",
@@ -1023,7 +1023,7 @@
       "group": "Boons",
       "cryptic": "They keep touching something in their pocket - a finder's habit.",
       "reveal": [
-        "Keep touching this charm in my pocket. Finder's habit. Luck's followed since. Knock wood anyway.",
+        "I keep touching this charm in my pocket. Old finder's habit. Luck's followed since. Knock on wood anyway.",
         "Pocket piece from the dig. Dumb superstition until the traps missed. I'm keeping it."
       ],
       "familyBias": {
@@ -1039,7 +1039,7 @@
       "group": "Boons",
       "cryptic": "Leaves and trail-dust seem to cling to them kindly.",
       "reveal": [
-        "Trail-dust and leaves cling kindly. Woods open for me. Cities feel louder. I'll scout green places first.",
+        "Trail-dust and leaves cling to me kindly. The woods open for me. Cities feel louder. I'll scout the green places first.",
         "Wild paths like my step now. Less snap underfoot. Call me when the map turns to trees."
       ],
       "tag": "Wilderness",

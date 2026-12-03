@@ -747,13 +747,19 @@ body::before {
     radial-gradient(circle at 50% 35%, rgba(126,184,212,0.12), transparent 55%),
     #070b10;
 }
-.card .shot-col .capture {
+.card .shot-col .capture,
+.card .shot-col .track {
   width: 100%;
   padding: 6px 8px; font-size: 10px;
   white-space: nowrap;
   flex: none;
 }
 .card .shot-col .capture:disabled { opacity: 0.45; }
+.card .shot-col .track.on {
+  border-color: rgba(224,161,90,0.55);
+  color: var(--ember);
+  background: rgba(224,161,90,0.14);
+}
 .card .body {
   display: flex; flex-direction: column; gap: 8px;
   padding: 12px 14px 10px; min-width: 0; min-height: 0; flex: 1;
@@ -1922,7 +1928,7 @@ body::before {
                      title="Quest marker on Sera Halden"></div>
               </div>
             </div>
-            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Settle hauls with Sera: open the Order Haul chest (multiple returns share one chest), take what you want — emptying it finishes the claim, or ask to sell the rest.</p>
+            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Roster → Track puts a map marker on up to three followers. Settle hauls with Sera: open the Order Haul chest (multiple returns share one chest), take what you want — emptying it finishes the claim, or ask to sell the rest.</p>
           </div>
 
           <div class="hist-panel" id="histPanelEvents" data-hist-panel="events" role="tabpanel" hidden>
@@ -2246,6 +2252,12 @@ function patchRosterLive() {
       btn.disabled = !f.canCapture;
       if (f.canCapture) btn.removeAttribute('title');
       else btn.title = 'Must be in the same cell or worldspace (and loaded)';
+    }
+    const trackBtn = card.querySelector('.track');
+    if (trackBtn) {
+      trackBtn.classList.toggle('on', !!f.tracked);
+      trackBtn.textContent = f.tracked ? 'Tracking' : 'Track';
+      trackBtn.title = f.tracked ? 'Stop showing on the map' : 'Show on the map';
     }
     const badge = card.querySelector('.badge');
     if (badge) {
@@ -3228,6 +3240,7 @@ function rosterCardSig(f) {
     health: Math.round(f.health || 0),
     stamina: Math.round(f.stamina || 0),
     magicka: Math.round(f.magicka || 0),
+    tracked: !!f.tracked,
     focusSkill: state.roster.skill || '',
   });
 }
@@ -3253,6 +3266,13 @@ function bindRosterCard(el, f) {
       e.stopPropagation();
       if (!f.canCapture) return;
       call('capturePortrait', String(f.formId));
+    };
+  }
+  const track = el.querySelector('.track');
+  if (track) {
+    track.onclick = (e) => {
+      e.stopPropagation();
+      call('toggleTrack', String(f.formId));
     };
   }
   el.querySelectorAll('.card-tab').forEach(btn => {
@@ -3300,6 +3320,7 @@ function fillRosterCard(el, f) {
         <div class="shot-col">
           <div class="shot">${shotImgHtml(f.formIdHex, f.portraitRev)}</div>
           <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
+          <button type="button" class="btn track${f.tracked ? ' on' : ''}" title="${f.tracked ? 'Stop showing on the map' : 'Show on the map'}">${f.tracked ? 'Tracking' : 'Track'}</button>
         </div>
         <div class="general-main">
           <div class="families">
@@ -3339,6 +3360,12 @@ function updateRosterCard(el, f) {
     btn.disabled = !f.canCapture;
     if (f.canCapture) btn.removeAttribute('title');
     else btn.title = 'Must be in the same cell or worldspace (and loaded)';
+  }
+  const trackBtn = el.querySelector('.track');
+  if (trackBtn) {
+    trackBtn.classList.toggle('on', !!f.tracked);
+    trackBtn.textContent = f.tracked ? 'Tracking' : 'Track';
+    trackBtn.title = f.tracked ? 'Stop showing on the map' : 'Show on the map';
   }
   const badge = el.querySelector('.badge');
   if (badge) {
