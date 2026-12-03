@@ -44,7 +44,6 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 |---|---|---|---|
 | [ ] | **MissingEye** | fail (tier ≥3) | SFO face eye scar. Stealth up / other down. |
 | [ ] | **PaleEyes** | either (tier ≥3) | TC head + tint. |
-| [ ] | **VampireCosmetic** | either (tier ≥4) | TC head + dark tint. Nightlife/undead score bump. |
 | [ ] | **WereCosmetic** | either (tier ≥3) | WP marks. Combat bump. |
 | [ ] | **DraugrTouched** | either (tier ≥3) | WP bones/plates. Undead tag bump. |
 | [ ] | **SprigganMark** | either (tier ≥3) | WP body grass/bugs. Wilderness bump. |
@@ -63,7 +62,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | [ ] | **Insomnia** | Score hit on Nightlife-tagged offers; ashen hair tint. |
 | [ ] | **BloodThirst** | Combat up / Social down; deep blood-red hair tint. |
 | [ ] | **PhobiaCaves** / **PhobiaFire** / **PhobiaFalmer** / **PhobiaUndead** | Matching offer tags → refuse-style score hit. |
-| [ ] | **ZealDivine** / **ZealDaedra** | Family score bias; ZealDaedra also dark-violet hair tint. |
+| [ ] | **ZealDivine** / **ZealDaedra** | Family score bias; ZealDivine white hair + white/ice/grey eyes; ZealDaedra dark-violet hair tint. |
 
 ---
 
@@ -75,7 +74,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | [ ] | **CursedTrophy** | Cursed weapon + combat score swing. |
 | [ ] | **DwemerScrap** | Dwemer-flavored weapon; Dig/Dwemer bias. |
 | [ ] | **DamagedKit** | One weapon/armor removed from NFF Normal chest (or actor inv). |
-| [ ] | **SkillQuirkCombat** / **Stealth** / **Arcane** / **Dig** / **Social** | One-shot family XP + score bias; Solo only rolls the quirk matching the mission family. |
+| [ ] | **SkillQuirkCombat** / **Stealth** / **Arcane** / **Dig** / **Social** | One-shot family XP + score bias; Solo only rolls the quirk matching the mission family. Social also soft-swaps blue eyes. |
 
 ---
 
@@ -88,7 +87,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | [ ] | **ShadowSoft** | Ability + Nightingale ghost shader; Stealth bump. |
 | [ ] | **Woodswalker** | Ability + AbsorbGreenFXS; Wilderness bump. |
 | [ ] | **BattleHardened** | No shader — combat XP once + Combat score bump. |
-| [ ] | **LuckyCharm** | No shader/ability — Dig score bump + talk only. |
+| [ ] | **LuckyCharm** | Dig score bump + green eyes (soft HeadPart match). No shader/ability. |
 
 ---
 
@@ -96,7 +95,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 
 | Done | Id | Expect |
 |---|---|---|
-| [ ] | **VampireReal** | No vamp overhaul → Sanguinare Vampiris. Overhaul present → demotes to VampireCosmetic. |
+| [ ] | **VampireReal** | Corpse wash + ashen hair + vamp eyes when ValidRaces match. Sacrosanct → Blood Seed at first apply; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine (~28%) + talk. Better Vampires only → looks only. Neither → Sanguinare. Legacy VampireCosmetic coalesces to Real. Nightlife/undead score bump. |
 | [ ] | **WereReal** | Always demotes to WereCosmetic (no NPC race swap). Confirm cosmetic overlays + talk. |
 
 ---
@@ -116,7 +115,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Overlay mut re-rolls a *different* unused texture when Solo’d again (slot capacity allowing)
 - [ ] BodyHeavy/Gaunt Solo again can still grow after ×0.75 heal; Muscle Solo grows with no heal; Heavy vs Gaunt exclusive
 - [ ] Uneventful returns (no new body mut) visibly ease Heavy/Gaunt toward normal; no talk for heal alone
-- [ ] Conflicting pairs don’t stack (opposite body directions; vamp real/cosmetic; were real/cosmetic; opposing zeals)
+- [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; were real/cosmetic; opposing zeals)
 - [ ] Portrait booth clone shows current hair / overlays / morphs
 - [ ] Second mutation on same return (~12%) when not Solo’d
 
@@ -125,7 +124,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 ## Not ready / skip for now
 
 - Hair **color** (HairShift is cut/style only) — see `outstanding-tasks.md`
-- True werewolf race / full vamp overhaul integration
+- True werewolf transform; Better Vampires spell integration; vampire fangs (no vanilla teeth HeadPart)
 - Limp idle animation
 - Magelight player-facing trait panel (debug History only when `NFFADVENTURES_DEBUG` is ON)
 

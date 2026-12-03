@@ -8,6 +8,7 @@
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
 #include "mutation/HairCatalog.h"
+#include "mutation/Hemomancy.h"
 #include "mutation/OverlayCatalog.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
@@ -321,6 +322,8 @@ int main() {
         CHECK(std::string(MutIdName(MutId::DaedraTouched)) == "DaedraTouched");
         CHECK(MutIdFromName("DaedraTouched") == MutId::DaedraTouched);
         CHECK(Conflicts(MutId::VampireReal, MutId::WereCosmetic));
+        CHECK(Conflicts(MutId::VampireReal, MutId::FelTouched));
+        CHECK(Conflicts(MutId::VampireReal, MutId::Frostbitten));
         CHECK(Conflicts(MutId::BodyHeavy, MutId::BodyGaunt));
         CHECK(Conflicts(MutId::DivineFavor, MutId::ZealDaedra));
         CHECK(Conflicts(MutId::FelTouched, MutId::Frostbitten));
@@ -330,12 +333,58 @@ int main() {
         CHECK(!Conflicts(MutId::DivineFavor, MutId::ZealDivine));
         CHECK(nffa::mutation::IsBodyMorphMut(MutId::BodyHeavy));
         CHECK(!nffa::mutation::IsBodyMorphMut(MutId::ScarFace));
+        CHECK(nffa::mutation::IsVampMut(MutId::VampireReal));
+        CHECK(nffa::mutation::IsVampMut(MutId::VampireCosmetic));
+        CHECK(nffa::mutation::HemomancyOfferQualifies({ "nightlife" }));
+        CHECK(nffa::mutation::HemomancyOfferQualifies({ "Undead" }));
+        CHECK(!nffa::mutation::HemomancyOfferQualifies({ "dwemer" }));
+        CHECK(std::string(nffa::mutation::HemomancySpellName(1)) == "Blood Seed");
+        CHECK(std::string(nffa::mutation::HemomancySpellName(5)) == "Blood Guillotine");
+        {
+            FollowerState hemo;
+            hemo.key = "hemo:1";
+            CHECK(hemo.Add(MutId::VampireReal));
+            CHECK(nffa::mutation::EnsureHemomancyFloor(hemo));
+            CHECK(hemo.vampHemomancyRank == 1);
+            CHECK(!nffa::mutation::EnsureHemomancyFloor(hemo));
+            // Rank 1 cannot advance on fail / wrong tags.
+            CHECK(!nffa::mutation::TryAdvanceHemomancy(hemo, false, { "nightlife" }, 1));
+            CHECK(!nffa::mutation::TryAdvanceHemomancy(hemo, true, { "dwemer" }, 1));
+            // Brute-force seeds until one advances (28% chance).
+            bool advanced = false;
+            std::string spell;
+            for (std::uint32_t s = 1; s < 400 && !advanced; ++s) {
+                FollowerState trial = hemo;
+                advanced = nffa::mutation::TryAdvanceHemomancy(trial, true, { "nightlife" }, s, &spell);
+                if (advanced) {
+                    CHECK(trial.vampHemomancyRank == 2);
+                    CHECK(spell == "Blood Brand");
+                    CHECK(!trial.pendingTalks.empty());
+                    CHECK(trial.pendingTalks.back().kind == TalkKind::Hemomancy);
+                    CHECK(trial.pendingTalks.back().variant == 2);
+                    CHECK(nffa::mutation::RevealTextFor(trial.pendingTalks.back()).find("brand") != std::string::npos ||
+                          nffa::mutation::RevealTextFor(trial.pendingTalks.back()).find("Brand") != std::string::npos ||
+                          !nffa::mutation::RevealTextFor(trial.pendingTalks.back()).empty());
+                }
+            }
+            CHECK(advanced);
+            // Cosave round-trip for rank.
+            Ledger Lh;
+            auto& hs = Lh.Ensure("hemo:save");
+            hs.Add(MutId::VampireReal);
+            hs.vampHemomancyRank = 3;
+            auto jh = LedgerToJson(Lh);
+            Ledger Lh2;
+            LedgerFromJson(jh, Lh2);
+            CHECK(Lh2.followers["hemo:save"].vampHemomancyRank == 3);
+        }
 
         FollowerState st;
         st.key = "Skyrim.esm:000014";
         CHECK(st.Add(MutId::VampireCosmetic));
         CHECK(ConflictsWithState(st, MutId::WereReal));
         CHECK(!ConflictsWithState(st, MutId::ScarFace));
+        CHECK(ConflictsWithState(st, MutId::FelTouched));
 
         // Body morph intensity stacks under one direction; opposites still conflict.
         {
@@ -648,9 +697,33 @@ int main() {
         CHECK(IsHairTintMut(MutId::Insomnia));
         CHECK(IsHairTintMut(MutId::HagravenBargain));
         CHECK(IsHairTintMut(MutId::ZealDaedra));
+        CHECK(IsHairTintMut(MutId::VampireReal));
+        CHECK(IsHairTintMut(MutId::ZealDivine));
         CHECK(!IsHairTintMut(MutId::HairShift));
         CHECK(HairTintFor(MutId::BloodThirst) == 0x5A0C14);
         CHECK(HairTintFor(MutId::Insomnia) == static_cast<std::int32_t>(0xB8B8C0));
+        CHECK(HairTintFor(MutId::VampireReal) == static_cast<std::int32_t>(0xB8B8C0));
+        CHECK(HairTintFor(MutId::ZealDivine) == static_cast<std::int32_t>(0xB8B8C0));
+        using nffa::mutation::EyesKeywordFor;
+        using nffa::mutation::IsEyesMut;
+        CHECK(IsEyesMut(MutId::VampireReal));
+        CHECK(IsEyesMut(MutId::ZealDivine));
+        CHECK(IsEyesMut(MutId::LuckyCharm));
+        CHECK(IsEyesMut(MutId::SkillQuirkSocial));
+        CHECK(!IsEyesMut(MutId::HairShift));
+        CHECK(EyesKeywordFor(MutId::VampireReal) == "vampire");
+        CHECK(EyesKeywordFor(MutId::ZealDivine) == "white");
+        CHECK(EyesKeywordFor(MutId::LuckyCharm) == "green");
+        CHECK(EyesKeywordFor(MutId::SkillQuirkSocial) == "blue");
+        if (const auto* vampDef = FindMutDef(MutId::VampireReal)) {
+            CHECK(vampDef->overlayPriority == 0);
+            CHECK(vampDef->overlayTint == 0x6A5A78);
+            CHECK(vampDef->overlayAlpha > 0.39f && vampDef->overlayAlpha < 0.41f);
+            CHECK(!vampDef->faceCandidates.empty());
+        } else {
+            CHECK(false);
+        }
+        CHECK(FindMutDef(MutId::VampireCosmetic) == nullptr);
 
         Ledger Lt;
         auto& tintSt = Lt.Ensure("hairtint:000001");
@@ -664,6 +737,20 @@ int main() {
         CHECK(Lt2.followers["hairtint:000001"].hairColorOriginal.localId == 0xA1432);
         CHECK(Lt2.followers["hairtint:000001"].hairTintRgb == 0x5A0C14);
         CHECK(Lt2.followers["hairtint:000001"].Has(MutId::BloodThirst));
+
+        Ledger Le;
+        auto& eyeSt = Le.Ensure("eyes:000001");
+        eyeSt.Add(MutId::VampireReal);
+        eyeSt.eyesOriginal.plugin = "Skyrim.esm";
+        eyeSt.eyesOriginal.localId = 0x11111;
+        eyeSt.eyesChosen.plugin = "Dawnguard.esm";
+        eyeSt.eyesChosen.localId = 0x22222;
+        auto je = LedgerToJson(Le);
+        Ledger Le2;
+        LedgerFromJson(je, Le2);
+        CHECK(Le2.followers["eyes:000001"].eyesOriginal.localId == 0x11111);
+        CHECK(Le2.followers["eyes:000001"].eyesChosen.localId == 0x22222);
+        CHECK(Le2.followers["eyes:000001"].Has(MutId::VampireReal));
     }
 
     CheckRect("mugshot 1080p", MugshotRect(1920, 1080, 0.3), { 798, 346, 324, 324 });

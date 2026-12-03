@@ -80,9 +80,9 @@ namespace nffa::mutation {
         plugins.push_back(PluginRow("obody", "OBody NG", d.obody, "soft", "Portrait booth body sync"));
         plugins.push_back(PluginRow("lotd", "Legacy of the Dragonborn", d.lotd, "soft", "Gold bonus on success"));
         plugins.push_back(PluginRow("sacrosanct", "Sacrosanct", d.sacrosanct, "soft",
-            "VampireReal bails to cosmetic"));
+            "VampireReal hemomancy ladder (nightlife/undead successes)"));
         plugins.push_back(PluginRow("betterVampires", "Better Vampires", d.betterVampires, "soft",
-            "VampireReal bails to cosmetic"));
+            "VampireReal cosmetics only (no disease)"));
         plugins.push_back(PluginRow("growl", "Growl", d.growl, "soft", "WereReal stays cosmetic"));
         plugins.push_back(PluginRow("moonlight", "Moonlight Tales", d.moonlightTales, "soft",
             "WereReal stays cosmetic"));

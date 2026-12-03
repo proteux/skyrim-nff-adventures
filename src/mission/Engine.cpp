@@ -20,11 +20,14 @@
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
 #include "mutation/Ids.h"
+#include "mutation/EyesApply.h"
 #include "mutation/HairApply.h"
 #include "mutation/HairTintApply.h"
+#include "mutation/Hemomancy.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
+#include "mutation/SoftDeps.h"
 
 #include <algorithm>
 #include <random>
@@ -940,8 +943,21 @@ namespace nffa::mission {
             if (!rolled.reportFragment.empty() && cryptic.empty()) {
                 cryptic = rolled.reportFragment;
             }
+
+            // VampireReal + Sacrosanct: nightlife/undead successes can unlock the next hemomancy spell.
+            bool hemoAdvanced = false;
+            std::string hemoSpell;
+            if (success && mutation::Deps().sacrosanct &&
+                (st.Has(mutation::MutId::VampireReal) || st.Has(mutation::MutId::VampireCosmetic))) {
+                hemoAdvanced = mutation::TryAdvanceHemomancy(st, success, tags,
+                    seedBase + static_cast<std::uint32_t>(mi) * 131u + 17u, &hemoSpell);
+                if (hemoAdvanced && cryptic.empty()) {
+                    cryptic = "There's a copper tang when they pass.";
+                }
+            }
+
             auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
-            if (bodyDecayed || !rolled.applied.empty()) {
+            if (bodyDecayed || !rolled.applied.empty() || hemoAdvanced) {
                 mutation::ApplyFollower(actor, st);
             }
             if (!rolled.applied.empty()) {
@@ -954,6 +970,11 @@ namespace nffa::mission {
                 }
                 const char* who = actor && actor->GetDisplayFullName() ? actor->GetDisplayFullName() : key.c_str();
                 mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, success, who, key, "mut", detail });
+            }
+            if (hemoAdvanced) {
+                const char* who = actor && actor->GetDisplayFullName() ? actor->GetDisplayFullName() : key.c_str();
+                mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, success, who, key, "hemomancy",
+                    hemoSpell.empty() ? std::format("rank {}", st.vampHemomancyRank) : hemoSpell });
             }
         }
 
@@ -1249,6 +1270,7 @@ namespace nffa::mission {
         }
         if (!it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift)) {
             mutation::ApplyHairToClone(clone, it->second);
+            mutation::ApplyEyesToClone(clone, it->second);
         }
         if (it->second.hairTintRgb >= 0) {
             mutation::ApplyHairTintToClone(clone, it->second);

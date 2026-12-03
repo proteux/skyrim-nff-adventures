@@ -43,11 +43,17 @@ namespace nffa::mutation {
         std::vector<OverlayCandidate> feetCandidates;
         // Optional hair color 0x00RRGGBB; -1 = no hair tint from this mut.
         std::int32_t hairTint = -1;
+        // Optional eye HeadPart keyword (e.g. "blue", "green", "white", "vampire"); empty = none.
+        std::string eyesKeyword;
     };
 
     // Catalog hairTint for a mut; -1 if unset / unknown.
     std::int32_t HairTintFor(MutId id);
     inline bool IsHairTintMut(MutId id) { return HairTintFor(id) >= 0; }
+
+    // Catalog eyes keyword for a mut; empty if unset. VampireReal falls back to "vampire".
+    std::string EyesKeywordFor(MutId id);
+    inline bool IsEyesMut(MutId id) { return !EyesKeywordFor(id).empty(); }
 
     // Parse JSON text into the in-memory catalog (replaces prior contents on success).
     bool LoadMutationCatalogJson(std::string_view json, std::string* err = nullptr);

@@ -347,13 +347,14 @@ OVERLAYS = {
             {"kind": "tc-head", "name": "003_Warrior"},
         ],
     },
-    "VampireCosmetic": {
-        "priority": 2,
-        "tint": "0x332244",
-        "face": [
-            {"kind": "tc-head", "name": "001_Mourning"},
-            {"kind": "tc-head", "name": "003_Warrior"},
-        ],
+    "VampireReal": {
+        "priority": 0,
+        "tint": "0x6A5A78",
+        "alpha": 0.4,
+        "face": [{"kind": "nffa-wash", "name": "wash"}],
+        "body": [{"kind": "nffa-wash", "name": "wash"}],
+        "hands": [{"kind": "nffa-wash", "name": "wash"}],
+        "feet": [{"kind": "nffa-wash", "name": "wash"}],
     },
     "WereCosmetic": {
         "priority": 2,
@@ -402,8 +403,7 @@ ROWS = [
     ("SkillQuirkSocial", 2.0, 1, True, False, None, None, "Skills", None, None, "Social"),
     ("PaleEyes", 0.2, 3, True, True, "Undead", 2.0, "Rare", None, None, None),
     ("WereCosmetic", 0.12, 3, True, True, "Wilderness", 3.0, "Rare", None, None, None),
-    ("VampireCosmetic", 0.12, 4, True, True, "Undead", 3.0, "Rare", None, None, None),
-    ("VampireReal", 0.04, 5, True, True, "Undead", 4.0, "Rare", None, None, None),
+    ("VampireReal", 0.12, 4, True, True, "Undead", 4.0, "Rare", None, None, None),
     ("WereReal", 0.03, 5, True, True, "Wilderness", 4.0, "Rare", None, None, None),
     ("DraugrTouched", 0.18, 3, True, True, "Undead", 3.0, "Rare", None, None, None),
     ("FalmerScarred", 0.22, 3, False, True, "Falmer", 4.0, "Rare", None, None, None),
@@ -418,6 +418,19 @@ ROWS = [
     ("LuckyCharm", 0.9, 2, True, False, None, None, "Boons", {"Dig": 2.5}, None, None),
     ("Woodswalker", 0.4, 2, True, False, "Wilderness", 3.0, "Boons", None, None, None),
 ]
+
+
+HAIR_TINT = {
+    "VampireReal": "0xB8B8C0",
+    "ZealDivine": "0xB8B8C0",
+}
+
+EYES = {
+    "VampireReal": "vampire",
+    "ZealDivine": "white",
+    "LuckyCharm": "green",
+    "SkillQuirkSocial": "blue",
+}
 
 
 def main() -> None:
@@ -445,6 +458,10 @@ def main() -> None:
             row["skillFamily"] = skill_f
         if mid in OVERLAYS:
             row["overlays"] = OVERLAYS[mid]
+        if mid in HAIR_TINT:
+            row["hairTint"] = HAIR_TINT[mid]
+        if mid in EYES:
+            row["eyes"] = EYES[mid]
         muts.append(row)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

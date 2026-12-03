@@ -4,8 +4,11 @@
 #include "game/Nff.h"
 #include "game/Rewards.h"
 #include "model/FormRef.h"
+#include "mutation/EyesApply.h"
 #include "mutation/HairApply.h"
 #include "mutation/HairTintApply.h"
+#include "mutation/Hemomancy.h"
+#include "mutation/Ids.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/SKEEBodyMorph.h"
@@ -28,6 +31,17 @@ namespace nffa::mutation {
         constexpr RE::FormID kArcaneAttunedAb = 0x843;
         constexpr RE::FormID kShadowSoftAb = 0x845;
         constexpr RE::FormID kWoodswalkerAb = 0x847;
+
+        // Sacrosanct hemomancy ladder — local IDs in Sacrosanct - Vampires of Skyrim.esp
+        // (Blood Seed / Brand / Garden / Scourge / Guillotine; same set as Sacrosanct NPC DISTR).
+        constexpr const char* kSacrosanctEsp = "Sacrosanct - Vampires of Skyrim.esp";
+        constexpr RE::FormID kHemomancyLadder[] = {
+            0x7F19,   // 1 Blood Seed
+            0xCE5D,   // 2 Blood Brand
+            0xF60C,   // 3 Blood Garden
+            0xCE61,   // 4 Blood Scourge
+            0x11DAF,  // 5 Blood Guillotine
+        };
 
         void SetMorph(RE::Actor* actor, const char* name, float v) {
             if (!g_morph || !actor) {
@@ -97,12 +111,28 @@ namespace nffa::mutation {
             NFFA_DEBUG("BodyMorph: {} {} intensity={:.2f}", state.key, kind, t);
         }
 
+        // Legacy VampireCosmetic → VampireReal so wash/eyes/hairTint use one MutId.
+        void CoalesceVampMut(FollowerState& state) {
+            if (!state.Has(MutId::VampireCosmetic)) {
+                return;
+            }
+            state.muts.erase(std::remove(state.muts.begin(), state.muts.end(), MutId::VampireCosmetic),
+                state.muts.end());
+            if (!state.Has(MutId::VampireReal)) {
+                state.muts.push_back(MutId::VampireReal);
+            }
+            state.needsApply = true;
+            logger::info("Mutation: VampireCosmetic -> VampireReal (coalesce)");
+        }
+
         // Deferred post-load flush: morphs + overlays + hair together (never during SKSE PostLoad).
         void ApplyAppearanceNow(RE::Actor* actor, FollowerState& state) {
+            CoalesceVampMut(state);
             ApplyBody(actor, state);
             ApplyOverlays(actor, state);
             ApplyHair(actor, state);
             ApplyHairTint(actor, state);
+            ApplyEyes(actor, state);
         }
 
         void ApplyAvTweaksOnce(RE::Actor* actor, const FollowerState& state) {
@@ -232,21 +262,63 @@ namespace nffa::mutation {
             }
         }
 
+        void SyncSpellFromPlugin(RE::Actor* actor, bool want, const char* plugin, RE::FormID localId) {
+            if (!actor) {
+                return;
+            }
+            auto* data = RE::TESDataHandler::GetSingleton();
+            if (!data) {
+                return;
+            }
+            auto* form = data->LookupForm(localId, plugin);
+            auto* spell = form ? form->As<RE::SpellItem>() : nullptr;
+            if (!spell) {
+                return;
+            }
+            const bool hasSpell = actor->HasSpell(spell);
+            if (want && !hasSpell) {
+                actor->AddSpell(spell);
+            } else if (!want && hasSpell) {
+                actor->RemoveSpell(spell);
+            }
+        }
+
+        void SyncSacrosanctHemomancy(RE::Actor* actor, int rank) {
+            const int capped = std::clamp(rank, 0, kMaxHemomancyRank);
+            for (int i = 0; i < kMaxHemomancyRank; ++i) {
+                SyncSpellFromPlugin(actor, i < capped, kSacrosanctEsp, kHemomancyLadder[i]);
+            }
+        }
+
         void ApplyVampireWere(RE::Actor* actor, FollowerState& state) {
             if (!actor) {
                 return;
             }
+            CoalesceVampMut(state);
             const auto& d = Deps();
+            const bool vamp = state.Has(MutId::VampireReal);
 
-            if (state.Has(MutId::VampireReal)) {
-                if (d.VampireOverhaul()) {
-                    state.muts.erase(std::remove(state.muts.begin(), state.muts.end(), MutId::VampireReal),
-                        state.muts.end());
-                    state.Add(MutId::VampireCosmetic);
-                    logger::info("Mutation: VampireReal -> Cosmetic (vampire overhaul present)");
-                } else if (auto* disease = RE::TESForm::LookupByID<RE::SpellItem>(kSanguinareVampiris)) {
-                    actor->AddSpell(disease);
+            if (vamp) {
+                if (d.sacrosanct) {
+                    EnsureHemomancyFloor(state);
+                    SyncSacrosanctHemomancy(actor, state.vampHemomancyRank);
+                    if (auto* disease = RE::TESForm::LookupByID<RE::SpellItem>(kSanguinareVampiris)) {
+                        if (actor->HasSpell(disease)) {
+                            actor->RemoveSpell(disease);
+                        }
+                    }
+                } else {
+                    SyncSacrosanctHemomancy(actor, 0);
+                    if (d.betterVampires) {
+                        // Cosmetics only — do not fight Better Vampires disease/turn systems.
+                    } else if (auto* disease = RE::TESForm::LookupByID<RE::SpellItem>(kSanguinareVampiris)) {
+                        if (!actor->HasSpell(disease)) {
+                            actor->AddSpell(disease);
+                        }
+                    }
                 }
+            } else {
+                SyncSacrosanctHemomancy(actor, 0);
             }
 
             if (state.Has(MutId::WereReal)) {

@@ -12,12 +12,12 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 
 | Category | Examples | Soft-dep |
 |---|---|---|
-| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched / Frostbitten / DaedraTouched skin washes via shipped `overlays/NFFA/wash.dds` + tint/alpha (exclusive); HairShift soft HeadPart style swap; catalog `hairTint` ColorForm swap (BloodThirst / Insomnia / ZealDaedra / HagravenBargain) | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; shipped `skee64_custom.ini`); hair style needs any loaded hair HeadParts; hair tint is SKSE ColorForm only (ESP ships the CLFMs) |
+| Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched / Frostbitten / DaedraTouched / VampireReal skin washes via shipped `overlays/NFFA/wash.dds` + tint/alpha (exclusive); catalog `eyes` soft-swaps matching `kEyes` HeadParts when ValidRaces match (VampireReal / ZealDivine white / LuckyCharm green / SkillQuirkSocial blue); HairShift soft HeadPart style swap; catalog `hairTint` ColorForm swap (BloodThirst / Insomnia / ZealDaedra / ZealDivine / HagravenBargain / VampireReal) | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; shipped `skee64_custom.ini`); hair style needs any loaded hair HeadParts; hair tint is SKSE ColorForm only (ESP ships the CLFMs) |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
 | Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
-| Rare themes | Vampire/were (cosmetic; real vamp disease only if no overhaul), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbitten (blue wash + ResistFrost), fel-touched (red wash + ResistFire), daedra-touched (violet wash + ResistMagic), spriggan mark | Sacrosanct / Better Vampires / Growl / Moonlight → bail to cosmetic |
+| Rare themes | VampireReal (corpse wash + ashen hair + vamp eyes when ValidRaces match; Sacrosanct → hemomancy ladder starting at Blood Seed, more spells on nightlife/undead successes; no overhaul → Sanguinare; Better Vampires alone → looks only), were (cosmetic; WereReal always demotes), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbitten / fel / daedra washes, spriggan mark | Sacrosanct hemomancy soft-add; Growl / Moonlight → were stays cosmetic |
 
 ### Persistent shaders (boons)
 
@@ -28,7 +28,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 1. Mission completes (`CompleteMissionUnlocked`) — not on recall.
 2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings.
 3. Each member has a low chance of 0–2 mutations (skewed weights: scars/trophies common, habits uncommon, rare themes scarce).
-4. World apply: morphs, RaceMenu overlays (when Override + texture files exist), HairShift HeadPart swap, hair tint ColorForm, chest gear, boon abilities (persist shaders), AV tweaks (once), vampire disease when safe.
+4. World apply: morphs, RaceMenu overlays (when Override + texture files exist), HairShift HeadPart swap, hair tint ColorForm, catalog `eyes` HeadPart swap, chest gear, boon abilities (persist shaders), AV tweaks (once), Sacrosanct hemomancy ladder or Sanguinare when safe. Nightlife/undead successes can unlock the next hemomancy spell (~28%) with a talk reveal.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
 6. Talk quest + WantsWord dialogue delivers first-person reveals; activate still handles vice beg/take. On load: re-apply morphs/overlays/hair style/hair tint/gear.
 
@@ -52,6 +52,10 @@ Soft-scans loaded playable-compatible hair `HeadPart`s (vanilla + any hair packs
 
 Catalog `hairTint` (`0xRRGGBB`) maps to shipped `NFFAdventures.esp` ColorForms (`nffa_HairTint*`). On apply, capture the follower’s prior hair ColorForm, `TESNPC::SetHairColor` the tint, then Papyrus `nffa_HairUtil.RefreshAppearance` (`QueueNiNodeUpdate` with FaceGen preprocessed heads briefly off). Most recently acquired hair-tint mut wins if several are present; dropping all restores the original. Portrait clones get the active tint. No RaceMenu soft-dep.
 
+### Eyes
+
+Catalog `eyes` (`"blue"` / `"green"` / `"white"` / `"vampire"`) soft-scans loaded `kEyes` HeadParts whose editor ID contains a matching token (white also accepts ice/albino/grey/gray; non-vamp keywords skip vamp eyes). Sex + ValidRaces filtered; no match → skip visual. Most recently acquired eyes mut wins; dropping all restores the original. Portrait clones get the stored chosen eyes.
+
 NFFA ships `Data/SKSE/Plugins/skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) so scars/washes have room and Magic Tattoos Framework NPC tattoos keep working when this file wins the Vortex/MO2 conflict over MTF’s copy. Do not edit RaceMenu’s base `skee64.ini` — only the custom overlay. Restart Skyrim after changing slot counts (SKEE reads them at startup). Overlay writes set texture **and** alpha/gloss (dark SFO scars stay invisible if alpha stays 0 / gloss 0 — same lesson as MTF’s sheen floor). C++ dispatches to `nffa_OverlayUtil` (ObjectReference args), not `NFFAdventures` — calling non-native globals on the native-bound script logged Papyrus “incompatible arguments” and never painted. Post-load appearance grace is wall-clock (~3s) and flushed from the player alias’s 1s `OnUpdate` — not `UpdateGameTime` (that path never expired the old 180-tick grace in normal play).
 
 Bonds (friend / rival / lover / married) are affinity bumps between party pairs — not catalog mutations.
@@ -69,6 +73,7 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 - Conflict rules in `Conflicts`.
 - Mission effect in `ScoreMods.cpp`; world effect in `Apply.cpp`.
 - Optional `hairTint` (`0xRRGGBB`): add a matching ColorForm in PluginGen + `HairTintApply.cpp` RGB→localId table.
+- Optional `eyes` keyword: extend `AliasesFor` in `EyesApply.cpp` if a new color token needs extra editor-id aliases.
 - Pure logic stays in `nffa_core` + `tests/main.cpp`. Keep ESP free of hard masters.
 
 ## Non-goals (for now)

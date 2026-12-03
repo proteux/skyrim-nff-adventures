@@ -7,11 +7,27 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 ## Requirements
 
 - SKSE64 + Address Library
-- [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 0.16.0+
-- Nether's Follower Framework 2.8.x+
-- Soft: [Legacy of the Dragonborn](https://www.nexusmods.com/skyrimspecialedition/mods/11802) (gold bonus on success when present)
-- Soft for portraits: RaceMenu / SKEE BodyMorph, OBody NG (booth body sync)
-- Soft for adventure scars/paints: RaceMenu Override + installed overlay packs (SFO / WP / TC). Missing packs skip visuals. Ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) — let NFFA win that file conflict over Magic Tattoos Framework. HairShift soft-swaps loaded hair HeadParts; some muts also tint hair via shipped ColorForms (no RaceMenu needed). Board → **Config** shows soft-deps and adventure-change odds.
+- [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 0.16.0+ — board UI and portrait Retake/Accept
+- [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) 2.8.x+ — roster, Normal outfit chests, dispatch
+
+ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Board → **Config** shows what’s detected). Missing soft-deps skip that feature; talk reveals and mission math still work.
+
+## Soft dependencies
+
+| Soft dep | Enables |
+|---|---|
+| [Legacy of the Dragonborn](https://www.nexusmods.com/skyrimspecialedition/mods/11802) | Extra gold on mission success |
+| RaceMenu + SKEE BodyMorph | BodyHeavy / BodyGaunt / BodyMuscle (and Hagraven skinny) morphs under key `NFFA` |
+| SKEE Override (RaceMenu) | Adventure scars, brands, marks, and complexion washes via RaceMenu overlay slots |
+| [OBody NG](https://www.nexusmods.com/skyrimspecialedition/mods/108885) | Portrait booth body sync with the live follower |
+| [SFO Skin Feature Overlays](https://www.nexusmods.com/skyrimspecialedition/mods/918) (textures) | Face/body scar overlays (ScarFace, ScarBurn, ScarClaw, MissingEye, …) |
+| WP war paints (textures) | Brand / ritual / bones / wilderness marks (TattooBrand, WereCosmetic, DraugrTouched, …) |
+| TC/NA paints (textures) | Pale / painted face looks used by some rare themes |
+| [Sacrosanct](https://www.nexusmods.com/skyrimspecialedition/mods/3928) | VampireReal hemomancy ladder (starts at Blood Seed; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine) |
+| [Better Vampires](https://www.nexusmods.com/skyrimspecialedition/mods/9220) | VampireReal stays cosmetics-only (no vanilla Sanguinare — avoids fighting BV’s turn system) |
+| [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31845) / [Moonlight Tales](https://www.nexusmods.com/skyrimspecialedition/mods/3116) | Detected only; WereReal still demotes to cosmetic (no NPC beast-race swap yet) |
+
+NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) and a small wash DDS under `textures/.../overlays/NFFA/` for complexion muts. Let NFFA win the `skee64_custom.ini` conflict over Magic Tattoos Framework. HairShift / hair tint / eye HeadPart swaps use whatever HeadParts and ColorForms are already loaded — no extra soft-dep pack required beyond RaceMenu/Override when overlays are involved.
 
 ## Quick start
 

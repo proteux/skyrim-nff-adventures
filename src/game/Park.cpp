@@ -17,20 +17,38 @@ namespace nffa::game {
         constexpr float kReturnPlopInterior = 128.0f;
         constexpr float kReturnPlopExterior = 256.0f;
 
-        void PromoteInAttachedCell(RE::Actor* actor) {
+        void ForceFadeVisible(RE::Actor* actor) {
             if (!actor) {
                 return;
             }
+            actor->SetAlpha(1.0f);
+            if (auto* process = actor->GetActorRuntimeData().currentProcess; process && process->high) {
+                process->high->fadeState = RE::HighProcessData::FADE_STATE::kNormal;
+                process->high->fadeAlpha = 1.0f;
+            }
+        }
+
+        // Disable→MoveTo→Enable often leaves high-process fade/3D stale (marker present, body gone).
+        // Same Load3D + fade reset the portrait booth uses after cloning.
+        bool EnsureVisible3D(RE::Actor* actor) {
+            if (!actor) {
+                return false;
+            }
             auto* cell = actor->GetParentCell();
             if (!cell || !cell->IsAttached()) {
-                return;
+                return false;
             }
-            // Parked followers were AI-off in a never-attached hold cell — MoveTo alone often
-            // leaves them below high process (no 3D) until the player changes cells.
             actor->MoveToHigh();
+            if (!actor->Is3DLoaded() || !actor->Get3D(false)) {
+                actor->Load3D(false);
+            }
+            ForceFadeVisible(actor);
             if (actor->Is3DLoaded()) {
+                actor->Update3DModel();
+                ForceFadeVisible(actor);
                 actor->Update3DPosition(true);
             }
+            return actor->Is3DLoaded() && actor->Get3D(false) != nullptr;
         }
 
         void ApplyPlopNearPlayer(RE::Actor* actor, RE::Actor* player) {
@@ -43,9 +61,7 @@ namespace nffa::game {
             actor->SetPosition(
                 RE::NiPoint3{ p.x + std::cos(ang) * dist, p.y + std::sin(ang) * dist, p.z }, true);
             actor->MoveToNearestNavmesh(0.0f);
-            if (actor->Is3DLoaded()) {
-                actor->Update3DPosition(true);
-            }
+            EnsureVisible3D(actor);
         }
 
         bool StillStranded(RE::Actor* actor) {
@@ -58,7 +74,8 @@ namespace nffa::game {
                 return;
             }
             actor->Enable(false);
-            PromoteInAttachedCell(actor);
+            actor->EnableAI(true);
+            EnsureVisible3D(actor);
 
             auto* player = RE::PlayerCharacter::GetSingleton();
             if (plopNearPlayer && player) {
@@ -74,7 +91,7 @@ namespace nffa::game {
                 actor->EnableAI(true);
                 actor->MoveTo(player);
                 actor->Enable(false);
-                PromoteInAttachedCell(actor);
+                EnsureVisible3D(actor);
                 ApplyPlopNearPlayer(actor, player);
             }
 
@@ -83,7 +100,21 @@ namespace nffa::game {
             }
             UnmarkParked(actor);
             actor->EvaluatePackage(false, false);
-            NFFA_DEBUG("Return settled {:08X} plop={}", id, plopNearPlayer);
+
+            // One more frame: Enable can leave fade/3D unfinished until the next process tick.
+            if (auto* tasks = SKSE::GetTaskInterface()) {
+                tasks->AddTask([id] {
+                    if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id)) {
+                        if (!EnsureVisible3D(a)) {
+                            logger::warn("Return {:08X} still has no 3D after retry", id);
+                            a->DoReset3D(false);
+                            EnsureVisible3D(a);
+                        }
+                    }
+                });
+            }
+            NFFA_DEBUG("Return settled {:08X} plop={} visible3d={}", id, plopNearPlayer,
+                actor->Is3DLoaded() && actor->Get3D(false) != nullptr);
         }
     }
 

@@ -157,6 +157,11 @@ namespace nffa::mutation {
         return id == MutId::BodyHeavy || id == MutId::BodyGaunt || id == MutId::BodyMuscle;
     }
 
+    // VampireReal is the rolled id; VampireCosmetic remains for legacy cosaves (coalesced on apply).
+    inline bool IsVampMut(MutId id) {
+        return id == MutId::VampireReal || id == MutId::VampireCosmetic;
+    }
+
     inline const char* RelKindName(RelKind k) {
         switch (k) {
         case RelKind::Friend: return "Friend";

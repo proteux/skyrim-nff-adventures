@@ -145,6 +145,9 @@ namespace nffa::mutation {
                 if (row.contains("hairTint")) {
                     def.hairTint = ParseTint(row["hairTint"]);
                 }
+                if (row.contains("eyes") && row["eyes"].is_string()) {
+                    def.eyesKeyword = row["eyes"].get<std::string>();
+                }
                 next.push_back(std::move(def));
             }
 
@@ -222,5 +225,16 @@ namespace nffa::mutation {
             return def->hairTint;
         }
         return -1;
+    }
+
+    std::string EyesKeywordFor(MutId id) {
+        if (const auto* def = FindMutDef(id); def && !def->eyesKeyword.empty()) {
+            return def->eyesKeyword;
+        }
+        // Legacy / missing catalog field — VampireReal still soft-swaps vamp eyes.
+        if (IsVampMut(id)) {
+            return "vampire";
+        }
+        return {};
     }
 }

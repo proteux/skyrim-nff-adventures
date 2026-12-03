@@ -1,5 +1,5 @@
 - train in specific skills
-- actually changing them to a vamp or warewolf
+- werewolf transform (VampireReal: cosmetics + Sacrosanct hemomancy done)
 - when a set of followers return from a mission don't block them from going back out until loot is collected
 - multiple scars to pick from for each category so that they don't all look the same and so that multiple can be applied
 - some changes go away with time (Heavy/Gaunt already heal 25%/return; extend to other muts)

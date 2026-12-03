@@ -33,6 +33,7 @@ add_library(nffa_core STATIC
     src/mutation/CatalogData.cpp
     src/mutation/OverlayCatalog.cpp
     src/mutation/HairCatalog.cpp
+    src/mutation/Hemomancy.cpp
     src/mutation/Roll.cpp
     src/mutation/ScoreMods.cpp
 )
@@ -69,6 +70,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mutation/OverlayApply.cpp
         src/mutation/HairApply.cpp
         src/mutation/HairTintApply.cpp
+        src/mutation/EyesApply.cpp
         src/portrait/Settings.cpp
         src/portrait/Capture.cpp
         src/portrait/Writer.cpp

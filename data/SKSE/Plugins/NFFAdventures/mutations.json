@@ -441,7 +441,9 @@
         "A blessing caught and stayed. I mutter thanks at dawn. Laugh if you want. It steadies me."
       ],
       "tag": "Divine",
-      "tagBias": 3.0
+      "tagBias": 3.0,
+      "hairTint": "0xB8B8C0",
+      "eyes": "white"
     },
     {
       "id": "ZealDaedra",
@@ -569,7 +571,8 @@
         "My tongue got sharper - or kinder, depending who you ask. Talk opened doors steel wouldn't. Still figuring the balance.",
         "I practiced people like a craft. Smiles, threats, bargains. Comes out automatic now. Say if it's too much."
       ],
-      "skillFamily": "Social"
+      "skillFamily": "Social",
+      "eyes": "blue"
     },
     {
       "id": "PaleEyes",
@@ -639,38 +642,9 @@
       }
     },
     {
-      "id": "VampireCosmetic",
+      "id": "VampireReal",
       "weight": 0.12,
       "minTier": 4,
-      "onSuccess": true,
-      "onFail": true,
-      "group": "Rare",
-      "cryptic": "Pale. Hungrier somehow.",
-      "reveal": [
-        "I look pale. Hungrier somehow. Not the full curse - just an echo of it. Mirrors are unkind. Appetite's... pointed.",
-        "Something vampiric brushed past me and left its stain. I pass for mortal. Barely."
-      ],
-      "tag": "Undead",
-      "tagBias": 3.0,
-      "overlays": {
-        "priority": 2,
-        "tint": "0x332244",
-        "face": [
-          {
-            "kind": "tc-head",
-            "name": "001_Mourning"
-          },
-          {
-            "kind": "tc-head",
-            "name": "003_Warrior"
-          }
-        ]
-      }
-    },
-    {
-      "id": "VampireReal",
-      "weight": 0.04,
-      "minTier": 5,
       "onSuccess": true,
       "onFail": true,
       "group": "Rare",
@@ -680,7 +654,38 @@
         "It's in the blood now - not a story. Daylight burns my patience. Night feels honest. Trust me carefully."
       ],
       "tag": "Undead",
-      "tagBias": 4.0
+      "tagBias": 4.0,
+      "hairTint": "0xB8B8C0",
+      "eyes": "vampire",
+      "overlays": {
+        "priority": 0,
+        "tint": "0x6A5A78",
+        "alpha": 0.4,
+        "face": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "body": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "hands": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ],
+        "feet": [
+          {
+            "kind": "nffa-wash",
+            "name": "wash"
+          }
+        ]
+      }
     },
     {
       "id": "WereReal",
@@ -1033,7 +1038,8 @@
       ],
       "familyBias": {
         "Dig": 2.5
-      }
+      },
+      "eyes": "green"
     },
     {
       "id": "Woodswalker",

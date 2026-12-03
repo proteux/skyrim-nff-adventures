@@ -1,6 +1,7 @@
 #include "mutation/Catalog.h"
 
 #include "mutation/CatalogData.h"
+#include "mutation/Hemomancy.h"
 
 #include <cctype>
 
@@ -39,10 +40,7 @@ namespace nffa::mutation {
         if ((vamp(a) && were(b)) || (vamp(b) && were(a))) {
             return true;
         }
-        if ((a == MutId::VampireReal && b == MutId::VampireCosmetic) ||
-            (b == MutId::VampireReal && a == MutId::VampireCosmetic)) {
-            return true;
-        }
+        // VampireReal/VampireCosmetic: same theme — coalesce on apply, do not conflict-block.
         if ((a == MutId::WereReal && b == MutId::WereCosmetic) || (b == MutId::WereReal && a == MutId::WereCosmetic)) {
             return true;
         }
@@ -57,9 +55,11 @@ namespace nffa::mutation {
         if ((a == MutId::DivineFavor && b == MutId::ZealDaedra) || (b == MutId::DivineFavor && a == MutId::ZealDaedra)) {
             return true;
         }
-        // Wash-resist complexion muts are exclusive (one skin wash).
+        // Wash-resist complexion muts are exclusive (one skin wash). Include VampireCosmetic
+        // so legacy cosaves still block other washes before coalesce upgrades them to Real.
         auto washResist = [](MutId m) {
-            return m == MutId::FelTouched || m == MutId::Frostbitten || m == MutId::DaedraTouched;
+            return m == MutId::FelTouched || m == MutId::Frostbitten || m == MutId::DaedraTouched ||
+                   m == MutId::VampireReal || m == MutId::VampireCosmetic;
         };
         if (washResist(a) && washResist(b)) {
             return true;
@@ -204,6 +204,9 @@ namespace nffa::mutation {
         }
         if (talk.kind == TalkKind::Generic) {
             return GenericRevealDialogue(talk.variant);
+        }
+        if (talk.kind == TalkKind::Hemomancy) {
+            return HemomancyRevealDialogue(talk.variant);
         }
         return RevealDialogue(talk.mutId, talk.variant);
     }

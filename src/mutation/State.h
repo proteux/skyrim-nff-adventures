@@ -26,12 +26,13 @@ namespace nffa::mutation {
         Mutation = 0,
         Marriage = 1,
         Generic = 2,  // legacy / unknown — never treat as marriage
+        Hemomancy = 3,  // Sacrosanct blood-magic rank unlock; variant = new rank (1..5)
     };
 
     struct PendingTalk {
         TalkKind kind = TalkKind::Mutation;
-        MutId mutId = MutId::None;  // unused when kind == Marriage
-        std::uint8_t variant = 0;   // 0 or 1 — picked at roll time
+        MutId mutId = MutId::None;  // unused when kind == Marriage / Hemomancy
+        std::uint8_t variant = 0;   // mut/marriage: 0|1; hemomancy: unlocked rank
     };
 
     // Stable RaceMenu overlay write — path relative under Data/Textures (NiOverride form).
@@ -56,8 +57,12 @@ namespace nffa::mutation {
         model::FormRef hairChosen;    // HeadPart style assigned for HairShift
         model::FormRef hairColorOriginal;  // ColorForm before our tint (empty = was none)
         std::int32_t hairTintRgb = -1;     // currently applied 0x00RRGGBB; -1 = none
+        model::FormRef eyesOriginal;  // HeadPart before catalog eyes swap
+        model::FormRef eyesChosen;    // Soft-picked eye HeadPart for active eyes mut
         // Accumulated BodyHeavy/Gaunt/Muscle strength under SKEE key "NFFA" (0..1). Additive vs OBody.
         float bodyIntensity = 0.0f;
+        // Sacrosanct hemomancy ladder (0=none, 1=Blood Seed … 5=Blood Guillotine). Soft-dep apply.
+        int vampHemomancyRank = 0;
         bool needsApply = false;
         bool attractionToMen = true;
         bool attractionToWomen = true;
@@ -234,6 +239,7 @@ namespace nffa::mutation {
         switch (k) {
         case TalkKind::Marriage: return "marriage";
         case TalkKind::Generic: return "generic";
+        case TalkKind::Hemomancy: return "hemomancy";
         default: return "mut";
         }
     }
@@ -241,6 +247,7 @@ namespace nffa::mutation {
     inline TalkKind TalkKindFromName(std::string_view name) {
         if (name == "marriage") return TalkKind::Marriage;
         if (name == "generic") return TalkKind::Generic;
+        if (name == "hemomancy") return TalkKind::Hemomancy;
         return TalkKind::Mutation;
     }
 
@@ -252,7 +259,13 @@ namespace nffa::mutation {
     inline void from_json(const nlohmann::json& j, PendingTalk& t) {
         t.kind = TalkKindFromName(j.value("kind", "mut"));
         t.mutId = MutIdFromName(j.value("mut", ""));
-        t.variant = static_cast<std::uint8_t>(j.value("variant", 0) & 1);
+        const int raw = j.value("variant", 0);
+        // Hemomancy stores unlocked rank in variant; other kinds only use 0|1 dialogue picks.
+        if (t.kind == TalkKind::Hemomancy) {
+            t.variant = static_cast<std::uint8_t>(std::clamp(raw, 0, 255));
+        } else {
+            t.variant = static_cast<std::uint8_t>(raw & 1);
+        }
         // Malformed mut rows become Generic — never Marriage (that misread as a wedding).
         if (t.kind == TalkKind::Mutation && t.mutId == MutId::None) {
             t.kind = TalkKind::Generic;
@@ -285,8 +298,9 @@ namespace nffa::mutation {
         j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
             { "overlays", s.overlays }, { "pendingOverlayStacks", stacks }, { "hairOriginal", s.hairOriginal },
             { "hairChosen", s.hairChosen }, { "hairColorOriginal", s.hairColorOriginal },
-            { "hairTintRgb", s.hairTintRgb }, { "bodyIntensity", s.bodyIntensity }, { "needsApply", s.needsApply },
-            { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
+            { "hairTintRgb", s.hairTintRgb }, { "eyesOriginal", s.eyesOriginal }, { "eyesChosen", s.eyesChosen },
+            { "bodyIntensity", s.bodyIntensity }, { "vampHemomancyRank", s.vampHemomancyRank },
+            { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
             { "withdrawalUntil", s.withdrawalUntilDays } };
     }
 
@@ -351,6 +365,8 @@ namespace nffa::mutation {
         s.hairOriginal = {};
         s.hairChosen = {};
         s.hairColorOriginal = {};
+        s.eyesOriginal = {};
+        s.eyesChosen = {};
         if (j.contains("hairOriginal")) {
             from_json(j["hairOriginal"], s.hairOriginal);
         }
@@ -360,8 +376,20 @@ namespace nffa::mutation {
         if (j.contains("hairColorOriginal")) {
             from_json(j["hairColorOriginal"], s.hairColorOriginal);
         }
+        if (j.contains("eyesOriginal")) {
+            from_json(j["eyesOriginal"], s.eyesOriginal);
+        }
+        if (j.contains("eyesChosen")) {
+            from_json(j["eyesChosen"], s.eyesChosen);
+        }
         s.hairTintRgb = j.value("hairTintRgb", -1);
         s.bodyIntensity = j.value("bodyIntensity", 0.0f);
+        s.vampHemomancyRank = j.value("vampHemomancyRank", 0);
+        if (s.vampHemomancyRank < 0) {
+            s.vampHemomancyRank = 0;
+        } else if (s.vampHemomancyRank > 5) {
+            s.vampHemomancyRank = 5;
+        }
         // Legacy saves had a fixed ~mid morph with no intensity field — treat as half strength.
         if (s.bodyIntensity <= 0.0f &&
             (s.Has(MutId::BodyHeavy) || s.Has(MutId::BodyGaunt) || s.Has(MutId::BodyMuscle))) {
