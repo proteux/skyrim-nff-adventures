@@ -71,6 +71,12 @@ namespace nffa::mutation {
         // Once per calendar night within the full stretch (wereLastLunarDay).
         int CurrentLunarDay() { return static_cast<int>(std::floor(NowGameDays())); }
 
+        // OnUpdateGameTime fires every 0.25h during Wait/Sleep — don't burn a lunar night mid-wait.
+        bool PlayerIsWaitingOrSleeping() {
+            auto* ui = RE::UI::GetSingleton();
+            return ui && ui->IsMenuOpen(RE::WaitingMenu::MENU_NAME);
+        }
+
         bool FollowerOnActiveMission(std::uint32_t formId) {
             for (const auto& m : mission::Engine::Get().Active()) {
                 if (m.completed || m.pending) {
@@ -191,10 +197,16 @@ namespace nffa::mutation {
         }
         if (kind == BeastFormKind::Lunar) {
             if (!IsFullMoonNight()) {
+                NFFA_DEBUG("BeastForm: lunar skip {} (not night)", state.key);
+                return false;
+            }
+            if (PlayerIsWaitingOrSleeping()) {
+                NFFA_DEBUG("BeastForm: lunar skip {} (waiting/sleeping)", state.key);
                 return false;
             }
             const int lunarDay = CurrentLunarDay();
             if (state.wereLastLunarDay == lunarDay) {
+                NFFA_DEBUG("BeastForm: lunar skip {} (already day {})", state.key, lunarDay);
                 return false;
             }
         }
@@ -297,13 +309,16 @@ namespace nffa::mutation {
             }
 
             // Full-moon night: transform when colocated (party or visiting their home), not on a mission.
-            if (!lunarWindow || !actor || !actor->Is3DLoaded()) {
+            // Never enter while Waiting/Sleep menu is open — game-time ticks would consume the night.
+            if (!lunarWindow || PlayerIsWaitingOrSleeping() || !actor || !actor->Is3DLoaded()) {
                 continue;
             }
             if (FollowerOnActiveMission(actor->GetFormID())) {
+                NFFA_DEBUG("BeastForm: lunar skip {} (on mission)", key);
                 continue;
             }
             if (!SameLocationAsPlayer(actor)) {
+                NFFA_DEBUG("BeastForm: lunar skip {} (not colocated)", key);
                 continue;
             }
             TryEnterBeastForm(actor, state, BeastFormKind::Lunar);

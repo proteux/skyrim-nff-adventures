@@ -28,8 +28,8 @@ namespace nffa::mutation {
             std::uint32_t rgb;
             float multiple;
         };
-        constexpr EyeGlow kVampGlow{ 0xE01818, 2.4f };
-        constexpr EyeGlow kWereGlow{ 0xFFB428, 2.2f };
+        constexpr EyeGlow kVampGlow{ 0xFF3030, 8.0f };
+        constexpr EyeGlow kWereGlow{ 0xFFD040, 8.0f };
         constexpr const char* kFallbackEyeNodes[] = { "Eyes" };
 
         bool SexMatches(const RE::BGSHeadPart* hp, bool female) {

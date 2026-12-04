@@ -1288,12 +1288,17 @@ namespace nffa::mission {
         std::lock_guard lock(mx_);
         const auto key = ActorKeyUnlocked(subject->GetFormID());
         if (key.empty()) {
+            logger::info("HairTint: booth sync skip — no follower key for subject {:08X}", subject->GetFormID());
             return;
         }
         auto it = mutations_.followers.find(key);
         if (it == mutations_.followers.end()) {
+            logger::info("HairTint: booth sync skip — no mut state for {}", key);
             return;
         }
+        logger::info("HairTint: booth sync {} sub={:08X} clone={:08X} hairTintRgb={} eyesChosen={} hairShift={}", key,
+            subject->GetFormID(), clone->GetFormID(), it->second.hairTintRgb, !it->second.eyesChosen.empty(),
+            !it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift));
         if (!it->second.overlays.empty()) {
             mutation::ApplyOverlaysToClone(clone, it->second);
         }
@@ -1311,6 +1316,8 @@ namespace nffa::mission {
         // Soft NiOverride/material tint — preserves FaceGen custom styles.
         if (it->second.hairTintRgb >= 0) {
             mutation::ApplyHairTintToClone(subject, clone, it->second);
+        } else {
+            logger::info("HairTint: booth sync {} — no active hairTintRgb", key);
         }
         if (hairShift) {
             mutation::RefreshFaceGenAppearance(clone);
