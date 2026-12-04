@@ -83,9 +83,10 @@ namespace nffa::mutation {
             "VampireReal hemomancy ladder (nightlife/undead successes)"));
         plugins.push_back(PluginRow("betterVampires", "Better Vampires", d.betterVampires, "soft",
             "VampireReal cosmetics only (no disease)"));
-        plugins.push_back(PluginRow("growl", "Growl", d.growl, "soft", "WereReal stays cosmetic"));
+        plugins.push_back(PluginRow("growl", "Growl", d.growl, "soft",
+            "WereReal Beastblood ladder (wilderness successes) + temp Beast Form"));
         plugins.push_back(PluginRow("moonlight", "Moonlight Tales", d.moonlightTales, "soft",
-            "WereReal stays cosmetic"));
+            d.growl ? "Growl present — NFFA Beast Form armed" : "WereReal cosmetics only (no transform)"));
 
         nlohmann::json packs = nlohmann::json::array();
         packs.push_back(PluginRow("sfo", "SFO Skin Feature Overlays", d.sfoTextures, "overlay", "Scar textures"));

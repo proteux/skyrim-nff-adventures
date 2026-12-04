@@ -33,6 +33,7 @@ namespace nffa::mutation {
             { 0x7A7A5A, 0x871 },  // HagravenBargain
             { 0xB8B8C0, 0x872 },  // Insomnia / ZealDivine / VampireReal
             { 0x3A1458, 0x873 },  // ZealDaedra
+            { 0x3C2414, 0x874 },  // WereReal dark brown
         };
 
         // Extra well-known names for HeadPart-built hair (non-FaceGen). FaceGen hair is

@@ -21,6 +21,8 @@
 #include "mutation/CatalogData.h"
 #include "mutation/Ids.h"
 #include "mutation/EyesApply.h"
+#include "mutation/BeastForm.h"
+#include "mutation/Beastblood.h"
 #include "mutation/HairApply.h"
 #include "mutation/HairTintApply.h"
 #include "mutation/Hemomancy.h"
@@ -788,6 +790,10 @@ namespace nffa::mission {
         std::vector<std::pair<std::vector<std::uint32_t>, std::string>> departs;
         {
             std::lock_guard lock(mx_);
+            // Never dispatch while mid Beast Form — revert first.
+            mutation::RevertAllBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
+                return ActorFromKeyUnlocked(key);
+            });
             ActivatePendingMissionsUnlocked(&departs);
         }
         for (const auto& [members, zone] : departs) {
@@ -956,8 +962,20 @@ namespace nffa::mission {
                 }
             }
 
+            // WereReal + Growl: wilderness successes can unlock the next Beastblood gift.
+            bool beastAdvanced = false;
+            std::string beastSpell;
+            if (success && mutation::Deps().growl &&
+                (st.Has(mutation::MutId::WereReal) || st.Has(mutation::MutId::WereCosmetic))) {
+                beastAdvanced = mutation::TryAdvanceBeastblood(st, success, tags,
+                    seedBase + static_cast<std::uint32_t>(mi) * 191u + 23u, &beastSpell);
+                if (beastAdvanced && cryptic.empty()) {
+                    cryptic = "There's a wild heat when they pass.";
+                }
+            }
+
             auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
-            if (bodyDecayed || !rolled.applied.empty() || hemoAdvanced) {
+            if (bodyDecayed || !rolled.applied.empty() || hemoAdvanced || beastAdvanced) {
                 mutation::ApplyFollower(actor, st);
             }
             if (!rolled.applied.empty()) {
@@ -975,6 +993,11 @@ namespace nffa::mission {
                 const char* who = actor && actor->GetDisplayFullName() ? actor->GetDisplayFullName() : key.c_str();
                 mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, success, who, key, "hemomancy",
                     hemoSpell.empty() ? std::format("rank {}", st.vampHemomancyRank) : hemoSpell });
+            }
+            if (beastAdvanced) {
+                const char* who = actor && actor->GetDisplayFullName() ? actor->GetDisplayFullName() : key.c_str();
+                mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, success, who, key, "beastblood",
+                    beastSpell.empty() ? std::format("rank {}", st.wereBeastbloodRank) : beastSpell });
             }
         }
 
@@ -1161,6 +1184,9 @@ namespace nffa::mission {
         game::TickReturn();
         std::lock_guard lock(mx_);
         mutation::TickAppearanceWrites(mutations_);
+        mutation::TickBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
+            return ActorFromKeyUnlocked(key);
+        });
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
 
@@ -1238,17 +1264,24 @@ namespace nffa::mission {
                 }
             }
         }
-        // Never touch BodyMorph apply / NiOverride during PostLoad — skee CTDs in
-        // SKSETaskInstallOverlay. Appearance flushes after TickAppearanceWrites grace.
-        mutation::SuspendAppearanceWrites();
-        mutation::ReapplyAll(mutations_);
-        mutation::SanitizePendingTalks(mutations_);
-        ApplyTrackSera();
-        if (auto seraId = StarterNpcId()) {
-            game::SyncBoardTalkToSera(seraId);
+        // Never leave werewolves stuck mid-transform across load.
+        {
+            std::lock_guard lock(mx_);
+            mutation::RevertAllBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
+                return ActorFromKeyUnlocked(key);
+            });
+            // Never touch BodyMorph apply / NiOverride during PostLoad — skee CTDs in
+            // SKSETaskInstallOverlay. Appearance flushes after TickAppearanceWrites grace.
+            mutation::SuspendAppearanceWrites();
+            mutation::ReapplyAll(mutations_);
+            mutation::SanitizePendingTalks(mutations_);
+            ApplyTrackSera();
+            if (auto seraId = StarterNpcId()) {
+                game::SyncBoardTalkToSera(seraId);
+            }
+            SyncTalkTrackUnlocked();
+            SyncRosterTrackUnlocked();
         }
-        SyncTalkTrackUnlocked();
-        SyncRosterTrackUnlocked();
     }
 
     void Engine::OnFollowerActivated(std::uint32_t formId) {
@@ -1556,6 +1589,53 @@ namespace nffa::mission {
                 : key.c_str(),
             key);
         return "ok";
+    }
+
+    void Engine::TryWereBeastForm(std::uint32_t formId) {
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return;
+        }
+        auto it = mutations_.followers.find(key);
+        if (it == mutations_.followers.end()) {
+            return;
+        }
+        auto* actor = game::ActorByFormId(formId);
+        if (!actor) {
+            return;
+        }
+        mutation::TryEnterBeastForm(actor, it->second, mutation::BeastFormKind::Combat);
+    }
+
+    std::string Engine::ForceWereBeastForm(const std::string& keyIn, std::uint32_t formId, bool enter) {
+        std::lock_guard lock(mx_);
+        auto it = mutations_.followers.end();
+        if (!keyIn.empty()) {
+            it = mutations_.followers.find(keyIn);
+        }
+        if (it == mutations_.followers.end() && formId != 0) {
+            const auto key = ActorKeyUnlocked(formId);
+            if (!key.empty()) {
+                it = mutations_.followers.find(key);
+            }
+        }
+        if (it == mutations_.followers.end()) {
+            return "No mutations recorded";
+        }
+        RE::Actor* actor = formId ? game::ActorByFormId(formId) : ActorFromKeyUnlocked(it->first);
+        if (!actor) {
+            return "Follower not found";
+        }
+        if (!it->second.Has(mutation::MutId::WereReal) && !it->second.Has(mutation::MutId::WereCosmetic)) {
+            return "Not a werewolf";
+        }
+        if (!mutation::BeastFormAllowed()) {
+            return "Beast Form blocked (Moonlight Tales)";
+        }
+        const bool ok = enter ? mutation::ForceBeastForm(actor, it->second)
+                              : mutation::ForceRevertBeastForm(actor, it->second);
+        return ok ? "ok" : (enter ? "Transform failed" : "Revert failed");
     }
 
     nlohmann::json Engine::MutationsDebugJson() const {

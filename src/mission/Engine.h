@@ -103,6 +103,10 @@ namespace nffa::mission {
         // Prefer stable ledger `key` (plugin:localId); formId is a fallback. Returns "ok" or a short error.
         std::string ClearFollowerMutations(const std::string& key, std::uint32_t formId = 0);
 
+        // WereReal temp Beast Form — combat sink / debug board.
+        void TryWereBeastForm(std::uint32_t formId);
+        std::string ForceWereBeastForm(const std::string& key, std::uint32_t formId, bool enter);
+
         nlohmann::json ToJson() const;
         void FromJson(const nlohmann::json& j);
 

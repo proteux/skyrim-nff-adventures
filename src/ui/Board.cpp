@@ -707,6 +707,37 @@ namespace nffa::ui {
 #endif
                 return;
             }
+            if (cmd == "forceBeastForm" || cmd == "revertBeastForm") {
+#ifdef NFFADVENTURES_DEBUG
+                std::string key;
+                std::uint32_t id = 0;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    if (j.is_object()) {
+                        key = j.value("key", "");
+                        id = j.value("formId", 0u);
+                        if (id == 0 && j.contains("formId") && j["formId"].is_string()) {
+                            id = ParseFormId(j["formId"].get<std::string>());
+                        }
+                    } else if (j.is_string()) {
+                        key = j.get<std::string>();
+                        if (key.find(':') == std::string::npos) {
+                            id = ParseFormId(key);
+                            key.clear();
+                        }
+                    }
+                } catch (...) {
+                    id = ParseFormId(req.text);
+                }
+                const bool enter = cmd == "forceBeastForm";
+                const auto err = eng.ForceWereBeastForm(key, id, enter);
+                Notify(err == "ok" ? (enter ? "Beast Form" : "Reverted") : err);
+                SendState();
+#else
+                Notify("Debug commands disabled");
+#endif
+                return;
+            }
             if (cmd == "setShowChance") {
                 eng.SetShowChanceDetails(req.text == "1" || req.text == "true");
                 SendState();

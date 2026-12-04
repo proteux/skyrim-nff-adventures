@@ -119,6 +119,9 @@ namespace nffa::mutation {
             case MutId::WereCosmetic:
             case MutId::WereReal:
                 bumpFam(mission::Family::Combat, 1.1f, 1.0f);
+                if (HasTag(offerTags, "wilderness")) {
+                    m.powerMult *= 1.08f;
+                }
                 break;
             case MutId::DraugrTouched:
                 if (HasTag(offerTags, "undead")) {

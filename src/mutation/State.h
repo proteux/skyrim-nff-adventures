@@ -27,12 +27,13 @@ namespace nffa::mutation {
         Marriage = 1,
         Generic = 2,  // legacy / unknown — never treat as marriage
         Hemomancy = 3,  // Sacrosanct blood-magic rank unlock; variant = new rank (1..5)
+        Beastblood = 4,  // Growl mortal ladder unlock; variant = new rank (1..5)
     };
 
     struct PendingTalk {
         TalkKind kind = TalkKind::Mutation;
-        MutId mutId = MutId::None;  // unused when kind == Marriage / Hemomancy
-        std::uint8_t variant = 0;   // mut/marriage: 0|1; hemomancy: unlocked rank
+        MutId mutId = MutId::None;  // unused when kind == Marriage / Hemomancy / Beastblood
+        std::uint8_t variant = 0;   // mut/marriage: 0|1; hemomancy/beastblood: unlocked rank
     };
 
     // Stable RaceMenu overlay write — path relative under Data/Textures (NiOverride form).
@@ -63,6 +64,19 @@ namespace nffa::mutation {
         float bodyIntensity = 0.0f;
         // Sacrosanct hemomancy ladder (0=none, 1=Blood Seed … 5=Blood Guillotine). Soft-dep apply.
         int vampHemomancyRank = 0;
+        // Growl mortal Beastblood ladder (0=none, 1=Beastblood … 5=racial). Soft-dep apply.
+        int wereBeastbloodRank = 0;
+        // Humanoid race before temporary WerewolfBeastRace swap (empty until first WereReal apply).
+        model::FormRef raceOriginal;
+        bool wereTransformed = false;
+        // Game-days deadline for auto-revert (0 = none). Lunar form uses this only (no combat-end).
+        float wereBeastUntilDays = 0.0f;
+        // Combat transforms also revert when leaving combat; lunar / timed forms do not.
+        bool wereBeastCombatLinked = false;
+        // floor(daysPassed) of last lunar transform (once per night in the 3-night full Masser stretch).
+        int wereLastLunarDay = -1;
+        // True after SpeedMult +20 applied for WereReal (anti-limp); cleared on strip / post-revert reassert.
+        bool wereSpeedApplied = false;
         bool needsApply = false;
         bool attractionToMen = true;
         bool attractionToWomen = true;
@@ -240,6 +254,7 @@ namespace nffa::mutation {
         case TalkKind::Marriage: return "marriage";
         case TalkKind::Generic: return "generic";
         case TalkKind::Hemomancy: return "hemomancy";
+        case TalkKind::Beastblood: return "beastblood";
         default: return "mut";
         }
     }
@@ -248,6 +263,7 @@ namespace nffa::mutation {
         if (name == "marriage") return TalkKind::Marriage;
         if (name == "generic") return TalkKind::Generic;
         if (name == "hemomancy") return TalkKind::Hemomancy;
+        if (name == "beastblood") return TalkKind::Beastblood;
         return TalkKind::Mutation;
     }
 
@@ -260,8 +276,8 @@ namespace nffa::mutation {
         t.kind = TalkKindFromName(j.value("kind", "mut"));
         t.mutId = MutIdFromName(j.value("mut", ""));
         const int raw = j.value("variant", 0);
-        // Hemomancy stores unlocked rank in variant; other kinds only use 0|1 dialogue picks.
-        if (t.kind == TalkKind::Hemomancy) {
+        // Hemomancy / Beastblood store unlocked rank in variant; other kinds only use 0|1 dialogue picks.
+        if (t.kind == TalkKind::Hemomancy || t.kind == TalkKind::Beastblood) {
             t.variant = static_cast<std::uint8_t>(std::clamp(raw, 0, 255));
         } else {
             t.variant = static_cast<std::uint8_t>(raw & 1);
@@ -300,7 +316,11 @@ namespace nffa::mutation {
             { "hairChosen", s.hairChosen }, { "hairColorOriginal", s.hairColorOriginal },
             { "hairTintRgb", s.hairTintRgb }, { "eyesOriginal", s.eyesOriginal }, { "eyesChosen", s.eyesChosen },
             { "bodyIntensity", s.bodyIntensity }, { "vampHemomancyRank", s.vampHemomancyRank },
-            { "needsApply", s.needsApply }, { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
+            { "wereBeastbloodRank", s.wereBeastbloodRank }, { "raceOriginal", s.raceOriginal },
+            { "wereTransformed", s.wereTransformed }, { "wereBeastUntilDays", s.wereBeastUntilDays },
+            { "wereBeastCombatLinked", s.wereBeastCombatLinked }, { "wereLastLunarDay", s.wereLastLunarDay },
+            { "wereSpeedApplied", s.wereSpeedApplied }, { "needsApply", s.needsApply },
+            { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
             { "withdrawalUntil", s.withdrawalUntilDays } };
     }
 
@@ -390,6 +410,21 @@ namespace nffa::mutation {
         } else if (s.vampHemomancyRank > 5) {
             s.vampHemomancyRank = 5;
         }
+        s.wereBeastbloodRank = j.value("wereBeastbloodRank", 0);
+        if (s.wereBeastbloodRank < 0) {
+            s.wereBeastbloodRank = 0;
+        } else if (s.wereBeastbloodRank > 5) {
+            s.wereBeastbloodRank = 5;
+        }
+        s.raceOriginal = {};
+        if (j.contains("raceOriginal")) {
+            from_json(j["raceOriginal"], s.raceOriginal);
+        }
+        s.wereTransformed = j.value("wereTransformed", false);
+        s.wereBeastUntilDays = j.value("wereBeastUntilDays", 0.0f);
+        s.wereBeastCombatLinked = j.value("wereBeastCombatLinked", false);
+        s.wereLastLunarDay = j.value("wereLastLunarDay", -1);
+        s.wereSpeedApplied = j.value("wereSpeedApplied", false);
         // Legacy saves had a fixed ~mid morph with no intensity field — treat as half strength.
         if (s.bodyIntensity <= 0.0f &&
             (s.Has(MutId::BodyHeavy) || s.Has(MutId::BodyGaunt) || s.Has(MutId::BodyMuscle))) {

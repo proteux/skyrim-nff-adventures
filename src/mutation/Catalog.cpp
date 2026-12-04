@@ -1,7 +1,9 @@
 #include "mutation/Catalog.h"
 
+#include "mutation/Beastblood.h"
 #include "mutation/CatalogData.h"
 #include "mutation/Hemomancy.h"
+#include "mutation/Ids.h"
 
 #include <cctype>
 
@@ -36,14 +38,11 @@ namespace nffa::mutation {
             return m == MutId::VampireReal || m == MutId::VampireCosmetic || m == MutId::PaleEyes ||
                    m == MutId::BloodThirst;
         };
-        auto were = [](MutId m) { return m == MutId::WereReal || m == MutId::WereCosmetic; };
+        auto were = [](MutId m) { return IsWereMut(m); };
         if ((vamp(a) && were(b)) || (vamp(b) && were(a))) {
             return true;
         }
-        // VampireReal/VampireCosmetic: same theme — coalesce on apply, do not conflict-block.
-        if ((a == MutId::WereReal && b == MutId::WereCosmetic) || (b == MutId::WereReal && a == MutId::WereCosmetic)) {
-            return true;
-        }
+        // WereReal/WereCosmetic coalesce on apply — do not conflict-block (same as vamp).
         auto phobia = [](MutId m) {
             return m == MutId::PhobiaCaves || m == MutId::PhobiaFire || m == MutId::PhobiaFalmer ||
                    m == MutId::PhobiaUndead;
@@ -207,6 +206,9 @@ namespace nffa::mutation {
         }
         if (talk.kind == TalkKind::Hemomancy) {
             return HemomancyRevealDialogue(talk.variant);
+        }
+        if (talk.kind == TalkKind::Beastblood) {
+            return BeastbloodRevealDialogue(talk.variant);
         }
         return RevealDialogue(talk.mutId, talk.variant);
     }

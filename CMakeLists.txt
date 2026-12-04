@@ -34,6 +34,7 @@ add_library(nffa_core STATIC
     src/mutation/OverlayCatalog.cpp
     src/mutation/HairCatalog.cpp
     src/mutation/Hemomancy.cpp
+    src/mutation/Beastblood.cpp
     src/mutation/Roll.cpp
     src/mutation/ScoreMods.cpp
 )
@@ -67,6 +68,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mission/Serialize.cpp
         src/mutation/SoftDeps.cpp
         src/mutation/Apply.cpp
+        src/mutation/BeastForm.cpp
         src/mutation/OverlayApply.cpp
         src/mutation/HairApply.cpp
         src/mutation/HairTintApply.cpp

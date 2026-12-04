@@ -44,7 +44,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 |---|---|---|---|
 | [ ] | **MissingEye** | fail (tier ≥3) | SFO face eye scar. Stealth up / other down. |
 | [ ] | **PaleEyes** | either (tier ≥3) | TC head + tint. |
-| [ ] | **WereCosmetic** | either (tier ≥3) | WP marks. Combat bump. |
+| [ ] | **WereReal** (looks) | either (tier ≥3) | WP marks + dark hair tint + SpeedMult +20. Combat / wilderness score bump. |
 | [ ] | **DraugrTouched** | either (tier ≥3) | WP bones/plates. Undead tag bump. |
 | [ ] | **SprigganMark** | either (tier ≥3) | WP body grass/bugs. Wilderness bump. |
 | [ ] | **HagravenBargain** | either (tier ≥4) | Mild Skinny 0.25 + sickly grey-olive hair tint + Arcane up / Social down. |
@@ -96,7 +96,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | Done | Id | Expect |
 |---|---|---|
 | [ ] | **VampireReal** | Corpse wash + ashen hair + vamp eyes when ValidRaces match. Sacrosanct → Blood Seed at first apply; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine (~28%) + talk. Better Vampires only → looks only. Neither → Sanguinare. Legacy VampireCosmetic coalesces to Real. Nightlife/undead score bump. |
-| [ ] | **WereReal** | Always demotes to WereCosmetic (no NPC race swap). Confirm cosmetic overlays + talk. |
+| [ ] | **WereReal** | WP marks + dark brown hair (`0x3C2414`) + SpeedMult +20. Growl → Beastblood at first apply; wilderness successes unlock regen → speed → regen II → racial (~28%) + talk. Moonlight only → looks only. Neither/Growl → night party combat temp Beast Form (combat end / 2h cap); full Masser nights (sky phase days 1–3) while colocated → 2 game-hour Beast Form once per night; reverts on load/dispatch/strip. Legacy WereCosmetic coalesces to Real. |
 
 ---
 
@@ -115,7 +115,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Overlay mut re-rolls a *different* unused texture when Solo’d again (slot capacity allowing)
 - [ ] BodyHeavy/Gaunt Solo again can still grow after ×0.75 heal; Muscle Solo grows with no heal; Heavy vs Gaunt exclusive
 - [ ] Uneventful returns (no new body mut) visibly ease Heavy/Gaunt toward normal; no talk for heal alone
-- [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; were real/cosmetic; opposing zeals)
+- [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; opposing zeals)
 - [x] Portrait booth clone shows current hair / overlays / morphs
 - [ ] Second mutation on same return (~12%) when not Solo’d
 
@@ -124,7 +124,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 ## Not ready / skip for now
 
 - Hair **color** (HairShift is cut/style only) — see `outstanding-tasks.md`
-- True werewolf transform; Better Vampires spell integration; vampire fangs (no vanilla teeth HeadPart)
+- Better Vampires spell integration; vampire fangs (no vanilla teeth HeadPart); Growl Call of the Blood / werebear
 - Limp idle animation
 - Magelight player-facing trait panel (debug History only when `NFFADVENTURES_DEBUG` is ON)
 

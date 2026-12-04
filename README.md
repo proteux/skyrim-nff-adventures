@@ -21,11 +21,12 @@ ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Boa
 | SKEE Override (RaceMenu) | Adventure scars, brands, marks, and complexion washes via RaceMenu overlay slots |
 | [OBody NG](https://www.nexusmods.com/skyrimspecialedition/mods/108885) | Portrait booth body sync with the live follower |
 | [SkFO / SFO Skin Feature Overlays](https://www.nexusmods.com/skyrimspecialedition/mods/20183) (textures) | Face/body scar overlays (ScarFace, ScarBurn, ScarClaw, MissingEye, …) |
-| [Warrior's Paints](https://www.nexusmods.com/skyrimspecialedition/mods/76608) (WP overlays; Vol. 2+) | Brand / ritual / bones / wilderness marks (TattooBrand, WereCosmetic, DraugrTouched, …) |
+| [Warrior's Paints](https://www.nexusmods.com/skyrimspecialedition/mods/76608) (WP overlays; Vol. 2+) | Brand / ritual / bones / wilderness marks (TattooBrand, WereReal, DraugrTouched, …) |
 | [Tribal Combatants N.A.](https://www.nexusmods.com/skyrimspecialedition/mods/80738) (TC/NA overlays) | Pale / painted face looks used by some rare themes |
 | [Sacrosanct](https://www.nexusmods.com/skyrimspecialedition/mods/3928) | VampireReal hemomancy ladder (starts at Blood Seed; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine) |
 | [Better Vampires](https://www.nexusmods.com/skyrimspecialedition/mods/9220) | VampireReal stays cosmetics-only (no vanilla Sanguinare — avoids fighting BV’s turn system) |
-| [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31845) / [Moonlight Tales](https://www.nexusmods.com/skyrimspecialedition/mods/3116) | Detected only; WereReal still demotes to cosmetic (no NPC beast-race swap yet) |
+| [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31845) | WereReal Beastblood ladder (starts at Beastblood; wilderness successes can unlock regen / speed / racial gift) + NFFA temp Beast Form |
+| [Moonlight Tales](https://www.nexusmods.com/skyrimspecialedition/mods/3116) | WereReal cosmetics only when Growl is absent (avoids fighting MT’s turn system) |
 
 NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) and a small wash DDS under `textures/.../overlays/NFFA/` for complexion muts. Let NFFA win the `skee64_custom.ini` conflict over Magic Tattoos Framework. HairShift / hair tint / eye HeadPart swaps use whatever HeadParts and ColorForms are already loaded — no extra soft-dep pack required beyond RaceMenu/Override when overlays are involved.
 

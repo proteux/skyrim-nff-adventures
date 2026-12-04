@@ -604,44 +604,6 @@
       }
     },
     {
-      "id": "WereCosmetic",
-      "weight": 0.12,
-      "minTier": 3,
-      "onSuccess": true,
-      "onFail": true,
-      "group": "Rare",
-      "cryptic": "There's a wildness in how they hold themselves.",
-      "reveal": [
-        "I carry myself different - shoulders higher, senses sharper. No full moon story. Just a wildness that won't shake off.",
-        "There's a restlessness under the skin. Howling's a joke until you feel it in your bones. I'm managing."
-      ],
-      "tag": "Wilderness",
-      "tagBias": 3.0,
-      "overlays": {
-        "priority": 2,
-        "body": [
-          {
-            "kind": "wp-body",
-            "name": "006_Bonesy"
-          },
-          {
-            "kind": "wp-body",
-            "name": "017_Bugs"
-          }
-        ],
-        "face": [
-          {
-            "kind": "wp-head",
-            "name": "006_Bonesy"
-          },
-          {
-            "kind": "wp-head",
-            "name": "017_Bugs"
-          }
-        ]
-      }
-    },
-    {
       "id": "VampireReal",
       "weight": 0.12,
       "minTier": 4,
@@ -689,8 +651,8 @@
     },
     {
       "id": "WereReal",
-      "weight": 0.03,
-      "minTier": 5,
+      "weight": 0.12,
+      "minTier": 3,
       "onSuccess": true,
       "onFail": true,
       "group": "Rare",
@@ -700,7 +662,31 @@
         "The change is real. I come back to myself after. Don't corner me on those nights."
       ],
       "tag": "Wilderness",
-      "tagBias": 4.0
+      "tagBias": 4.0,
+      "overlays": {
+        "priority": 2,
+        "body": [
+          {
+            "kind": "wp-body",
+            "name": "006_Bonesy"
+          },
+          {
+            "kind": "wp-body",
+            "name": "017_Bugs"
+          }
+        ],
+        "face": [
+          {
+            "kind": "wp-head",
+            "name": "006_Bonesy"
+          },
+          {
+            "kind": "wp-head",
+            "name": "017_Bugs"
+          }
+        ]
+      },
+      "hairTint": "0x3C2414"
     },
     {
       "id": "DraugrTouched",

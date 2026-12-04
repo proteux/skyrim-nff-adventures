@@ -356,7 +356,7 @@ OVERLAYS = {
         "hands": [{"kind": "nffa-wash", "name": "wash"}],
         "feet": [{"kind": "nffa-wash", "name": "wash"}],
     },
-    "WereCosmetic": {
+    "WereReal": {
         "priority": 2,
         "body": [
             {"kind": "wp-body", "name": "006_Bonesy"},
@@ -402,9 +402,8 @@ ROWS = [
     ("SkillQuirkDig", 2.0, 1, True, False, None, None, "Skills", None, None, "Dig"),
     ("SkillQuirkSocial", 2.0, 1, True, False, None, None, "Skills", None, None, "Social"),
     ("PaleEyes", 0.2, 3, True, True, "Undead", 2.0, "Rare", None, None, None),
-    ("WereCosmetic", 0.12, 3, True, True, "Wilderness", 3.0, "Rare", None, None, None),
     ("VampireReal", 0.12, 4, True, True, "Undead", 4.0, "Rare", None, None, None),
-    ("WereReal", 0.03, 5, True, True, "Wilderness", 4.0, "Rare", None, None, None),
+    ("WereReal", 0.12, 3, True, True, "Wilderness", 4.0, "Rare", None, None, None),
     ("DraugrTouched", 0.18, 3, True, True, "Undead", 3.0, "Rare", None, None, None),
     ("FalmerScarred", 0.22, 3, False, True, "Falmer", 4.0, "Rare", None, None, None),
     ("DwemerScrap", 0.4, 3, True, False, "Dwemer", 4.0, "Rare", None, None, None),
@@ -421,8 +420,13 @@ ROWS = [
 
 
 HAIR_TINT = {
-    "VampireReal": "0xB8B8C0",
+    "Insomnia": "0xB8B8C0",
+    "BloodThirst": "0x5A0C14",
     "ZealDivine": "0xB8B8C0",
+    "ZealDaedra": "0x3A1458",
+    "VampireReal": "0xB8B8C0",
+    "HagravenBargain": "0x7A7A5A",
+    "WereReal": "0x3C2414",
 }
 
 EYES = {

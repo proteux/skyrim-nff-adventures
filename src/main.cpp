@@ -7,6 +7,7 @@
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
 #include "mutation/Apply.h"
+#include "mutation/BeastForm.h"
 #include "mutation/CatalogData.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
@@ -63,6 +64,7 @@ namespace {
 
     void OnDataLoaded() {
         nffa::game::RegisterActivateSink();
+        nffa::mutation::RegisterBeastFormSink();
         nffa::ui::InitMagelight();
         nffa::portrait::Init();
         nffa::mutation::ProbeSoftDeps();

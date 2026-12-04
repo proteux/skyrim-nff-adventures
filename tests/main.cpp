@@ -8,6 +8,7 @@
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
 #include "mutation/HairCatalog.h"
+#include "mutation/Beastblood.h"
 #include "mutation/Hemomancy.h"
 #include "mutation/OverlayCatalog.h"
 #include "mutation/Roll.h"
@@ -322,6 +323,7 @@ int main() {
         CHECK(std::string(MutIdName(MutId::DaedraTouched)) == "DaedraTouched");
         CHECK(MutIdFromName("DaedraTouched") == MutId::DaedraTouched);
         CHECK(Conflicts(MutId::VampireReal, MutId::WereCosmetic));
+        CHECK(Conflicts(MutId::VampireReal, MutId::WereReal));
         CHECK(Conflicts(MutId::VampireReal, MutId::FelTouched));
         CHECK(Conflicts(MutId::VampireReal, MutId::Frostbitten));
         CHECK(Conflicts(MutId::BodyHeavy, MutId::BodyGaunt));
@@ -331,15 +333,23 @@ int main() {
         CHECK(Conflicts(MutId::Frostbitten, MutId::DaedraTouched));
         CHECK(!Conflicts(MutId::ScarFace, MutId::SkoomaHabit));
         CHECK(!Conflicts(MutId::DivineFavor, MutId::ZealDivine));
+        CHECK(!Conflicts(MutId::WereReal, MutId::WereCosmetic));
         CHECK(nffa::mutation::IsBodyMorphMut(MutId::BodyHeavy));
         CHECK(!nffa::mutation::IsBodyMorphMut(MutId::ScarFace));
         CHECK(nffa::mutation::IsVampMut(MutId::VampireReal));
         CHECK(nffa::mutation::IsVampMut(MutId::VampireCosmetic));
+        CHECK(nffa::mutation::IsWereMut(MutId::WereReal));
+        CHECK(nffa::mutation::IsWereMut(MutId::WereCosmetic));
         CHECK(nffa::mutation::HemomancyOfferQualifies({ "nightlife" }));
         CHECK(nffa::mutation::HemomancyOfferQualifies({ "Undead" }));
         CHECK(!nffa::mutation::HemomancyOfferQualifies({ "dwemer" }));
         CHECK(std::string(nffa::mutation::HemomancySpellName(1)) == "Blood Seed");
         CHECK(std::string(nffa::mutation::HemomancySpellName(5)) == "Blood Guillotine");
+        CHECK(nffa::mutation::BeastbloodOfferQualifies({ "wilderness" }));
+        CHECK(nffa::mutation::BeastbloodOfferQualifies({ "Wilderness" }));
+        CHECK(!nffa::mutation::BeastbloodOfferQualifies({ "nightlife" }));
+        CHECK(std::string(nffa::mutation::BeastbloodSpellName(1)) == "Beastblood");
+        CHECK(std::string(nffa::mutation::BeastbloodSpellName(5)) == "Blood Gift");
         {
             FollowerState hemo;
             hemo.key = "hemo:1";
@@ -377,6 +387,49 @@ int main() {
             Ledger Lh2;
             LedgerFromJson(jh, Lh2);
             CHECK(Lh2.followers["hemo:save"].vampHemomancyRank == 3);
+        }
+        {
+            FollowerState were;
+            were.key = "were:1";
+            CHECK(were.Add(MutId::WereReal));
+            CHECK(nffa::mutation::EnsureBeastbloodFloor(were));
+            CHECK(were.wereBeastbloodRank == 1);
+            CHECK(!nffa::mutation::EnsureBeastbloodFloor(were));
+            CHECK(!nffa::mutation::TryAdvanceBeastblood(were, false, { "wilderness" }, 1));
+            CHECK(!nffa::mutation::TryAdvanceBeastblood(were, true, { "nightlife" }, 1));
+            bool advanced = false;
+            std::string spell;
+            for (std::uint32_t s = 1; s < 400 && !advanced; ++s) {
+                FollowerState trial = were;
+                advanced = nffa::mutation::TryAdvanceBeastblood(trial, true, { "wilderness" }, s, &spell);
+                if (advanced) {
+                    CHECK(trial.wereBeastbloodRank == 2);
+                    CHECK(spell == "Lycanthropic Regeneration");
+                    CHECK(!trial.pendingTalks.empty());
+                    CHECK(trial.pendingTalks.back().kind == TalkKind::Beastblood);
+                    CHECK(trial.pendingTalks.back().variant == 2);
+                    CHECK(!nffa::mutation::RevealTextFor(trial.pendingTalks.back()).empty());
+                }
+            }
+            CHECK(advanced);
+            Ledger Lw;
+            auto& ws = Lw.Ensure("were:save");
+            ws.Add(MutId::WereReal);
+            ws.wereBeastbloodRank = 4;
+            ws.wereSpeedApplied = true;
+            auto jw = LedgerToJson(Lw);
+            Ledger Lw2;
+            LedgerFromJson(jw, Lw2);
+            CHECK(Lw2.followers["were:save"].wereBeastbloodRank == 4);
+            CHECK(Lw2.followers["were:save"].wereSpeedApplied);
+            CHECK(FindMutDef(MutId::WereReal) != nullptr);
+            CHECK(FindMutDef(MutId::WereCosmetic) == nullptr);
+            if (const auto* wereDef = FindMutDef(MutId::WereReal)) {
+                CHECK(wereDef->overlayPriority == 2);
+                CHECK(!wereDef->bodyCandidates.empty());
+                CHECK(!wereDef->faceCandidates.empty());
+                CHECK(IsOverlayMut(MutId::WereReal));
+            }
         }
 
         FollowerState st;
@@ -699,11 +752,13 @@ int main() {
         CHECK(IsHairTintMut(MutId::ZealDaedra));
         CHECK(IsHairTintMut(MutId::VampireReal));
         CHECK(IsHairTintMut(MutId::ZealDivine));
+        CHECK(IsHairTintMut(MutId::WereReal));
         CHECK(!IsHairTintMut(MutId::HairShift));
         CHECK(HairTintFor(MutId::BloodThirst) == 0x5A0C14);
         CHECK(HairTintFor(MutId::Insomnia) == static_cast<std::int32_t>(0xB8B8C0));
         CHECK(HairTintFor(MutId::VampireReal) == static_cast<std::int32_t>(0xB8B8C0));
         CHECK(HairTintFor(MutId::ZealDivine) == static_cast<std::int32_t>(0xB8B8C0));
+        CHECK(HairTintFor(MutId::WereReal) == static_cast<std::int32_t>(0x3C2414));
         using nffa::mutation::EyesKeywordFor;
         using nffa::mutation::IsEyesMut;
         CHECK(IsEyesMut(MutId::VampireReal));

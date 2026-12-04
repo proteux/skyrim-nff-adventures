@@ -162,6 +162,11 @@ namespace nffa::mutation {
         return id == MutId::VampireReal || id == MutId::VampireCosmetic;
     }
 
+    // WereReal is the rolled id; WereCosmetic remains for legacy cosaves (coalesced on apply).
+    inline bool IsWereMut(MutId id) {
+        return id == MutId::WereReal || id == MutId::WereCosmetic;
+    }
+
     inline const char* RelKindName(RelKind k) {
         switch (k) {
         case RelKind::Friend: return "Friend";

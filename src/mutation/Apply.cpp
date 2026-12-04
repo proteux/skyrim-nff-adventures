@@ -4,6 +4,8 @@
 #include "game/Nff.h"
 #include "game/Rewards.h"
 #include "model/FormRef.h"
+#include "mutation/BeastForm.h"
+#include "mutation/Beastblood.h"
 #include "mutation/EyesApply.h"
 #include "mutation/HairApply.h"
 #include "mutation/HairTintApply.h"
@@ -14,6 +16,7 @@
 #include "portrait/SKEEBodyMorph.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace nffa::mutation {
     namespace {
@@ -41,6 +44,29 @@ namespace nffa::mutation {
             0xF60C,   // 3 Blood Garden
             0xCE61,   // 4 Blood Scourge
             0x11DAF,  // 5 Blood Guillotine
+        };
+
+        // Growl mortal Beastblood ladder — DISTR-proven NPC abilities.
+        constexpr const char* kGrowlEsp = "Growl - Werebeasts of Skyrim.esp";
+        constexpr const char* kSkyrimEsm = "Skyrim.esm";
+        constexpr RE::FormID kBeastbloodBenefits = 0xF5BA0;   // Skyrim.esm
+        constexpr RE::FormID kBeastbloodDrawbacks = 0x4C7A7;  // Growl
+        constexpr RE::FormID kLycanRegen1 = 0xC0F46;
+        constexpr RE::FormID kLycanSpeed = 0xC0F49;
+        constexpr RE::FormID kLycanRegen2 = 0xC0F4F;
+        // Racial Abs (Growl) — matched by editor-id substring.
+        struct RacialSpell {
+            const char* needle;
+            RE::FormID localId;
+        };
+        constexpr RacialSpell kRacialSpells[] = {
+            { "Khajiit", 0xD0295 },
+            { "Redguard", 0xD028E },
+            { "Nord", 0xD028A },
+            { "Orc", 0xD0286 },
+            { "HighElf", 0xD0280 },
+            { "WoodElf", 0xD027B },
+            { "Imperial", 0xD0279 },
         };
 
         void SetMorph(RE::Actor* actor, const char* name, float v) {
@@ -125,9 +151,24 @@ namespace nffa::mutation {
             logger::info("Mutation: VampireCosmetic -> VampireReal (coalesce)");
         }
 
+        // Legacy WereCosmetic → WereReal so WP overlays use one MutId.
+        void CoalesceWereMut(FollowerState& state) {
+            if (!state.Has(MutId::WereCosmetic)) {
+                return;
+            }
+            state.muts.erase(std::remove(state.muts.begin(), state.muts.end(), MutId::WereCosmetic),
+                state.muts.end());
+            if (!state.Has(MutId::WereReal)) {
+                state.muts.push_back(MutId::WereReal);
+            }
+            state.needsApply = true;
+            logger::info("Mutation: WereCosmetic -> WereReal (coalesce)");
+        }
+
         // Deferred post-load flush: morphs + overlays + hair together (never during SKSE PostLoad).
         void ApplyAppearanceNow(RE::Actor* actor, FollowerState& state) {
             CoalesceVampMut(state);
+            CoalesceWereMut(state);
             ApplyBody(actor, state);
             ApplyOverlays(actor, state);
             ApplyHair(actor, state);
@@ -135,7 +176,7 @@ namespace nffa::mutation {
             ApplyEyes(actor, state);
         }
 
-        void ApplyAvTweaksOnce(RE::Actor* actor, const FollowerState& state) {
+        void ApplyAvTweaksOnce(RE::Actor* actor, FollowerState& state) {
             if (!actor) {
                 return;
             }
@@ -146,6 +187,8 @@ namespace nffa::mutation {
             if (state.Has(MutId::Limp)) {
                 av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, -8.0f);
             }
+            // WereReal anti-limp (+20 SpeedMult) — SyncWereSpeed is idempotent via wereSpeedApplied.
+            SyncWereSpeed(actor, state);
             if (state.Has(MutId::FelTouched)) {
                 av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFire, 25.0f);
             }
@@ -290,13 +333,50 @@ namespace nffa::mutation {
             }
         }
 
+        RE::FormID RacialSpellForActor(RE::Actor* actor) {
+            if (!actor) {
+                return 0;
+            }
+            auto* race = actor->GetRace();
+            if (!race) {
+                return 0;
+            }
+            const char* edid = race->GetFormEditorID();
+            if (!edid || !*edid) {
+                return 0;
+            }
+            for (const auto& row : kRacialSpells) {
+                if (std::strstr(edid, row.needle)) {
+                    return row.localId;
+                }
+            }
+            return 0;
+        }
+
+        void SyncGrowlBeastblood(RE::Actor* actor, int rank) {
+            const int capped = std::clamp(rank, 0, kMaxBeastbloodRank);
+            // Rank 1: Beastblood benefits (Skyrim) + drawbacks (Growl)
+            SyncSpellFromPlugin(actor, capped >= 1, kSkyrimEsm, kBeastbloodBenefits);
+            SyncSpellFromPlugin(actor, capped >= 1, kGrowlEsp, kBeastbloodDrawbacks);
+            SyncSpellFromPlugin(actor, capped >= 2, kGrowlEsp, kLycanRegen1);
+            SyncSpellFromPlugin(actor, capped >= 3, kGrowlEsp, kLycanSpeed);
+            SyncSpellFromPlugin(actor, capped >= 4, kGrowlEsp, kLycanRegen2);
+            const RE::FormID racial = RacialSpellForActor(actor);
+            // Only sync the matched racial; never leave a wrong-race racial on them.
+            for (const auto& row : kRacialSpells) {
+                SyncSpellFromPlugin(actor, capped >= 5 && racial == row.localId, kGrowlEsp, row.localId);
+            }
+        }
+
         void ApplyVampireWere(RE::Actor* actor, FollowerState& state) {
             if (!actor) {
                 return;
             }
             CoalesceVampMut(state);
+            CoalesceWereMut(state);
             const auto& d = Deps();
             const bool vamp = state.Has(MutId::VampireReal);
+            const bool were = state.Has(MutId::WereReal);
 
             if (vamp) {
                 if (d.sacrosanct) {
@@ -321,14 +401,19 @@ namespace nffa::mutation {
                 SyncSacrosanctHemomancy(actor, 0);
             }
 
-            if (state.Has(MutId::WereReal)) {
-                // NPC beast-race swap is unsafe; always cosmetic for drop-in compatibility.
-                state.muts.erase(std::remove(state.muts.begin(), state.muts.end(), MutId::WereReal), state.muts.end());
-                state.Add(MutId::WereCosmetic);
-                if (d.WereOverhaul()) {
-                    logger::info("Mutation: WereReal -> Cosmetic (were overhaul present)");
+            if (were) {
+                EnsureRaceOriginal(actor, state);
+                if (d.growl) {
+                    EnsureBeastbloodFloor(state);
+                    SyncGrowlBeastblood(actor, state.wereBeastbloodRank);
                 } else {
-                    logger::info("Mutation: WereReal -> Cosmetic (NPC race swap skipped)");
+                    SyncGrowlBeastblood(actor, 0);
+                    // Moonlight-only or neither: looks (+ optional NFFA Beast Form). No Growl ladder.
+                }
+            } else {
+                SyncGrowlBeastblood(actor, 0);
+                if (state.wereTransformed) {
+                    RevertBeastForm(actor, state);
                 }
             }
         }
@@ -353,7 +438,15 @@ namespace nffa::mutation {
             state.pendingOverlayStacks.clear();
             state.bodyIntensity = 0.0f;
             state.vampHemomancyRank = 0;
+            state.wereBeastbloodRank = 0;
             state.withdrawalUntilDays = 0.0f;
+            if (state.wereTransformed) {
+                RevertBeastForm(actor, state);
+            }
+            state.wereBeastUntilDays = 0.0f;
+            state.wereBeastCombatLinked = false;
+            SyncWereSpeed(actor, state);  // clears +20 if wereSpeedApplied
+            state.raceOriginal = {};
             state.needsApply = false;
 
             // Overlays first while assignments are still known — never drop them without ClearOne.
