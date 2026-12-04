@@ -16,6 +16,7 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
+        constexpr auto kCopyDeleteDelay = 500ms;  // hide, then delay before Disable/SetDelete
         constexpr int kSettleBurstSteps = 12;  // brief AI-on settle when not holding Space
         constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
         constexpr float kSettleStep = 1.0F / 60.0F;
@@ -152,12 +153,10 @@ namespace nffa::portrait {
         ++pumpGen_;
         ++boothGen_;
         if (!active_ && !copy_) {
-            FlushDisabledCopies();
             return;
         }
         LeaveScene();
         DeleteCopy();
-        FlushDisabledCopies();
         target_.reset();
         targetId_ = 0;
         active_ = false;
@@ -172,10 +171,14 @@ namespace nffa::portrait {
 
     void Stage::Abandon() {
         End();
+        FlushDisabledCopies();
         lastTargetId_ = 0;
     }
 
-    void Stage::OnSave() { End(); }
+    void Stage::OnSave() {
+        End();
+        FlushDisabledCopies();
+    }
 
     void Stage::QueuePump() {
         const auto gen = pumpGen_;
@@ -822,38 +825,50 @@ namespace nffa::portrait {
             return;
         }
         copy->ClearExpressionOverride();
+        // Cull first so the grab is gone, but leave 3D alive long enough for the
+        // audio thread to drop emitters (Neisa portrait AV at SkyrimSE+0CB5C5E).
+        if (auto* object = copy->Get3D()) {
+            object->SetAppCulled(true);
+        }
+        const auto id = copy->GetFormID();
         disabledCopies_.push_back(copy);
-        SKSE::GetTaskInterface()->AddTask([this, copy = std::move(copy)]() mutable {
-            if (!copy || copy->IsDeleted()) {
+        logger::info("Portrait stage: hidden copy {:08X}, delete in {}ms", id,
+                     std::chrono::duration_cast<std::chrono::milliseconds>(kCopyDeleteDelay).count());
+        std::thread([this, copy = std::move(copy)]() mutable {
+            std::this_thread::sleep_for(kCopyDeleteDelay);
+            auto* tasks = SKSE::GetTaskInterface();
+            if (!tasks) {
                 return;
             }
-            const auto id = copy->GetFormID();
-            copy->Disable();
-            logger::info("Portrait stage: disabled copy {:08X}", id);
-            SKSE::GetTaskInterface()->AddTask([this, copy = std::move(copy)]() mutable {
+            tasks->AddTask([this, copy = std::move(copy)]() mutable {
                 if (!copy || copy->IsDeleted()) {
                     std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
                     return;
                 }
                 const auto id = copy->GetFormID();
+                copy->Disable();
+                logger::info("Portrait stage: disabled copy {:08X}", id);
                 copy->SetDelete(true);
                 logger::info("Portrait stage: deleted copy {:08X}", id);
                 std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
             });
-        });
+        }).detach();
     }
 
     void Stage::FlushDisabledCopies() {
-        SKSE::GetTaskInterface()->AddTask([this] {
-            SKSE::GetTaskInterface()->AddTask([this] {
-                for (auto& copy : disabledCopies_) {
-                    if (copy && !copy->IsDeleted()) {
-                        copy->Disable();
-                        copy->SetDelete(true);
-                    }
+        // Load/save path: tear down any still-pending delayed deletes now.
+        auto pending = std::move(disabledCopies_);
+        disabledCopies_.clear();
+        if (pending.empty()) {
+            return;
+        }
+        SKSE::GetTaskInterface()->AddTask([pending = std::move(pending)]() mutable {
+            for (auto& copy : pending) {
+                if (copy && !copy->IsDeleted()) {
+                    copy->Disable();
+                    copy->SetDelete(true);
                 }
-                disabledCopies_.clear();
-            });
+            }
         });
     }
 

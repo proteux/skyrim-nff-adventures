@@ -77,8 +77,8 @@ namespace nffa::portrait {
         bool EnsureCopy3D();
         void OnCopyReady();
         void FailCopy(const char* reason);
-        void DeleteCopy();
-        void FlushDisabledCopies();
+        void DeleteCopy();          // cull now, Disable+SetDelete after a short delay
+        void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load)
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         void ApplyPose();
         void ApplyExpression();
