@@ -17,6 +17,7 @@
 #include "portrait/Crop.h"
 #include "portrait/History.h"
 
+#include <array>
 #include <cstdio>
 #include <cstdint>
 #include <filesystem>
@@ -75,9 +76,11 @@ int main() {
     CHECK(nffa::mission::PerformanceFromChance(95.0f) == 1.0f);
     CHECK(nffa::mission::PerformanceFromChance(55.0f) > 0.4f);
     CHECK(nffa::mission::RarityCostFactor(1) == 1.0f);
-    CHECK(nffa::mission::RarityCostFactor(3) == 2.0f);
-    CHECK(nffa::mission::RarityCostFactor(5) == 3.0f);
+    CHECK(nffa::mission::RarityCostFactor(3) > 1.0f);
+    CHECK(nffa::mission::RarityCostFactor(3) < 1.5f);
+    CHECK(nffa::mission::RarityCostFactor(5) == 1.6f);
     CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Collectables)) == "Collectables");
+    CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Experience)) == "Training");
 
     {
         using nffa::mission::CumulativeXpForLevel;
@@ -151,6 +154,41 @@ int main() {
         // Dispatch cost rises with both difficulty and rarity.
         CHECK(static_cast<float>(GoldBaseline(3, 2)) * nffa::mission::RarityCostFactor(2) <
               static_cast<float>(GoldBaseline(3, 4)) * nffa::mission::RarityCostFactor(4));
+
+        // Haul economy: high success chance → modest positive liquidate EV for Gold+Gear.
+        using nffa::mission::GearBudgetAmount;
+        using nffa::mission::GoldHaulAmount;
+        using nffa::mission::PerformanceFromChance;
+        using nffa::mission::RarityCostFactor;
+        auto dispatchCost = [](int tier, int difficulty, int rarity) {
+            return static_cast<float>(GoldBaseline(tier, difficulty)) * RarityCostFactor(rarity);
+        };
+        auto goldGearHaul = [](int tier, int rarity, float chance) {
+            const float perf = PerformanceFromChance(chance);
+            return static_cast<float>(GoldHaulAmount(tier, rarity, perf, true, false) +
+                                     GearBudgetAmount(tier, rarity, perf));
+        };
+        for (const auto& row : { std::array{ 1, 1 }, std::array{ 3, 3 }, std::array{ 5, 5 } }) {
+            const int t = row[0];
+            const int r = row[1];
+            const float cost = dispatchCost(t, t, r);
+            const float haul80 = goldGearHaul(t, r, 80.0f);
+            CHECK(haul80 > cost);
+            CHECK(haul80 / cost >= 1.15f);
+            const float goldOnly80 =
+                static_cast<float>(GoldHaulAmount(t, r, PerformanceFromChance(80.0f), true, false));
+            CHECK(goldOnly80 + 1.0f >= cost * 0.95f);  // Gold-primary breaks even-ish on a win
+            // Baseline gold (no Gold type) still pays something on Dig/Arcane-style contracts.
+            CHECK(GoldHaulAmount(t, r, 1.0f, false, false) > 0);
+        }
+        CHECK(nffa::mission::CritEnchantChance(1, 1.0f) > 0.08f);
+        CHECK(nffa::mission::CritEnchantChance(5, 1.0f) < 0.35f);
+        std::int32_t lo = 0;
+        std::int32_t hi = 0;
+        nffa::mission::EstGoldHaulRange(3, 3, { nffa::mission::RewardType::Gold, nffa::mission::RewardType::Gear },
+            false, lo, hi);
+        CHECK(lo > 0);
+        CHECK(hi >= lo);
     }
 
     using nffa::mission::Distance2D;

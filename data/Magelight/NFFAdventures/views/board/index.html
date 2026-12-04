@@ -2053,7 +2053,7 @@ body::before {
               <option value="Gear">Gear</option>
               <option value="Collectables">Collectables</option>
               <option value="Crafting">Crafting</option>
-              <option value="Experience">Experience</option>
+              <option value="Training">Training</option>
             </select>
           </div>
           <div class="field">
@@ -3279,6 +3279,7 @@ const ICON_PATHS = {
   Gear: '<path d="M14.5 4.5 16 7l2.8.4-2 2.2.5 2.8L14.5 14l-2.8 1.2-.5-2.8-2-2.2L12 7z"/><circle cx="9" cy="15" r="4"/><path d="M9 13v4M7 15h4"/>',
   Collectables: '<path d="M12 3 14.5 9.5 21 10.2 16 14.8 17.5 21 12 17.8 6.5 21 8 14.8 3 10.2 9.5 9.5z"/>',
   Crafting: '<path d="M14 4 20 10M4 20l7-7"/><path d="M15.5 5.5 18.5 8.5"/><path d="M8 16l-3 5h5z"/>',
+  Training: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/><path d="m8.5 8.5 1.5 1.5M14 14l1.5 1.5M15.5 8.5 14 10M10 14 8.5 15.5"/>',
   Experience: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/><path d="m8.5 8.5 1.5 1.5M14 14l1.5 1.5M15.5 8.5 14 10M10 14 8.5 15.5"/>',
   'One-handed': '<path d="M8 20 11 5h2l3 15"/><path d="M9 9h6M10 13h4"/>',
   'Two-handed': '<path d="M6 20 10 4h4l4 16"/><path d="M8 10h8M9 14h6"/>',
@@ -3310,15 +3311,50 @@ function iconSvg(key) {
   return svgGlyph(paths);
 }
 
+function rewardDisplayName(type) {
+  if (type === 'Training' || type === 'Experience') return 'Training';
+  return type || '';
+}
+
+function rewardHint(type) {
+  if (type === 'Training' || type === 'Experience') {
+    return 'Follower skill gains on success (Order Adventure XP always grants)';
+  }
+  if (type === 'Gold') return 'Larger gold packet in the haul';
+  if (type === 'Gear') return 'Weapons and armor budget; rare Critical Success relics';
+  if (type === 'Collectables') return 'Gems, jewelry, curios';
+  if (type === 'Crafting') return 'Ingots and crafting materials';
+  return '';
+}
+
 function rewardSlotHtml(type, role) {
   if (!type) return '';
-  return `<div class="reward ${role}">
-      <span class="ico">${iconSvg(type)}</span>
+  const name = rewardDisplayName(type);
+  const hint = rewardHint(type);
+  return `<div class="reward ${role}" title="${esc(hint)}">
+      <span class="ico">${iconSvg(name)}</span>
       <span class="txt">
         <span class="role">${role === 'primary' ? 'Primary' : 'Secondary'}</span>
-        <span class="name">${esc(type)}</span>
+        <span class="name">${esc(name)}</span>
       </span>
     </div>`;
+}
+
+function estHaulChip(o) {
+  const lo = o.estHaulGoldMin;
+  const hi = o.estHaulGoldMax;
+  if (lo == null || hi == null) return '';
+  const gear = o.hasGearReward ? ' + gear' : '';
+  const types = o.rewardTypes || [];
+  const extras = [];
+  if (types.includes('Collectables')) extras.push('curios');
+  if (types.includes('Crafting')) extras.push('mats');
+  const extra = extras.length ? ` + ${extras.join('/')}` : gear;
+  let title = `Estimated gold packet ${lo}–${hi}g (scales with success odds)${gear ? '; gear sold separately' : ''}`;
+  if (o.hasGearReward && o.relicChance > 0) {
+    title += ` · ~${Math.round(o.relicChance * 100)}% relic chance at peak odds`;
+  }
+  return `<span class="chip" title="${esc(title)}">Est. ${lo}–${hi}g${extra}</span>`;
 }
 
 function rewardsHtml(o) {
@@ -3354,7 +3390,7 @@ function contractShapeHtml(o) {
       </div>
       <div class="shape-row">
         <span class="shape-l">Rarity<span class="hint-inline">${esc(rarityLabel(o.rarity))} · loot ceiling</span></span>
-        ${starCell(o.rarity, 'Loot ceiling and dispatch cost')}
+        ${starCell(o.rarity, 'Loot ceiling (mild dispatch cost premium)')}
       </div>
       ${rewardsHtml(o)}
     </div>`;
@@ -3391,12 +3427,16 @@ function updateStagedMeta() {
     <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
     <span class="chip${longCls}" title="${esc(dur.note)}"><img src="${ASSET}icon-clock.jpg" alt=""/>${esc(dur.chip)}</span>
     <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${offer.estGold ?? offer.baseGold}g cost</span>
+    ${estHaulChip(offer)}
     <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
 
   note.hidden = false;
+  const haulNote = (offer.estHaulGoldMin != null && offer.estHaulGoldMax != null)
+    ? ` · haul gold ~${offer.estHaulGoldMin}–${offer.estHaulGoldMax}g`
+    : '';
   note.textContent = dur.note + (chance == null
     ? ' · XP scales with success odds'
-    : ` · up to ${xp.max ?? xp.value} XP at peak odds`);
+    : ` · up to ${xp.max ?? xp.value} XP at peak odds`) + haulNote;
 }
 
 function offerSig(o) {
@@ -3404,6 +3444,8 @@ function offerSig(o) {
     title: o.title, zone: o.zone, family: o.family, tier: o.tier,
     durationHours: Math.round(o.durationHours || 0),
     baseGold: o.baseGold, estGold: o.estGold,
+    estHaulGoldMin: o.estHaulGoldMin, estHaulGoldMax: o.estHaulGoldMax,
+    hasGearReward: o.hasGearReward, relicChance: o.relicChance,
     difficulty: o.difficulty, rarity: o.rarity, rewardTypes: o.rewardTypes,
     demands: o.demands,
   });
@@ -3438,7 +3480,7 @@ function fillOfferCard(el, o) {
     <div class="hero">
       <img src="${zoneAsset(o.zone)}" alt=""/>
       <span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>
-      <div class="rarity-badge" title="Loot ceiling and dispatch cost">${esc(rarityLabel(o.rarity))}</div>
+      <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(o.rarity))}</div>
       <div class="tier-badge${isCap ? ' cap' : ''}">
         <div class="n">${o.tier}</div>
         <div class="l">Tier</div>
@@ -3457,6 +3499,7 @@ function fillOfferCard(el, o) {
         <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
         <span class="chip${long ? ' long' : ''}"><img src="${ASSET}icon-clock.jpg" alt=""/>${offerDurationChip(o)}</span>
         <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g cost</span>
+        ${estHaulChip(o)}
       </div>
       ${threatsHtml(o.demands, demPreview)}
       <div class="foot">

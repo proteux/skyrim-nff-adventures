@@ -2,9 +2,13 @@
 
 #include "Debug.h"
 #include "game/CritLootName.h"
+#include "mission/Chance.h"
 #include "model/FormRef.h"
 
+#include <chrono>
+#include <cmath>
 #include <random>
+#include <vector>
 
 namespace nffa::game {
     namespace {
@@ -155,6 +159,7 @@ namespace nffa::game {
             }
         }
 
+        // Prefer pieces near the remaining budget / slots band so chests aren't iron-dagger spam.
         void SpendGearBudget(mission::ActiveMission& out, int budget, std::mt19937& rng) {
             EnsurePools();
             if (g_gearPool.empty() || budget < 1) {
@@ -162,6 +167,7 @@ namespace nffa::game {
             }
             int remaining = budget;
             int placed = 0;
+            const int targetSlots = std::clamp(budget / 90, 2, 5);
             while (remaining > 0 && placed < kMaxGearItems) {
                 std::size_t hi = 0;
                 while (hi < g_gearPool.size() && g_gearPool[hi].goldValue <= remaining) {
@@ -170,8 +176,50 @@ namespace nffa::game {
                 if (hi == 0) {
                     break;
                 }
-                std::uniform_int_distribution<std::size_t> pick(0, hi - 1);
-                const auto& e = g_gearPool[pick(rng)];
+
+                const int slotsLeft = std::max(1, targetSlots - placed);
+                const int ideal = std::max(1, remaining / slotsLeft);
+                const int bandLo = std::max(1, ideal * 2 / 5);
+                const int bandHi = std::min(remaining, ideal + ideal * 3 / 5);
+
+                std::vector<std::size_t> band;
+                band.reserve(hi);
+                for (std::size_t i = 0; i < hi; ++i) {
+                    const auto v = g_gearPool[i].goldValue;
+                    if (v >= bandLo && v <= bandHi) {
+                        band.push_back(i);
+                    }
+                }
+                if (band.empty()) {
+                    // Widen: upper half of affordable pool, else everything affordable.
+                    const std::size_t mid = hi / 2;
+                    for (std::size_t i = mid; i < hi; ++i) {
+                        band.push_back(i);
+                    }
+                    if (band.empty()) {
+                        for (std::size_t i = 0; i < hi; ++i) {
+                            band.push_back(i);
+                        }
+                    }
+                }
+
+                std::uint64_t weightSum = 0;
+                for (const auto idx : band) {
+                    weightSum += static_cast<std::uint64_t>(std::max(1, g_gearPool[idx].goldValue));
+                }
+                std::uniform_int_distribution<std::uint64_t> pickW(1, std::max<std::uint64_t>(1, weightSum));
+                std::uint64_t roll = pickW(rng);
+                std::size_t chosen = band.front();
+                for (const auto idx : band) {
+                    const auto w = static_cast<std::uint64_t>(std::max(1, g_gearPool[idx].goldValue));
+                    if (roll <= w) {
+                        chosen = idx;
+                        break;
+                    }
+                    roll -= w;
+                }
+
+                const auto& e = g_gearPool[chosen];
                 Add(out, e.plugin, e.localId, 1, "Gear");
                 remaining -= e.goldValue;
                 ++placed;
@@ -194,7 +242,7 @@ namespace nffa::game {
             if (g_enchPool.empty()) {
                 return;
             }
-            const float chance = (0.04f + 0.05f * static_cast<float>(rarity)) * performance;
+            const float chance = mission::CritEnchantChance(rarity, performance);
             std::uniform_real_distribution<float> roll(0.0f, 1.0f);
             if (roll(rng) >= chance) {
                 return;
@@ -470,31 +518,32 @@ namespace nffa::game {
     }
 
     void BuildHaul(int tier, int rarity, const std::vector<mission::RewardType>& types, float performance,
-        mission::Family family, mission::ActiveMission& out) {
+        mission::Family family, mission::ActiveMission& out, std::uint32_t seed) {
         out.loot.clear();
         out.goldLoot = 0;
         const float perf = std::clamp(performance, 0.2f, 1.0f);
         const int rar = std::clamp(rarity, 1, 5);
         const int t = std::clamp(tier, 1, 5);
 
-        std::mt19937 rng(static_cast<std::uint32_t>(t * 7919u) ^ static_cast<std::uint32_t>(rar * 104729u) ^
-                         static_cast<std::uint32_t>(perf * 10000.0f));
+        std::uint32_t entropy = seed;
+        if (entropy == 0) {
+            const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+            entropy = static_cast<std::uint32_t>(now) ^
+                      (static_cast<std::uint32_t>(t) * 7919u) ^ (static_cast<std::uint32_t>(rar) * 104729u);
+        }
+        std::mt19937 rng(entropy);
 
-        bool wantsGold = false;
-        bool wantsXp = false;
+        bool goldBonus = false;
         bool rolledGear = false;
         for (auto rt : types) {
             switch (rt) {
             case mission::RewardType::Gold:
-                wantsGold = true;
+                goldBonus = true;
                 break;
             case mission::RewardType::Experience:
-                wantsXp = true;
                 break;
             case mission::RewardType::Gear: {
-                const int budget = static_cast<int>(
-                    (80.0f + static_cast<float>(t) * 40.0f + static_cast<float>(rar) * 60.0f) * perf + 0.5f);
-                SpendGearBudget(out, budget, rng);
+                SpendGearBudget(out, mission::GearBudgetAmount(t, rar, perf), rng);
                 rolledGear = true;
                 break;
             }
@@ -506,25 +555,20 @@ namespace nffa::game {
                 break;
             }
         }
+        if (types.empty()) {
+            goldBonus = true;
+        }
         if (rolledGear) {
             TryCriticalEnchant(out, rar, perf, rng);
         }
-        if (wantsGold || types.empty() || (wantsXp && out.loot.empty())) {
-            const float base = 25.0f + static_cast<float>(t) * 20.0f + static_cast<float>(rar) * 18.0f;
-            out.goldLoot = static_cast<std::int32_t>(base * perf + 0.5f);
-            if (LotdPresent()) {
-                out.goldLoot += static_cast<std::int32_t>(15 * t * perf + 0.5f);
-            } else if (t >= 3) {
-                out.goldLoot += static_cast<std::int32_t>(20 * t * perf * 0.5f + 0.5f);
-            }
-        }
+        // Every success pays a gold floor; Gold reward type multiplies it.
+        out.goldLoot = mission::GoldHaulAmount(t, rar, perf, goldBonus, LotdPresent());
         (void)family;
-        (void)wantsXp;
     }
 
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out) {
         using RT = mission::RewardType;
-        BuildHaul(tier, std::clamp(tier, 1, 5), { RT::Gold, RT::Collectables, RT::Crafting }, 0.75f, family, out);
+        BuildHaul(tier, std::clamp(tier, 1, 5), { RT::Gold, RT::Collectables, RT::Crafting }, 0.75f, family, out, 0);
     }
 
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance) {

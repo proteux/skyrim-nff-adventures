@@ -2,13 +2,16 @@
 
 #include "mission/Types.h"
 
+#include <cstdint>
+
 namespace nffa::game {
     // Scan load-order WEAP/ARMO (+ ENCH) once after data load.
     void RebuildGearLootPool();
 
     // Performance 0.2–1.0 scales gear gold budget (and collectables/crafting table rolls).
+    // seed diversifies rolls; 0 falls back to a time-based seed.
     void BuildHaul(int tier, int rarity, const std::vector<mission::RewardType>& types, float performance,
-        mission::Family family, mission::ActiveMission& out);
+        mission::Family family, mission::ActiveMission& out, std::uint32_t seed = 0);
 
     // Legacy wrapper — uses Gold+Crafting defaults; prefer BuildHaul.
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out);

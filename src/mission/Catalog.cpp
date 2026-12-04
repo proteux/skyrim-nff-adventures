@@ -265,10 +265,9 @@ namespace nffa::mission {
             return std::clamp(base + (fine(rng) ? 0 : jitter(rng)), 1, 5);
         }
 
-        // Rarer contracts are harder — difficulty tracks rarity with a small jitter.
-        int RollDifficultyForRarity(int rarity, std::mt19937& rng) {
-            std::uniform_int_distribution<int> jitter(-1, 1);
-            return std::clamp(rarity + jitter(rng), 1, 5);
+        // Difficulty tracks tier (like rarity) but is rolled independently — rarity is loot, not a triple tax.
+        int RollDifficulty(int tier, std::mt19937& rng) {
+            return RollRarity(tier, rng);
         }
 
         MissionOffer Compose(const Archetype& arch, const char* zone, int tier, int difficulty, int rarity,
@@ -378,7 +377,7 @@ namespace nffa::mission {
             const char* zone = kZones[zonePick(rng)];
             const int tier = RollTier(maxTier, rng);
             const int rarity = RollRarity(tier, rng);
-            const int difficulty = RollDifficultyForRarity(rarity, rng);
+            const int difficulty = RollDifficulty(tier, rng);
             const std::uint32_t salt =
                 seed ^ static_cast<std::uint32_t>(i * 2654435761u) ^ static_cast<std::uint32_t>(archIdx << 8);
             pool.push_back(Compose(arch, zone, tier, difficulty, rarity, salt));

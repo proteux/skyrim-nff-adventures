@@ -74,7 +74,7 @@ namespace nffa::mutation {
         // OnUpdateGameTime fires every 0.25h during Wait/Sleep — don't burn a lunar night mid-wait.
         bool PlayerIsWaitingOrSleeping() {
             auto* ui = RE::UI::GetSingleton();
-            return ui && ui->IsMenuOpen(RE::WaitingMenu::MENU_NAME);
+            return ui && ui->IsMenuOpen(RE::SleepWaitMenu::MENU_NAME);
         }
 
         bool FollowerOnActiveMission(std::uint32_t formId) {

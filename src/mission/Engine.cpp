@@ -1019,7 +1019,17 @@ namespace nffa::mission {
             if (types.empty()) {
                 types = { RewardType::Gold, RewardType::Collectables, RewardType::Crafting };
             }
-            game::BuildHaul(m.tier, m.rarity > 0 ? m.rarity : m.tier, types, perf, m.family, m);
+            std::uint32_t haulSeed = 2166136261u;
+            for (unsigned char c : m.id) {
+                haulSeed ^= c;
+                haulSeed *= 16777619u;
+            }
+            haulSeed ^= static_cast<std::uint32_t>(NowDays() * 100000.0f);
+            haulSeed ^= successes_ * 2654435761u;
+            if (!m.memberFormIds.empty()) {
+                haulSeed ^= m.memberFormIds.front();
+            }
+            game::BuildHaul(m.tier, m.rarity > 0 ? m.rarity : m.tier, types, perf, m.family, m, haulSeed);
             m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
             const bool wantsXp =
                 std::find(types.begin(), types.end(), RewardType::Experience) != types.end() || types.empty();
