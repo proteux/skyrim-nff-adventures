@@ -23,14 +23,6 @@ namespace nffa::mission {
         float minimum = 25.0f;
     };
 
-    struct SupplyNeed {
-        std::uint32_t formId = 0;  // Skyrim.esm local id
-        std::string plugin = "Skyrim.esm";
-        std::string label;
-        std::int32_t count = 1;
-        std::int32_t goldEach = 10;  // buyout per missing unit
-    };
-
     struct MissionOffer {
         std::string id;
         std::string title;
@@ -41,13 +33,12 @@ namespace nffa::mission {
         float durationHours = 6.0f;
         float requirement = 100.0f;
         std::vector<SkillDemand> demands;
-        std::vector<SupplyNeed> supplies;
-        std::int32_t baseGold = 50;
+        std::int32_t baseGold = 50;  // dispatch cost (difficulty + rarity); no inventory supplies
         // Soft tags bias mutation pools and (tier 2+) resist demands:
         // undead, falmer, dwemer, nightlife, wilderness, cave, fire, frost, daedra, divine.
         std::vector<std::string> tags;
-        int difficulty = 3;  // 1–5 within tier
-        int rarity = 3;      // 1–5 loot ceiling; also scales dispatch cost
+        int difficulty = 3;  // 1–5 within tier; tracks rarity
+        int rarity = 3;      // 1–5 loot ceiling; drives difficulty and dispatch cost
         std::vector<RewardType> rewardTypes;
     };
 

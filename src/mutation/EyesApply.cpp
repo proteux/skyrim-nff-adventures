@@ -6,15 +6,32 @@
 #include "mutation/HairCatalog.h"
 #include "mutation/Ids.h"
 #include "mutation/OverlayApply.h"
+#include "mutation/SKEEOverlay.h"
+
+#include <RE/B/BSLightingShaderProperty.h>
+#include <RE/B/BSVisit.h>
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace nffa::mutation {
     namespace {
+        constexpr skee::skee_u8 kNoIndex = skee::OverrideParam::kIndexMax;
+        // Soft eye glow (VampireReal / WereReal). RGB packed 0xRRGGBB; multiple is OwnEmit strength.
+        struct EyeGlow {
+            std::uint32_t rgb;
+            float multiple;
+        };
+        constexpr EyeGlow kVampGlow{ 0xE01818, 2.4f };
+        constexpr EyeGlow kWereGlow{ 0xFFB428, 2.2f };
+        constexpr const char* kFallbackEyeNodes[] = { "Eyes" };
+
         bool SexMatches(const RE::BGSHeadPart* hp, bool female) {
             if (!hp) {
                 return false;
@@ -66,6 +83,9 @@ namespace nffa::mutation {
             }
             if (keyword == "vampire") {
                 return { "vampire" };
+            }
+            if (keyword == "yellow") {
+                return { "yellow", "amber", "gold" };
             }
             return { keyword };
         }
@@ -151,6 +171,160 @@ namespace nffa::mutation {
                 return false;
             }
             return CallEyesUtil(actor, tex);
+        }
+
+        std::optional<EyeGlow> GlowForKeyword(std::string_view keyword) {
+            if (keyword == "vampire") {
+                return kVampGlow;
+            }
+            if (keyword == "yellow") {
+                return kWereGlow;
+            }
+            return std::nullopt;
+        }
+
+        bool IsFemaleActor(RE::Actor* actor) {
+            auto* base = actor ? actor->GetActorBase() : nullptr;
+            return base && base->GetSex() == RE::SEX::kFemale;
+        }
+
+        bool IsEyeGeometry(RE::BSGeometry* geom) {
+            if (!geom) {
+                return false;
+            }
+            const char* name = geom->name.c_str();
+            if (!name || !*name) {
+                return false;
+            }
+            std::string lower(name);
+            for (char& c : lower) {
+                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            }
+            return lower.find("eyes") != std::string::npos;
+        }
+
+        std::vector<std::string> CollectEyeNodeNames(RE::Actor* actor) {
+            std::vector<std::string> out;
+            std::unordered_set<std::string> seen;
+            auto add = [&](const char* name) {
+                if (!name || !*name) {
+                    return;
+                }
+                if (seen.insert(name).second) {
+                    out.emplace_back(name);
+                }
+            };
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            if (root) {
+                RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
+                    if (IsEyeGeometry(geom)) {
+                        add(geom->name.c_str());
+                    }
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                });
+            }
+            for (const char* name : kFallbackEyeNodes) {
+                add(name);
+            }
+            return out;
+        }
+
+        RE::NiColor NiColorFromRgb(std::uint32_t rgb) {
+            return RE::NiColor{ static_cast<float>((rgb >> 16) & 0xFF) / 255.0f,
+                static_cast<float>((rgb >> 8) & 0xFF) / 255.0f, static_cast<float>(rgb & 0xFF) / 255.0f };
+        }
+
+        void WriteMaterialEyeGlow(RE::Actor* actor, const EyeGlow* glow) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            if (!root) {
+                return;
+            }
+            RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
+                if (!IsEyeGeometry(geom)) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
+                auto* lighting = shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
+                if (!lighting) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                if (glow) {
+                    if (lighting->emissiveColor) {
+                        *lighting->emissiveColor = NiColorFromRgb(glow->rgb);
+                    }
+                    lighting->emissiveMult = glow->multiple;
+                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kOwnEmit, true);
+                } else {
+                    if (lighting->emissiveColor) {
+                        *lighting->emissiveColor = RE::NiColor{ 0.0f, 0.0f, 0.0f };
+                    }
+                    lighting->emissiveMult = 1.0f;
+                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kOwnEmit, false);
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+        }
+
+        bool ApplyOverrideEyeGlow(RE::Actor* actor, const EyeGlow& glow) {
+            auto* ov = GetOverrideApi();
+            if (!ov || !actor) {
+                return false;
+            }
+            const bool female = IsFemaleActor(actor);
+            const auto nodes = CollectEyeNodeNames(actor);
+            if (nodes.empty()) {
+                return false;
+            }
+            skee::IntVariant color(static_cast<skee::skee_i32>(glow.rgb & 0x00FFFFFFu));
+            skee::FloatVariant multiple(glow.multiple);
+            for (const auto& node : nodes) {
+                ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderEmissiveColor,
+                    kNoIndex, color);
+                ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderEmissiveMultiple,
+                    kNoIndex, multiple);
+            }
+            if (auto* root = actor->Get3D(false)) {
+                ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
+            }
+            WriteMaterialEyeGlow(actor, &glow);
+            return true;
+        }
+
+        void ClearOverrideEyeGlow(RE::Actor* actor) {
+            auto* ov = GetOverrideApi();
+            if (!ov || !actor) {
+                WriteMaterialEyeGlow(actor, nullptr);
+                return;
+            }
+            const bool female = IsFemaleActor(actor);
+            const auto nodes = CollectEyeNodeNames(actor);
+            for (const auto& node : nodes) {
+                ov->RemoveNodeOverride(actor, female, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveColor, kNoIndex);
+                ov->RemoveNodeOverride(actor, female, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveMultiple, kNoIndex);
+            }
+            if (auto* root = actor->Get3D(false)) {
+                ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
+            }
+            WriteMaterialEyeGlow(actor, nullptr);
+        }
+
+        void SyncEyeGlow(RE::Actor* actor, std::string_view keyword, bool bypassGrace) {
+            if (!actor) {
+                return;
+            }
+            if (!bypassGrace && !AppearanceWritesAllowed()) {
+                return;
+            }
+            InitOverrideApi();
+            if (const auto glow = GlowForKeyword(keyword)) {
+                if (!ApplyOverrideEyeGlow(actor, *glow)) {
+                    WriteMaterialEyeGlow(actor, &*glow);
+                }
+            } else {
+                ClearOverrideEyeGlow(actor);
+            }
         }
 
         // Last resort — can disturb FaceGen custom hair. Prefer soft texture path.
@@ -272,6 +446,7 @@ namespace nffa::mutation {
             if (state.eyesChosen.empty()) {
                 return;
             }
+            ClearOverrideEyeGlow(actor);
             auto* orig = ResolveEyes(state.eyesOriginal);
             if (orig) {
                 ApplyEyeHeadPart(actor, orig, /*remeshFallback=*/true, /*bypassGrace=*/false);
@@ -311,6 +486,7 @@ namespace nffa::mutation {
         }
         // Always soft-apply when assigned (SetEyeTexture does not persist across 3D reload).
         ApplyEyeHeadPart(actor, chosen, /*remeshFallback=*/true, /*bypassGrace=*/false);
+        SyncEyeGlow(actor, want, /*bypassGrace=*/false);
     }
 
     void ApplyEyesToClone(RE::Actor* clone, const FollowerState& state) {
@@ -323,5 +499,6 @@ namespace nffa::mutation {
         }
         // Never remesh the booth clone for eyes — preserves FaceGen custom hair.
         ApplyEyeHeadPart(clone, chosen, /*remeshFallback=*/false, /*bypassGrace=*/true);
+        SyncEyeGlow(clone, ActiveEyesKeyword(state), /*bypassGrace=*/true);
     }
 }

@@ -133,7 +133,7 @@ namespace nffa::mission {
         ActiveMission* FindActiveUnlocked(const std::string& id);
         void CompleteMissionUnlocked(ActiveMission& m, bool success);
         void ClearInjuryIfDueUnlocked();
-        std::int32_t ChargeSupplies(const MissionOffer& offer, std::int32_t& goldSpentOut);
+        std::int32_t ChargeGold(const MissionOffer& offer, std::int32_t& goldSpentOut);
         void RefreshOffersUnlocked(bool force);
         std::string RecallMissionUnlocked(const std::string& missionId);
         // If outDeparts is set, fills member/zone pairs for BeginMissionDepart after the lock.

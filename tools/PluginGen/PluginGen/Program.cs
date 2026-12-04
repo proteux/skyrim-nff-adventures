@@ -437,7 +437,7 @@ var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
     "That I do. The Order sends followers on contracts while you handle the big threats.",
     extraLines:
     [
-        "Pick a job from the board, assign one to three available followers, pay the supplies, and wait.",
+        "Pick a job from the board, assign one to three available followers, pay the gold, and wait.",
         "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
         "When they return, talk to me to trade the haul, then sell what's left.",
         "I'll grant you the Adventures Board power. Use it when you're ready to look at the ledger.",

@@ -115,10 +115,10 @@ namespace nffa::mission {
         return 40.0f + 40.0f * static_cast<float>(t) + 18.0f * static_cast<float>(d);
     }
 
-    // Dispatch gold baseline before rarity cost factor.
+    // Dispatch gold baseline before rarity cost factor. Difficulty weighs harder than tier.
     inline std::int32_t GoldBaseline(int tier, int difficulty) {
         const int t = std::clamp(tier, 1, 5);
         const int d = std::clamp(difficulty, 1, 5);
-        return 30 + 35 * t + 15 * d;
+        return 40 + 35 * t + 30 * d;
     }
 }

@@ -426,34 +426,14 @@ namespace nffa::mission {
         return nullptr;
     }
 
-    std::int32_t Engine::ChargeSupplies(const MissionOffer& offer, std::int32_t& goldSpentOut) {
+    std::int32_t Engine::ChargeGold(const MissionOffer& offer, std::int32_t& goldSpentOut) {
         auto* player = RE::PlayerCharacter::GetSingleton();
-        auto* data = RE::TESDataHandler::GetSingleton();
-        if (!player || !data) {
+        if (!player) {
             return -1;
         }
-
-        struct Take {
-            RE::TESBoundObject* bound = nullptr;
-            std::int32_t count = 0;
-        };
-        std::vector<Take> takes;
-        std::int32_t gold = offer.baseGold;
-        for (const auto& need : offer.supplies) {
-            auto* form = data->LookupForm(need.formId, need.plugin);
-            auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
-            std::int32_t have = bound ? player->GetItemCount(bound) : 0;
-            const std::int32_t take = std::min(have, need.count);
-            if (bound && take > 0) {
-                takes.push_back({ bound, take });
-            }
-            gold += (need.count - take) * need.goldEach;
-        }
+        const std::int32_t gold = std::max(0, offer.baseGold);
         if (player->GetGoldAmount() < gold) {
             return -1;
-        }
-        for (const auto& t : takes) {
-            player->RemoveItem(t.bound, t.count, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
         }
         if (gold > 0) {
             player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), gold, RE::ITEM_REMOVE_REASON::kRemove, nullptr,
@@ -630,8 +610,8 @@ namespace nffa::mission {
             }
 
             std::int32_t goldSpent = 0;
-            if (ChargeSupplies(*offer, goldSpent) < 0) {
-                return "Not enough gold/supplies";
+            if (ChargeGold(*offer, goldSpent) < 0) {
+                return "Not enough gold";
             }
 
             auto preview = PreviewTeamUnlocked(offerId, unique);

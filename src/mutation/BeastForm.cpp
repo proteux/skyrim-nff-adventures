@@ -52,6 +52,9 @@ namespace nffa::mutation {
             if (!IsNightHour()) {
                 return false;
             }
+            // TEMP: skip Masser phase gate while validating lunar transform; restore after.
+            return true;
+            /*
             auto* cal = RE::Calendar::GetSingleton();
             if (!cal) {
                 return false;
@@ -62,6 +65,7 @@ namespace nffa::mutation {
             }
             const int phase = ((day % kMasserCycleDays) + kMasserCycleDays) % kMasserCycleDays;
             return phase >= 1 && phase <= 3;
+            */
         }
 
         // Once per calendar night within the full stretch (wereLastLunarDay).

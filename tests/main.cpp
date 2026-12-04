@@ -74,9 +74,9 @@ int main() {
     CHECK(nffa::mission::PerformanceFromChance(15.0f) == 0.2f);
     CHECK(nffa::mission::PerformanceFromChance(95.0f) == 1.0f);
     CHECK(nffa::mission::PerformanceFromChance(55.0f) > 0.4f);
-    CHECK(nffa::mission::RarityCostFactor(1) == 0.75f);
-    CHECK(nffa::mission::RarityCostFactor(3) == 1.25f);
-    CHECK(nffa::mission::RarityCostFactor(5) == 1.75f);
+    CHECK(nffa::mission::RarityCostFactor(1) == 1.0f);
+    CHECK(nffa::mission::RarityCostFactor(3) == 2.0f);
+    CHECK(nffa::mission::RarityCostFactor(5) == 3.0f);
     CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Collectables)) == "Collectables");
 
     {
@@ -145,7 +145,12 @@ int main() {
             CHECK(ResistDemandForTag("falmer", av, label) && av == 40);
             CHECK(!ResistDemandForTag("wilderness", av, label));
         }
+        CHECK(GoldBaseline(1, 1) < GoldBaseline(1, 5));
+        CHECK(GoldBaseline(1, 5) < GoldBaseline(5, 5));
         CHECK(GoldBaseline(1, 1) < GoldBaseline(5, 5));
+        // Dispatch cost rises with both difficulty and rarity.
+        CHECK(static_cast<float>(GoldBaseline(3, 2)) * nffa::mission::RarityCostFactor(2) <
+              static_cast<float>(GoldBaseline(3, 4)) * nffa::mission::RarityCostFactor(4));
     }
 
     using nffa::mission::Distance2D;
@@ -765,11 +770,13 @@ int main() {
         CHECK(IsEyesMut(MutId::ZealDivine));
         CHECK(IsEyesMut(MutId::LuckyCharm));
         CHECK(IsEyesMut(MutId::SkillQuirkSocial));
+        CHECK(IsEyesMut(MutId::WereReal));
         CHECK(!IsEyesMut(MutId::HairShift));
         CHECK(EyesKeywordFor(MutId::VampireReal) == "vampire");
         CHECK(EyesKeywordFor(MutId::ZealDivine) == "white");
         CHECK(EyesKeywordFor(MutId::LuckyCharm) == "green");
         CHECK(EyesKeywordFor(MutId::SkillQuirkSocial) == "blue");
+        CHECK(EyesKeywordFor(MutId::WereReal) == "yellow");
         if (const auto* vampDef = FindMutDef(MutId::VampireReal)) {
             CHECK(vampDef->overlayPriority == 0);
             CHECK(vampDef->overlayTint == 0x6A5A78);

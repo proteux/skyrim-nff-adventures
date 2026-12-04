@@ -3022,7 +3022,6 @@ function offerFromPending(m) {
     rarity: m.rarity,
     rewardTypes: m.rewardTypes || [],
     demands: m.demands || [],
-    supplies: [],
   };
 }
 
@@ -3113,7 +3112,7 @@ function renderChance() {
     costLine.hidden = false;
     costText.textContent = editingPending()
       ? `Paid ${offer.estGold ?? offer.baseGold} gold (dispatch already charged)`
-      : `Est. ${offer.estGold ?? offer.baseGold} gold after inventory`;
+      : `Cost ${offer.estGold ?? offer.baseGold} gold`;
     if (xpLine && xpLineVal) {
       xpLine.hidden = false;
       const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
@@ -3406,7 +3405,7 @@ function offerSig(o) {
     durationHours: Math.round(o.durationHours || 0),
     baseGold: o.baseGold, estGold: o.estGold,
     difficulty: o.difficulty, rarity: o.rarity, rewardTypes: o.rewardTypes,
-    demands: o.demands, supplies: o.supplies,
+    demands: o.demands,
   });
 }
 
@@ -3424,7 +3423,6 @@ function bindOfferCard(el, o) {
 function fillOfferCard(el, o) {
   const selected = state.offerId === o.id;
   const demPreview = selected && state.preview && !state.preview.error ? state.preview.demands : null;
-  const supplies = (o.supplies || []).map(s => `${s.count}× ${s.label}`).join(', ');
   const family = o.family || 'Combat';
   const parts = offerTitleParts(o);
   const cap = maxTierUnlocked();
@@ -3459,7 +3457,6 @@ function fillOfferCard(el, o) {
         <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
         <span class="chip${long ? ' long' : ''}"><img src="${ASSET}icon-clock.jpg" alt=""/>${offerDurationChip(o)}</span>
         <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g cost</span>
-        ${supplies ? `<span class="chip"><img src="${ASSET}icon-supply.jpg" alt=""/>${esc(supplies)}</span>` : ''}
       </div>
       ${threatsHtml(o.demands, demPreview)}
       <div class="foot">

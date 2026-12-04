@@ -434,6 +434,7 @@ EYES = {
     "ZealDivine": "white",
     "LuckyCharm": "green",
     "SkillQuirkSocial": "blue",
+    "WereReal": "yellow",
 }
 
 

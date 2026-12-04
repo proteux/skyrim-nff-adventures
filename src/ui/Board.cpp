@@ -465,8 +465,6 @@ namespace nffa::ui {
             j["debugCommands"] = false;
 #endif
             j["roster"] = RosterJson();
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            auto* data = RE::TESDataHandler::GetSingleton();
             auto* calendar = RE::Calendar::GetSingleton();
             const float nowDays = calendar ? calendar->GetCurrentGameTime() : 0.0f;
 
@@ -477,22 +475,6 @@ namespace nffa::ui {
                 for (const auto& d : o.demands) {
                     dem.push_back({ { "label", d.label }, { "minimum", d.minimum } });
                 }
-                nlohmann::json sup = nlohmann::json::array();
-                std::int32_t estGold = o.baseGold;
-                for (const auto& s : o.supplies) {
-                    std::int32_t have = 0;
-                    if (player && data) {
-                        if (auto* form = data->LookupForm(s.formId, s.plugin)) {
-                            if (auto* bound = form->As<RE::TESBoundObject>()) {
-                                have = player->GetItemCount(bound);
-                            }
-                        }
-                    }
-                    const std::int32_t missing = std::max(0, s.count - have);
-                    estGold += missing * s.goldEach;
-                    sup.push_back({ { "label", s.label }, { "count", s.count }, { "goldEach", s.goldEach },
-                        { "have", have }, { "missing", missing } });
-                }
                 nlohmann::json types = nlohmann::json::array();
                 for (auto rt : o.rewardTypes) {
                     types.push_back(mission::RewardTypeName(rt));
@@ -500,9 +482,9 @@ namespace nffa::ui {
                 j["offers"].push_back({ { "id", o.id }, { "title", o.title }, { "zone", o.zone },
                     { "family", mission::FamilyName(o.family) }, { "tier", o.tier },
                     { "durationHours", o.durationHours }, { "workHours", o.durationHours },
-                    { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "estGold", estGold },
+                    { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "estGold", o.baseGold },
                     { "difficulty", o.difficulty }, { "rarity", o.rarity }, { "rewardTypes", types },
-                    { "demands", dem }, { "supplies", sup } });
+                    { "demands", dem } });
             }
             j["active"] = ActiveJson(nowDays);
             j["reports"] = nlohmann::json::array();

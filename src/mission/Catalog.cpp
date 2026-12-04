@@ -14,14 +14,6 @@ namespace nffa::mission {
         using AV = RE::ActorValue;
         using RT = RewardType;
 
-        SupplyNeed Food() {
-            return { 0x65C97, "Skyrim.esm", "Bread", 2, 5 };  // FoodBread
-        }
-        SupplyNeed Lockpicks() { return { 0xA, "Skyrim.esm", "Lockpick", 5, 8 }; }
-        SupplyNeed Arrows() { return { 0x1397D, "Skyrim.esm", "Iron Arrow", 20, 1 }; }
-        SupplyNeed SoulGem() { return { 0x2E4E2, "Skyrim.esm", "Petty Soul Gem", 1, 40 }; }
-        SupplyNeed Ingot() { return { 0x5ACE4, "Skyrim.esm", "Iron Ingot", 2, 15 }; }
-
         struct SkillSpec {
             AV av;
             const char* label;
@@ -35,10 +27,6 @@ namespace nffa::mission {
             std::array<const char*, 3> tags;
             int tagCount;
             std::array<RT, 2> rewards;  // primary, secondary — board card shows both
-            bool needLockpicks = false;
-            bool needArrows = false;
-            bool needSoulGem = false;
-            bool needIngot = false;
         };
 
         constexpr AV kNone = static_cast<AV>(-1);
@@ -49,155 +37,155 @@ namespace nffa::mission {
             { "Clear the roadside camp", Family::Combat,
                 { { { AV::kOneHanded, "One-handed" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "wilderness", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Gear } }, false, true, false, false },
+                { { RT::Gold, RT::Gear } } },
             { "Hold the bridge", Family::Combat,
                 { { { AV::kBlock, "Block" }, { AV::kHeavyArmor, "Heavy Armor" }, { kNone, "" } } }, 2,
                 { { "wilderness", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Gear } }, false, true, false, false },
+                { { RT::Gold, RT::Gear } } },
             { "Hunt the frost troll den", Family::Combat,
                 { { { AV::kTwoHanded, "Two-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", "frost" } }, 3,
-                { { RT::Gold, RT::Crafting } }, false, true, false, false },
+                { { RT::Gold, RT::Crafting } } },
             { "Break the bandit redoubt", Family::Combat,
                 { { { AV::kOneHanded, "One-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", nullptr } }, 2,
-                { { RT::Gold, RT::Gear } }, false, true, false, false },
+                { { RT::Gold, RT::Gear } } },
             { "Cull the giant camp", Family::Combat,
                 { { { AV::kTwoHanded, "Two-handed" }, { AV::kBlock, "Block" }, { kNone, "" } } }, 2,
                 { { "wilderness", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Crafting } }, false, false, false, false },
+                { { RT::Gold, RT::Crafting } } },
             { "Escort the grain caravan", Family::Combat,
                 { { { AV::kArchery, "Archery" }, { AV::kLightArmor, "Light Armor" }, { kNone, "" } } }, 2,
                 { { "wilderness", "divine", nullptr } }, 2,
-                { { RT::Gold, RT::Experience } }, false, true, false, false },
+                { { RT::Gold, RT::Experience } } },
             { "Storm the warlord's hall", Family::Combat,
                 { { { AV::kOneHanded, "One-handed" }, { AV::kHeavyArmor, "Heavy Armor" }, { AV::kBlock, "Block" } } }, 3,
                 { { "wilderness", "nightlife", nullptr } }, 2,
-                { { RT::Gear, RT::Collectables } }, false, false, false, false },
+                { { RT::Gear, RT::Collectables } } },
             { "Drive out the forsaken pack", Family::Combat,
                 { { { AV::kTwoHanded, "Two-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", nullptr } }, 2,
-                { { RT::Gold, RT::Gear } }, false, true, false, false },
+                { { RT::Gold, RT::Gear } } },
 
             // Stealth
             { "Lift a merchant's purse", Family::Stealth,
                 { { { AV::kPickpocket, "Pickpocket" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "nightlife", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Collectables } }, true, false, false, false },
+                { { RT::Gold, RT::Collectables } } },
             { "Crack the East Empire strongbox", Family::Stealth,
                 { { { AV::kSneak, "Sneak" }, { AV::kLockpicking, "Lockpicking" }, { kNone, "" } } }, 2,
                 { { "nightlife", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Collectables } }, true, false, false, false },
+                { { RT::Gold, RT::Collectables } } },
             { "Infiltrate the smugglers", Family::Stealth,
                 { { { AV::kSneak, "Sneak" }, { AV::kPickpocket, "Pickpocket" }, { AV::kLockpicking, "Lockpicking" } } }, 3,
                 { { "nightlife", "cave", nullptr } }, 2,
-                { { RT::Gold, RT::Gear } }, true, false, false, false },
+                { { RT::Gold, RT::Gear } } },
             { "Shadow the tax collector", Family::Stealth,
                 { { { AV::kSneak, "Sneak" }, { AV::kPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
                 { { "nightlife", "divine", nullptr } }, 2,
-                { { RT::Gold, RT::Collectables } }, true, false, false, false },
+                { { RT::Gold, RT::Collectables } } },
             { "Silent strike on the lookouts", Family::Stealth,
                 { { { AV::kSneak, "Sneak" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", nullptr } }, 2,
-                { { RT::Gold, RT::Gear } }, false, true, false, false },
+                { { RT::Gold, RT::Gear } } },
             { "Plant false papers at the docks", Family::Stealth,
                 { { { AV::kSneak, "Sneak" }, { AV::kSpeech, "Speech" }, { kNone, "" } } }, 2,
                 { { "nightlife", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Experience } }, true, false, false, false },
+                { { RT::Gold, RT::Experience } } },
             { "Lift the jarl's seal", Family::Stealth,
                 { { { AV::kLockpicking, "Lockpicking" }, { AV::kPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
                 { { "nightlife", "divine", nullptr } }, 2,
-                { { RT::Collectables, RT::Gear } }, true, false, false, false },
+                { { RT::Collectables, RT::Gear } } },
 
             // Arcane
             { "Quiet a restless barrow", Family::Arcane,
                 { { { AV::kDestruction, "Destruction" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "undead", "cave", nullptr } }, 2,
-                { { RT::Crafting, RT::Experience } }, false, false, true, false },
+                { { RT::Crafting, RT::Experience } } },
             { "Seal the atronach breach", Family::Arcane,
                 { { { AV::kConjuration, "Conjuration" }, { AV::kAlteration, "Alteration" }, { kNone, "" } } }, 2,
                 { { "daedra", "fire", nullptr } }, 2,
-                { { RT::Crafting, RT::Collectables } }, false, false, true, false },
+                { { RT::Crafting, RT::Collectables } } },
             { "Ward the ritual circle", Family::Arcane,
                 { { { AV::kRestoration, "Restoration" }, { AV::kAlteration, "Alteration" }, { kNone, "" } } }, 2,
                 { { "daedra", "divine", nullptr } }, 2,
-                { { RT::Crafting, RT::Experience } }, false, false, true, false },
+                { { RT::Crafting, RT::Experience } } },
             { "Bind the haunted reliquary", Family::Arcane,
                 { { { AV::kConjuration, "Conjuration" }, { AV::kDestruction, "Destruction" }, { kNone, "" } } }, 2,
                 { { "undead", "cave", nullptr } }, 2,
-                { { RT::Collectables, RT::Crafting } }, false, false, true, false },
+                { { RT::Collectables, RT::Crafting } } },
             { "Drain the mage-trap nexus", Family::Arcane,
                 { { { AV::kDestruction, "Destruction" }, { AV::kEnchanting, "Enchanting" }, { kNone, "" } } }, 2,
                 { { "daedra", "fire", nullptr } }, 2,
-                { { RT::Crafting, RT::Gear } }, false, false, true, false },
+                { { RT::Crafting, RT::Gear } } },
             { "Chart the ley scar", Family::Arcane,
                 { { { AV::kAlteration, "Alteration" }, { AV::kIllusion, "Illusion" }, { kNone, "" } } }, 2,
                 { { "wilderness", "divine", nullptr } }, 2,
-                { { RT::Experience, RT::Crafting } }, false, false, true, false },
+                { { RT::Experience, RT::Crafting } } },
             { "Silence the whispering idol", Family::Arcane,
                 { { { AV::kIllusion, "Illusion" }, { AV::kRestoration, "Restoration" }, { AV::kDestruction, "Destruction" } } },
                 3, { { "daedra", "undead", nullptr } }, 2,
-                { { RT::Collectables, RT::Crafting } }, false, false, true, false },
+                { { RT::Collectables, RT::Crafting } } },
 
             // Dig / Excavation
             { "Survey a Nordic ruin", Family::Dig,
                 { { { AV::kSmithing, "Smithing" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "undead", "cave", nullptr } }, 2,
-                { { RT::Crafting, RT::Collectables } }, false, false, false, true },
+                { { RT::Crafting, RT::Collectables } } },
             { "Dwemer dig under Markarth", Family::Dig,
                 { { { AV::kEnchanting, "Enchanting" }, { AV::kAlchemy, "Alchemy" }, { kNone, "" } } }, 2,
                 { { "dwemer", "cave", nullptr } }, 2,
-                { { RT::Crafting, RT::Collectables } }, false, false, false, true },
+                { { RT::Crafting, RT::Collectables } } },
             { "Recover Falmer keystones", Family::Dig,
                 { { { AV::kAlchemy, "Alchemy" }, { AV::kSmithing, "Smithing" }, { kNone, "" } } }, 2,
                 { { "falmer", "dwemer", "cave" } }, 3,
-                { { RT::Crafting, RT::Collectables } }, false, false, false, true },
+                { { RT::Crafting, RT::Collectables } } },
             { "Map the barrow annex", Family::Dig,
                 { { { AV::kSmithing, "Smithing" }, { AV::kAlchemy, "Alchemy" }, { kNone, "" } } }, 2,
                 { { "undead", "cave", nullptr } }, 2,
-                { { RT::Crafting, RT::Collectables } }, false, false, false, true },
+                { { RT::Crafting, RT::Collectables } } },
             { "Salvage the automaton scrap", Family::Dig,
                 { { { AV::kEnchanting, "Enchanting" }, { AV::kSmithing, "Smithing" }, { kNone, "" } } }, 2,
                 { { "dwemer", "cave", nullptr } }, 2,
-                { { RT::Crafting, RT::Gear } }, false, false, false, true },
+                { { RT::Crafting, RT::Gear } } },
             { "Excavate the frost crypt", Family::Dig,
                 { { { AV::kAlchemy, "Alchemy" }, { AV::kEnchanting, "Enchanting" }, { kNone, "" } } }, 2,
                 { { "undead", "cave", "frost" } }, 3,
-                { { RT::Crafting, RT::Collectables } }, false, false, false, true },
+                { { RT::Crafting, RT::Collectables } } },
             { "Probe the deep shaft", Family::Dig,
                 { { { AV::kSmithing, "Smithing" }, { AV::kAlchemy, "Alchemy" }, { AV::kEnchanting, "Enchanting" } } }, 3,
                 { { "falmer", "cave", nullptr } }, 2,
-                { { RT::Crafting, RT::Gear } }, false, false, false, true },
+                { { RT::Crafting, RT::Gear } } },
 
             // Social
             { "Negotiate caravan passage", Family::Social,
                 { { { AV::kSpeech, "Speech" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "divine", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Experience } }, false, false, false, false },
+                { { RT::Gold, RT::Experience } } },
             { "Settle the hold feud", Family::Social,
                 { { { AV::kSpeech, "Speech" }, { AV::kIllusion, "Illusion" }, { kNone, "" } } }, 2,
                 { { "divine", "nightlife", nullptr } }, 2,
-                { { RT::Gold, RT::Experience } }, false, false, false, false },
+                { { RT::Gold, RT::Experience } } },
             { "Broker the mercenary contract", Family::Social,
                 { { { AV::kSpeech, "Speech" }, { AV::kOneHanded, "One-handed" }, { kNone, "" } } }, 2,
                 { { "wilderness", "nightlife", nullptr } }, 2,
-                { { RT::Gold, RT::Gear } }, false, false, false, false },
+                { { RT::Gold, RT::Gear } } },
             { "Calm the temple riot", Family::Social,
                 { { { AV::kSpeech, "Speech" }, { AV::kRestoration, "Restoration" }, { kNone, "" } } }, 2,
                 { { "divine", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Experience } }, false, false, false, false },
+                { { RT::Gold, RT::Experience } } },
             { "Win the jarl's banquet wager", Family::Social,
                 { { { AV::kSpeech, "Speech" }, { AV::kPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
                 { { "nightlife", "divine", nullptr } }, 2,
-                { { RT::Gold, RT::Collectables } }, false, false, false, false },
+                { { RT::Gold, RT::Collectables } } },
             { "Recruit for the Order", Family::Social,
                 { { { AV::kSpeech, "Speech" }, { AV::kLightArmor, "Light Armor" }, { kNone, "" } } }, 2,
                 { { "wilderness", "divine", nullptr } }, 2,
-                { { RT::Experience, RT::Gold } }, false, false, false, false },
+                { { RT::Experience, RT::Gold } } },
             { "Mediate the dockside strike", Family::Social,
                 { { { AV::kSpeech, "Speech" }, { AV::kBlock, "Block" }, { kNone, "" } } }, 2,
                 { { "nightlife", nullptr, nullptr } }, 1,
-                { { RT::Gold, RT::Experience } }, false, false, false, false },
+                { { RT::Gold, RT::Experience } } },
         };
 
         constexpr const char* kZones[] = {
@@ -269,12 +257,18 @@ namespace nffa::mission {
             return low(rng);
         }
 
-        // Difficulty / rarity lightly correlated with tier.
-        int RollStars(int tier, std::mt19937& rng) {
+        // Rarity lightly correlated with tier.
+        int RollRarity(int tier, std::mt19937& rng) {
             std::uniform_int_distribution<int> jitter(-1, 1);
             const int base = std::clamp(tier + jitter(rng), 1, 5);
             std::uniform_int_distribution<int> fine(0, 1);
             return std::clamp(base + (fine(rng) ? 0 : jitter(rng)), 1, 5);
+        }
+
+        // Rarer contracts are harder — difficulty tracks rarity with a small jitter.
+        int RollDifficultyForRarity(int rarity, std::mt19937& rng) {
+            std::uniform_int_distribution<int> jitter(-1, 1);
+            return std::clamp(rarity + jitter(rng), 1, 5);
         }
 
         MissionOffer Compose(const Archetype& arch, const char* zone, int tier, int difficulty, int rarity,
@@ -337,28 +331,6 @@ namespace nffa::mission {
                 }
             }
 
-            o.supplies.push_back(Food());
-            // Scale food a bit for harder jobs.
-            o.supplies.back().count = 2 + difficulty / 2;
-            if (arch.needLockpicks) {
-                auto s = Lockpicks();
-                s.count = 5 + difficulty;
-                o.supplies.push_back(s);
-            }
-            if (arch.needArrows) {
-                auto s = Arrows();
-                s.count = 20 + 5 * difficulty;
-                o.supplies.push_back(s);
-            }
-            if (arch.needSoulGem) {
-                o.supplies.push_back(SoulGem());
-            }
-            if (arch.needIngot) {
-                auto s = Ingot();
-                s.count = 1 + difficulty / 2;
-                o.supplies.push_back(s);
-            }
-
             for (const auto rt : arch.rewards) {
                 o.rewardTypes.push_back(rt);
             }
@@ -405,8 +377,8 @@ namespace nffa::mission {
             const auto& arch = kArchetypes[archIdx];
             const char* zone = kZones[zonePick(rng)];
             const int tier = RollTier(maxTier, rng);
-            const int difficulty = RollStars(tier, rng);
-            const int rarity = RollStars(tier, rng);
+            const int rarity = RollRarity(tier, rng);
+            const int difficulty = RollDifficultyForRarity(rarity, rng);
             const std::uint32_t salt =
                 seed ^ static_cast<std::uint32_t>(i * 2654435761u) ^ static_cast<std::uint32_t>(archIdx << 8);
             pool.push_back(Compose(arch, zone, tier, difficulty, rarity, salt));

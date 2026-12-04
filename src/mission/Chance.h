@@ -33,10 +33,10 @@ namespace nffa::mission {
         return std::clamp((successChance - 15.0f) / 80.0f, 0.2f, 1.0f);
     }
 
-    // Rarity 1 → 0.75×, 3 → 1.25×, 5 → 1.75× applied to authored gold baseline.
+    // Rarity 1 → 1.0×, 3 → 2.0×, 5 → 3.0× applied to difficulty gold baseline.
     inline float RarityCostFactor(int rarity) {
         const int r = std::clamp(rarity, 1, 5);
-        return (2.0f + static_cast<float>(r)) / 4.0f;
+        return (1.0f + static_cast<float>(r)) / 2.0f;
     }
 
     inline const char* RewardTypeName(RewardType t) {

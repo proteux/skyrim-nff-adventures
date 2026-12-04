@@ -66,6 +66,6 @@ Wildermyth-style **themes and relationships**: every return can change a followe
 
 ## North-star loop
 
-Meet Sera → open the board → pick a contract → stage 1–3 available followers → pay supplies → dispatch → wait (or recall) → trade haul with Sera → notice who came back different → grow Order rank → take harder contracts.
+Meet Sera → open the board → pick a contract → stage 1–3 available followers → pay gold → dispatch → wait (or recall) → trade haul with Sera → notice who came back different → grow Order rank → take harder contracts.
 
 When that loop feels like running a small adventuring company instead of clicking a loot ATM, the mod is doing its job.

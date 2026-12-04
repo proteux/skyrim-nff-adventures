@@ -44,7 +44,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 |---|---|---|---|
 | [ ] | **MissingEye** | fail (tier ≥3) | SFO face eye scar. Stealth up / other down. |
 | [ ] | **PaleEyes** | either (tier ≥3) | TC head + tint. |
-| [ ] | **WereReal** (looks) | either (tier ≥3) | WP marks + dark hair tint + SpeedMult +20. Combat / wilderness score bump. |
+| [ ] | **WereReal** (looks) | either (tier ≥3) | WP marks + dark brown hair + glowing yellow/amber eyes + SpeedMult +20. Combat / wilderness score bump. |
 | [ ] | **DraugrTouched** | either (tier ≥3) | WP bones/plates. Undead tag bump. |
 | [ ] | **SprigganMark** | either (tier ≥3) | WP body grass/bugs. Wilderness bump. |
 | [ ] | **HagravenBargain** | either (tier ≥4) | Mild Skinny 0.25 + sickly grey-olive hair tint + Arcane up / Social down. |
@@ -95,8 +95,8 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 
 | Done | Id | Expect |
 |---|---|---|
-| [ ] | **VampireReal** | Corpse wash + ashen hair + vamp eyes when ValidRaces match. Sacrosanct → Blood Seed at first apply; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine (~28%) + talk. Better Vampires only → looks only. Neither → Sanguinare. Legacy VampireCosmetic coalesces to Real. Nightlife/undead score bump. |
-| [ ] | **WereReal** | WP marks + dark brown hair (`0x3C2414`) + SpeedMult +20. Growl → Beastblood at first apply; wilderness successes unlock regen → speed → regen II → racial (~28%) + talk. Moonlight only → looks only. Neither/Growl → night party combat temp Beast Form (combat end / 2h cap); full Masser nights (sky phase days 1–3) while colocated → 2 game-hour Beast Form once per night; reverts on load/dispatch/strip. Legacy WereCosmetic coalesces to Real. |
+| [ ] | **VampireReal** | Corpse wash + ashen hair + glowing vamp eyes when ValidRaces match. Sacrosanct → Blood Seed at first apply; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine (~28%) + talk. Better Vampires only → looks only. Neither → Sanguinare. Legacy VampireCosmetic coalesces to Real. Nightlife/undead score bump. |
+| [ ] | **WereReal** | WP marks + dark brown hair (`0x3C2414`) + glowing yellow/amber eyes + SpeedMult +20. Growl → Beastblood at first apply; wilderness successes unlock regen → speed → regen II → racial (~28%) + talk. Moonlight only → looks only. Neither/Growl → night party combat temp Beast Form (combat end / 2h cap); full Masser nights (sky phase days 1–3) while colocated → 2 game-hour Beast Form once per night; reverts on load/dispatch/strip. Legacy WereCosmetic coalesces to Real. |
 
 ---
 
