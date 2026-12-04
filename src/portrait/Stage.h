@@ -76,6 +76,8 @@ namespace nffa::portrait {
         void ForceFadeVisible(RE::Actor* copy);
         bool EnsureCopy3D();
         void OnCopyReady();
+        // FaceGen hair/eyes often attach a frame after Is3DLoaded — re-soft-tint then.
+        void ScheduleCloneAppearanceResync();
         void FailCopy(const char* reason);
         void DeleteCopy();          // cull now, Disable+SetDelete after a short delay
         void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load)

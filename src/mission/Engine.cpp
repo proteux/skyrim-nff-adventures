@@ -1297,7 +1297,7 @@ namespace nffa::mission {
         }
         // Soft NiOverride/material tint — preserves FaceGen custom styles.
         if (it->second.hairTintRgb >= 0) {
-            mutation::ApplyHairTintToClone(clone, it->second);
+            mutation::ApplyHairTintToClone(subject, clone, it->second);
         }
         if (hairShift) {
             mutation::RefreshFaceGenAppearance(clone);

@@ -139,7 +139,7 @@ namespace nffa::mutation {
         }
 
         // Soft path: Actor.SetEyeTexture (FaceGen-safe). No ChangeHeadPart remesh.
-        bool WriteEyeTextureSoft(RE::Actor* actor, RE::BGSHeadPart* eyes) {
+        bool WriteEyeTextureSoft(RE::Actor* actor, RE::BGSHeadPart* eyes, bool bypassGrace = false) {
             if (!actor || !eyes) {
                 return false;
             }
@@ -147,7 +147,7 @@ namespace nffa::mutation {
             if (!tex) {
                 return false;
             }
-            if (!AppearanceWritesAllowed()) {
+            if (!bypassGrace && !AppearanceWritesAllowed()) {
                 return false;
             }
             return CallEyesUtil(actor, tex);
@@ -249,11 +249,11 @@ namespace nffa::mutation {
             return true;
         }
 
-        void ApplyEyeHeadPart(RE::Actor* actor, RE::BGSHeadPart* eyes, bool remeshFallback) {
+        void ApplyEyeHeadPart(RE::Actor* actor, RE::BGSHeadPart* eyes, bool remeshFallback, bool bypassGrace) {
             if (!actor || !eyes) {
                 return;
             }
-            if (WriteEyeTextureSoft(actor, eyes)) {
+            if (WriteEyeTextureSoft(actor, eyes, bypassGrace)) {
                 return;
             }
             if (!remeshFallback) {
@@ -274,7 +274,7 @@ namespace nffa::mutation {
             }
             auto* orig = ResolveEyes(state.eyesOriginal);
             if (orig) {
-                ApplyEyeHeadPart(actor, orig, /*remeshFallback=*/true);
+                ApplyEyeHeadPart(actor, orig, /*remeshFallback=*/true, /*bypassGrace=*/false);
             } else if (auto* cur = CurrentEyes(actor); cur && TextureForEyes(cur)) {
                 // No stored original — re-push current base eyes texture to clear soft override.
                 WriteEyeTextureSoft(actor, cur);
@@ -310,7 +310,7 @@ namespace nffa::mutation {
             return;
         }
         // Always soft-apply when assigned (SetEyeTexture does not persist across 3D reload).
-        ApplyEyeHeadPart(actor, chosen, /*remeshFallback=*/true);
+        ApplyEyeHeadPart(actor, chosen, /*remeshFallback=*/true, /*bypassGrace=*/false);
     }
 
     void ApplyEyesToClone(RE::Actor* clone, const FollowerState& state) {
@@ -322,6 +322,6 @@ namespace nffa::mutation {
             return;
         }
         // Never remesh the booth clone for eyes — preserves FaceGen custom hair.
-        ApplyEyeHeadPart(clone, chosen, /*remeshFallback=*/false);
+        ApplyEyeHeadPart(clone, chosen, /*remeshFallback=*/false, /*bypassGrace=*/true);
     }
 }

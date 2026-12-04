@@ -282,7 +282,36 @@ namespace nffa::portrait {
         boothTickPending_ = false;
         ++boothGen_;
         RefreshHints();
+        ScheduleCloneAppearanceResync();
         logger::info("Portrait stage: copy {:08X} ready", copyId_);
+    }
+
+    void Stage::ScheduleCloneAppearanceResync() {
+        // Soft hair tint / SetEyeTexture need FaceGen hair+eye geoms. Those often land a tick
+        // after Is3DLoaded, so the first SyncCloneBody can no-op on materials.
+        const auto gen = boothGen_;
+        auto* tasks = SKSE::GetTaskInterface();
+        if (!tasks) {
+            return;
+        }
+        tasks->AddTask([this, gen] {
+            if (gen != boothGen_ || !active_ || !copyReady_) {
+                return;
+            }
+            if (auto* target = target_.get(); auto* copy = copy_.get()) {
+                SyncCloneBody(target, copy, /*mirrorOBody=*/false);
+                logger::info("Portrait stage: appearance resync 1 on clone {:08X}", copyId_);
+            }
+            SKSE::GetTaskInterface()->AddTask([this, gen] {
+                if (gen != boothGen_ || !active_ || !copyReady_) {
+                    return;
+                }
+                if (auto* target = target_.get(); auto* copy = copy_.get()) {
+                    SyncCloneBody(target, copy, /*mirrorOBody=*/false);
+                    logger::info("Portrait stage: appearance resync 2 on clone {:08X}", copyId_);
+                }
+            });
+        });
     }
 
     void Stage::FailCopy(const char* reason) {

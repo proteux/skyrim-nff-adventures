@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -234,11 +235,11 @@ namespace nffa::mutation {
         }
 
         // Soft path: NiOverride + live HairTint material. Preserves FaceGen custom styles.
-        bool WriteHairTintSoft(RE::Actor* actor, std::int32_t rgb) {
+        bool WriteHairTintSoft(RE::Actor* actor, std::int32_t rgb, bool bypassGrace = false) {
             if (!actor || rgb < 0) {
                 return false;
             }
-            if (!AppearanceWritesAllowed()) {
+            if (!bypassGrace && !AppearanceWritesAllowed()) {
                 return false;
             }
             if (!actor->Get3D(false)) {
@@ -251,6 +252,58 @@ namespace nffa::mutation {
             // No Override ABI — still tint live HairTint materials without remeshing.
             WriteMaterialHairTint(actor, NiColorFromRgb(static_cast<std::uint32_t>(rgb)));
             return true;
+        }
+
+        // Copy whatever tintColor the subject is actually showing onto matching clone hair nodes.
+        // Booth clones often load FaceGen a beat late; RGB override alone can miss if geoms aren't ready.
+        std::uint32_t MirrorHairMaterials(RE::Actor* subject, RE::Actor* clone) {
+            auto* sRoot = subject ? subject->Get3D(false) : nullptr;
+            auto* cRoot = clone ? clone->Get3D(false) : nullptr;
+            if (!sRoot || !cRoot) {
+                return 0;
+            }
+            std::unordered_map<std::string, RE::NiColor> byName;
+            RE::BSVisit::TraverseScenegraphGeometries(sRoot, [&](RE::BSGeometry* geom) {
+                if (!IsHairGeometry(geom)) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
+                auto* lighting = shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
+                auto* mat = lighting ? lighting->material : nullptr;
+                if (mat && mat->GetFeature() == RE::BSShaderMaterial::Feature::kHairTint) {
+                    const char* name = geom->name.c_str();
+                    if (name && *name) {
+                        byName[name] = static_cast<RE::BSLightingShaderMaterialHairTint*>(mat)->tintColor;
+                    }
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+            if (byName.empty()) {
+                return 0;
+            }
+            std::uint32_t hit = 0;
+            RE::BSVisit::TraverseScenegraphGeometries(cRoot, [&](RE::BSGeometry* geom) {
+                if (!IsHairGeometry(geom)) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                const char* name = geom->name.c_str();
+                if (!name || !*name) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                auto it = byName.find(name);
+                if (it == byName.end()) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
+                auto* lighting = shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
+                auto* mat = lighting ? lighting->material : nullptr;
+                if (mat && mat->GetFeature() == RE::BSShaderMaterial::Feature::kHairTint) {
+                    static_cast<RE::BSLightingShaderMaterialHairTint*>(mat)->tintColor = it->second;
+                    ++hit;
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+            return hit;
         }
 
         void ClearHairTintSoft(RE::Actor* actor, RE::BGSColorForm* origColor) {
@@ -335,13 +388,17 @@ namespace nffa::mutation {
         state.hairTintRgb = static_cast<std::int32_t>(rgb);
     }
 
-    void ApplyHairTintToClone(RE::Actor* clone, const FollowerState& state) {
+    void ApplyHairTintToClone(RE::Actor* subject, RE::Actor* clone, const FollowerState& state) {
         if (!clone || state.hairTintRgb < 0) {
             return;
         }
-        // Do not FaceGen-remesh the clone — that replaces custom FaceGen hair with HeadPart hair.
-        if (!WriteHairTintSoft(clone, state.hairTintRgb)) {
-            WriteMaterialHairTint(clone, NiColorFromRgb(static_cast<std::uint32_t>(state.hairTintRgb)));
+        // Booth bypasses post-load grace; never FaceGen-remesh (that replaces custom hair).
+        WriteHairTintSoft(clone, state.hairTintRgb, /*bypassGrace=*/true);
+        WriteMaterialHairTint(clone, NiColorFromRgb(static_cast<std::uint32_t>(state.hairTintRgb)));
+        const auto mirrored = MirrorHairMaterials(subject, clone);
+        if (mirrored > 0) {
+            NFFA_DEBUG("HairTint: mirrored {} hair materials {:08X} -> clone {:08X}", mirrored,
+                subject ? subject->GetFormID() : 0u, clone->GetFormID());
         }
     }
 }
