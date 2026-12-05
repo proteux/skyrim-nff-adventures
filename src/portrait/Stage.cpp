@@ -292,8 +292,8 @@ namespace nffa::portrait {
         boothTickPending_ = false;
         ++boothGen_;
         RefreshHints();
-        // Kick async FaceGen rebuild — do NOT sync-remesh while the head is still missing.
-        mutation::RequestFaceGenRebuild(copy);
+        // Do not QueueNiNodeUpdate / FaceGen-off remesh here — that replaces custom FaceGen
+        // hair styles. Soft tint/eyes wait for ActorHasFaceGraph in TrySettleCloneAppearance.
         ScheduleCloneAppearanceResync();
         TrySettleCloneAppearance();
         logger::info("Portrait stage: copy {:08X} ready", copyId_);

@@ -319,10 +319,10 @@ namespace nffa::mutation {
                 return;
             }
             InitOverrideApi();
+            // Only apply mut glow. Do not clear when keyword has none — MTF tattoo eye glow
+            // lives on the same Eye nodes and must survive ZealDivine/etc. soft texture swaps.
             if (const auto glow = GlowForKeyword(keyword)) {
                 ApplyOverrideEyeGlow(actor, *glow);
-            } else {
-                ClearOverrideEyeGlow(actor);
             }
         }
 
@@ -529,5 +529,129 @@ namespace nffa::mutation {
         // Never remesh the booth clone for eyes — preserves FaceGen custom hair.
         ApplyEyeHeadPart(clone, chosen, /*remeshFallback=*/false, /*bypassGrace=*/true);
         SyncEyeGlow(clone, want, /*bypassGrace=*/true);
+    }
+
+    void CopySubjectEyeGlowToClone(RE::Actor* subject, RE::Actor* clone) {
+        if (!subject || !clone || subject == clone) {
+            return;
+        }
+        if (!clone->Is3DLoaded()) {
+            return;
+        }
+        InitOverrideApi();
+        auto* ov = GetOverrideApi();
+        if (!ov) {
+            return;
+        }
+
+        class CaptureInt final : public skee::IOverrideInterface::GetVariant {
+        public:
+            void Int(const skee::skee_i32 v) override {
+                value = v;
+                got = true;
+            }
+            void Float(const float) override {}
+            void String(const char*) override {}
+            void Bool(const bool) override {}
+            void TextureSet(const skee::BGSTextureSet*) override {}
+            skee::skee_i32 value = 0;
+            bool got = false;
+        };
+        class CaptureFloat final : public skee::IOverrideInterface::GetVariant {
+        public:
+            void Int(const skee::skee_i32) override {}
+            void Float(const float v) override {
+                value = v;
+                got = true;
+            }
+            void String(const char*) override {}
+            void Bool(const bool) override {}
+            void TextureSet(const skee::BGSTextureSet*) override {}
+            float value = 0.0f;
+            bool got = false;
+        };
+
+        const bool female = IsFemaleActor(subject);
+        std::unordered_set<std::string> nodes;
+        for (const auto& n : CollectEyeNodeNames(subject)) {
+            nodes.insert(n);
+        }
+        for (const auto& n : CollectEyeNodeNames(clone)) {
+            nodes.insert(n);
+        }
+
+        std::uint32_t written = 0;
+        for (const auto& node : nodes) {
+            CaptureInt color;
+            // Live pulse first (MTF), then stored override.
+            if (!ov->GetNodeProperty(subject, false, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveColor, kNoIndex, color) ||
+                !color.got || color.value == 0) {
+                color.got = false;
+                color.value = 0;
+                ov->GetNodeOverride(subject, female, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveColor, kNoIndex, color);
+            }
+            CaptureFloat mult;
+            if (!ov->GetNodeProperty(subject, false, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveMultiple, kNoIndex, mult) ||
+                !mult.got || mult.value <= 0.0f) {
+                mult.got = false;
+                mult.value = 0.0f;
+                ov->GetNodeOverride(subject, female, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveMultiple, kNoIndex, mult);
+            }
+            if (!color.got && !mult.got) {
+                continue;
+            }
+            if (color.got && color.value != 0) {
+                skee::IntVariant tint(color.value);
+                ov->AddNodeOverride(clone, female, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveColor, kNoIndex, tint);
+            }
+            if (mult.got && mult.value > 0.0f) {
+                skee::FloatVariant strength(mult.value);
+                ov->AddNodeOverride(clone, female, node.c_str(),
+                    skee::OverrideParam::kParam_ShaderEmissiveMultiple, kNoIndex, strength);
+            }
+            ++written;
+        }
+
+        // Material fallback when NiOverride store/pulse is empty but eyes still glow.
+        if (written == 0) {
+            auto* root = subject->Get3D(false);
+            std::optional<EyeGlow> fromMat;
+            if (root) {
+                RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
+                    if (!IsEyeGeometry(geom) || fromMat) {
+                        return RE::BSVisit::BSVisitControl::kContinue;
+                    }
+                    auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
+                    auto* lighting =
+                        shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
+                    if (!lighting || !lighting->emissiveColor || lighting->emissiveMult <= 1.01f) {
+                        return RE::BSVisit::BSVisitControl::kContinue;
+                    }
+                    const auto& c = *lighting->emissiveColor;
+                    const auto rgb = (static_cast<std::uint32_t>(std::clamp(c.red, 0.0f, 1.0f) * 255.0f + 0.5f) << 16) |
+                                     (static_cast<std::uint32_t>(std::clamp(c.green, 0.0f, 1.0f) * 255.0f + 0.5f) << 8) |
+                                     static_cast<std::uint32_t>(std::clamp(c.blue, 0.0f, 1.0f) * 255.0f + 0.5f);
+                    if (rgb == 0) {
+                        return RE::BSVisit::BSVisitControl::kContinue;
+                    }
+                    fromMat = EyeGlow{ rgb, lighting->emissiveMult };
+                    return RE::BSVisit::BSVisitControl::kStop;
+                });
+            }
+            if (fromMat && ApplyOverrideEyeGlow(clone, *fromMat)) {
+                written = 1;
+                logger::info("Eyes: booth copied material glow {:06X}×{:.1f} {:08X} -> {:08X}", fromMat->rgb,
+                    fromMat->multiple, subject->GetFormID(), clone->GetFormID());
+            }
+        } else if (auto* root = clone->Get3D(false)) {
+            ov->ApplyNodeOverrides(clone, reinterpret_cast<skee::NiAVObject*>(root), true);
+            logger::info("Eyes: booth copied glow overrides ({}) {:08X} -> {:08X}", written, subject->GetFormID(),
+                clone->GetFormID());
+        }
     }
 }

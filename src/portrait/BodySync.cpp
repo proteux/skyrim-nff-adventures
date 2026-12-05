@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "mission/Engine.h"
+#include "mutation/EyesApply.h"
 #include "mutation/OverlayApply.h"
 #include "portrait/SKEEBodyMorph.h"
 
@@ -199,5 +200,14 @@ namespace nffa::portrait {
         // MTF tattoos (+ any other RaceMenu overlay textures on the subject) — PlaceAtMe
         // clones start with an empty NiOverride store, so scars alone aren't enough.
         mutation::CopySubjectOverlaysToClone(target, clone);
+        // MTF tattoo eye glow lives on Eye nodes (not Face ovl slots).
+        mutation::CopySubjectEyeGlowToClone(target, clone);
+
+        // Haunted / other alpha — PlaceAtMe clones start fully opaque.
+        if (const float alpha = target->GetAlpha(); alpha < 0.999f) {
+            clone->SetAlpha(alpha);
+            logger::info("BodySync: mirrored alpha {:.2f} {:08X} -> {:08X}", alpha, target->GetFormID(),
+                clone->GetFormID());
+        }
     }
 }

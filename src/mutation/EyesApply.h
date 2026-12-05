@@ -10,4 +10,7 @@ namespace nffa::mutation {
 
     // Portrait clone: soft SetEyeTexture (+ emissive glow when vamp/were) — never remesh.
     void ApplyEyesToClone(RE::Actor* clone, const FollowerState& state);
+
+    // Portrait booth: mirror subject eye-node emissive (MTF tattoo glow etc.) onto the clone.
+    void CopySubjectEyeGlowToClone(RE::Actor* subject, RE::Actor* clone);
 }

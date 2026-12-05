@@ -165,6 +165,8 @@ namespace nffa::mutation {
             logger::info("Mutation: WereCosmetic -> WereReal (coalesce)");
         }
 
+        void SyncHauntedOpacity(RE::Actor* actor, const FollowerState& state);
+
         // Deferred post-load flush: morphs + overlays + hair together (never during SKSE PostLoad).
         void ApplyAppearanceNow(RE::Actor* actor, FollowerState& state) {
             CoalesceVampMut(state);
@@ -186,16 +188,18 @@ namespace nffa::mutation {
                 !state.hairChosen.empty() || state.Has(MutId::HairShift);
             ApplyHair(clone, state);
             ApplyHairTint(clone, state, /*bypassGrace=*/true);
-            // Soft SetEyeTexture + glow; never remesh (preserves FaceGen hair).
+            // Soft SetEyeTexture + mut glow; never remesh (preserves FaceGen hair).
             ApplyEyesToClone(clone, state);
+            SyncHauntedOpacity(clone, state);
             if (hairShift) {
                 RefreshFaceGenAppearance(clone);
                 clone->DoReset3D(false);
                 clone->Update3DModel();
             }
             logger::info(
-                "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={}",
-                clone->GetFormID(), state.key, state.hairTintRgb, !state.eyesChosen.empty(), hairShift);
+                "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={} haunted={}",
+                clone->GetFormID(), state.key, state.hairTintRgb, !state.eyesChosen.empty(), hairShift,
+                state.Has(MutId::Haunted));
         }
 
         void ApplyAvTweaksOnce(RE::Actor* actor, FollowerState& state) {
