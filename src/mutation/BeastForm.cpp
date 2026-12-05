@@ -9,6 +9,8 @@
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 
+#include <RE/S/SleepWaitMenu.h>
+
 #include <chrono>
 #include <cmath>
 #include <mutex>

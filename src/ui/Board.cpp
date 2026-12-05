@@ -505,20 +505,31 @@ namespace nffa::ui {
                     for (const auto& g : md.skills) {
                         skills.push_back({ { "skill", g.skill }, { "amount", g.amount } });
                     }
-                    details.push_back({ { "name", md.name }, { "skills", std::move(skills) },
+                    details.push_back({ { "formId", md.formId }, { "name", md.name }, { "skills", std::move(skills) },
                         { "wantsTalk", md.wantsTalk } });
                 }
                 nlohmann::json loot = nlohmann::json::array();
                 for (const auto& line : r.loot) {
                     loot.push_back({ { "name", line.name }, { "category", line.category }, { "count", line.count } });
                 }
+                nlohmann::json types = nlohmann::json::array();
+                for (auto rt : r.rewardTypes) {
+                    types.push_back(mission::RewardTypeName(rt));
+                }
+                nlohmann::json memIds = nlohmann::json::array();
+                for (auto id : r.members) {
+                    memIds.push_back(id);
+                }
                 j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
-                    { "claimed", r.claimed }, { "summary", r.summary }, { "adventureXpGain", r.adventureXpGain },
+                    { "claimed", r.claimed }, { "recalled", r.recalled }, { "summary", r.summary },
+                    { "when", r.whenGameDays }, { "adventureXpGain", r.adventureXpGain },
                     { "adventureLevelBefore", r.adventureLevelBefore },
                     { "adventureLevelAfter", r.adventureLevelAfter },
                     { "adventureLeveled", r.adventureLevelAfter > r.adventureLevelBefore },
                     { "memberDetails", std::move(details) }, { "loot", std::move(loot) },
-                    { "goldLoot", r.goldLoot } });
+                    { "goldLoot", r.goldLoot }, { "members", std::move(memIds) }, { "zone", r.zone },
+                    { "family", mission::FamilyName(r.family) }, { "tier", r.tier },
+                    { "difficulty", r.difficulty }, { "rarity", r.rarity }, { "rewardTypes", std::move(types) } });
             }
             return j;
         }

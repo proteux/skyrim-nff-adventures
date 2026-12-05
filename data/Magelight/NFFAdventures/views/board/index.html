@@ -373,19 +373,19 @@ body::before {
   font: 700 14px/1.25 var(--font-display);
   letter-spacing: 0.02em; color: var(--ink);
 }
-.offer .diff-row {
+.offer .diff-row, .bay .diff-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   margin-top: -2px;
 }
-.offer .diff-row .shape-l { font-size: 9px; }
-.offer .diff-row .shape-s { font-size: 11px; color: var(--rarity); }
-.offer .diff-row .shape-s .num { font-size: 11px; margin-right: 4px; }
-.offer .rewards {
+.offer .diff-row .shape-l, .bay .diff-row .shape-l { font-size: 9px; }
+.offer .diff-row .shape-s, .bay .diff-row .shape-s { font-size: 11px; color: var(--rarity); }
+.offer .diff-row .shape-s .num, .bay .diff-row .shape-s .num { font-size: 11px; margin-right: 4px; }
+.offer .rewards, .bay .rewards {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
-.offer .reward {
+.offer .reward, .bay .reward {
   display: flex; align-items: center; gap: 8px;
   min-height: 44px;
   padding: 7px 8px;
@@ -393,13 +393,13 @@ body::before {
   border: 1px solid rgba(var(--rarity-rgb), 0.28);
   background: rgba(0,0,0,0.28);
 }
-.offer .reward.primary {
+.offer .reward.primary, .bay .reward.primary {
   border-color: rgba(var(--rarity-rgb), 0.5);
   background:
     linear-gradient(135deg, rgba(var(--rarity-rgb), 0.18), transparent 70%),
     rgba(0,0,0,0.3);
 }
-.offer .reward .ico {
+.offer .reward .ico, .bay .reward .ico {
   width: 28px; height: 28px; flex: none;
   display: grid; place-items: center;
   border-radius: 7px;
@@ -407,77 +407,67 @@ body::before {
   border: 1px solid rgba(var(--rarity-rgb), 0.3);
   color: var(--rarity);
 }
-.offer .reward .ico svg { width: 16px; height: 16px; display: block; }
-.offer .reward .txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.offer .reward .role {
+.offer .reward .ico svg, .bay .reward .ico svg { width: 16px; height: 16px; display: block; }
+.offer .reward .txt, .bay .reward .txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.offer .reward .role, .bay .reward .role {
   font-size: 8px; font-weight: 700; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--faint);
 }
-.offer .reward .name {
+.offer .reward .name, .bay .reward .name {
   font: 700 12px/1.15 var(--font-body);
   color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.offer .meta {
-  display: flex; flex-wrap: wrap; gap: 5px;
-}
-.offer .threats {
-  margin-top: 2px;
+.offer .reward.cost .ico, .bay .reward.cost .ico { color: var(--ember); }
+.offer .reward.effort .ico, .bay .reward.effort .ico { color: var(--frost); }
+.offer .threats, .bay .threats {
   padding: 8px;
   border-radius: 8px;
   border: 1px solid rgba(208,112,96,0.22);
   background: rgba(208,112,96,0.06);
 }
-.offer .threats-label {
+.offer .threats { margin-top: auto; }
+.offer .threats-label, .bay .threats-label {
   font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
   text-transform: uppercase; color: #c8887a;
   margin: 0 0 6px;
 }
-.offer .threats-list {
+.offer .threats-list, .bay .threats-list {
   display: flex; flex-wrap: wrap; gap: 5px;
 }
-.offer .threat {
+.offer .threat, .bay .threat {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 5px 8px; border-radius: 6px;
   background: rgba(0,0,0,0.28);
   border: 1px solid rgba(126,184,212,0.16);
   font-size: 11px; color: var(--muted);
 }
-.offer .threat .ico {
+.offer .threat .ico, .bay .threat .ico {
   width: 18px; height: 18px; flex: none;
   display: grid; place-items: center;
   color: #d4a090;
 }
-.offer .threat .ico svg { width: 14px; height: 14px; display: block; }
-.offer .threat .val { font-weight: 600; color: var(--ink); }
-.offer .threat.met {
+.offer .threat .ico svg, .bay .threat .ico svg { width: 14px; height: 14px; display: block; }
+.offer .threat .val, .bay .threat .val { font-weight: 600; color: var(--ink); }
+.offer .threat.met, .bay .threat.met {
   background: rgba(124,184,138,0.15);
   border-color: rgba(124,184,138,0.35);
   color: var(--ok);
 }
-.offer .threat.met .ico { color: var(--ok); }
-.offer .threat.met .val { color: var(--ok); }
-.offer .threat.unmet {
+.offer .threat.met .ico, .bay .threat.met .ico { color: var(--ok); }
+.offer .threat.met .val, .bay .threat.met .val { color: var(--ok); }
+.offer .threat.unmet, .bay .threat.unmet {
   background: rgba(208,112,96,0.15);
   border-color: rgba(208,112,96,0.4);
   color: var(--bad);
 }
-.offer .threat.unmet .ico { color: var(--bad); }
-.offer .threat.unmet .val { color: var(--bad); }
-.offer .threats.empty {
+.offer .threat.unmet .ico, .bay .threat.unmet .ico { color: var(--bad); }
+.offer .threat.unmet .val, .bay .threat.unmet .val { color: var(--bad); }
+.offer .threats.empty, .bay .threats.empty {
   border-color: rgba(126,184,212,0.12);
   background: rgba(126,184,212,0.04);
 }
-.offer .threats.empty .threats-label { color: var(--faint); }
-.offer .foot {
-  margin-top: auto;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding-top: 2px;
-}
-.offer .foot .pick {
-  font-size: 11px; color: var(--faint); letter-spacing: 0.04em;
-}
-.offer.selected .foot .pick { color: var(--ember); }
+.offer .threats.empty .threats-label, .bay .threats.empty .threats-label { color: var(--faint); }
 
 .offer::before {
   content: "";
@@ -489,6 +479,7 @@ body::before {
 /* Compact SVG icons used in rewards / threats / staging */
 .reward .ico svg,
 .threat .ico svg,
+.report-loot-cat .ico svg,
 .ui-ico svg {
   stroke: currentColor; fill: none;
   stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
@@ -500,6 +491,7 @@ body::before {
   border: 1px solid var(--line); background: rgba(0,0,0,0.25);
   font-size: 11px; color: var(--muted);
 }
+.chip[hidden] { display: none !important; }
 .chip img { width: 14px; height: 14px; border-radius: 2px; object-fit: cover; }
 .chip.ember { border-color: rgba(224,161,90,0.4); color: var(--ember); }
 .chip.warn { border-color: rgba(212,168,74,0.45); color: var(--warn); }
@@ -525,7 +517,9 @@ body::before {
   min-width: 220px;
 }
 .bay {
-  display: flex; flex-direction: column; gap: 12px;
+  --rarity: #8a9aab;
+  --rarity-rgb: 138, 154, 171;
+  display: flex; flex-direction: column; gap: 8px;
   min-height: 0; height: 100%;
   padding: 16px 16px 16px 18px;
   border-radius: 10px;
@@ -534,6 +528,14 @@ body::before {
   cursor: pointer;
   transition: border-color 0.2s, box-shadow 0.2s;
   position: relative; overflow: hidden;
+}
+.bay.rarity-common { --rarity: #9aa4b0; --rarity-rgb: 154, 164, 176; }
+.bay.rarity-uncommon { --rarity: #5fbf78; --rarity-rgb: 95, 191, 120; }
+.bay.rarity-rare { --rarity: #5a9fd4; --rarity-rgb: 90, 159, 212; }
+.bay.rarity-epic { --rarity: #b07ad4; --rarity-rgb: 176, 122, 212; }
+.bay.rarity-legendary { --rarity: #e0a15a; --rarity-rgb: 224, 161, 90; }
+.bay:not(.empty) {
+  border-color: rgba(var(--rarity-rgb), 0.4);
 }
 .bay::before {
   content: "";
@@ -553,20 +555,34 @@ body::before {
 }
 .bay.selected::before { background: var(--ember); }
 .bay.empty {
-  cursor: default;
-  align-items: center; justify-content: center; gap: 14px;
-  background: linear-gradient(165deg, rgba(14,20,28,0.55), rgba(10,14,20,0.7));
+  cursor: pointer;
+  align-items: center; justify-content: flex-end; gap: 0;
+  padding: 0;
+  background: #070b10;
   border-style: dashed;
 }
 .bay.empty::before { display: none; }
-.bay.empty img {
-  width: min(88%, 220px); flex: 1 1 auto; max-height: 58%;
-  object-fit: cover; border-radius: 10px; opacity: 0.6;
-  border: 1px solid var(--line);
+.bay.empty::after {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8,12,18,0.15) 30%, rgba(8,12,18,0.78) 100%);
+  pointer-events: none;
 }
+.bay.empty img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; border-radius: inherit;
+  opacity: 0.72; border: 0;
+  transition: opacity 0.2s, transform 0.35s ease;
+}
+.bay.empty:hover img { opacity: 0.9; transform: scale(1.04); }
 .bay.empty p {
-  margin: 0; font: 600 12px/1 var(--font-display);
-  letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint);
+  position: relative; z-index: 1;
+  margin: 0 0 28px;
+  font: 600 12px/1 var(--font-display);
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink);
+  text-shadow: 0 1px 10px rgba(0,0,0,0.8);
 }
 .bay-head {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
@@ -579,16 +595,33 @@ body::before {
 .bay .tier { text-align: center; min-width: 56px; flex-shrink: 0; }
 .bay .tier .n { font: 700 28px/1 var(--font-display); color: var(--ember); }
 .bay .tier .l { font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase; }
+.bay-kicker {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  flex-shrink: 0;
+}
 .bay-zone {
   font: 600 11px/1 var(--font-display);
   letter-spacing: 0.14em; text-transform: uppercase; color: var(--frost);
-  flex-shrink: 0;
+  min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.bay .rarity-badge {
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(var(--rarity-rgb), 0.55);
+  font: 700 9px/1 var(--font-display);
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--rarity);
+  flex: none;
+}
+.bay .diff-row { margin-top: 0; flex-shrink: 0; }
+.bay .rewards, .bay .threats { flex-shrink: 0; }
+.bay .threats { margin-top: 0; }
 .bay-crew {
   display: flex; gap: 10px;
   flex: 1 1 auto;
-  min-height: 140px;
-  max-height: 46%;
+  min-height: 96px;
+  max-height: 38%;
   align-items: stretch;
 }
 .bay-crew .mate {
@@ -596,8 +629,8 @@ body::before {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 .bay-crew .mate img, .bay-crew .mate .ph {
-  width: 100%; flex: 1 1 auto; min-height: 100px;
-  aspect-ratio: 1; max-height: 180px;
+  width: 100%; flex: 1 1 auto; min-height: 72px;
+  aspect-ratio: 1; max-height: 150px;
   border-radius: 12px;
   object-fit: cover; object-position: top center;
   border: 1px solid var(--line);
@@ -713,25 +746,267 @@ body::before {
 .bay-setback[hidden] { display: none; }
 .bay-actions { margin-top: auto; flex-shrink: 0; }
 .bay-actions .btn { width: 100%; justify-content: center; }
-/* Reports still use compact mission-like cards via .report-card elsewhere */
-.report-detail {
-  grid-column: 1 / -1;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--muted);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.reports-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
 }
-.report-detail .line { line-height: 1.35; }
-.report-detail .label {
-  color: var(--faint);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 10px;
-  margin-right: 6px;
+.report {
+  --rarity: #8a9aab;
+  --rarity-rgb: 138, 154, 171;
+  --outcome: var(--ok);
+  display: flex; flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--rarity-rgb), 0.4);
+  background:
+    linear-gradient(165deg, rgba(var(--rarity-rgb), 0.14), transparent 42%),
+    rgba(0,0,0,0.32);
+  overflow: hidden;
+  position: relative;
+  box-shadow: inset 0 0 0 1px rgba(var(--rarity-rgb), 0.1);
 }
-.report-detail .talk { color: var(--ember); }
+.report.ok { --outcome: var(--ok); }
+.report.bad { --outcome: var(--bad); }
+.report.recalled { --outcome: var(--muted); }
+.report.rarity-common { --rarity: #9aa4b0; --rarity-rgb: 154, 164, 176; }
+.report.rarity-uncommon { --rarity: #5fbf78; --rarity-rgb: 95, 191, 120; }
+.report.rarity-rare { --rarity: #5a9fd4; --rarity-rgb: 90, 159, 212; }
+.report.rarity-epic { --rarity: #b07ad4; --rarity-rgb: 176, 122, 212; }
+.report.rarity-legendary { --rarity: #e0a15a; --rarity-rgb: 224, 161, 90; }
+.report::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px; z-index: 2;
+  background: var(--outcome);
+}
+.report .hero {
+  position: relative; height: 88px; flex: none;
+  background: #070b10;
+  border-bottom: 1px solid rgba(var(--rarity-rgb), 0.22);
+  overflow: hidden;
+}
+.report .hero img {
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+  border: 0; border-radius: 0;
+  filter: saturate(0.92) brightness(0.86);
+}
+.report .hero::after {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, transparent 18%, rgba(8,12,18,0.94) 100%),
+    linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%);
+}
+.report.ok .hero::after {
+  background:
+    linear-gradient(180deg, transparent 18%, rgba(8,12,18,0.94) 100%),
+    linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%),
+    linear-gradient(0deg, rgba(124,184,138,0.22), transparent 55%);
+}
+.report.bad .hero::after {
+  background:
+    linear-gradient(180deg, transparent 18%, rgba(8,12,18,0.94) 100%),
+    linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%),
+    linear-gradient(0deg, rgba(208,112,96,0.22), transparent 55%);
+}
+.report .hero .family-pip {
+  position: absolute; top: 8px; left: 8px; z-index: 1;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 7px; border-radius: 999px;
+  background: rgba(8,12,18,0.8);
+  border: 1px solid rgba(126,184,212,0.28);
+  font-size: 9px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--ink);
+}
+.report .hero .family-pip img {
+  width: 12px; height: 12px; border-radius: 2px; object-fit: cover;
+  filter: none;
+}
+.report .hero .outcome-badge {
+  position: absolute; top: 8px; right: 8px; z-index: 1;
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(124,184,138,0.55);
+  font: 700 9px/1 var(--font-display);
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--outcome);
+}
+.report.bad .hero .outcome-badge {
+  border-color: rgba(208,112,96,0.55);
+}
+.report.recalled .hero .outcome-badge {
+  border-color: rgba(138,154,171,0.45);
+}
+.report .hero .rarity-badge {
+  position: absolute; top: 34px; right: 8px; z-index: 1;
+  padding: 3px 7px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(var(--rarity-rgb), 0.55);
+  font: 700 8px/1 var(--font-display);
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--rarity);
+}
+.report .hero .tier-badge {
+  position: absolute; bottom: 8px; right: 8px; z-index: 1;
+  min-width: 36px; padding: 3px 6px;
+  text-align: center;
+  border-radius: 7px;
+  background: rgba(8,12,18,0.82);
+  border: 1px solid rgba(224,161,90,0.4);
+}
+.report .hero .tier-badge .n {
+  font: 700 14px/1 var(--font-display); color: var(--ember);
+}
+.report .hero .tier-badge .l {
+  font-size: 7px; letter-spacing: 0.14em; color: var(--faint);
+  text-transform: uppercase; margin-top: 1px;
+}
+.report .hero .zone-name {
+  position: absolute; left: 10px; right: 56px; bottom: 8px; z-index: 1;
+  font: 700 10px/1.2 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--frost);
+  text-shadow: 0 1px 8px rgba(0,0,0,0.7);
+}
+.report .body {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px 12px; flex: 1; min-height: 0;
+}
+.report .report-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+.report h3 {
+  margin: 0; min-width: 0;
+  font: 700 15px/1.25 var(--font-display);
+  letter-spacing: 0.02em; color: var(--ink);
+}
+.report .when {
+  flex: none;
+  font: 600 10px/1 var(--font-display);
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint);
+  padding-top: 3px;
+}
+.report .flavor {
+  margin: 0;
+  font-size: 12px; line-height: 1.4; color: var(--muted);
+  font-style: italic;
+}
+.report .diff-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 0;
+}
+.report .diff-row .shape-l { font-size: 9px; }
+.report .diff-row .shape-s { font-size: 11px; color: var(--rarity); }
+.report .diff-row .shape-s .num { font-size: 11px; margin-right: 4px; }
+.report .rewards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.report .reward {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--rarity-rgb), 0.28);
+  background: rgba(0,0,0,0.28);
+}
+.report .reward.primary {
+  border-color: rgba(var(--rarity-rgb), 0.5);
+  background:
+    linear-gradient(135deg, rgba(var(--rarity-rgb), 0.18), transparent 70%),
+    rgba(0,0,0,0.3);
+}
+.report .reward .ico {
+  width: 26px; height: 26px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 7px;
+  background: rgba(var(--rarity-rgb), 0.14);
+  border: 1px solid rgba(var(--rarity-rgb), 0.3);
+  color: var(--rarity);
+}
+.report .reward .ico svg { width: 15px; height: 15px; display: block; }
+.report .reward .txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.report .reward .role {
+  font-size: 8px; font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--faint);
+}
+.report .reward .name {
+  font: 700 12px/1.15 var(--font-body);
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.report-crew {
+  display: flex; gap: 8px;
+  min-height: 0;
+}
+.report-crew .mate {
+  flex: 1 1 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.report-crew .mate img, .report-crew .mate .ph {
+  width: 100%; height: 88px;
+  border-radius: 10px;
+  object-fit: cover; object-position: top center;
+  border: 1px solid var(--line);
+  display: block;
+  background: rgba(0,0,0,0.35);
+}
+.report-crew .mate .ph {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--faint);
+}
+.report-crew .mate .nm {
+  font: 600 12px/1.2 var(--font-body); color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 100%; text-align: center;
+}
+.report-crew .mate .sk {
+  font-size: 10px; line-height: 1.25; color: var(--frost);
+  text-align: center;
+}
+.report-crew .mate.talk .nm { color: var(--ember); }
+.report-loot {
+  display: flex; flex-direction: column; gap: 6px;
+}
+.report-loot-cat {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(126,184,212,0.16);
+  background: rgba(0,0,0,0.22);
+}
+.report-loot-cat .ico {
+  width: 22px; height: 22px; flex: none;
+  display: grid; place-items: center;
+  color: var(--rarity);
+}
+.report-loot-cat .ico svg { width: 14px; height: 14px; display: block; }
+.report-loot-cat .txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.report-loot-cat .role {
+  font-size: 8px; font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--faint);
+}
+.report-loot-cat .name {
+  font-size: 12px; line-height: 1.35; color: var(--ink);
+}
+.report-talk, .report-claim {
+  padding: 8px 10px; border-radius: 8px;
+  font-size: 12px; line-height: 1.35;
+}
+.report-talk {
+  color: var(--ember);
+  border: 1px solid rgba(224,161,90,0.45);
+  background: rgba(224,161,90,0.12);
+}
+.report-claim {
+  color: var(--frost);
+  border: 1px solid rgba(126,184,212,0.35);
+  background: rgba(126,184,212,0.1);
+}
+.report-empty { cursor: pointer; }
+.report-empty:hover p { color: var(--ink); }
 .demands {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
@@ -2199,7 +2474,30 @@ body::before {
         </div>
       </div>
       <div id="pane-reports" class="center-pane">
-        <div class="frame-title">Field reports</div>
+        <div class="frame-title">Field reports <span class="sub" id="reportsSub">archive</span></div>
+        <div class="pane-toolbar" id="reportsToolbar">
+          <div class="field grow">
+            <div class="field-head">
+              <label for="reportSearch">Search</label>
+              <button type="button" class="filter-clear" data-clear="reportSearch" hidden title="Clear">×</button>
+            </div>
+            <input id="reportSearch" type="search" placeholder="Title, zone, companion…" autocomplete="off"/>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="reportOutcome">Outcome</label>
+              <button type="button" class="filter-clear" data-clear="reportOutcome" hidden title="Clear">×</button>
+            </div>
+            <select id="reportOutcome">
+              <option value="">All</option>
+              <option value="ok">Success</option>
+              <option value="fail">Failed</option>
+              <option value="talk">Wants a word</option>
+              <option value="haul">Unclaimed haul</option>
+            </select>
+          </div>
+        </div>
+        <div class="pane-count" id="reportsCount"></div>
         <div class="scroll" id="reports"></div>
       </div>
       <div id="pane-config" class="center-pane">
@@ -2498,6 +2796,7 @@ const state = {
   chancePct: null,
   roster: { q: '', status: '', location: '', specialty: '', skill: '', sort: 'name', party: false, nearby: false },
   board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'name' },
+  reports: { q: '', outcome: '' },
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '' },
   config: { mutQ: '' },
@@ -3218,14 +3517,14 @@ function offerTitleParts(o) {
   return { stem: raw, zone: o.zone || '' };
 }
 
-function offerDurationChip(o) {
+function offerEffortLabel(o) {
   const selected = state.offerId === o.id;
   const p = state.preview;
   if (selected && p && !p.error && state.members.length > 0 && p.durationHours != null) {
-    return formatHours(p.durationHours) + ' total';
+    return formatHours(p.durationHours);
   }
   const work = o.workHours != null ? o.workHours : o.durationHours || 0;
-  return `${formatHours(work)} work`;
+  return formatHours(work);
 }
 
 function offerDurationLong(o) {
@@ -3277,6 +3576,7 @@ function svgGlyph(paths) {
 }
 
 const ICON_PATHS = {
+  Clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
   Gold: '<circle cx="12" cy="12" r="7"/><path d="M12 8v8M9.5 10.5c.6-1 1.5-1.5 2.5-1.5s2 .6 2 1.6c0 2.4-4.5 1.2-4.5 3.6 0 1 .9 1.8 2.5 1.8s1.9-.5 2.4-1.3"/>',
   Gear: '<path d="M14.5 4.5 16 7l2.8.4-2 2.2.5 2.8L14.5 14l-2.8 1.2-.5-2.8-2-2.2L12 7z"/><circle cx="9" cy="15" r="4"/><path d="M9 13v4M7 15h4"/>',
   Collectables: '<path d="M12 3 14.5 9.5 21 10.2 16 14.8 17.5 21 12 17.8 6.5 21 8 14.8 3 10.2 9.5 9.5z"/>',
@@ -3373,6 +3673,26 @@ function rewardsHtml(o) {
   const secondary = types[1] || '';
   if (!primary && !secondary) return '';
   return `<div class="rewards">${rewardSlotHtml(primary, 'primary')}${rewardSlotHtml(secondary, 'secondary')}</div>`;
+}
+
+function costEffortHtml(o) {
+  const cost = o.estGold ?? o.baseGold ?? 0;
+  return `<div class="rewards">
+    <div class="reward cost" title="Dispatch cost">
+      <span class="ico">${iconSvg('Gold')}</span>
+      <span class="txt">
+        <span class="role">Cost</span>
+        <span class="name">${esc(String(cost))}g</span>
+      </span>
+    </div>
+    <div class="reward effort" title="Time on site (travel added when a team is staged)">
+      <span class="ico">${iconSvg('Clock')}</span>
+      <span class="txt">
+        <span class="role">Effort</span>
+        <span class="name">${esc(offerEffortLabel(o))}</span>
+      </span>
+    </div>
+  </div>`;
 }
 
 function threatsHtml(demands, demPreview) {
@@ -3479,9 +3799,6 @@ function fillOfferCard(el, o) {
   const parts = offerTitleParts(o);
   const cap = maxTierUnlocked();
   const isCap = o.tier >= cap;
-  const xp = offerXpEstimate(o, selected && state.preview && !state.preview.error && state.members.length
-    ? state.preview.successChance : null);
-  const long = offerDurationLong(o);
   el.className = 'offer ' + rarityClass(o.rarity)
     + (selected ? ' selected' : '')
     + (isCap ? ' tier-cap' : '');
@@ -3505,16 +3822,8 @@ function fillOfferCard(el, o) {
         ${starCell(o.difficulty, 'Raises requirement, duration, and Adventure XP')}
       </div>
       ${rewardsHtml(o)}
-      <div class="meta">
-        <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
-        <span class="chip${long ? ' long' : ''}"><img src="${ASSET}icon-clock.jpg" alt=""/>${offerDurationChip(o)}</span>
-        <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${o.estGold ?? o.baseGold}g cost</span>
-        ${estHaulChip(o)}
-      </div>
+      ${costEffortHtml(o)}
       ${threatsHtml(o.demands, demPreview)}
-      <div class="foot">
-        <span class="pick">${selected ? 'Selected for staging' : 'Click to stage'}</span>
-      </div>
     </div>`;
   el.dataset.sig = offerSig(o);
   bindOfferCard(el, o);
@@ -3526,8 +3835,6 @@ function updateOfferCard(el, o) {
   for (const name of RARITY_NAMES) {
     if (name) el.classList.toggle('rarity-' + name, rarityClass(o.rarity) === 'rarity-' + name);
   }
-  const pick = el.querySelector('.pick');
-  if (pick) pick.textContent = selected ? 'Selected for staging' : 'Click to stage';
   const demPreview = state.preview && !state.preview.error ? state.preview.demands : null;
   if (selected && demPreview) {
     el.querySelectorAll('.threats .threat').forEach((node, i) => {
@@ -3539,19 +3846,8 @@ function updateOfferCard(el, o) {
       node.classList.remove('met', 'unmet');
     });
   }
-  const metaChips = el.querySelectorAll('.body .meta .chip');
-  // 0 = xp, 1 = clock (order from fillOfferCard)
-  if (metaChips[0]?.classList.contains('xp')) {
-    const xp = offerXpEstimate(o, selected && state.preview && !state.preview.error && state.members.length
-      ? state.preview.successChance : null);
-    metaChips[0].textContent = xp.label;
-  }
-  if (metaChips[1]) {
-    const icon = metaChips[1].querySelector('img')?.outerHTML || '';
-    metaChips[1].innerHTML = `${icon}${offerDurationChip(o)}`;
-    metaChips[1].classList.toggle('long', offerDurationLong(o)
-      || (selected && state.preview && !state.preview.error && (state.preview.durationHours || 0) >= 18));
-  }
+  const effortName = el.querySelector('.reward.effort .name');
+  if (effortName) effortName.textContent = offerEffortLabel(o);
   const sig = offerSig(o);
   if (el.dataset.sig !== sig) fillOfferCard(el, o);
   else bindOfferCard(el, o);
@@ -4033,7 +4329,15 @@ function activeSig(m) {
     pending: !!m.pending,
     completed: m.completed, success: m.success, claimed: m.claimed,
     delayOutbound: m.delayOutbound, delayWork: m.delayWork, delayReturn: m.delayReturn,
+    rarity: m.rarity, difficulty: m.difficulty, rewardTypes: m.rewardTypes,
+    goldSpent: m.goldSpent, baseGold: m.baseGold, demands: m.demands,
   });
+}
+
+function missionRevealedDelay(m) {
+  if (!m || m.pending) return false;
+  const w = phaseSegWeights(m);
+  return !!(w.outDelayed || w.workDelayed || w.retDelayed);
 }
 
 function phaseLabel(phase) {
@@ -4185,8 +4489,7 @@ function patchBayLive(el, m) {
   const phaseName = el.querySelector('[data-phase-name]');
   if (phaseName) phaseName.textContent = bayStatusText(m);
   const delayedChip = el.querySelector('[data-delayed-chip]');
-  const slipped = Number(m.revealedDurationHours || 0) > Number(m.baselineDurationHours || 0) + 0.01;
-  if (delayedChip) delayedChip.hidden = !slipped;
+  if (delayedChip) delayedChip.hidden = !missionRevealedDelay(m);
   const setback = el.querySelector('[data-setback]');
   if (setback) {
     const text = (m.setback || '').trim();
@@ -4198,7 +4501,11 @@ function patchBayLive(el, m) {
 function fillActiveCard(el, m) {
   const editing = state.editMissionId === m.id;
   const family = m.family || 'Combat';
-  el.className = 'bay family-' + family + ((state.activeId === m.id || editing) ? ' selected' : '');
+  const parts = offerTitleParts(m);
+  const cost = m.goldSpent != null ? m.goldSpent : (m.baseGold || 0);
+  const demPreview = editing && state.preview && !state.preview.error ? state.preview.demands : null;
+  el.className = 'bay family-' + family + ' ' + rarityClass(m.rarity)
+    + ((state.activeId === m.id || editing) ? ' selected' : '');
   el.dataset.mid = m.id;
   el.tabIndex = 0;
   el.removeAttribute('aria-hidden');
@@ -4206,9 +4513,9 @@ function fillActiveCard(el, m) {
   const rem = bayRemText(m);
   const times = phaseTimeTexts(m);
   const timeBy = Object.fromEntries(times.map(t => [t.key, t.text]));
-  const slipped = Number(m.revealedDurationHours || 0) > Number(m.baselineDurationHours || 0) + 0.01;
+  const delayed = missionRevealedDelay(m);
   const setback = (m.setback || '').trim();
-  const seg = (key, label, flex, delayed) => {
+  const seg = (key, label, flex, delayedSeg) => {
     const fill = segFillPct(w.phase, key, m.phaseProgress);
     const cur = w.phase === 'done' ? 'returning' : w.phase;
     const order = ['outbound', 'working', 'returning'];
@@ -4217,7 +4524,7 @@ function fillActiveCard(el, m) {
     const done = w.phase === 'done' || (curIdx >= 0 && idx < curIdx);
     const future = w.phase === 'pending' || (curIdx >= 0 && idx > curIdx);
     const on = key === cur && w.phase !== 'done' && w.phase !== 'pending';
-    const cls = ['seg', done ? 'done' : '', future ? 'future' : '', on ? 'on' : '', delayed ? 'delayed' : '']
+    const cls = ['seg', done ? 'done' : '', future ? 'future' : '', on ? 'on' : '', delayedSeg ? 'delayed' : '']
       .filter(Boolean).join(' ');
     return `<div class="${cls}" data-seg="${key}" style="flex:${Math.max(0.01, flex)} 1 0">
       <span class="fill" style="width:${fill}%"></span>
@@ -4226,10 +4533,13 @@ function fillActiveCard(el, m) {
   };
   el.innerHTML = `
     <div class="bay-head">
-      <h3>${esc(m.title)}</h3>
+      <h3>${esc(parts.stem || m.title)}</h3>
       <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
     </div>
-    <div class="bay-zone">${esc(m.zone || 'Unknown')}</div>
+    <div class="bay-kicker">
+      <div class="bay-zone">${esc(parts.zone || m.zone || 'Unknown')}</div>
+      <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(m.rarity))}</div>
+    </div>
     ${bayCrewHtml(m)}
     <div class="bay-status">
       <div class="bay-phase-name" data-phase-name>${esc(bayStatusText(m))}</div>
@@ -4240,10 +4550,17 @@ function fillActiveCard(el, m) {
       ${seg('working', 'Working', w.work, w.workDelayed)}
       ${seg('returning', 'Returning', w.ret, w.retDelayed)}
     </div>
+    <div class="diff-row">
+      <span class="shape-l">Difficulty</span>
+      ${starCell(m.difficulty, 'Raises requirement, duration, and Adventure XP')}
+    </div>
+    ${rewardsHtml(m)}
+    ${(m.demands && m.demands.length) ? threatsHtml(m.demands, demPreview) : ''}
     <div class="bay-meta">
       <span class="chip ember">Tier ${m.tier}</span>
       <span class="chip">${esc(family)}</span>
-      <span class="chip warn" data-delayed-chip ${slipped ? '' : 'hidden'}>Delayed</span>
+      <span class="chip ember">${esc(String(cost))}g</span>
+      <span class="chip warn" data-delayed-chip ${delayed ? '' : 'hidden'}>Delayed</span>
     </div>
     <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${setback ? `Setback — ${esc(setback)}` : ''}</div>`;
   if (!m.completed) {
@@ -4277,8 +4594,9 @@ function fillEmptyBay(el) {
   el.className = 'bay empty';
   el.removeAttribute('data-mid');
   el.removeAttribute('data-sig');
-  el.tabIndex = -1;
-  el.onclick = null;
+  el.tabIndex = 0;
+  el.title = 'Open the Board';
+  el.onclick = () => setTab('board');
   el.innerHTML = `<img src="${ASSET}empty-field.jpg" alt=""/><p>Open slot</p>`;
 }
 
@@ -4843,73 +5161,228 @@ function formatSkillGain(g) {
   return `${esc(g.skill)} +${esc(String(shown))}`;
 }
 
-function reportDetailHtml(r) {
-  const lines = [];
-  if (r.adventureLeveled) {
-    lines.push(`<div class="line"><span class="label">Order</span>Adventure level ${esc(String(r.adventureLevelBefore))} → ${esc(String(r.adventureLevelAfter))}${r.adventureXpGain ? ` (+${esc(String(r.adventureXpGain))} XP)` : ''}</div>`);
-  } else if (r.success && r.adventureXpGain) {
-    lines.push(`<div class="line"><span class="label">Order</span>+${esc(String(r.adventureXpGain))} adventure XP</div>`);
-  }
+function reportOutcome(r) {
+  if (r.recalled) return { key: 'recalled', label: 'Recalled' };
+  if (r.success) return { key: 'ok', label: 'Success' };
+  return { key: 'bad', label: 'Failed' };
+}
 
+function reportFlavor(r) {
+  let s = String(r.summary || '').trim();
+  s = s.replace(/^Success - trade the haul with Sera(?: - )?/i, '');
+  s = s.replace(/^Failure - team returned empty-handed(?: - )?/i, '');
+  s = s.replace(/^Recalled - rewards forfeited, 50% cost refunded(?: - )?/i, '');
+  return s.trim();
+}
+
+function reportWhenLabel(r) {
+  const d = Number(r.when);
+  if (!d) return '';
+  return 'Day ' + Math.floor(d);
+}
+
+function reportWantsTalk(r) {
+  return (r.memberDetails || []).some(m => m.wantsTalk);
+}
+
+function reportCrew(r) {
+  const roster = state.data?.roster || [];
   const details = r.memberDetails || [];
-  const leveled = details.filter(m => (m.skills || []).length);
-  if (leveled.length) {
-    const bits = leveled.map(m => {
-      const skills = (m.skills || []).map(formatSkillGain).join(', ');
-      return `${esc(m.name)}: ${skills}`;
+  if (details.length) {
+    return details.map(md => {
+      const f = roster.find(x => (md.formId && x.formId === md.formId) || (md.name && x.name === md.name));
+      return {
+        name: md.name || f?.name || 'Companion',
+        formIdHex: f?.formIdHex,
+        portraitRev: f?.portraitRev || 0,
+        skills: md.skills || [],
+        wantsTalk: !!md.wantsTalk,
+      };
     });
-    lines.push(`<div class="line"><span class="label">Skills</span>${bits.join(' · ')}</div>`);
   }
+  return (r.members || []).map(id => {
+    const f = roster.find(x => x.formId === id);
+    return {
+      name: f?.name || 'Companion',
+      formIdHex: f?.formIdHex,
+      portraitRev: f?.portraitRev || 0,
+      skills: [],
+      wantsTalk: false,
+    };
+  });
+}
 
-  const talkers = details.filter(m => m.wantsTalk).map(m => m.name);
-  if (talkers.length) {
-    const who = talkers.map(esc).join(', ');
-    const verb = talkers.length === 1 ? 'wants' : 'want';
-    lines.push(`<div class="line talk"><span class="label">Talk</span>${who} ${verb} a word with you</div>`);
+function reportCrewHtml(r) {
+  const crew = reportCrew(r);
+  if (!crew.length) return '';
+  const parts = crew.map(c => {
+    const shot = c.formIdHex
+      ? `<img src="${esc(dossier(c.formIdHex, c.portraitRev))}" alt="" data-mug="${esc(portrait(c.formIdHex, c.portraitRev))}" onerror="fallbackShot(this)"/>`
+      : `<div class="ph">NPC</div>`;
+    const skills = (c.skills || []).map(formatSkillGain).join(' · ');
+    return `<div class="mate${c.wantsTalk ? ' talk' : ''}">
+      ${shot}
+      <div class="nm" title="${esc(c.name)}">${esc(c.name)}</div>
+      ${skills ? `<div class="sk">${skills}</div>` : ''}
+    </div>`;
+  });
+  return `<div class="report-crew">${parts.join('')}</div>`;
+}
+
+function reportStatsHtml(r) {
+  const cards = [];
+  if (r.success && r.adventureXpGain) {
+    const lvl = r.adventureLeveled
+      ? ` · ${esc(String(r.adventureLevelBefore))}→${esc(String(r.adventureLevelAfter))}`
+      : '';
+    cards.push(`<div class="reward">
+      <span class="ico">${iconSvg('Experience')}</span>
+      <span class="txt">
+        <span class="role">Adventure XP</span>
+        <span class="name">+${esc(String(r.adventureXpGain))}${lvl}</span>
+      </span>
+    </div>`);
   }
+  if (r.success && Number(r.goldLoot) > 0) {
+    cards.push(`<div class="reward">
+      <span class="ico">${iconSvg('Gold')}</span>
+      <span class="txt">
+        <span class="role">Gold</span>
+        <span class="name">${esc(String(r.goldLoot))}g</span>
+      </span>
+    </div>`);
+  }
+  if (!cards.length) return '';
+  return `<div class="rewards">${cards.join('')}</div>`;
+}
 
-  if (r.success) {
-    const lootBits = [];
-    if (r.goldLoot > 0) lootBits.push(`${esc(String(r.goldLoot))} gold`);
-    const byCat = {};
-    (r.loot || []).forEach(item => {
-      const cat = item.category || 'Loot';
-      if (!byCat[cat]) byCat[cat] = [];
-      const label = item.count > 1 ? `${esc(item.name)} ×${esc(String(item.count))}` : esc(item.name);
-      byCat[cat].push(label);
+function reportLootHtml(r) {
+  if (!r.success) return '';
+  const items = r.loot || [];
+  if (!items.length) return '';
+  const groups = {};
+  items.forEach(item => {
+    const cat = item.category || 'Loot';
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(item.count > 1 ? `${item.name} ×${item.count}` : item.name);
+  });
+  const blocks = Object.keys(groups).map(cat => {
+    const iconKey = cat === 'Critical Success' ? 'Gear' : cat;
+    return `<div class="report-loot-cat">
+      <span class="ico">${iconSvg(iconKey)}</span>
+      <span class="txt">
+        <span class="role">${esc(cat)}</span>
+        <span class="name">${groups[cat].map(esc).join(', ')}</span>
+      </span>
+    </div>`;
+  }).join('');
+  return `<div class="report-loot">${blocks}</div>`;
+}
+
+function reportTalkHtml(r) {
+  const talkers = (r.memberDetails || []).filter(m => m.wantsTalk).map(m => m.name).filter(Boolean);
+  if (!talkers.length) return '';
+  const who = talkers.map(esc).join(', ');
+  const verb = talkers.length === 1 ? 'wants' : 'want';
+  return `<div class="report-talk">${who} ${verb} a word with you</div>`;
+}
+
+function reportClaimHtml(r) {
+  if (!r.success || r.claimed || r.recalled) return '';
+  return `<div class="report-claim">Haul waiting — settle with ${esc(gmName())}</div>`;
+}
+
+function fillReportCard(el, r) {
+  const outcome = reportOutcome(r);
+  const parts = offerTitleParts(r);
+  const family = (r.zone || r.tier) ? (r.family || '') : '';
+  const flavor = reportFlavor(r);
+  const when = reportWhenLabel(r);
+  const zone = parts.zone || r.zone || '';
+  el.className = 'report ' + outcome.key + (r.rarity ? ' ' + rarityClass(r.rarity) : '');
+  el.innerHTML = `
+    <div class="hero">
+      <img src="${zoneAsset(zone)}" alt=""/>
+      ${family ? `<span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>` : ''}
+      <div class="outcome-badge">${esc(outcome.label)}</div>
+      ${r.rarity ? `<div class="rarity-badge">${esc(rarityLabel(r.rarity))}</div>` : ''}
+      <div class="zone-name">${esc(zone)}</div>
+      ${r.tier ? `<div class="tier-badge"><div class="n">${r.tier}</div><div class="l">Tier</div></div>` : ''}
+    </div>
+    <div class="body">
+      <div class="report-head">
+        <h3>${esc(parts.stem || r.title)}</h3>
+        ${when ? `<span class="when">${esc(when)}</span>` : ''}
+      </div>
+      ${flavor ? `<p class="flavor">${esc(flavor)}</p>` : ''}
+      ${r.difficulty ? `<div class="diff-row"><span class="shape-l">Difficulty</span>${starCell(r.difficulty, 'Raises requirement, duration, and Adventure XP')}</div>` : ''}
+      ${rewardsHtml(r)}
+      ${reportCrewHtml(r)}
+      ${reportStatsHtml(r)}
+      ${reportLootHtml(r)}
+      ${reportTalkHtml(r)}
+      ${reportClaimHtml(r)}
+    </div>`;
+}
+
+function filteredReports() {
+  const ui = state.reports;
+  const q = (ui.q || '').trim().toLowerCase();
+  let list = (state.data?.reports || []).slice().reverse();
+  if (ui.outcome === 'ok') list = list.filter(r => r.success && !r.recalled);
+  else if (ui.outcome === 'fail') list = list.filter(r => !r.success && !r.recalled);
+  else if (ui.outcome === 'talk') list = list.filter(reportWantsTalk);
+  else if (ui.outcome === 'haul') list = list.filter(r => r.success && !r.claimed && !r.recalled);
+  if (q) {
+    list = list.filter(r => {
+      const parts = offerTitleParts(r);
+      const crew = (r.memberDetails || []).map(m => m.name).join(' ');
+      const hay = [r.title, r.zone, parts.stem, parts.zone, r.family, r.summary, crew].join(' ').toLowerCase();
+      return hay.includes(q);
     });
-    Object.keys(byCat).forEach(cat => {
-      lootBits.push(`${esc(cat)}: ${byCat[cat].join(', ')}`);
-    });
-    if (lootBits.length) {
-      lines.push(`<div class="line"><span class="label">Loot</span>${lootBits.join(' · ')}</div>`);
-    }
   }
-
-  if (!lines.length) return '';
-  return `<div class="report-detail">${lines.join('')}</div>`;
+  return list;
 }
 
 function renderReports() {
   const root = document.getElementById('reports');
-  root.innerHTML = '';
-  const list = (state.data?.reports || []).slice().reverse();
-  if (!list.length) {
-    root.innerHTML = '<div class="loading">No reports yet</div>';
+  const count = document.getElementById('reportsCount');
+  const sub = document.getElementById('reportsSub');
+  const all = (state.data?.reports || []).length;
+  const list = filteredReports();
+  syncFilterClears('reportsToolbar');
+
+  if (sub) {
+    sub.textContent = all ? (all + ' on file') : 'archive';
+  }
+  if (count) {
+    count.textContent = all
+      ? (list.length === all ? `${all} report${all === 1 ? '' : 's'}` : `${list.length} of ${all}`)
+      : '';
+  }
+
+  if (!all) {
+    root.innerHTML = `<div class="empty-illust report-empty">
+      <img src="${ASSET}empty-board.jpg" alt=""/>
+      <p>No field reports yet — dispatch a team from the Board.</p>
+    </div>`;
+    root.querySelector('.report-empty').onclick = () => setTab('board');
     return;
   }
+  if (!list.length) {
+    root.innerHTML = '<div class="loading">No reports match these filters</div>';
+    return;
+  }
+
+  root.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'reports-grid';
   list.forEach(r => {
     const el = document.createElement('article');
-    el.className = 'mission ' + (r.success ? 'report-ok' : 'report-bad');
-    el.style.cursor = 'default';
-    el.innerHTML = `
-      <h3>${esc(r.title)}</h3>
-      <div class="meta" style="grid-column:1/-1"><span class="chip">${r.success ? 'Success' : 'Failure'}</span>
-      ${r.claimed ? '<span class="chip">Claimed</span>' : ''}</div>
-      <div class="demands" style="color:var(--muted)">${esc(r.summary)}</div>
-      ${reportDetailHtml(r)}`;
-    root.appendChild(el);
+    fillReportCard(el, r);
+    grid.appendChild(el);
   });
+  root.appendChild(grid);
 }
 
 function render() {
@@ -5145,6 +5618,12 @@ function syncBoardFiltersFromDom() {
   renderOffers();
 }
 
+function syncReportsFiltersFromDom() {
+  state.reports.q = document.getElementById('reportSearch').value || '';
+  state.reports.outcome = document.getElementById('reportOutcome').value || '';
+  renderReports();
+}
+
 function filterClearDefault(id) {
   if (id === 'rosterSort' || id === 'boardSort') return 'name';
   if (id === 'rosterNearby' || id === 'rosterParty') return false;
@@ -5263,6 +5742,8 @@ document.getElementById('boardSearch').addEventListener('input', syncBoardFilter
 ['boardFamily', 'boardZone', 'boardTier', 'boardReward', 'boardSort'].forEach(id => {
   document.getElementById(id).addEventListener('change', syncBoardFiltersFromDom);
 });
+document.getElementById('reportSearch').addEventListener('input', syncReportsFiltersFromDom);
+document.getElementById('reportOutcome').addEventListener('change', syncReportsFiltersFromDom);
 document.querySelectorAll('.pane-toolbar .filter-clear').forEach(btn => {
   btn.addEventListener('click', (e) => {
     e.preventDefault();
@@ -5285,6 +5766,7 @@ document.querySelectorAll('.pane-toolbar .filter-clear').forEach(btn => {
   bindToggle('rosterParty', () => state.roster.party, setRosterParty);
   syncFilterClears('rosterToolbar');
   syncFilterClears('boardToolbar');
+  syncFilterClears('reportsToolbar');
 })();
 document.getElementById('btnStart').onclick = () => {
   if (state.members.length < 1) return;

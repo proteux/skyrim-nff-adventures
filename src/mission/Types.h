@@ -140,5 +140,13 @@ namespace nffa::mission {
         std::vector<MemberReport> memberDetails;
         std::vector<LootLine> loot;
         std::int32_t goldLoot = 0;
+        // Contract snapshot so the archive matches the board after the offer is gone.
+        std::string zone;
+        Family family = Family::Combat;
+        int tier = 0;
+        int difficulty = 0;
+        int rarity = 0;
+        std::vector<RewardType> rewardTypes;
+        bool recalled = false;
     };
 }

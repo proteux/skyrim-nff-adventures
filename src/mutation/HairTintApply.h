@@ -7,7 +7,7 @@ namespace nffa::mutation {
     // FaceGen remesh only as last resort when soft path cannot run.
     void ApplyHairTint(RE::Actor* actor, FollowerState& state);
 
-    // Portrait clone: soft tint + mirror subject's live HairTint materials. Never FaceGen-remesh.
+    // Portrait clone: Actor/FaceGen UpdateHairColor + NiOverride/material mirror; sync remesh if needed.
     void ApplyHairTintToClone(RE::Actor* subject, RE::Actor* clone, const FollowerState& state);
 
     // FaceGen preprocessed heads off + QueueNiNodeUpdate. For intentional HeadPart remeshes

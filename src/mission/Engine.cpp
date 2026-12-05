@@ -32,7 +32,9 @@
 #include "mutation/SoftDeps.h"
 
 #include <algorithm>
+#include <format>
 #include <random>
+#include <unordered_set>
 
 #include <RE/M/Misc.h>
 
@@ -63,6 +65,23 @@ namespace nffa::mission {
                 return id;
             }
             return 0;
+        }
+
+        std::string FollowerDisplayName(std::uint32_t id) {
+            auto* actor = game::ActorByFormId(id);
+            if (const char* n = actor ? actor->GetDisplayFullName() : nullptr; n && n[0]) {
+                return n;
+            }
+            return std::format("Follower {:08X}", id);
+        }
+
+        void CopyContractToReport(ReportEntry& report, const ActiveMission& m) {
+            report.zone = m.zone;
+            report.family = m.family;
+            report.tier = m.tier;
+            report.difficulty = m.difficulty;
+            report.rarity = m.rarity;
+            report.rewardTypes = m.rewardTypes;
         }
 
         std::vector<std::uint32_t> DedupeIds(const std::vector<std::uint32_t>& in) {
@@ -990,21 +1009,14 @@ namespace nffa::mission {
         report.members = m.memberFormIds;
         report.adventureLevelBefore = orderRank_;
         report.adventureLevelAfter = orderRank_;
-
-        auto memberName = [](RE::Actor* actor, std::uint32_t id) -> std::string {
-            if (actor && actor->GetDisplayFullName() && actor->GetDisplayFullName()[0]) {
-                return actor->GetDisplayFullName();
-            }
-            return std::format("Follower {:08X}", id);
-        };
+        CopyContractToReport(report, m);
 
         report.memberDetails.reserve(m.memberFormIds.size());
         for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
             const auto id = m.memberFormIds[mi];
-            auto* actor = game::ActorByFormId(id);
             MemberReport mr;
             mr.formId = id;
-            mr.name = memberName(actor, id);
+            mr.name = FollowerDisplayName(id);
             const auto& key = keys[mi];
             if (!key.empty()) {
                 const auto& st = mutations_.Ensure(key);
@@ -1129,8 +1141,24 @@ namespace nffa::mission {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, refund, nullptr);
         }
         game::BeginMissionReturn(m->memberFormIds);
-        reports_.push_back(
-            { m->id, m->title, false, true, NowDays(), m->memberFormIds, "Recalled - rewards forfeited, 50% cost refunded" });
+        ReportEntry rec;
+        rec.missionId = m->id;
+        rec.title = m->title;
+        rec.success = false;
+        rec.claimed = true;
+        rec.recalled = true;
+        rec.whenGameDays = NowDays();
+        rec.members = m->memberFormIds;
+        rec.summary = "Recalled - rewards forfeited, 50% cost refunded";
+        CopyContractToReport(rec, *m);
+        rec.memberDetails.reserve(m->memberFormIds.size());
+        for (auto id : m->memberFormIds) {
+            MemberReport mr;
+            mr.formId = id;
+            mr.name = FollowerDisplayName(id);
+            rec.memberDetails.push_back(std::move(mr));
+        }
+        reports_.push_back(std::move(rec));
         Notify("Mission recalled");
         SyncTalkTrackUnlocked();
         SyncRosterTrackUnlocked();
@@ -1955,11 +1983,17 @@ namespace nffa::mission {
             for (const auto& line : r.loot) {
                 loot.push_back({ { "name", line.name }, { "category", line.category }, { "count", line.count } });
             }
+            nlohmann::json types = nlohmann::json::array();
+            for (auto rt : r.rewardTypes) {
+                types.push_back(static_cast<int>(rt));
+            }
             j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
                 { "claimed", r.claimed }, { "when", r.whenGameDays }, { "summary", r.summary }, { "members", members },
                 { "adventureXpGain", r.adventureXpGain }, { "adventureLevelBefore", r.adventureLevelBefore },
                 { "adventureLevelAfter", r.adventureLevelAfter }, { "memberDetails", std::move(details) },
-                { "loot", std::move(loot) }, { "goldLoot", r.goldLoot } });
+                { "loot", std::move(loot) }, { "goldLoot", r.goldLoot }, { "zone", r.zone },
+                { "family", static_cast<int>(r.family) }, { "tier", r.tier }, { "difficulty", r.difficulty },
+                { "rarity", r.rarity }, { "rewardTypes", std::move(types) }, { "recalled", r.recalled } });
         }
         j["parked"] = nlohmann::json::array();
         for (const auto& ref : game::ParkedRefs()) {
@@ -2193,6 +2227,18 @@ namespace nffa::mission {
                 e.adventureLevelBefore = r.value("adventureLevelBefore", 0);
                 e.adventureLevelAfter = r.value("adventureLevelAfter", 0);
                 e.goldLoot = r.value("goldLoot", 0);
+                e.zone = r.value("zone", "");
+                SanitizeHudText(e.zone);
+                e.family = static_cast<Family>(r.value("family", 0));
+                e.tier = r.value("tier", 0);
+                e.difficulty = r.value("difficulty", 0);
+                e.rarity = r.value("rarity", 0);
+                e.recalled = r.value("recalled", false);
+                if (r.contains("rewardTypes")) {
+                    for (const auto& t : r["rewardTypes"]) {
+                        e.rewardTypes.push_back(static_cast<RewardType>(t.get<int>()));
+                    }
+                }
                 if (r.contains("members")) {
                     for (const auto& mem : r["members"]) {
                         if (auto id = parseId(mem)) {

@@ -28,8 +28,9 @@ namespace nffa::mutation {
             std::uint32_t rgb;
             float multiple;
         };
-        constexpr EyeGlow kVampGlow{ 0xFF3030, 8.0f };
-        constexpr EyeGlow kWereGlow{ 0xFFD040, 8.0f };
+        // High multiples — eye meshes often need a push; tint also forces iris hue.
+        constexpr EyeGlow kVampGlow{ 0xFF2020, 16.0f };
+        constexpr EyeGlow kWereGlow{ 0xFFE010, 16.0f };
         constexpr const char* kFallbackEyeNodes[] = { "Eyes" };
 
         bool SexMatches(const RE::BGSHeadPart* hp, bool female) {
@@ -85,10 +86,31 @@ namespace nffa::mutation {
                 return { "vampire" };
             }
             if (keyword == "yellow") {
-                return { "yellow", "amber", "gold" };
+                // Prefer gold/yellow; amber is a muted last resort (vanilla Eyes*Amber).
+                return { "gold", "yellow", "amber" };
             }
             return { keyword };
         }
+
+        // Higher = better wild-animal yellow. Amber alone is weak.
+        int YellowPickRank(const RE::BGSHeadPart* hp) {
+            const auto lower = LowerEdid(hp);
+            if (lower.empty()) {
+                return 0;
+            }
+            const bool gold = lower.find("gold") != std::string::npos;
+            const bool yellow = lower.find("yellow") != std::string::npos;
+            const bool amber = lower.find("amber") != std::string::npos;
+            if (gold || yellow) {
+                return 2;
+            }
+            if (amber) {
+                return 1;
+            }
+            return 0;
+        }
+
+        bool IsWeakYellowPick(const RE::BGSHeadPart* hp) { return YellowPickRank(hp) < 2; }
 
         bool EditorMatchesKeyword(const RE::BGSHeadPart* hp, std::string_view keyword) {
             if (keyword.empty()) {
@@ -192,6 +214,11 @@ namespace nffa::mutation {
             if (!geom) {
                 return false;
             }
+            auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
+            auto* lighting = shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
+            if (lighting && lighting->flags.any(RE::BSShaderProperty::EShaderPropertyFlag::kEyeReflect)) {
+                return true;
+            }
             const char* name = geom->name.c_str();
             if (!name || !*name) {
                 return false;
@@ -282,11 +309,16 @@ namespace nffa::mutation {
                     kNoIndex, color);
                 ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderEmissiveMultiple,
                     kNoIndex, multiple);
+                // Tint forces iris hue even when OwnEmit is ignored by the eye shader.
+                ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor,
+                    kNoIndex, color);
             }
             if (auto* root = actor->Get3D(false)) {
                 ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
             }
             WriteMaterialEyeGlow(actor, &glow);
+            logger::info("Eyes: glow {:08X} rgb={:06X} mult={:.1f} nodes={}", actor->GetFormID(), glow.rgb,
+                glow.multiple, nodes.size());
             return true;
         }
 
@@ -303,6 +335,8 @@ namespace nffa::mutation {
                     skee::OverrideParam::kParam_ShaderEmissiveColor, kNoIndex);
                 ov->RemoveNodeOverride(actor, female, node.c_str(),
                     skee::OverrideParam::kParam_ShaderEmissiveMultiple, kNoIndex);
+                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor,
+                    kNoIndex);
             }
             if (auto* root = actor->Get3D(false)) {
                 ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
@@ -321,6 +355,8 @@ namespace nffa::mutation {
             if (const auto glow = GlowForKeyword(keyword)) {
                 if (!ApplyOverrideEyeGlow(actor, *glow)) {
                     WriteMaterialEyeGlow(actor, &*glow);
+                    logger::info("Eyes: glow material-only {:08X} rgb={:06X} (no Override nodes)",
+                        actor->GetFormID(), glow->rgb);
                 }
             } else {
                 ClearOverrideEyeGlow(actor);
@@ -350,11 +386,27 @@ namespace nffa::mutation {
             if (!data || keyword.empty()) {
                 return out;
             }
+            std::vector<std::pair<int, std::uint32_t>> ranked;
             for (auto* hp : data->GetFormArray<RE::BGSHeadPart>()) {
                 if (!IsEyeCandidate(hp, female, race, keyword)) {
                     continue;
                 }
-                out.push_back(hp->GetFormID());
+                const int rank = keyword == "yellow" ? YellowPickRank(hp) : 1;
+                ranked.emplace_back(rank, hp->GetFormID());
+            }
+            if (ranked.empty()) {
+                return out;
+            }
+            // Yellow: keep only the best rank tier (gold/yellow over amber).
+            if (keyword == "yellow") {
+                const int best = std::max_element(ranked.begin(), ranked.end(),
+                    [](const auto& a, const auto& b) { return a.first < b.first; })->first;
+                ranked.erase(std::remove_if(ranked.begin(), ranked.end(),
+                                 [best](const auto& p) { return p.first < best; }),
+                    ranked.end());
+            }
+            for (const auto& [_, id] : ranked) {
+                out.push_back(id);
             }
             std::sort(out.begin(), out.end());
             out.erase(std::unique(out.begin(), out.end()), out.end());
@@ -375,12 +427,17 @@ namespace nffa::mutation {
         bool EnsureAssignment(RE::Actor* actor, FollowerState& state, std::string_view keyword) {
             if (auto* chosen = ResolveEyes(state.eyesChosen);
                 chosen && EditorMatchesKeyword(chosen, keyword)) {
-                if (state.eyesOriginal.empty()) {
-                    if (auto* cur = CurrentEyes(actor)) {
-                        state.eyesOriginal = model::RefOf(cur);
+                // Upgrade stuck amber picks when a real gold/yellow HeadPart exists.
+                if (keyword == "yellow" && IsWeakYellowPick(chosen)) {
+                    state.eyesChosen = {};
+                } else {
+                    if (state.eyesOriginal.empty()) {
+                        if (auto* cur = CurrentEyes(actor)) {
+                            state.eyesOriginal = model::RefOf(cur);
+                        }
                     }
+                    return true;
                 }
-                return true;
             }
 
             auto* base = actor ? actor->GetActorBase() : nullptr;

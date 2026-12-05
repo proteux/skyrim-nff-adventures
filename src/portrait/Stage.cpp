@@ -7,6 +7,9 @@
 #include "portrait/SmpPhysics.h"
 #include "portrait/Stem.h"
 
+#include <functional>
+#include <memory>
+
 namespace nffa::portrait {
     namespace {
         constexpr float kPi = std::numbers::pi_v<float>;
@@ -287,31 +290,32 @@ namespace nffa::portrait {
     }
 
     void Stage::ScheduleCloneAppearanceResync() {
-        // Soft hair tint / SetEyeTexture need FaceGen hair+eye geoms. Those often land a tick
-        // after Is3DLoaded, so the first SyncCloneBody can no-op on materials.
+        // Soft hair tint / SetEyeTexture need FaceGen hair+eye geoms. Head often attaches after
+        // body/weapons; sync remesh + several delayed retries cover that.
         const auto gen = boothGen_;
         auto* tasks = SKSE::GetTaskInterface();
         if (!tasks) {
             return;
         }
-        tasks->AddTask([this, gen] {
+        constexpr int kResyncPasses = 6;
+        auto pass = std::make_shared<int>(1);
+        auto tick = std::make_shared<std::function<void()>>();
+        *tick = [this, gen, pass, tick]() {
             if (gen != boothGen_ || !active_ || !copyReady_) {
                 return;
             }
             if (auto* target = target_.get(); auto* copy = copy_.get()) {
                 SyncCloneBody(target, copy, /*mirrorOBody=*/false);
-                logger::info("Portrait stage: appearance resync 1 on clone {:08X}", copyId_);
+                logger::info("Portrait stage: appearance resync {} on clone {:08X}", *pass, copyId_);
             }
-            SKSE::GetTaskInterface()->AddTask([this, gen] {
-                if (gen != boothGen_ || !active_ || !copyReady_) {
-                    return;
+            if (*pass < kResyncPasses) {
+                ++(*pass);
+                if (auto* t = SKSE::GetTaskInterface()) {
+                    t->AddTask(*tick);
                 }
-                if (auto* target = target_.get(); auto* copy = copy_.get()) {
-                    SyncCloneBody(target, copy, /*mirrorOBody=*/false);
-                    logger::info("Portrait stage: appearance resync 2 on clone {:08X}", copyId_);
-                }
-            });
-        });
+            }
+        };
+        tasks->AddTask(*tick);
     }
 
     void Stage::FailCopy(const char* reason) {
