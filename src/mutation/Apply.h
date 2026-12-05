@@ -11,8 +11,14 @@ namespace nffa::mutation {
     // Morphs + gear always; AV/skill bumps only when state.needsApply (fresh mut).
     void ApplyFollower(RE::Actor* actor, FollowerState& state);
 
-    // Portrait booth: reapply NFFA appearance muts on a PlaceAtMe clone (same soft paths as live).
-    // No AV/boons/gear/vamp. Overlay WriteAll only (no RebuildAssignments). HairShift remesh OK.
+    // Live vs portrait-booth visual apply. Every appearance mut must go through
+    // ApplyAppearanceVisuals — booth is the same pipeline with safer flags, not a parallel list.
+    enum class AppearanceKind : std::uint8_t { Live, Booth };
+
+    void ApplyAppearanceVisuals(RE::Actor* actor, FollowerState& state, AppearanceKind kind);
+
+    // Portrait booth: ApplyAppearanceVisuals(..., Booth). Foreign layers (MTF/OBody/alpha)
+    // stay in BodySync mirrors.
     void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state);
 
     // Debug: wipe muts/gear/talks and restore appearance immediately (overlays/hair/eyes/morphs/boons).

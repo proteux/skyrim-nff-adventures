@@ -15,8 +15,8 @@ namespace nffa::mutation {
     // Call each Engine::Tick — counts down grace, then enables writes and flushes a few actors.
     void TickAppearanceWrites(Ledger& ledger);
 
-    void ApplyOverlays(RE::Actor* actor, FollowerState& state);
-    void ApplyOverlaysToClone(RE::Actor* clone, const FollowerState& state);
+    // rebuildAssignments=false: WriteAll only (portrait booth — do not reshuffle slots).
+    void ApplyOverlays(RE::Actor* actor, FollowerState& state, bool rebuildAssignments = true);
     // Portrait booth: mirror RaceMenu overlay textures (MTF tattoos + scars) onto a clone.
     void CopySubjectOverlaysToClone(RE::Actor* subject, RE::Actor* clone);
     // Debug / strip: clear every stored overlay assignment on the actor now (C++ + Papyrus).

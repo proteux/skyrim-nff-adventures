@@ -72,8 +72,9 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 - Weight it in `Catalog.cpp` `BuildWeights`; add `RevealDialogue` variants + keep `CrypticHint` for cryptic report flavor.
 - Conflict rules in `Conflicts`.
 - Mission effect in `ScoreMods.cpp`; world effect in `Apply.cpp`.
-- Optional `hairTint` (`0xRRGGBB`): add a matching ColorForm in PluginGen + `HairTintApply.cpp` RGB→localId table.
-- Optional `eyes` keyword: extend `AliasesFor` in `EyesApply.cpp` if a new color token needs extra editor-id aliases.
+- **Looks different on the follower?** Wire the visual through `ApplyAppearanceVisuals` in `Apply.cpp` (or a helper it already calls: overlays / `ApplyHairTint` / `ApplyEyes` / `ApplyBody` / `ApplyHair` / `SyncHauntedOpacity`). Live and portrait booth share that pipeline (`AppearanceKind::Live` vs `Booth`) — do **not** add a live-only visual side path or a separate `Apply*ToClone` list, or the photo booth will miss it. Booth-only safety belongs in flags (`bypassGrace`, no remesh, no overlay rebuild), not a second copy of the effect list. Foreign layers (MTF overlays/eye glow, OBody/RaceMenu morphs, subject alpha) stay as BodySync mirrors, not mut writers.
+- Optional `hairTint` (`0xRRGGBB`): add a matching ColorForm in PluginGen + `HairTintApply.cpp` RGB→localId table (booth inherits automatically via `ApplyHairTint`).
+- Optional `eyes` keyword: extend `AliasesFor` in `EyesApply.cpp` if a new color token needs extra editor-id aliases (booth uses the same `ApplyEyes` with soft opts).
 - Pure logic stays in `nffa_core` + `tests/main.cpp`. Keep ESP free of hard masters.
 
 ## Non-goals (for now)

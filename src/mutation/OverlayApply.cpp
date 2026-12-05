@@ -519,28 +519,25 @@ namespace nffa::mutation {
         ClearAppearanceDeferred(actor->GetFormID());
     }
 
-    void ApplyOverlays(RE::Actor* actor, FollowerState& state) {
+    void ApplyOverlays(RE::Actor* actor, FollowerState& state, bool rebuildAssignments) {
         if (!actor || !OverrideReady()) {
             return;
         }
         const bool female = IsFemaleActor(actor);
         const bool canWrite = g_writesAllowed.load() && actor->Is3DLoaded();
-        RebuildAssignments(actor, state, female, canWrite);
-        if (!canWrite) {
-            NoteAppearanceDeferred(actor->GetFormID());
-            return;
+        if (rebuildAssignments) {
+            RebuildAssignments(actor, state, female, canWrite);
+            if (!canWrite) {
+                NoteAppearanceDeferred(actor->GetFormID());
+                return;
+            }
+        } else {
+            // Booth: stored assignments only — no reshuffle while photographing.
+            if (!canWrite || state.overlays.empty()) {
+                return;
+            }
         }
         WriteAll(actor, state, female);
-    }
-
-    void ApplyOverlaysToClone(RE::Actor* clone, const FollowerState& state) {
-        if (!clone || !OverrideReady() || state.overlays.empty() || !g_writesAllowed.load()) {
-            return;
-        }
-        if (!clone->Is3DLoaded()) {
-            return;
-        }
-        WriteAll(clone, state, IsFemaleActor(clone));
     }
 
     void CopySubjectOverlaysToClone(RE::Actor* subject, RE::Actor* clone) {

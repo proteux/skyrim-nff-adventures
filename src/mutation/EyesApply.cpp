@@ -458,14 +458,16 @@ namespace nffa::mutation {
         }
     }
 
-    void ApplyEyes(RE::Actor* actor, FollowerState& state) {
+    void ApplyEyes(RE::Actor* actor, FollowerState& state, EyesApplyOpts opts) {
         if (!actor) {
             return;
         }
 
         const auto want = ActiveEyesKeyword(state);
         if (want.empty()) {
-            RestoreEyes(actor, state);
+            if (opts.restoreIfNone) {
+                RestoreEyes(actor, state);
+            }
             return;
         }
 
@@ -481,22 +483,31 @@ namespace nffa::mutation {
                 state.eyesChosen = model::RefOf(curated);
                 logger::info("Eyes: {} [{}] curated TextureSet {:08X}", state.key, want, curated->GetFormID());
             }
-            if (AppearanceWritesAllowed()) {
+            if (opts.bypassGrace || AppearanceWritesAllowed()) {
                 CallEyesUtil(actor, curated);
-                SyncEyeGlow(actor, want, /*bypassGrace=*/false);
+                SyncEyeGlow(actor, want, opts.bypassGrace);
             }
             return;
         }
 
         // Leaving a curated TextureSet assignment for a HeadPart keyword.
         if (!state.eyesChosen.empty() && !ResolveEyes(state.eyesChosen)) {
-            RestoreEyes(actor, state);
+            if (opts.restoreIfNone) {
+                RestoreEyes(actor, state);
+            } else {
+                state.eyesChosen = {};
+                state.eyesOriginal = {};
+            }
         }
 
         // Keyword changed (e.g. vamp → blue) — drop prior assignment so we re-pick.
         if (auto* chosen = ResolveEyes(state.eyesChosen);
             chosen && !EditorMatchesKeyword(chosen, want)) {
-            RestoreEyes(actor, state);
+            if (opts.restoreIfNone) {
+                RestoreEyes(actor, state);
+            } else {
+                state.eyesChosen = {};
+            }
         }
 
         if (!EnsureAssignment(actor, state, want)) {
@@ -507,28 +518,9 @@ namespace nffa::mutation {
             state.eyesChosen = {};
             return;
         }
-        // Always soft-apply when assigned (SetEyeTexture does not persist across 3D reload).
-        ApplyEyeHeadPart(actor, chosen, /*remeshFallback=*/true, /*bypassGrace=*/false);
-        SyncEyeGlow(actor, want, /*bypassGrace=*/false);
-    }
-
-    void ApplyEyesToClone(RE::Actor* clone, const FollowerState& state) {
-        if (!clone || state.eyesChosen.empty()) {
-            return;
-        }
-        const auto want = ActiveEyesKeyword(state);
-        if (auto* curated = CuratedEyeTex(want)) {
-            CallEyesUtil(clone, curated);
-            SyncEyeGlow(clone, want, /*bypassGrace=*/true);
-            return;
-        }
-        auto* chosen = ResolveEyes(state.eyesChosen);
-        if (!chosen) {
-            return;
-        }
-        // Never remesh the booth clone for eyes — preserves FaceGen custom hair.
-        ApplyEyeHeadPart(clone, chosen, /*remeshFallback=*/false, /*bypassGrace=*/true);
-        SyncEyeGlow(clone, want, /*bypassGrace=*/true);
+        // Soft SetEyeTexture; remesh only when allowed (never on portrait booth clones).
+        ApplyEyeHeadPart(actor, chosen, opts.remeshFallback, opts.bypassGrace);
+        SyncEyeGlow(actor, want, opts.bypassGrace);
     }
 
     void CopySubjectEyeGlowToClone(RE::Actor* subject, RE::Actor* clone) {

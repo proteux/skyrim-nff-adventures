@@ -167,39 +167,43 @@ namespace nffa::mutation {
 
         void SyncHauntedOpacity(RE::Actor* actor, const FollowerState& state);
 
-        // Deferred post-load flush: morphs + overlays + hair together (never during SKSE PostLoad).
-        void ApplyAppearanceNow(RE::Actor* actor, FollowerState& state) {
+        // Single appearance pipeline for live followers and portrait clones.
+        // Add new *visual* mut effects here (or in a helper this calls) — never live-only.
+        void ApplyAppearanceVisualsImpl(RE::Actor* actor, FollowerState& state, AppearanceKind kind) {
             CoalesceVampMut(state);
             CoalesceWereMut(state);
+
+            const bool booth = kind == AppearanceKind::Booth;
             ApplyBody(actor, state);
-            ApplyOverlays(actor, state);
+            ApplyOverlays(actor, state, /*rebuildAssignments=*/!booth);
             ApplyHair(actor, state);
-            ApplyHairTint(actor, state);
-            ApplyEyes(actor, state);
+            ApplyHairTint(actor, state, /*bypassGrace=*/booth);
+            ApplyEyes(actor, state,
+                EyesApplyOpts{
+                    .bypassGrace = booth,
+                    .remeshFallback = !booth,
+                    .restoreIfNone = !booth,
+                });
+            SyncHauntedOpacity(actor, state);
+
+            // HairShift remesh is intentional; soft tint/eyes never remesh FaceGen hair.
+            if (booth) {
+                const bool hairShift =
+                    !state.hairChosen.empty() || state.Has(MutId::HairShift);
+                if (hairShift) {
+                    RefreshFaceGenAppearance(actor);
+                    actor->DoReset3D(false);
+                    actor->Update3DModel();
+                }
+                logger::info(
+                    "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={} haunted={}",
+                    actor->GetFormID(), state.key, state.hairTintRgb, !state.eyesChosen.empty(), hairShift,
+                    state.Has(MutId::Haunted));
+            }
         }
 
-        void ApplyBoothAppearanceImpl(RE::Actor* clone, FollowerState& state) {
-            CoalesceVampMut(state);
-            CoalesceWereMut(state);
-            ApplyBody(clone, state);
-            // WriteAll only — do not RebuildAssignments while photographing.
-            ApplyOverlaysToClone(clone, state);
-            const bool hairShift =
-                !state.hairChosen.empty() || state.Has(MutId::HairShift);
-            ApplyHair(clone, state);
-            ApplyHairTint(clone, state, /*bypassGrace=*/true);
-            // Soft SetEyeTexture + mut glow; never remesh (preserves FaceGen hair).
-            ApplyEyesToClone(clone, state);
-            SyncHauntedOpacity(clone, state);
-            if (hairShift) {
-                RefreshFaceGenAppearance(clone);
-                clone->DoReset3D(false);
-                clone->Update3DModel();
-            }
-            logger::info(
-                "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={} haunted={}",
-                clone->GetFormID(), state.key, state.hairTintRgb, !state.eyesChosen.empty(), hairShift,
-                state.Has(MutId::Haunted));
+        void ApplyAppearanceNow(RE::Actor* actor, FollowerState& state) {
+            ApplyAppearanceVisualsImpl(actor, state, AppearanceKind::Live);
         }
 
         void ApplyAvTweaksOnce(RE::Actor* actor, FollowerState& state) {
@@ -529,11 +533,15 @@ namespace nffa::mutation {
         SetAppearanceApplyHook(&ApplyAppearanceNow);
     }
 
-    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state) {
-        if (!clone) {
+    void ApplyAppearanceVisuals(RE::Actor* actor, FollowerState& state, AppearanceKind kind) {
+        if (!actor) {
             return;
         }
-        ApplyBoothAppearanceImpl(clone, state);
+        ApplyAppearanceVisualsImpl(actor, state, kind);
+    }
+
+    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state) {
+        ApplyAppearanceVisuals(clone, state, AppearanceKind::Booth);
     }
 
     void ApplyFollower(RE::Actor* actor, FollowerState& state) {
