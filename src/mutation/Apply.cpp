@@ -246,14 +246,14 @@ namespace nffa::mutation {
             SyncBoonAbility(actor, state.Has(MutId::Woodswalker), kWoodswalkerAb);
         }
 
-        // Haunted: keep the follower at 80% opacity. Re-assert on every apply — alpha
-        // does not survive load / cell transitions the way abilities do.
+        // Haunted: keep the follower at 65% opacity. Re-assert on every apply — alpha
+        // does not survive load / cell transitions the way abilities do. Do not force
+        // 1.0 when absent — other systems may own alpha.
         void SyncHauntedOpacity(RE::Actor* actor, const FollowerState& state) {
-            if (!actor) {
+            if (!actor || !state.Has(MutId::Haunted)) {
                 return;
             }
-            const float target = state.Has(MutId::Haunted) ? 0.8f : 1.0f;
-            actor->SetAlpha(target);
+            actor->SetAlpha(0.65f);
         }
 
         // Trophies / rings go on the follower themselves — NFF Normal chest is outfit kit, not loot.
@@ -442,6 +442,7 @@ namespace nffa::mutation {
             if (!actor) {
                 return;
             }
+            const bool wasHaunted = state.Has(MutId::Haunted);
             state.muts.clear();
             state.gear.clear();
             state.pendingTalks.clear();
@@ -467,7 +468,10 @@ namespace nffa::mutation {
             ApplyEyes(actor, state);
             ApplyVampireWere(actor, state);
             ApplyBoonAbilities(actor, state);
-            SyncHauntedOpacity(actor, state);
+            // Undo our opacity only when we had set it.
+            if (wasHaunted) {
+                actor->SetAlpha(1.0f);
+            }
 
             // Magelight can delay Papyrus QueueNiNodeUpdate; force a mesh rebuild now.
             CallHairUtilRefresh(actor);
