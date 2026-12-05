@@ -431,21 +431,22 @@ rosterTrackQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 
 var questKey = quest.FormKey;
 
-// Intro (stage 0 only, Sera): explains the system, then unlocks the board.
-var introTopic = MakeTopic(Key(0x809), "nffa_IntroTopic", "I hear you run a ledger for adventurers.");
+// Intro (stage 0 only, Sera): explains the system, teaches powers, then unlocks the board.
+// Gate on BoardTalkFac (on her base) like the other Sera topics — GetIsAliasRef was silently
+// failing in dialogue, so the journal objective never advanced.
+var introTopic = MakeTopic(Key(0x809), "nffa_IntroTopic", "I heard you know of some additional work that needs to be done?");
+introTopic.Priority = 90; // Sit above NFF follower clutter so the quest line is easy to spot.
 var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
-    "That I do. The Order sends followers on contracts while you handle the big threats.",
+    "I did. I keep the Order's ledger. I have contracts for your companions while you handle the big threats.",
     extraLines:
     [
-        "Pick a job from the board, assign one to three available followers, pay the gold, and wait.",
-        "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
-        "When they return, talk to me to trade the haul, then sell what's left.",
-        "I'll grant you the Adventures: Missions power. Use it when you're ready to look at the ledger.",
+        "That's what Adventures are: pick a job from the board, assign one to three people who are free, pay for their supplies, and send them out.",
+        "Their odds ride on level, skills, and the gear they wear. When they return, settle the haul with me: take what you want, or ask me to sell the rest.",
+        "I'll teach you two spells. Adventures: Missions opens the board. Adventures: Photo Booth captures faces for the roster.",
+        "Use Missions when you're ready. Ask me anytime if you want the ledger again, and you're welcome to hire me if you'd rather keep the desk somewhere else.",
     ]);
-// GetIsAliasRef (not GetIsID): ESL local FormIDs in GetIsID CTDAs often fail to match.
-introInfo.Conditions.Clear();
-introInfo.Conditions.Add(IsAlias(1)); // SeraAlias
-introInfo.Conditions.Add(StageLessThan(questKey, 10));
+// MakeInfo already adds BoardTalkFac; only gate on tutorial not yet unlocked.
+introInfo.Conditions.Add(StageNotDone(questKey, 10));
 introTopic.Responses.Add(introInfo);
 LinkResponseChain(introTopic);
 
@@ -510,13 +511,11 @@ var sellHaulBranch = new DialogBranch(Key(0x813), SkyrimRelease.SkyrimSE)
 };
 sellHaulTopic.Branch = sellHaulBranch.ToNullableLink();
 
-// Skip practice (Sera, stages 20–30).
+// Skip practice (Sera, stages 20–30). BoardTalkFac from MakeInfo — same gate as other Sera lines.
 var skipTopic = MakeTopic(Key(0x80C), "nffa_SkipTopic", "I've got the idea - let's move on.");
 var skipInfo = MakeInfo(Key(0x80D), "nffa_Skip_0", "Fair enough. The board's yours whenever you need it.");
-skipInfo.Conditions.Clear();
-skipInfo.Conditions.Add(IsAlias(1)); // SeraAlias
 skipInfo.Conditions.Add(StageDone(questKey, 20));
-skipInfo.Conditions.Add(StageLessThan(questKey, 40));
+skipInfo.Conditions.Add(StageNotDone(questKey, 40));
 skipTopic.Responses.Add(skipInfo);
 LinkResponseChain(skipTopic);
 
@@ -935,45 +934,6 @@ ConditionFloat InFaction(FormKey faction)
     };
 }
 
-ConditionFloat IsId(FormKey npc)
-{
-    var data = new GetIsIDConditionData { RunOnType = Condition.RunOnType.Subject };
-    data.Object = new FormLinkOrIndex<IReferenceableObjectGetter>(data, npc);
-    return new ConditionFloat
-    {
-        CompareOperator = CompareOperator.EqualTo,
-        ComparisonValue = 1,
-        Data = data,
-    };
-}
-
-ConditionFloat IsAlias(int aliasIndex)
-{
-    var data = new GetIsAliasRefConditionData
-    {
-        RunOnType = Condition.RunOnType.Subject,
-        ReferenceAliasIndex = aliasIndex,
-    };
-    return new ConditionFloat
-    {
-        CompareOperator = CompareOperator.EqualTo,
-        ComparisonValue = 1,
-        Data = data,
-    };
-}
-
-ConditionFloat StageLessThan(FormKey questForm, float stage)
-{
-    var data = new GetStageConditionData { RunOnType = Condition.RunOnType.Subject };
-    data.Quest = new FormLinkOrIndex<IQuestGetter>(data, questForm);
-    return new ConditionFloat
-    {
-        CompareOperator = CompareOperator.LessThan,
-        ComparisonValue = stage,
-        Data = data,
-    };
-}
-
 ConditionFloat StageDone(FormKey questForm, int stage)
 {
     var data = new GetStageDoneConditionData
@@ -986,6 +946,22 @@ ConditionFloat StageDone(FormKey questForm, int stage)
     {
         CompareOperator = CompareOperator.EqualTo,
         ComparisonValue = 1,
+        Data = data,
+    };
+}
+
+ConditionFloat StageNotDone(FormKey questForm, int stage)
+{
+    var data = new GetStageDoneConditionData
+    {
+        RunOnType = Condition.RunOnType.Subject,
+        Stage = stage,
+    };
+    data.Quest = new FormLinkOrIndex<IQuestGetter>(data, questForm);
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.EqualTo,
+        ComparisonValue = 0,
         Data = data,
     };
 }

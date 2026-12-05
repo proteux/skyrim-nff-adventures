@@ -13,4 +13,7 @@ namespace nffa::portrait {
     // If portraits\<legacy>.png / dossiers\<legacy>.png exist and the <stem> files do not,
     // rename them. Safe to call on any thread (filesystem only).
     void MigrateLegacyStem(const std::filesystem::path& outputRoot, const std::string& stem, const std::string& legacy);
+
+    // Migrate hex→stem in global + scoped roots, then copy unscoped latest into the save scope.
+    void PrepareStem(const std::string& stem, const std::string& legacy);
 }

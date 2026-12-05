@@ -44,14 +44,15 @@ namespace nffa::ui {
             if (stem.empty()) {
                 return arr;
             }
-            for (const auto& e : portrait::ListPortraits(portrait::Settings::Get().outputRoot, stem)) {
+            const auto base = portrait::MagelightPortraitBase();
+            for (const auto& e : portrait::ListPortraits(portrait::ActiveRoot(), stem)) {
                 const auto mugName = e.mug.filename().string();
                 const auto dosName = e.dossier.filename().string();
                 const auto q = e.rev ? std::format("?v={}", e.rev) : std::string{};
                 arr.push_back({
                     { "id", e.id },
-                    { "mug", std::format("../../portraits/{}{}", mugName, q) },
-                    { "dossier", std::format("../../dossiers/{}{}", dosName, q) },
+                    { "mug", std::format("{}portraits/{}{}", base, mugName, q) },
+                    { "dossier", std::format("{}dossiers/{}{}", base, dosName, q) },
                     { "rev", e.rev },
                 });
             }
@@ -72,7 +73,7 @@ namespace nffa::ui {
             auto* actor = id ? game::ActorByFormId(id) : nullptr;
             if (actor) {
                 const auto stem = portrait::StemFor(actor);
-                portrait::MigrateLegacyStem(portrait::Settings::Get().outputRoot, stem, portrait::LegacyStem(id));
+                portrait::PrepareStem(stem, portrait::LegacyStem(id));
                 return stem;
             }
             return portrait::LegacyStem(id);
@@ -300,13 +301,13 @@ namespace nffa::ui {
                 auto* chest = game::NormalOutfitChest(actor);
                 const auto power = mission::ScoreMember(actor, mission::Family::Combat, chest);
                 const char* name = actor->GetDisplayFullName();
-                // Portrait file stem (model::FormRef stem); old runtime-hex PNGs are renamed on first sight.
+                // Portrait file stem (model::FormRef stem); migrate/import into this save's scope.
                 const auto stem = portrait::StemFor(actor);
-                portrait::MigrateLegacyStem(portrait::Settings::Get().outputRoot, stem, portrait::LegacyStem(id));
+                portrait::PrepareStem(stem, portrait::LegacyStem(id));
                 // Magelight caches portrait PNGs by URL — bust with file mtime when present.
                 std::uint64_t portraitRev = 0;
                 {
-                    const auto png = portrait::Settings::Get().outputRoot / L"portraits" /
+                    const auto png = portrait::ActiveRoot() / L"portraits" /
                                      (std::wstring(stem.begin(), stem.end()) + L".png");
                     std::error_code ec;
                     if (std::filesystem::is_regular_file(png, ec)) {
@@ -466,6 +467,7 @@ namespace nffa::ui {
             j["tutorialDone"] = eng.TutorialDone();
             j["tutorialStep"] = eng.TutorialStep();
             j["nffPresent"] = game::NffPresent();
+            j["portraitBase"] = portrait::MagelightPortraitBase();
             j["orderRank"] = eng.OrderRank();
             j["successes"] = eng.Successes();
             {
@@ -924,7 +926,7 @@ namespace nffa::ui {
                     return;
                 }
                 const auto stem = StemForFormId(id);
-                if (stem.empty() || !portrait::DeleteEntry(portrait::Settings::Get().outputRoot, stem, entryId)) {
+                if (stem.empty() || !portrait::DeleteEntry(portrait::ActiveRoot(), stem, entryId)) {
                     Notify("Portrait not found");
                 }
                 PushPortraitList(stem);

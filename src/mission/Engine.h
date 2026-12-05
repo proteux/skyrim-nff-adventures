@@ -117,6 +117,11 @@ namespace nffa::mission {
         nlohmann::json ToJson() const;
         void FromJson(const nlohmann::json& j);
 
+        // Opaque per-save folder id under OutputRoot/saves/<scope>/ for portraits.
+        // Minted on first use / load when missing; persists across Save As via cosave.
+        std::string PortraitScope() const;
+        std::string EnsurePortraitScope();
+
         bool ShowChanceDetails() const;
         void SetShowChanceDetails(bool v);
 
@@ -190,5 +195,7 @@ namespace nffa::mission {
         int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
         std::unordered_map<std::string, float> mutationWeightOverrides_;
         mutation::Ledger mutations_;
+        // mutable: ToJson may mint on first save while remaining const.
+        mutable std::string portraitScope_;  // 16 lowercase hex; empty until Ensure / load
     };
 }

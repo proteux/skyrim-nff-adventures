@@ -30,6 +30,8 @@
 #include "mutation/SoftDeps.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cctype>
 #include <format>
 #include <random>
 #include <unordered_set>
@@ -38,6 +40,26 @@
 
 namespace nffa::mission {
     namespace {
+        std::string MintPortraitScope() {
+            std::mt19937 rng(static_cast<std::uint32_t>(
+                                 std::chrono::steady_clock::now().time_since_epoch().count()) ^
+                             0xA50A17u);
+            std::uniform_int_distribution<std::uint32_t> dist;
+            return std::format("{:08x}{:08x}", dist(rng), dist(rng));
+        }
+
+        bool ValidPortraitScope(std::string_view scope) {
+            if (scope.empty() || scope.size() > 32) {
+                return false;
+            }
+            for (unsigned char c : scope) {
+                if (!std::isxdigit(c) || std::isupper(c)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         nlohmann::json FormRefOrLegacy(std::uint32_t runtimeId) {
             auto ref = model::RefOfRuntimeId(runtimeId);
             if (!ref.empty()) {
@@ -310,6 +332,7 @@ namespace nffa::mission {
             trackSera_ = false;
             rosterTrackKeys_.clear();
             skillFocusByKey_.clear();
+            portraitScope_.clear();
             // Keep mutationChancePercent_ — Config preference for testing.
             RefreshOffersUnlocked(true);
         }
@@ -320,6 +343,19 @@ namespace nffa::mission {
         game::ClearParked();
         ApplyTrackSera();
         SyncRosterTrackUnlocked();
+    }
+
+    std::string Engine::PortraitScope() const {
+        std::lock_guard lock(mx_);
+        return portraitScope_;
+    }
+
+    std::string Engine::EnsurePortraitScope() {
+        std::lock_guard lock(mx_);
+        if (!ValidPortraitScope(portraitScope_)) {
+            portraitScope_ = MintPortraitScope();
+        }
+        return portraitScope_;
     }
 
     void Engine::SetTutorialDone(bool v) {
@@ -1934,6 +1970,10 @@ namespace nffa::mission {
         j["nextMissionSeq"] = nextMissionSeq_;
         j["showChanceDetails"] = showChanceDetails_;
         j["trackSera"] = trackSera_;
+        if (!ValidPortraitScope(portraitScope_)) {
+            portraitScope_ = MintPortraitScope();
+        }
+        j["portraitScope"] = portraitScope_;
         j["rosterTrack"] = nlohmann::json::array();
         for (const auto& key : rosterTrackKeys_) {
             const auto colon = key.find(':');
@@ -2104,6 +2144,10 @@ namespace nffa::mission {
         nextMissionSeq_ = j.value("nextMissionSeq", 1u);
         showChanceDetails_ = j.value("showChanceDetails", false);
         trackSera_ = j.value("trackSera", false);
+        portraitScope_ = j.value("portraitScope", "");
+        if (!ValidPortraitScope(portraitScope_)) {
+            portraitScope_ = MintPortraitScope();
+        }
         rosterTrackKeys_.clear();
         if (j.contains("rosterTrack") && j["rosterTrack"].is_array()) {
             for (const auto& node : j["rosterTrack"]) {

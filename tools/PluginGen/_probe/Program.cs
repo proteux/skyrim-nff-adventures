@@ -1,5 +1,20 @@
-using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Plugins;
-var mod = new SkyrimMod(ModKey.FromFileName("NFFAdventures.esp"), SkyrimRelease.SkyrimSE);
-foreach (var p in typeof(SkyrimMod).GetProperties().Where(p => p.Name.Contains("Color") || p.Name.Contains("Colors")).OrderBy(p => p.Name))
-  Console.WriteLine($"{p.Name} : {p.PropertyType}");
+using Mutagen.Bethesda.Skyrim;
+
+var path = args[0];
+using var mod = SkyrimMod.CreateFromBinaryOverlay(path, SkyrimRelease.SkyrimSE);
+foreach (var topic in mod.DialogTopics.Where(t => (t.EditorID ?? "").Contains("Intro") || (t.EditorID ?? "").Contains("Skip")))
+{
+    Console.WriteLine($"DIAL {topic.EditorID} name={topic.Name} prio={topic.Priority}");
+    foreach (var info in topic.Responses)
+    {
+        foreach (var r in info.Responses)
+            Console.WriteLine($"  R{r.ResponseNumber}: {r.Text}");
+        foreach (var c in info.Conditions)
+        {
+            var d = c.Data;
+            var cmp = c is IConditionFloatGetter cf ? $"{cf.CompareOperator} {cf.ComparisonValue}" : "?";
+            Console.WriteLine($"  COND {cmp} {d.GetType().Name}");
+        }
+    }
+}

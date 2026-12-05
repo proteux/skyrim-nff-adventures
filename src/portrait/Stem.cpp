@@ -2,6 +2,8 @@
 
 #include "Debug.h"
 #include "model/FormRef.h"
+#include "portrait/History.h"
+#include "portrait/Settings.h"
 
 namespace nffa::portrait {
     std::string LegacyStem(RE::FormID runtimeId) { return std::format("{:08x}", static_cast<std::uint32_t>(runtimeId)); }
@@ -38,5 +40,16 @@ namespace nffa::portrait {
                 logger::info("Migrated portrait {} -> {}", legacy, stem);
             }
         }
+    }
+
+    void PrepareStem(const std::string& stem, const std::string& legacy) {
+        if (stem.empty()) {
+            return;
+        }
+        const auto& global = Settings::Get().outputRoot;
+        const auto scoped = ActiveRoot();
+        MigrateLegacyStem(global, stem, legacy);
+        MigrateLegacyStem(scoped, stem, legacy);
+        ImportUnscopedLatest(scoped, global, stem);
     }
 }

@@ -1,5 +1,8 @@
 #include "portrait/Settings.h"
 
+#include "mission/Engine.h"
+#include "portrait/History.h"
+
 namespace nffa::portrait {
     Settings& Settings::Get() {
         static Settings settings;
@@ -41,5 +44,13 @@ namespace nffa::portrait {
         logger::info("Portrait hide frames {}, mugshot {} of height at {}px, dossier {}x{}", hideFrames,
             mugshotFraction, mugshotSize, dossierWidth, dossierHeight);
         logger::info("Portrait output {}", outputRoot.string());
+    }
+
+    std::filesystem::path ActiveRoot() {
+        return ScopedRoot(Settings::Get().outputRoot, mission::Engine::Get().EnsurePortraitScope());
+    }
+
+    std::string MagelightPortraitBase() {
+        return MagelightBaseForScope(mission::Engine::Get().EnsurePortraitScope());
     }
 }

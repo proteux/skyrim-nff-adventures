@@ -34,7 +34,7 @@ namespace nffa::portrait {
             if (g_pendingStem.empty()) {
                 return;
             }
-            DeletePending(Settings::Get().outputRoot, g_pendingStem);
+            DeletePending(ActiveRoot(), g_pendingStem);
             logger::info("Portrait review: deleted pending PNGs for {}", g_pendingStem);
         }
 
@@ -46,7 +46,7 @@ namespace nffa::portrait {
             HideReview();
             g_pendingStem.clear();
             g_pendingName.clear();
-            if (!stem.empty() && !AcceptPending(Settings::Get().outputRoot, stem)) {
+            if (!stem.empty() && !AcceptPending(ActiveRoot(), stem)) {
                 logger::error("Portrait accept failed to promote pending for {}", stem);
                 Notify(std::format("Portrait save failed for {}", name));
             } else {
@@ -143,7 +143,7 @@ namespace nffa::portrait {
         g_pendingName = name;
         if (!g_review || !g_mod.v4()) {
             // No review UI — promote pending to latest immediately.
-            if (!AcceptPending(Settings::Get().outputRoot, stem)) {
+            if (!AcceptPending(ActiveRoot(), stem)) {
                 logger::error("Portrait auto-accept failed for {}", stem);
                 Notify(std::format("Portrait save failed for {}", name.empty() ? "follower" : name));
             } else {
@@ -156,8 +156,9 @@ namespace nffa::portrait {
         g_reviewOpen = true;
         const auto stamp = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
         const auto pending = PendingFileName(stem);
-        const auto portraitUrl = std::format("../../portraits/{}?t={}", pending, stamp);
-        const auto dossierUrl = std::format("../../dossiers/{}?t={}", pending, stamp);
+        const auto base = MagelightPortraitBase();
+        const auto portraitUrl = std::format("{}portraits/{}?t={}", base, pending, stamp);
+        const auto dossierUrl = std::format("{}dossiers/{}?t={}", base, pending, stamp);
         const auto script = std::format(
             "window.__nffaBooth && window.__nffaBooth.setReview && window.__nffaBooth.setReview({{name:{}, mugshot:{}, "
             "dossier:{}}})",

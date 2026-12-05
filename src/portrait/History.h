@@ -42,4 +42,13 @@ namespace nffa::portrait {
 
     // Delete latest pair only (legacy helper).
     void DeleteLatest(const std::filesystem::path& root, std::string_view stem);
+
+    // Per-save layout: OutputRoot/saves/<scope>/portraits|dossiers/
+    std::filesystem::path ScopedRoot(const std::filesystem::path& outputRoot, std::string_view scope);
+    // Magelight URL prefix from views/board|booth → "../../saves/<scope>/"
+    std::string MagelightBaseForScope(std::string_view scope);
+
+    // If scoped latest is missing but unscoped OutputRoot has it, copy (not move) into scope.
+    void ImportUnscopedLatest(const std::filesystem::path& scopedRoot, const std::filesystem::path& unscopedRoot,
+        std::string_view stem);
 }

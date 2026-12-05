@@ -20,7 +20,36 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
-        constexpr auto kCopyDeleteDelay = 500ms;  // hide, then delay before Disable/SetDelete
+        // Audio thread still tracks NiAVObject followers after cull; 500ms alone was not
+        // enough (Neisa / Adventurer AV at SkyrimSE+0CB5C5E / +0CB5C61).
+        constexpr auto kCopyDeleteDelay = 1500ms;   // after StopMovingSound + cull
+        constexpr auto kCopySetDeleteDelay = 500ms; // after Disable, before SetDelete
+
+        void SilenceCloneAudio(RE::Actor* copy) {
+            if (!copy) {
+                return;
+            }
+            copy->StopCurrentDialogue();
+            copy->UpdateSoundCallBack(true);
+            if (auto* process = copy->GetActorRuntimeData().currentProcess; process && process->high) {
+                for (auto& handle : process->high->soundHandles) {
+                    if (handle.IsValid()) {
+                        handle.FadeOutAndRelease(50);
+                    }
+                }
+            }
+            // Detach positional emitters before 3D goes away (SOUND_MSG::StopMovingSoundOnTarget).
+            if (auto* audio = RE::BSAudioManager::GetSingleton()) {
+                if (auto* object = copy->Get3D(false)) {
+                    audio->ComposeMessage(RE::SOUND_MSG::StopMovingSoundOnTarget, 0, 0, nullptr,
+                                          RE::NiPointer{ object });
+                }
+                if (auto* fp = copy->Get3D(true); fp && fp != copy->Get3D(false)) {
+                    audio->ComposeMessage(RE::SOUND_MSG::StopMovingSoundOnTarget, 0, 0, nullptr,
+                                          RE::NiPointer{ fp });
+                }
+            }
+        }
         constexpr int kSettleBurstSteps = 12;  // brief AI-on settle when not holding Space
         constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
         constexpr float kSettleStep = 1.0F / 60.0F;
@@ -893,14 +922,14 @@ namespace nffa::portrait {
             return;
         }
         copy->ClearExpressionOverride();
-        // Cull first so the grab is gone, but leave 3D alive long enough for the
-        // audio thread to drop emitters (Neisa portrait AV at SkyrimSE+0CB5C5E).
+        SilenceCloneAudio(copy.get());
+        // Cull so the grab is gone; keep 3D alive until audio drops moving emitters.
         if (auto* object = copy->Get3D()) {
             object->SetAppCulled(true);
         }
         const auto id = copy->GetFormID();
         disabledCopies_.push_back(copy);
-        logger::info("Portrait stage: hidden copy {:08X}, delete in {}ms", id,
+        logger::info("Portrait stage: silenced+hidden copy {:08X}, disable in {}ms", id,
                      std::chrono::duration_cast<std::chrono::milliseconds>(kCopyDeleteDelay).count());
         std::thread([this, copy = std::move(copy)]() mutable {
             std::this_thread::sleep_for(kCopyDeleteDelay);
@@ -913,12 +942,27 @@ namespace nffa::portrait {
                     std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
                     return;
                 }
+                SilenceCloneAudio(copy.get());
                 const auto id = copy->GetFormID();
                 copy->Disable();
-                logger::info("Portrait stage: disabled copy {:08X}", id);
-                copy->SetDelete(true);
-                logger::info("Portrait stage: deleted copy {:08X}", id);
-                std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
+                logger::info("Portrait stage: disabled copy {:08X}, delete in {}ms", id,
+                             std::chrono::duration_cast<std::chrono::milliseconds>(kCopySetDeleteDelay).count());
+                std::thread([this, copy = std::move(copy), id]() mutable {
+                    std::this_thread::sleep_for(kCopySetDeleteDelay);
+                    auto* tasks2 = SKSE::GetTaskInterface();
+                    if (!tasks2) {
+                        return;
+                    }
+                    tasks2->AddTask([this, copy = std::move(copy), id]() mutable {
+                        if (!copy || copy->IsDeleted()) {
+                            std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
+                            return;
+                        }
+                        copy->SetDelete(true);
+                        logger::info("Portrait stage: deleted copy {:08X}", id);
+                        std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
+                    });
+                }).detach();
             });
         }).detach();
     }
@@ -933,6 +977,7 @@ namespace nffa::portrait {
         SKSE::GetTaskInterface()->AddTask([pending = std::move(pending)]() mutable {
             for (auto& copy : pending) {
                 if (copy && !copy->IsDeleted()) {
+                    SilenceCloneAudio(copy.get());
                     copy->Disable();
                     copy->SetDelete(true);
                 }

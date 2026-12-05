@@ -1014,6 +1014,48 @@ int main() {
         CHECK(ListPortraits(root, stem).empty());
 
         std::filesystem::remove_all(root, ec);
+
+        using nffa::portrait::ImportUnscopedLatest;
+        using nffa::portrait::MagelightBaseForScope;
+        using nffa::portrait::ScopedRoot;
+        CHECK(ScopedRoot(std::filesystem::path("Data/Magelight/NFFAdventures"), "aabbccddeeff0011") ==
+              std::filesystem::path("Data/Magelight/NFFAdventures/saves/aabbccddeeff0011"));
+        CHECK(MagelightBaseForScope("aabbccddeeff0011") == "../../saves/aabbccddeeff0011/");
+
+        const auto scopeRoot = std::filesystem::temp_directory_path() / "nffa_portrait_scope_test";
+        const auto globalRoot = scopeRoot / "global";
+        const auto scoped = ScopedRoot(scopeRoot, "deadbeefcafebabe");
+        std::filesystem::remove_all(scopeRoot, ec);
+        std::filesystem::create_directories(globalRoot / "portraits", ec);
+        std::filesystem::create_directories(globalRoot / "dossiers", ec);
+        {
+            std::ofstream out(globalRoot / "portraits" / LatestFileName(stem), std::ios::binary);
+            out << "mug-global";
+            std::ofstream out2(globalRoot / "dossiers" / LatestFileName(stem), std::ios::binary);
+            out2 << "dos-global";
+        }
+        ImportUnscopedLatest(scoped, globalRoot, stem);
+        CHECK(std::filesystem::exists(scoped / "portraits" / LatestFileName(stem)));
+        CHECK(std::filesystem::exists(scoped / "dossiers" / LatestFileName(stem)));
+        {
+            std::ifstream in(scoped / "dossiers" / LatestFileName(stem));
+            std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK(body == "dos-global");
+        }
+        // Second import must not overwrite an existing scoped file.
+        {
+            std::ofstream out(globalRoot / "dossiers" / LatestFileName(stem), std::ios::binary);
+            out << "dos-changed";
+        }
+        ImportUnscopedLatest(scoped, globalRoot, stem);
+        {
+            std::ifstream in(scoped / "dossiers" / LatestFileName(stem));
+            std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK(body == "dos-global");
+        }
+        // Global file must remain (copy, not move).
+        CHECK(std::filesystem::exists(globalRoot / "dossiers" / LatestFileName(stem)));
+        std::filesystem::remove_all(scopeRoot, ec);
     }
 
     if (failures) {

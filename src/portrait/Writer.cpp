@@ -90,12 +90,13 @@ namespace nffa::portrait {
     void DeletePortraitFiles(const std::wstring& formIdHexStem) {
         std::string stem;
         std::ranges::transform(formIdHexStem, std::back_inserter(stem), [](wchar_t c) { return static_cast<char>(c); });
-        DeleteLatest(Settings::Get().outputRoot, stem);
+        DeleteLatest(ActiveRoot(), stem);
     }
 
     void SaveImages(const Job& job, DirectX::ScratchImage& frame) {
         const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         const auto& settings = Settings::Get();
+        const auto root = ActiveRoot();
 
         std::string error;
         DirectX::ScratchImage rgba;
@@ -110,15 +111,15 @@ namespace nffa::portrait {
             const int height = static_cast<int>(image.height);
             std::string stem;  // ASCII by construction (sanitized plugin name + hex)
             std::ranges::transform(job.slug, std::back_inserter(stem), [](wchar_t c) { return static_cast<char>(c); });
-            MigrateLegacyStem(settings.outputRoot, stem, job.legacy);
+            PrepareStem(stem, job.legacy);
 
             const auto pending = PendingFileName(stem);
             const std::wstring pendingWide(pending.begin(), pending.end());
             error = SaveOne(image, MugshotRect(width, height, settings.mugshotFraction), settings.mugshotSize, settings.mugshotSize,
-                settings.outputRoot / L"portraits" / pendingWide);
+                root / L"portraits" / pendingWide);
             if (error.empty()) {
                 error = SaveOne(image, DossierRect(width, height), settings.dossierWidth, settings.dossierHeight,
-                    settings.outputRoot / L"dossiers" / pendingWide);
+                    root / L"dossiers" / pendingWide);
             }
         }
 

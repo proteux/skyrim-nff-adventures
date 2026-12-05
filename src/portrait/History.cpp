@@ -251,4 +251,30 @@ namespace nffa::portrait {
         }
         RemovePair(root, LatestFileName(stem));
     }
+
+    std::filesystem::path ScopedRoot(const std::filesystem::path& outputRoot, std::string_view scope) {
+        return outputRoot / "saves" / std::filesystem::path(scope);
+    }
+
+    std::string MagelightBaseForScope(std::string_view scope) {
+        return std::format("../../saves/{}/", scope);
+    }
+
+    void ImportUnscopedLatest(const std::filesystem::path& scopedRoot, const std::filesystem::path& unscopedRoot,
+        std::string_view stem) {
+        if (stem.empty() || scopedRoot.empty() || unscopedRoot.empty() || scopedRoot == unscopedRoot) {
+            return;
+        }
+        const auto latest = LatestFileName(stem);
+        for (const wchar_t* folder : { L"portraits", L"dossiers" }) {
+            const auto from = FolderFile(unscopedRoot, folder, latest);
+            const auto to = FolderFile(scopedRoot, folder, latest);
+            if (!ExistsFile(from) || ExistsFile(to)) {
+                continue;
+            }
+            std::error_code ec;
+            std::filesystem::create_directories(to.parent_path(), ec);
+            std::filesystem::copy_file(from, to, std::filesystem::copy_options::skip_existing, ec);
+        }
+    }
 }

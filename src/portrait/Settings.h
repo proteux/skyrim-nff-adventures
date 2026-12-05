@@ -15,4 +15,9 @@ namespace nffa::portrait {
     };
 
     std::filesystem::path GameDir();
+
+    // OutputRoot/saves/<portraitScope> — minting scope via Engine cosave.
+    std::filesystem::path ActiveRoot();
+    // "../../saves/<scope>/" for Magelight views under views/board|booth.
+    std::string MagelightPortraitBase();
 }

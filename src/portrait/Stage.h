@@ -80,7 +80,7 @@ namespace nffa::portrait {
         void ScheduleCloneAppearanceResync();
         void TrySettleCloneAppearance();
         void FailCopy(const char* reason);
-        void DeleteCopy();          // cull now, Disable+SetDelete after a short delay
+        void DeleteCopy();          // silence+cull, delay Disable, delay SetDelete
         void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load)
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         void ApplyPose();

@@ -3254,13 +3254,16 @@ function renderCoach() {
   el.classList.add('show');
 }
 
+function portraitBase() {
+  return (state.data && state.data.portraitBase) || '../../';
+}
 function portrait(hex, rev) {
   const q = rev ? ('?v=' + rev) : '';
-  return '../../portraits/' + hex + '.png' + q;
+  return portraitBase() + 'portraits/' + hex + '.png' + q;
 }
 function dossier(hex, rev) {
   const q = rev ? ('?v=' + rev) : '';
-  return '../../dossiers/' + hex + '.png' + q;
+  return portraitBase() + 'dossiers/' + hex + '.png' + q;
 }
 function fallbackShot(img) {
   const mug = img.dataset.mug;
