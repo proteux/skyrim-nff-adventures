@@ -1017,7 +1017,7 @@ namespace nffa::mission {
             const float perf = PerformanceFromChance(m.successChance);
             auto types = m.rewardTypes;
             if (types.empty()) {
-                types = { RewardType::Gold, RewardType::Collectables, RewardType::Crafting };
+                types = { RewardType::Gold, RewardType::Collectables, RewardType::Smithing };
             }
             std::uint32_t haulSeed = 2166136261u;
             for (unsigned char c : m.id) {

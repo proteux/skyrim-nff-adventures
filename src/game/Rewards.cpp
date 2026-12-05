@@ -5,23 +5,23 @@
 #include "mission/Chance.h"
 #include "model/FormRef.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cctype>
 #include <random>
+#include <string_view>
 #include <vector>
 
 namespace nffa::game {
     namespace {
         constexpr const char* kLotd = "LegacyoftheDragonborn.esm";
-        constexpr int kMaxGearItems = 40;
+        constexpr int kMaxPoolItems = 40;
+        constexpr int kMaxStack = 12;
+        constexpr std::int32_t kCurioMinValue = 25;
+        constexpr std::int32_t kLotdMiscMinValue = 5;
 
-        struct LootEntry {
-            const char* plugin;
-            std::uint32_t localId;
-            int minRarity;  // 1–5
-        };
-
-        struct GearPoolEntry {
+        struct ValuedPoolEntry {
             std::string plugin;
             std::uint32_t localId = 0;
             std::int32_t goldValue = 0;
@@ -34,7 +34,11 @@ namespace nffa::game {
             bool forStaff = false;
         };
 
-        std::vector<GearPoolEntry> g_gearPool;
+        std::vector<ValuedPoolEntry> g_gearPool;
+        std::vector<ValuedPoolEntry> g_smithingPool;
+        std::vector<ValuedPoolEntry> g_alchemyPool;
+        std::vector<ValuedPoolEntry> g_arcanePool;
+        std::vector<ValuedPoolEntry> g_collectablesPool;
         std::vector<EnchPoolEntry> g_enchPool;
         RE::TESObjectREFR* g_haulChest = nullptr;
         bool g_haulMenuSession = false;
@@ -70,57 +74,128 @@ namespace nffa::game {
             return data && data->LookupModByName(kLotd) != nullptr;
         }
 
-        const LootEntry kCollectables[] = {
-            { "Skyrim.esm", 0x1B22C, 1 },
-            { "Skyrim.esm", 0x1AFB2, 1 },
-            { "Skyrim.esm", 0x63B46, 2 },
-            { "Skyrim.esm", 0x63B45, 2 },
-            { "Skyrim.esm", 0x63B42, 3 },
-            { "Skyrim.esm", 0x63B43, 3 },
-            { "Skyrim.esm", 0x63B47, 4 },
-            { "Skyrim.esm", 0x63B44, 4 },
-            { "Skyrim.esm", 0x2E4FF, 5 },
-            { "Skyrim.esm", 0x3AD5B, 5 },
-        };
-
-        const LootEntry kCrafting[] = {
-            { "Skyrim.esm", 0x5ACE4, 1 },
-            { "Skyrim.esm", 0x5ACE5, 1 },
-            { "Skyrim.esm", 0x3AD5F, 2 },
-            { "Skyrim.esm", 0x3AD60, 2 },
-            { "Skyrim.esm", 0x3AD61, 3 },
-            { "Skyrim.esm", 0x3AD63, 3 },
-            { "Skyrim.esm", 0x5AD93, 4 },
-            { "Skyrim.esm", 0x5ADA0, 4 },
-            { "Skyrim.esm", 0x5AD9D, 5 },
-            { "Skyrim.esm", 0x3AD5B, 5 },
-        };
-
-        void RollFromTable(mission::ActiveMission& out, const LootEntry* table, std::size_t n, int rarityCeiling,
-            float performance, std::mt19937& rng, const char* category) {
-            const int effective =
-                std::clamp(static_cast<int>(std::lround(static_cast<float>(rarityCeiling) * performance)), 1, rarityCeiling);
-            std::vector<const LootEntry*> pool;
-            pool.reserve(n);
-            for (std::size_t i = 0; i < n; ++i) {
-                if (table[i].minRarity <= effective) {
-                    pool.push_back(&table[i]);
-                }
-            }
-            if (pool.empty()) {
-                return;
-            }
-            const int rolls = std::max(1, static_cast<int>(std::lround(1.0f + static_cast<float>(effective) * performance)));
-            std::uniform_int_distribution<std::size_t> pick(0, pool.size() - 1);
-            for (int r = 0; r < rolls; ++r) {
-                const auto* e = pool[pick(rng)];
-                Add(out, e->plugin, e->localId, 1, category);
-            }
-        }
-
         bool HasUsableName(RE::TESForm* form) {
             const char* name = form ? form->GetName() : nullptr;
             return name && name[0];
+        }
+
+        bool ContainsCi(std::string_view hay, std::string_view needle) {
+            if (needle.empty() || hay.size() < needle.size()) {
+                return false;
+            }
+            for (std::size_t i = 0; i + needle.size() <= hay.size(); ++i) {
+                bool ok = true;
+                for (std::size_t j = 0; j < needle.size(); ++j) {
+                    if (std::tolower(static_cast<unsigned char>(hay[i + j])) !=
+                        std::tolower(static_cast<unsigned char>(needle[j]))) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (ok) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool EditorOrNameHas(RE::TESForm* form, std::string_view token) {
+            if (!form) {
+                return false;
+            }
+            if (const char* ed = form->GetFormEditorID(); ed && ContainsCi(ed, token)) {
+                return true;
+            }
+            if (const char* name = form->GetName(); name && ContainsCi(name, token)) {
+                return true;
+            }
+            return false;
+        }
+
+        bool MiscHasKeyword(RE::TESObjectMISC* misc, std::string_view kw) {
+            return misc && misc->HasKeywordString(kw);
+        }
+
+        bool IsGoldCoin(const model::FormRef& ref) {
+            return ref.localId == 0xF && ContainsCi(ref.plugin, "skyrim");
+        }
+
+        bool IsJewelryArmor(RE::TESObjectARMO* armor) {
+            if (!armor) {
+                return false;
+            }
+            using S = RE::BGSBipedObjectForm::BipedObjectSlot;
+            const bool ring = armor->HasPartOf(S::kRing);
+            const bool amulet = armor->HasPartOf(S::kAmulet);
+            if (!ring && !amulet) {
+                return false;
+            }
+            static constexpr S kBodyish[] = { S::kHead, S::kHair, S::kBody, S::kHands, S::kForearms, S::kFeet,
+                S::kCalves, S::kShield, S::kTail, S::kLongHair, S::kCirclet, S::kEars };
+            for (auto slot : kBodyish) {
+                if (armor->HasPartOf(slot)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool LooksLikeGem(RE::TESObjectMISC* misc) {
+            if (!misc) {
+                return false;
+            }
+            if (MiscHasKeyword(misc, "VendorItemGem")) {
+                return true;
+            }
+            static constexpr const char* kGemTokens[] = { "Gem", "Diamond", "Emerald", "Sapphire", "Ruby", "Amethyst",
+                "Garnet", "Flawless" };
+            for (auto* t : kGemTokens) {
+                if (EditorOrNameHas(misc, t)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool LooksLikeSmithing(RE::TESObjectMISC* misc) {
+            if (!misc || LooksLikeGem(misc)) {
+                return false;
+            }
+            if (MiscHasKeyword(misc, "VendorItemOreIngot") || MiscHasKeyword(misc, "VendorItemAnimalHide") ||
+                MiscHasKeyword(misc, "VendorItemAnimalPart")) {
+                return true;
+            }
+            static constexpr const char* kTokens[] = { "Ingot", "Ore", "Leather", "Hide", "DragonBone", "DragonScale",
+                "Bone", "Scale", "Strips", "Firewood", "Charcoal" };
+            for (auto* t : kTokens) {
+                if (EditorOrNameHas(misc, t)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool IsLotdMuseumMisc(RE::TESObjectMISC* misc, const model::FormRef& ref) {
+            if (!misc) {
+                return false;
+            }
+            if (ContainsCi(ref.plugin, "legacyofthedragonborn") || ContainsCi(ref.plugin, "dbm_")) {
+                return true;
+            }
+            if (const char* ed = misc->GetFormEditorID(); ed && ContainsCi(ed, "DBM_")) {
+                return true;
+            }
+            return false;
+        }
+
+        bool IsPlayableMisc(RE::TESObjectMISC* misc) {
+            if (!misc || !HasUsableName(misc) || misc->GetGoldValue() < 1) {
+                return false;
+            }
+            if ((misc->formFlags & RE::TESObjectMISC::RecordFlags::kNonPlayable) != 0) {
+                return false;
+            }
+            return true;
         }
 
         bool IsLootableWeapon(RE::TESObjectWEAP* weap) {
@@ -140,7 +215,21 @@ namespace nffa::game {
             if ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0) {
                 return false;
             }
+            // Jewelry goes to collectables, not gear.
+            if (IsJewelryArmor(armor)) {
+                return false;
+            }
             return true;
+        }
+
+        bool IsLootableJewelry(RE::TESObjectARMO* armor) {
+            if (!armor || !HasUsableName(armor) || armor->GetGoldValue() < 1) {
+                return false;
+            }
+            if ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0) {
+                return false;
+            }
+            return IsJewelryArmor(armor);
         }
 
         bool FormHasBuiltinEnchant(RE::TESBoundObject* bound) {
@@ -154,23 +243,34 @@ namespace nffa::game {
         }
 
         void EnsurePools() {
-            if (g_gearPool.empty()) {
+            if (g_gearPool.empty() && g_smithingPool.empty() && g_alchemyPool.empty() && g_arcanePool.empty() &&
+                g_collectablesPool.empty()) {
                 RebuildGearLootPool();
             }
         }
 
-        // Prefer pieces near the remaining budget / slots band so chests aren't iron-dagger spam.
-        void SpendGearBudget(mission::ActiveMission& out, int budget, std::mt19937& rng) {
+        void PushSorted(std::vector<ValuedPoolEntry>& pool, ValuedPoolEntry e) {
+            pool.push_back(std::move(e));
+        }
+
+        void SortPool(std::vector<ValuedPoolEntry>& pool) {
+            std::sort(pool.begin(), pool.end(),
+                [](const ValuedPoolEntry& a, const ValuedPoolEntry& b) { return a.goldValue < b.goldValue; });
+        }
+
+        // Value-band + value-weighted spend; cheap units may stack so alchemy feels like a harvest.
+        void SpendBudget(mission::ActiveMission& out, std::vector<ValuedPoolEntry>& pool, int budget,
+            const char* category, std::mt19937& rng, bool allowStacks) {
             EnsurePools();
-            if (g_gearPool.empty() || budget < 1) {
+            if (pool.empty() || budget < 1) {
                 return;
             }
             int remaining = budget;
             int placed = 0;
             const int targetSlots = std::clamp(budget / 90, 2, 5);
-            while (remaining > 0 && placed < kMaxGearItems) {
+            while (remaining > 0 && placed < kMaxPoolItems) {
                 std::size_t hi = 0;
-                while (hi < g_gearPool.size() && g_gearPool[hi].goldValue <= remaining) {
+                while (hi < pool.size() && pool[hi].goldValue <= remaining) {
                     ++hi;
                 }
                 if (hi == 0) {
@@ -185,13 +285,12 @@ namespace nffa::game {
                 std::vector<std::size_t> band;
                 band.reserve(hi);
                 for (std::size_t i = 0; i < hi; ++i) {
-                    const auto v = g_gearPool[i].goldValue;
+                    const auto v = pool[i].goldValue;
                     if (v >= bandLo && v <= bandHi) {
                         band.push_back(i);
                     }
                 }
                 if (band.empty()) {
-                    // Widen: upper half of affordable pool, else everything affordable.
                     const std::size_t mid = hi / 2;
                     for (std::size_t i = mid; i < hi; ++i) {
                         band.push_back(i);
@@ -205,13 +304,13 @@ namespace nffa::game {
 
                 std::uint64_t weightSum = 0;
                 for (const auto idx : band) {
-                    weightSum += static_cast<std::uint64_t>(std::max(1, g_gearPool[idx].goldValue));
+                    weightSum += static_cast<std::uint64_t>(std::max(1, pool[idx].goldValue));
                 }
                 std::uniform_int_distribution<std::uint64_t> pickW(1, std::max<std::uint64_t>(1, weightSum));
                 std::uint64_t roll = pickW(rng);
                 std::size_t chosen = band.front();
                 for (const auto idx : band) {
-                    const auto w = static_cast<std::uint64_t>(std::max(1, g_gearPool[idx].goldValue));
+                    const auto w = static_cast<std::uint64_t>(std::max(1, pool[idx].goldValue));
                     if (roll <= w) {
                         chosen = idx;
                         break;
@@ -219,9 +318,16 @@ namespace nffa::game {
                     roll -= w;
                 }
 
-                const auto& e = g_gearPool[chosen];
-                Add(out, e.plugin, e.localId, 1, "Gear");
-                remaining -= e.goldValue;
+                const auto& e = pool[chosen];
+                int count = 1;
+                if (allowStacks && e.goldValue > 0) {
+                    const int maxByBudget = remaining / e.goldValue;
+                    if (maxByBudget > 1 && e.goldValue <= ideal) {
+                        count = std::clamp(maxByBudget, 1, kMaxStack);
+                    }
+                }
+                Add(out, e.plugin, e.localId, count, category);
+                remaining -= e.goldValue * count;
                 ++placed;
             }
         }
@@ -462,6 +568,10 @@ namespace nffa::game {
 
     void RebuildGearLootPool() {
         g_gearPool.clear();
+        g_smithingPool.clear();
+        g_alchemyPool.clear();
+        g_arcanePool.clear();
+        g_collectablesPool.clear();
         g_enchPool.clear();
         auto* data = RE::TESDataHandler::GetSingleton();
         if (!data) {
@@ -476,20 +586,78 @@ namespace nffa::game {
             if (ref.empty()) {
                 continue;
             }
-            g_gearPool.push_back({ ref.plugin, ref.localId, weap->GetGoldValue() });
+            PushSorted(g_gearPool, { ref.plugin, ref.localId, weap->GetGoldValue() });
         }
         for (auto* armor : data->GetFormArray<RE::TESObjectARMO>()) {
-            if (!IsLootableArmor(armor)) {
-                continue;
-            }
             const auto ref = model::RefOf(armor);
             if (ref.empty()) {
                 continue;
             }
-            g_gearPool.push_back({ ref.plugin, ref.localId, armor->GetGoldValue() });
+            if (IsLootableJewelry(armor)) {
+                PushSorted(g_collectablesPool, { ref.plugin, ref.localId, armor->GetGoldValue() });
+                continue;
+            }
+            if (IsLootableArmor(armor)) {
+                PushSorted(g_gearPool, { ref.plugin, ref.localId, armor->GetGoldValue() });
+            }
         }
-        std::sort(g_gearPool.begin(), g_gearPool.end(),
-            [](const GearPoolEntry& a, const GearPoolEntry& b) { return a.goldValue < b.goldValue; });
+
+        for (auto* gem : data->GetFormArray<RE::TESSoulGem>()) {
+            if (!IsPlayableMisc(gem)) {
+                continue;
+            }
+            const auto ref = model::RefOf(gem);
+            if (ref.empty() || IsGoldCoin(ref)) {
+                continue;
+            }
+            PushSorted(g_arcanePool, { ref.plugin, ref.localId, gem->GetGoldValue() });
+        }
+
+        for (auto* ing : data->GetFormArray<RE::IngredientItem>()) {
+            if (!ing || !HasUsableName(ing) || ing->GetGoldValue() < 1) {
+                continue;
+            }
+            const auto ref = model::RefOf(ing);
+            if (ref.empty()) {
+                continue;
+            }
+            PushSorted(g_alchemyPool, { ref.plugin, ref.localId, ing->GetGoldValue() });
+        }
+
+        for (auto* misc : data->GetFormArray<RE::TESObjectMISC>()) {
+            if (!IsPlayableMisc(misc)) {
+                continue;
+            }
+            // Soul gems are TESSoulGem subclass — skip if already classified as soul gem form type.
+            if (misc->As<RE::TESSoulGem>()) {
+                continue;
+            }
+            const auto ref = model::RefOf(misc);
+            if (ref.empty() || IsGoldCoin(ref)) {
+                continue;
+            }
+            if (LooksLikeSmithing(misc)) {
+                PushSorted(g_smithingPool, { ref.plugin, ref.localId, misc->GetGoldValue() });
+                continue;
+            }
+            if (LooksLikeGem(misc) || IsLotdMuseumMisc(misc, ref)) {
+                const auto floor = IsLotdMuseumMisc(misc, ref) ? kLotdMiscMinValue : 1;
+                if (misc->GetGoldValue() >= floor) {
+                    PushSorted(g_collectablesPool, { ref.plugin, ref.localId, misc->GetGoldValue() });
+                }
+                continue;
+            }
+            // High-value curios that aren't mats / gems / LotD — personal keepsakes.
+            if (misc->GetGoldValue() >= kCurioMinValue) {
+                PushSorted(g_collectablesPool, { ref.plugin, ref.localId, misc->GetGoldValue() });
+            }
+        }
+
+        SortPool(g_gearPool);
+        SortPool(g_smithingPool);
+        SortPool(g_alchemyPool);
+        SortPool(g_arcanePool);
+        SortPool(g_collectablesPool);
 
         using CT = RE::MagicSystem::CastingType;
         using ST = RE::MagicSystem::SpellType;
@@ -515,6 +683,8 @@ namespace nffa::game {
         }
 
         logger::info("Gear loot pool: {} items, {} enchantments", g_gearPool.size(), g_enchPool.size());
+        logger::info("Material loot pools: smithing={} alchemy={} arcane={} collectables={}", g_smithingPool.size(),
+            g_alchemyPool.size(), g_arcanePool.size(), g_collectablesPool.size());
     }
 
     void BuildHaul(int tier, int rarity, const std::vector<mission::RewardType>& types, float performance,
@@ -535,6 +705,7 @@ namespace nffa::game {
 
         bool goldBonus = false;
         bool rolledGear = false;
+        const int matBudget = mission::MaterialBudgetAmount(t, rar, perf);
         for (auto rt : types) {
             switch (rt) {
             case mission::RewardType::Gold:
@@ -542,16 +713,21 @@ namespace nffa::game {
                 break;
             case mission::RewardType::Experience:
                 break;
-            case mission::RewardType::Gear: {
-                SpendGearBudget(out, mission::GearBudgetAmount(t, rar, perf), rng);
+            case mission::RewardType::Gear:
+                SpendBudget(out, g_gearPool, mission::GearBudgetAmount(t, rar, perf), "Gear", rng, false);
                 rolledGear = true;
                 break;
-            }
             case mission::RewardType::Collectables:
-                RollFromTable(out, kCollectables, std::size(kCollectables), rar, perf, rng, "Collectables");
+                SpendBudget(out, g_collectablesPool, matBudget, "Collectables", rng, true);
                 break;
-            case mission::RewardType::Crafting:
-                RollFromTable(out, kCrafting, std::size(kCrafting), rar, perf, rng, "Crafting");
+            case mission::RewardType::Smithing:
+                SpendBudget(out, g_smithingPool, matBudget, "Smithing", rng, true);
+                break;
+            case mission::RewardType::Alchemy:
+                SpendBudget(out, g_alchemyPool, matBudget, "Alchemy", rng, true);
+                break;
+            case mission::RewardType::Arcane:
+                SpendBudget(out, g_arcanePool, matBudget, "Arcane", rng, true);
                 break;
             }
         }
@@ -561,14 +737,13 @@ namespace nffa::game {
         if (rolledGear) {
             TryCriticalEnchant(out, rar, perf, rng);
         }
-        // Every success pays a gold floor; Gold reward type multiplies it.
         out.goldLoot = mission::GoldHaulAmount(t, rar, perf, goldBonus, LotdPresent());
         (void)family;
     }
 
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out) {
         using RT = mission::RewardType;
-        BuildHaul(tier, std::clamp(tier, 1, 5), { RT::Gold, RT::Collectables, RT::Crafting }, 0.75f, family, out, 0);
+        BuildHaul(tier, std::clamp(tier, 1, 5), { RT::Gold, RT::Collectables, RT::Smithing }, 0.75f, family, out, 0);
     }
 
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance) {

@@ -2052,7 +2052,9 @@ body::before {
               <option value="Gold">Gold</option>
               <option value="Gear">Gear</option>
               <option value="Collectables">Collectables</option>
-              <option value="Crafting">Crafting</option>
+              <option value="Smithing">Smithing</option>
+              <option value="Alchemy">Alchemy</option>
+              <option value="Arcane">Arcane</option>
               <option value="Training">Training</option>
             </select>
           </div>
@@ -3278,6 +3280,9 @@ const ICON_PATHS = {
   Gold: '<circle cx="12" cy="12" r="7"/><path d="M12 8v8M9.5 10.5c.6-1 1.5-1.5 2.5-1.5s2 .6 2 1.6c0 2.4-4.5 1.2-4.5 3.6 0 1 .9 1.8 2.5 1.8s1.9-.5 2.4-1.3"/>',
   Gear: '<path d="M14.5 4.5 16 7l2.8.4-2 2.2.5 2.8L14.5 14l-2.8 1.2-.5-2.8-2-2.2L12 7z"/><circle cx="9" cy="15" r="4"/><path d="M9 13v4M7 15h4"/>',
   Collectables: '<path d="M12 3 14.5 9.5 21 10.2 16 14.8 17.5 21 12 17.8 6.5 21 8 14.8 3 10.2 9.5 9.5z"/>',
+  Smithing: '<path d="M14 4 20 10M4 20l7-7"/><path d="M15.5 5.5 18.5 8.5"/><path d="M8 16l-3 5h5z"/>',
+  Alchemy: '<path d="M9 3h6"/><path d="M10 3v5L6 18a3 3 0 0 0 2.7 4h6.6A3 3 0 0 0 18 18L14 8V3"/><path d="M8 14h8"/>',
+  Arcane: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>',
   Crafting: '<path d="M14 4 20 10M4 20l7-7"/><path d="M15.5 5.5 18.5 8.5"/><path d="M8 16l-3 5h5z"/>',
   Training: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/><path d="m8.5 8.5 1.5 1.5M14 14l1.5 1.5M15.5 8.5 14 10M10 14 8.5 15.5"/>',
   Experience: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/><path d="m8.5 8.5 1.5 1.5M14 14l1.5 1.5M15.5 8.5 14 10M10 14 8.5 15.5"/>',
@@ -3322,8 +3327,11 @@ function rewardHint(type) {
   }
   if (type === 'Gold') return 'Larger gold packet in the haul';
   if (type === 'Gear') return 'Weapons and armor budget; rare Critical Success relics';
-  if (type === 'Collectables') return 'Gems, jewelry, curios';
-  if (type === 'Crafting') return 'Ingots and crafting materials';
+  if (type === 'Collectables') return 'Museum finds, gems, jewelry, and rare curios';
+  if (type === 'Smithing') return 'Ores, ingots, hides, and smithing materials from your load order';
+  if (type === 'Alchemy') return 'Alchemy ingredients from your load order';
+  if (type === 'Arcane') return 'Soul gems and arcane materials from your load order';
+  if (type === 'Crafting') return 'Ores, ingots, and smithing materials';
   return '';
 }
 
@@ -3348,7 +3356,9 @@ function estHaulChip(o) {
   const types = o.rewardTypes || [];
   const extras = [];
   if (types.includes('Collectables')) extras.push('curios');
-  if (types.includes('Crafting')) extras.push('mats');
+  if (types.includes('Smithing') || types.includes('Crafting')) extras.push('smithing');
+  if (types.includes('Alchemy')) extras.push('alchemy');
+  if (types.includes('Arcane')) extras.push('arcane');
   const extra = extras.length ? ` + ${extras.join('/')}` : gear;
   let title = `Estimated gold packet ${lo}–${hi}g (scales with success odds)${gear ? '; gear sold separately' : ''}`;
   if (o.hasGearReward && o.relicChance > 0) {

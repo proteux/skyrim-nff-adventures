@@ -13,7 +13,7 @@ namespace nffa::game {
     void BuildHaul(int tier, int rarity, const std::vector<mission::RewardType>& types, float performance,
         mission::Family family, mission::ActiveMission& out, std::uint32_t seed = 0);
 
-    // Legacy wrapper — uses Gold+Crafting defaults; prefer BuildHaul.
+    // Legacy wrapper — uses Gold+Collectables+Smithing defaults; prefer BuildHaul.
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out);
 
     // Applies permanent AV bumps for the mission family. Returns non-zero skill gains.

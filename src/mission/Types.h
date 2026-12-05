@@ -7,7 +7,16 @@
 namespace nffa::mission {
     enum class Family : std::uint8_t { Combat, Stealth, Arcane, Dig, Social };
 
-    enum class RewardType : std::uint8_t { Experience, Gear, Collectables, Crafting, Gold };
+    // Crafting (3) renamed Smithing — cosave ints for in-flight missions stay valid.
+    enum class RewardType : std::uint8_t {
+        Experience,    // 0
+        Gear,          // 1
+        Collectables,  // 2
+        Smithing,      // 3 (was Crafting)
+        Gold,          // 4
+        Alchemy,       // 5
+        Arcane,        // 6 — soul gems / arcane mats
+    };
 
     enum class FollowerStatus : std::uint8_t {
         Available,
@@ -46,7 +55,7 @@ namespace nffa::mission {
         std::string plugin;
         std::uint32_t localId = 0;
         std::int32_t count = 1;
-        std::string category;  // Gear / Collectables / Crafting — set when haul is built
+        std::string category;  // Gear / Collectables / Smithing / Alchemy / Arcane — set when haul is built
         std::string enchPlugin;
         std::uint32_t enchLocalId = 0;  // 0 = no ExtraEnchantment
         bool critical = false;

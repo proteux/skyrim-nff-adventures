@@ -81,6 +81,13 @@ int main() {
     CHECK(nffa::mission::RarityCostFactor(5) == 1.6f);
     CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Collectables)) == "Collectables");
     CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Experience)) == "Training");
+    CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Smithing)) == "Smithing");
+    CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Alchemy)) == "Alchemy");
+    CHECK(std::string(nffa::mission::RewardTypeName(nffa::mission::RewardType::Arcane)) == "Arcane");
+    // Cosave compat: Smithing occupies former Crafting ordinal 3.
+    CHECK(static_cast<int>(nffa::mission::RewardType::Smithing) == 3);
+    CHECK(static_cast<int>(nffa::mission::RewardType::Alchemy) == 5);
+    CHECK(static_cast<int>(nffa::mission::RewardType::Arcane) == 6);
 
     {
         using nffa::mission::CumulativeXpForLevel;
@@ -158,8 +165,13 @@ int main() {
         // Haul economy: high success chance → modest positive liquidate EV for Gold+Gear.
         using nffa::mission::GearBudgetAmount;
         using nffa::mission::GoldHaulAmount;
+        using nffa::mission::MaterialBudgetAmount;
         using nffa::mission::PerformanceFromChance;
         using nffa::mission::RarityCostFactor;
+        CHECK(MaterialBudgetAmount(1, 1, 1.0f) > 0);
+        CHECK(MaterialBudgetAmount(1, 1, 1.0f) < GearBudgetAmount(1, 1, 1.0f));
+        CHECK(MaterialBudgetAmount(5, 5, 1.0f) > MaterialBudgetAmount(1, 1, 1.0f));
+        CHECK(MaterialBudgetAmount(3, 3, 1.0f) > MaterialBudgetAmount(3, 3, 0.5f));
         auto dispatchCost = [](int tier, int difficulty, int rarity) {
             return static_cast<float>(GoldBaseline(tier, difficulty)) * RarityCostFactor(rarity);
         };

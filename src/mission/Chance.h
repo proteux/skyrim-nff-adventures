@@ -76,6 +76,16 @@ namespace nffa::mission {
                                0.5f));
     }
 
+    // Shared budget for Smithing / Alchemy / Arcane / Collectables (slightly under gear).
+    inline std::int32_t MaterialBudgetAmount(int tier, int rarity, float performance) {
+        const int t = std::clamp(tier, 1, 5);
+        const int r = std::clamp(rarity, 1, 5);
+        const float perf = std::clamp(performance, 0.2f, 1.0f);
+        return std::max(0, static_cast<std::int32_t>(
+                               (60.0f + 34.0f * static_cast<float>(t) + 48.0f * static_cast<float>(r)) * perf +
+                               0.5f));
+    }
+
     // Critical Success enchant chance on Gear hauls.
     inline float CritEnchantChance(int rarity, float performance) {
         const int r = std::clamp(rarity, 1, 5);
@@ -103,10 +113,14 @@ namespace nffa::mission {
             return "Gear";
         case RewardType::Collectables:
             return "Collectables";
-        case RewardType::Crafting:
-            return "Crafting";
+        case RewardType::Smithing:
+            return "Smithing";
         case RewardType::Gold:
             return "Gold";
+        case RewardType::Alchemy:
+            return "Alchemy";
+        case RewardType::Arcane:
+            return "Arcane";
         }
         return "Gold";
     }
