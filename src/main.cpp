@@ -73,6 +73,7 @@ namespace {
         ResolveHoldMarker();
         ResolveHaulChest();
         nffa::game::RebuildGearLootPool();
+        nffa::game::RebuildSpellLearnPool();
         nffa::mission::Engine::Get().RefreshOffers(true);
         logger::info("NFF Adventures {} data loaded (NFF {})", nffa::kVersion,
             nffa::game::NffPresent() ? "yes" : "no");

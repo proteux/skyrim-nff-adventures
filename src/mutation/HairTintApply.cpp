@@ -496,18 +496,35 @@ namespace nffa::mutation {
         }
     }
 
+    bool ActorHasFaceGraph(RE::Actor* actor) {
+        if (!actor) {
+            return false;
+        }
+        // Tint needs the actual face/hair NiNodes — FaceGenAnimationData alone is not enough.
+        return actor->GetFaceNodeSkinned() != nullptr || actor->GetFaceNode() != nullptr ||
+               actor->GetHeadPartObject(RE::BGSHeadPart::HeadPartType::kHair) != nullptr;
+    }
+
+    void RequestFaceGenRebuild(RE::Actor* actor) {
+        if (!actor) {
+            return;
+        }
+        // Async — head appears a beat later; booth polls ActorHasFaceGraph then tints.
+        if (!CallHairUtilRefresh(actor)) {
+            logger::warn("HairTint: RequestFaceGenRebuild Papyrus refresh failed on {:08X}", actor->GetFormID());
+        } else {
+            logger::info("HairTint: RequestFaceGenRebuild queued on {:08X}", actor->GetFormID());
+        }
+    }
+
     void RefreshFaceGenAppearance(RE::Actor* actor) {
         if (!actor) {
             return;
         }
-        // Prefer sync remesh for callers that tint immediately after (booth clone).
         if (RemeshHeadSync(actor)) {
             return;
         }
-        if (!CallHairUtilRefresh(actor)) {
-            actor->DoReset3D(false);
-            actor->Update3DModel();
-        }
+        RequestFaceGenRebuild(actor);
     }
 
     void ApplyHairTint(RE::Actor* actor, FollowerState& state) {
@@ -561,31 +578,38 @@ namespace nffa::mutation {
         state.hairTintRgb = static_cast<std::int32_t>(rgb);
     }
 
-    void ApplyHairTintToClone(RE::Actor* subject, RE::Actor* clone, const FollowerState& state) {
+    bool ApplyHairTintToClone(RE::Actor* subject, RE::Actor* clone, const FollowerState& state) {
         if (!clone || state.hairTintRgb < 0) {
             logger::info("HairTint: clone skip clone={} rgb={}", static_cast<const void*>(clone),
                 clone ? state.hairTintRgb : -1);
-            return;
+            return true;
         }
         const auto rgb = static_cast<std::uint32_t>(state.hairTintRgb) & 0x00FFFFFFu;
         const auto tint = NiColorFromRgb(rgb);
         auto* baseColor = CurrentHairColor(clone);
-        auto* face = clone->GetFaceNodeSkinned();
+        auto* face = clone->GetFaceNodeSkinned() ? clone->GetFaceNodeSkinned() : clone->GetFaceNode();
         auto* hairObj = clone->GetHeadPartObject(RE::BGSHeadPart::HeadPartType::kHair);
+        const bool faceReady = ActorHasFaceGraph(clone);
         logger::info(
-            "HairTint: clone begin sub={:08X} clone={:08X} 3D={} rgb={:06X} key={} baseColor={:08X} faceNode={} "
-            "headHairObj={} overrideApi={}",
+            "HairTint: clone begin sub={:08X} clone={:08X} 3D={} rgb={:06X} key={} baseColor={:08X} faceReady={} "
+            "faceNode={} headHairObj={} faceGenAnim={} overrideApi={}",
             subject ? subject->GetFormID() : 0u, clone->GetFormID(), clone->Get3D(false) != nullptr, rgb, state.key,
-            baseColor ? baseColor->GetFormID() : 0u, face != nullptr, hairObj != nullptr, GetOverrideApi() != nullptr);
+            baseColor ? baseColor->GetFormID() : 0u, faceReady, face != nullptr, hairObj != nullptr,
+            clone->GetFaceGenAnimationData() != nullptr, GetOverrideApi() != nullptr);
 
         if (!clone->Get3D(false)) {
             logger::info("HairTint: clone {:08X} no 3D yet", clone->GetFormID());
-            return;
+            return false;
         }
 
-        // Primary: engine hair-color push from ActorBase ColorForm / FaceGen subtree.
-        // PlaceAtMe clones often have FaceGen hair whose geom names ≠ live HeadPart names
-        // (JackieHair), so NiOverride-by-name and HairTint material walks miss entirely.
+        // Head arrives after body on PlaceAtMe clones. Remeshing while faceReady=false tears down
+        // the in-flight FaceGen attach and leaves pink bake forever — just wait.
+        if (!faceReady) {
+            logger::info("HairTint: clone {:08X} waiting for FaceGen head (no remesh)", clone->GetFormID());
+            return false;
+        }
+
+        // Primary: engine hair-color push (works on FaceGen bake without JackieHair node names).
         clone->UpdateHairColor();
         if (face) {
             face->UpdateHairColor(tint);
@@ -615,18 +639,20 @@ namespace nffa::mutation {
         const auto mirrored = MirrorHairMaterials(subject, clone);
         WriteMaterialHairTint(clone, tint);
 
-        // If FaceGen bake still doesn't expose live HeadPart names, rebuild head from ActorBase
-        // (sync — Papyrus QueueNiNodeUpdate is too late for same-tick tint).
+        // Face exists but live HeadPart hair names are absent — rebuild once from ActorBase.
         if (!subjectNodes.empty() && nameHits == 0 && !hairObj) {
-            logger::info("HairTint: clone {:08X} no HeadPart hair object — sync remesh then UpdateHairColor",
+            logger::info("HairTint: clone {:08X} face ready but no HeadPart hair — one sync remesh",
                 clone->GetFormID());
             RemeshHeadSync(clone);
             clone->UpdateHairColor();
-            if (auto* face2 = clone->GetFaceNodeSkinned()) {
+            if (auto* face2 = clone->GetFaceNodeSkinned() ? clone->GetFaceNodeSkinned() : clone->GetFaceNode()) {
                 face2->UpdateHairColor(tint);
             }
             if (auto* root2 = clone->Get3D(false)) {
                 root2->UpdateHairColor(tint);
+            }
+            if (auto* hair2 = clone->GetHeadPartObject(RE::BGSHeadPart::HeadPartType::kHair)) {
+                hair2->UpdateHairColor(tint);
             }
             ApplyOverrideHairTintNodes(clone, state.hairTintRgb, nodes, &matHits);
             MirrorHairMaterials(subject, clone);
@@ -637,7 +663,8 @@ namespace nffa::mutation {
             "HairTint: clone done {:08X} nameHits={}/{} matHits={} mirrored={} hairLike={} faceNode={} headHairObj={} "
             "sample=[{}]",
             clone->GetFormID(), nameHits, subjectNodes.size(), matHits, mirrored, CountHairLikeGeoms(clone),
-            clone->GetFaceNodeSkinned() != nullptr,
+            clone->GetFaceNodeSkinned() != nullptr || clone->GetFaceNode() != nullptr,
             clone->GetHeadPartObject(RE::BGSHeadPart::HeadPartType::kHair) != nullptr, JoinNames(cloneSample, 16));
+        return true;
     }
 }

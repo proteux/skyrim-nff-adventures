@@ -71,6 +71,7 @@ namespace nffa::mission {
         std::uint32_t formId = 0;
         std::string name;
         std::vector<SkillGain> skills;
+        std::vector<std::string> learnedSpells;
         bool wantsTalk = false;  // pendingTalks queued — talk quest / WantsWord dialogue
     };
 

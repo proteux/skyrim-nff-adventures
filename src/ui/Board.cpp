@@ -296,6 +296,7 @@ namespace nffa::ui {
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
+                    { "focusSkill", eng.GetSkillFocus(id) },
                     { "portraitRev", portraitRev }, { "location", ActorPlaceName(actor) } };
                 PushVitals(row, actor);
                 arr.push_back(std::move(row));
@@ -506,7 +507,7 @@ namespace nffa::ui {
                         skills.push_back({ { "skill", g.skill }, { "amount", g.amount } });
                     }
                     details.push_back({ { "formId", md.formId }, { "name", md.name }, { "skills", std::move(skills) },
-                        { "wantsTalk", md.wantsTalk } });
+                        { "learnedSpells", md.learnedSpells }, { "wantsTalk", md.wantsTalk } });
                 }
                 nlohmann::json loot = nlohmann::json::array();
                 for (const auto& line : r.loot) {
@@ -801,6 +802,37 @@ namespace nffa::ui {
                     Notify("You can only track three followers at a time");
                 } else if (result.empty()) {
                     Notify("Could not track follower");
+                }
+                SendState();
+                return;
+            }
+            if (cmd == "setFocusSkill") {
+                std::uint32_t id = 0;
+                std::string skill;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    id = j.value("formId", 0u);
+                    if (id == 0 && j.contains("formId") && j["formId"].is_string()) {
+                        id = ParseFormId(j["formId"].get<std::string>());
+                    }
+                    skill = j.value("skill", "");
+                } catch (...) {
+                    Notify("Could not set focus skill");
+                    return;
+                }
+                auto* actor = id ? game::ActorByFormId(id) : nullptr;
+                if (!actor || !game::IsNffFollower(actor)) {
+                    Notify("Not an NFF follower");
+                    return;
+                }
+                const auto result = eng.SetSkillFocus(actor->GetFormID(), skill);
+                if (result == "bad") {
+                    Notify("Unknown skill");
+                    return;
+                }
+                if (result.empty()) {
+                    Notify("Could not set focus skill");
+                    return;
                 }
                 SendState();
                 return;

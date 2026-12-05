@@ -780,7 +780,7 @@ body::before {
   background: var(--outcome);
 }
 .report .hero {
-  position: relative; height: 88px; flex: none;
+  position: relative; height: 108px; flex: none;
   background: #070b10;
   border-bottom: 1px solid rgba(var(--rarity-rgb), 0.22);
   overflow: hidden;
@@ -870,26 +870,39 @@ body::before {
   text-shadow: 0 1px 8px rgba(0,0,0,0.7);
 }
 .report .body {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  flex: 1; min-height: 0;
+  align-items: start;
+}
+.report .body.no-crew { grid-template-columns: 1fr; }
+.report .file {
   display: flex; flex-direction: column; gap: 8px;
-  padding: 10px 12px 12px; flex: 1; min-height: 0;
+  min-width: 0;
 }
 .report .report-head {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
 }
 .report h3 {
   margin: 0; min-width: 0;
-  font: 700 15px/1.25 var(--font-display);
+  font: 700 16px/1.2 var(--font-display);
   letter-spacing: 0.02em; color: var(--ink);
 }
 .report .when {
   flex: none;
   font: 600 10px/1 var(--font-display);
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint);
-  padding-top: 3px;
+  padding-top: 4px;
 }
 .report .flavor {
   margin: 0;
-  font-size: 12px; line-height: 1.4; color: var(--muted);
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(176,122,212,0.32);
+  background: rgba(176,122,212,0.1);
+  font-size: 12px; line-height: 1.4; color: var(--ink);
   font-style: italic;
 }
 .report .diff-row {
@@ -901,7 +914,7 @@ body::before {
 .report .diff-row .shape-s .num { font-size: 11px; margin-right: 4px; }
 .report .rewards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 6px;
 }
 .report .reward {
@@ -938,20 +951,23 @@ body::before {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .report-crew {
-  display: flex; gap: 8px;
+  display: flex; flex-direction: column; gap: 10px;
+  width: 116px; flex: none;
   min-height: 0;
 }
 .report-crew .mate {
-  flex: 1 1 0; min-width: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  flex: none; width: 116px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 5px;
 }
 .report-crew .mate img, .report-crew .mate .ph {
-  width: 100%; height: 88px;
+  width: 116px; height: 116px;
+  flex: none; min-height: 0; max-height: 116px;
   border-radius: 10px;
   object-fit: cover; object-position: top center;
   border: 1px solid var(--line);
   display: block;
   background: rgba(0,0,0,0.35);
+  box-shadow: 0 8px 18px rgba(0,0,0,0.35);
 }
 .report-crew .mate .ph {
   display: flex; align-items: center; justify-content: center;
@@ -960,19 +976,31 @@ body::before {
 .report-crew .mate .nm {
   font: 600 12px/1.2 var(--font-body); color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: 100%; text-align: center;
-}
-.report-crew .mate .sk {
-  font-size: 10px; line-height: 1.25; color: var(--frost);
   text-align: center;
 }
+.report-crew .mate .sk {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 3px;
+}
+.report-crew .sk-pill {
+  padding: 1px 5px; border-radius: 4px;
+  background: rgba(126,184,212,0.12);
+  border: 1px solid rgba(126,184,212,0.18);
+  font-size: 9px; line-height: 1.3; color: var(--frost);
+}
+.report-crew .sk-pill em {
+  font-style: normal; font-weight: 700; color: var(--ink);
+}
 .report-crew .mate.talk .nm { color: var(--ember); }
+.report-crew .mate.talk img, .report-crew .mate.talk .ph {
+  border-color: rgba(224,161,90,0.55);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.25), 0 8px 18px rgba(0,0,0,0.35);
+}
 .report-loot {
   display: flex; flex-direction: column; gap: 6px;
 }
 .report-loot-cat {
   display: flex; align-items: flex-start; gap: 8px;
-  padding: 6px 8px;
+  padding: 7px 8px;
   border-radius: 8px;
   border: 1px solid rgba(126,184,212,0.16);
   background: rgba(0,0,0,0.22);
@@ -981,18 +1009,23 @@ body::before {
   width: 22px; height: 22px; flex: none;
   display: grid; place-items: center;
   color: var(--rarity);
+  margin-top: 1px;
 }
 .report-loot-cat .ico svg { width: 14px; height: 14px; display: block; }
-.report-loot-cat .txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.report-loot-cat .txt { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .report-loot-cat .role {
   font-size: 8px; font-weight: 700; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--faint);
 }
-.report-loot-cat .name {
-  font-size: 12px; line-height: 1.35; color: var(--ink);
+.report-loot-cat .chips {
+  display: flex; flex-wrap: wrap; gap: 4px;
+}
+.report-loot-cat .chips .chip {
+  max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .report-talk, .report-claim {
-  padding: 8px 10px; border-radius: 8px;
+  padding: 7px 9px; border-radius: 8px;
   font-size: 12px; line-height: 1.35;
 }
 .report-talk {
@@ -1007,6 +1040,14 @@ body::before {
 }
 .report-empty { cursor: pointer; }
 .report-empty:hover p { color: var(--ink); }
+#reportsToolbar .field.grow {
+  flex: 1 1 240px;
+  max-width: none;
+}
+#reportsToolbar .field:not(.grow) {
+  flex: 0 0 168px;
+  max-width: 180px;
+}
 .demands {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
@@ -1153,17 +1194,6 @@ body::before {
 .chip.long {
   border-color: rgba(126,184,212,0.35);
   color: var(--frost);
-}
-.offer.tier-cap {
-  box-shadow: inset 0 0 0 1px rgba(224,161,90,0.18);
-}
-.offer .hero .tier-badge.cap {
-  border-color: rgba(224,161,90,0.75);
-  background: rgba(40,28,12,0.92);
-}
-.offer .hero .tier-badge .cap-tag {
-  font-size: 7px; letter-spacing: 0.1em; text-transform: uppercase;
-  color: var(--ember); margin-top: 2px;
 }
 .offer .body h3 .stem { display: block; }
 .offer .body h3 .zone-sub {
@@ -1487,9 +1517,16 @@ body::before {
 }
 .card .skills { display: flex; flex-direction: column; gap: 3px; }
 .card .skill-row {
-  display: grid; grid-template-columns: 1fr auto; gap: 2px 6px;
+  display: grid; grid-template-columns: auto 1fr auto; gap: 2px 6px;
   align-items: center; font-size: 10px;
 }
+.card .skill-row .star {
+  width: 14px; height: 14px; padding: 0; margin: 0;
+  border: 0; background: transparent; cursor: pointer;
+  color: rgba(126,184,212,0.35); font-size: 12px; line-height: 1;
+}
+.card .skill-row .star:hover { color: var(--ember); }
+.card .skill-row.starred .star { color: var(--ember); }
 .card .skill-row .lbl { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .skill-row .val { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .skill-row .bar {
@@ -1499,6 +1536,8 @@ body::before {
 .card .skill-row .bar span { background: linear-gradient(90deg, var(--frost), var(--ember)); }
 .card .skill-row.hot .lbl, .card .skill-row.hot .val { color: var(--ember); }
 .card .skill-row.hot .bar span { background: var(--ember); }
+.card .skill-row.starred .lbl, .card .skill-row.starred .val { color: var(--ember); }
+.card .skill-row.starred .bar span { background: var(--ember); }
 .card .equip-list { display: flex; flex-direction: column; gap: 5px; }
 .card .equip-row {
   display: grid; grid-template-columns: 1fr auto; gap: 2px 8px;
@@ -2830,6 +2869,7 @@ const FAMILY_SKILLS = {
   Arcane: ['Destruction', 'Conjuration', 'Restoration', 'Alteration', 'Illusion'],
   Excavation: ['Smithing', 'Alchemy', 'Enchanting', 'Speech'],
 };
+const FOCUSABLE_SKILLS = new Set(Object.values(FAMILY_SKILLS).flat());
 // Full Skyrim resist set (Damage = armor rating; Shock = ElectricResist).
 const RESIST_KEYS = [
   'DamageResist', 'ResistDisease', 'PoisonResist', 'ResistFire',
@@ -3101,8 +3141,8 @@ function dossier(hex, rev) {
 }
 function fallbackShot(img) {
   const mug = img.dataset.mug;
-  if (mug && !String(img.currentSrc || img.src || '').includes('/portraits/')) {
-    img.onerror = () => { img.outerHTML = '<div class="ph">NPC</div>'; };
+  if (mug && !img.dataset.fellback) {
+    img.dataset.fellback = '1';
     img.src = mug;
     return;
   }
@@ -3738,11 +3778,7 @@ function updateStagedMeta() {
   const chips = document.getElementById('stagedChips');
   const note = document.getElementById('stagedNote');
 
-  const cap = maxTierUnlocked();
-  const isCap = offer.tier >= cap;
-  kicker.textContent = isCap
-    ? `${offer.family || 'Contract'} · Tier ${offer.tier} (your max)`
-    : `${offer.family || 'Contract'} · Tier ${offer.tier} of ${cap}`;
+  kicker.textContent = `${offer.family || 'Contract'} · Tier ${offer.tier}`;
   title.textContent = parts.stem || offer.title;
 
   shape.innerHTML = contractShapeHtml(offer);
@@ -3797,21 +3833,17 @@ function fillOfferCard(el, o) {
   const demPreview = selected && state.preview && !state.preview.error ? state.preview.demands : null;
   const family = o.family || 'Combat';
   const parts = offerTitleParts(o);
-  const cap = maxTierUnlocked();
-  const isCap = o.tier >= cap;
   el.className = 'offer ' + rarityClass(o.rarity)
-    + (selected ? ' selected' : '')
-    + (isCap ? ' tier-cap' : '');
+    + (selected ? ' selected' : '');
   el.tabIndex = 0;
   el.innerHTML = `
     <div class="hero">
       <img src="${zoneAsset(o.zone)}" alt=""/>
       <span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>
       <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(o.rarity))}</div>
-      <div class="tier-badge${isCap ? ' cap' : ''}">
+      <div class="tier-badge">
         <div class="n">${o.tier}</div>
         <div class="l">Tier</div>
-        ${isCap ? '<div class="cap-tag">max</div>' : ''}
       </div>
       <div class="zone-name">${esc(parts.zone || o.zone || '')}</div>
     </div>
@@ -3968,23 +4000,30 @@ function familyOf(f, key) {
   return typeof v === 'number' ? v : 0;
 }
 
-function skillRowHtml(k, v, focusSkill) {
+function skillRowHtml(k, v, filterSkill, starredSkill, formId) {
   const pct = Math.max(0, Math.min(100, v));
-  const hot = focusSkill && k === focusSkill ? ' hot' : '';
-  return `<div class="skill-row${hot}">
+  const hot = filterSkill && k === filterSkill ? ' hot' : '';
+  const starred = starredSkill && k === starredSkill ? ' starred' : '';
+  const canStar = FOCUSABLE_SKILLS.has(k);
+  const starBtn = canStar
+    ? `<button type="button" class="star" data-skill="${esc(k)}" data-fid="${esc(String(formId))}" title="${starred ? 'Clear focus skill' : 'Focus training on this skill'}">${starred ? '★' : '☆'}</button>`
+    : `<span class="star" aria-hidden="true"></span>`;
+  return `<div class="skill-row${hot}${starred}">
+    ${starBtn}
     <span class="lbl">${esc(SKILL_LABEL[k] || k)}</span>
     <span class="val">${Math.round(v)}</span>
     <div class="bar"><span style="width:${pct}%"></span></div>
   </div>`;
 }
 
-function allSkillsHtml(f, focusSkill) {
+function allSkillsHtml(f, filterSkill) {
+  const starredSkill = f.focusSkill || '';
   const cells = FAMILY_KEYS.map(fam => {
     const keys = FAMILY_SKILLS[fam] || [];
-    const rows = keys.map(k => skillRowHtml(k, skillOf(f, k), focusSkill)).join('');
+    const rows = keys.map(k => skillRowHtml(k, skillOf(f, k), filterSkill, starredSkill, f.formId)).join('');
     return `<div class="skill-family"><div class="fh">${esc(fam)}</div><div class="skills">${rows}</div></div>`;
   }).join('');
-  const resistRows = RESIST_KEYS.map(k => skillRowHtml(k, skillOf(f, k), focusSkill)).join('');
+  const resistRows = RESIST_KEYS.map(k => skillRowHtml(k, skillOf(f, k), filterSkill, '', f.formId)).join('');
   const resists = `<div class="skill-family"><div class="fh">Resistances</div><div class="skills">${resistRows}</div></div>`;
   return `<div class="skills-grid">${cells}${resists}</div>`;
 }
@@ -4082,7 +4121,8 @@ function rosterCardSig(f) {
     stamina: Math.round(f.stamina || 0),
     magicka: Math.round(f.magicka || 0),
     tracked: !!f.tracked,
-    focusSkill: state.roster.skill || '',
+    filterSkill: state.roster.skill || '',
+    focusSkill: f.focusSkill || '',
   });
 }
 
@@ -4123,6 +4163,15 @@ function bindRosterCard(el, f) {
       state.cardTab[f.formId] = next;
       el.querySelectorAll('.card-tab').forEach(t => t.classList.toggle('on', t.dataset.ctab === next));
       el.querySelectorAll('.card-pane').forEach(p => p.classList.toggle('on', p.dataset.cpane === next));
+    };
+  });
+  el.querySelectorAll('.skill-row .star[data-skill]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const skill = btn.dataset.skill || '';
+      const fid = Number(btn.dataset.fid || f.formId);
+      const next = (f.focusSkill === skill) ? '' : skill;
+      call('setFocusSkill', { formId: fid, skill: next });
     };
   });
 }
@@ -5196,6 +5245,7 @@ function reportCrew(r) {
         formIdHex: f?.formIdHex,
         portraitRev: f?.portraitRev || 0,
         skills: md.skills || [],
+        learnedSpells: md.learnedSpells || [],
         wantsTalk: !!md.wantsTalk,
       };
     });
@@ -5207,6 +5257,7 @@ function reportCrew(r) {
       formIdHex: f?.formIdHex,
       portraitRev: f?.portraitRev || 0,
       skills: [],
+      learnedSpells: [],
       wantsTalk: false,
     };
   });
@@ -5217,13 +5268,20 @@ function reportCrewHtml(r) {
   if (!crew.length) return '';
   const parts = crew.map(c => {
     const shot = c.formIdHex
-      ? `<img src="${esc(dossier(c.formIdHex, c.portraitRev))}" alt="" data-mug="${esc(portrait(c.formIdHex, c.portraitRev))}" onerror="fallbackShot(this)"/>`
+      ? `<img src="${esc(portrait(c.formIdHex, c.portraitRev))}" alt="" data-mug="${esc(dossier(c.formIdHex, c.portraitRev))}" onerror="fallbackShot(this)"/>`
       : `<div class="ph">NPC</div>`;
-    const skills = (c.skills || []).map(formatSkillGain).join(' · ');
+    const skills = (c.skills || []).map(g => {
+      const amt = Number(g.amount);
+      const shown = Number.isFinite(amt) ? (Math.round(amt * 10) / 10) : g.amount;
+      return `<span class="sk-pill">${esc(g.skill)} <em>+${esc(String(shown))}</em></span>`;
+    }).join('');
+    const spells = (c.learnedSpells || []).map(s =>
+      `<span class="sk-pill spell">learned ${esc(s)}</span>`
+    ).join('');
     return `<div class="mate${c.wantsTalk ? ' talk' : ''}">
       ${shot}
       <div class="nm" title="${esc(c.name)}">${esc(c.name)}</div>
-      ${skills ? `<div class="sk">${skills}</div>` : ''}
+      ${(skills || spells) ? `<div class="sk">${skills}${spells}</div>` : ''}
     </div>`;
   });
   return `<div class="report-crew">${parts.join('')}</div>`;
@@ -5268,11 +5326,12 @@ function reportLootHtml(r) {
   });
   const blocks = Object.keys(groups).map(cat => {
     const iconKey = cat === 'Critical Success' ? 'Gear' : cat;
+    const chips = groups[cat].map(n => `<span class="chip" title="${esc(n)}">${esc(n)}</span>`).join('');
     return `<div class="report-loot-cat">
       <span class="ico">${iconSvg(iconKey)}</span>
       <span class="txt">
         <span class="role">${esc(cat)}</span>
-        <span class="name">${groups[cat].map(esc).join(', ')}</span>
+        <span class="chips">${chips}</span>
       </span>
     </div>`;
   }).join('');
@@ -5299,6 +5358,7 @@ function fillReportCard(el, r) {
   const flavor = reportFlavor(r);
   const when = reportWhenLabel(r);
   const zone = parts.zone || r.zone || '';
+  const crewHtml = reportCrewHtml(r);
   el.className = 'report ' + outcome.key + (r.rarity ? ' ' + rarityClass(r.rarity) : '');
   el.innerHTML = `
     <div class="hero">
@@ -5309,19 +5369,21 @@ function fillReportCard(el, r) {
       <div class="zone-name">${esc(zone)}</div>
       ${r.tier ? `<div class="tier-badge"><div class="n">${r.tier}</div><div class="l">Tier</div></div>` : ''}
     </div>
-    <div class="body">
-      <div class="report-head">
-        <h3>${esc(parts.stem || r.title)}</h3>
-        ${when ? `<span class="when">${esc(when)}</span>` : ''}
+    <div class="body${crewHtml ? '' : ' no-crew'}">
+      ${crewHtml}
+      <div class="file">
+        <div class="report-head">
+          <h3>${esc(parts.stem || r.title)}</h3>
+          ${when ? `<span class="when">${esc(when)}</span>` : ''}
+        </div>
+        ${flavor ? `<p class="flavor">${esc(flavor)}</p>` : ''}
+        ${r.difficulty ? `<div class="diff-row"><span class="shape-l">Difficulty</span>${starCell(r.difficulty, 'Raises requirement, duration, and Adventure XP')}</div>` : ''}
+        ${rewardsHtml(r)}
+        ${reportStatsHtml(r)}
+        ${reportLootHtml(r)}
+        ${reportTalkHtml(r)}
+        ${reportClaimHtml(r)}
       </div>
-      ${flavor ? `<p class="flavor">${esc(flavor)}</p>` : ''}
-      ${r.difficulty ? `<div class="diff-row"><span class="shape-l">Difficulty</span>${starCell(r.difficulty, 'Raises requirement, duration, and Adventure XP')}</div>` : ''}
-      ${rewardsHtml(r)}
-      ${reportCrewHtml(r)}
-      ${reportStatsHtml(r)}
-      ${reportLootHtml(r)}
-      ${reportTalkHtml(r)}
-      ${reportClaimHtml(r)}
     </div>`;
 }
 

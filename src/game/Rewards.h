@@ -3,6 +3,7 @@
 #include "mission/Types.h"
 
 #include <cstdint>
+#include <string>
 
 namespace nffa::game {
     // Scan load-order WEAP/ARMO (+ ENCH) once after data load.
@@ -17,8 +18,16 @@ namespace nffa::game {
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out);
 
     // Applies permanent AV bumps for the mission family. Returns non-zero skill gains.
+    // Optional focusAv adds a full primary bump on that skill (merged if already in the family mix).
+    // Pass ActorValue::kNone (default) for no star focus.
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier,
-        float performance = 1.0f);
+        float performance = 1.0f, RE::ActorValue focusAv = RE::ActorValue::kNone);
+
+    // Scan load-order SPEL once after data load (teachable magic-school spells).
+    void RebuildSpellLearnPool();
+    // ~30% chance: teach one unknown rank-gated spell. preferSchoolAv biases the school.
+    // Returns spell display name, or empty if none taught.
+    std::string TryTeachMissionSpell(RE::Actor* actor, RE::ActorValue preferSchoolAv, std::uint32_t seed);
 
     void SetHaulChest(RE::TESObjectREFR* chest);
     RE::TESObjectREFR* HaulChest();

@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "game/CritLootName.h"
 #include "mission/Chance.h"
+#include "mission/SkillFocus.h"
 #include "model/FormRef.h"
 
 #include <algorithm>
@@ -34,10 +35,18 @@ namespace nffa::game {
             bool forStaff = false;
         };
 
+        struct SpellPoolEntry {
+            std::string plugin;
+            std::uint32_t localId = 0;
+            RE::ActorValue school = RE::ActorValue::kNone;
+            std::int32_t minSkill = 0;
+        };
+
         std::vector<ValuedPoolEntry> g_gearPool;
         std::vector<ValuedPoolEntry> g_smithingPool;
         std::vector<ValuedPoolEntry> g_alchemyPool;
         std::vector<ValuedPoolEntry> g_arcanePool;
+        std::vector<SpellPoolEntry> g_spellPool;
         std::vector<ValuedPoolEntry> g_collectablesPool;
         std::vector<EnchPoolEntry> g_enchPool;
         RE::TESObjectREFR* g_haulChest = nullptr;
@@ -566,6 +575,111 @@ namespace nffa::game {
         }
     }
 
+    bool IsTeachableMagicSchool(RE::ActorValue av) {
+        using AV = RE::ActorValue;
+        return av == AV::kAlteration || av == AV::kConjuration || av == AV::kDestruction || av == AV::kIllusion ||
+               av == AV::kRestoration;
+    }
+
+    void RebuildSpellLearnPool() {
+        g_spellPool.clear();
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (!data) {
+            return;
+        }
+        using ST = RE::MagicSystem::SpellType;
+        for (auto* spell : data->GetFormArray<RE::SpellItem>()) {
+            if (!spell || !HasUsableName(spell) || spell->GetSpellType() != ST::kSpell) {
+                continue;
+            }
+            const auto school = spell->GetAssociatedSkill();
+            if (!IsTeachableMagicSchool(school)) {
+                continue;
+            }
+            std::int32_t minSkill = 0;
+            if (auto* effect = spell->GetCostliestEffectItem()) {
+                if (effect->baseEffect) {
+                    minSkill = effect->baseEffect->GetMinimumSkillLevel();
+                }
+            }
+            if (mission::SpellMinSkillForEffectLevel(minSkill) < 0) {
+                continue;  // Master — skip
+            }
+            const auto ref = model::RefOf(spell);
+            if (ref.empty()) {
+                continue;
+            }
+            g_spellPool.push_back({ ref.plugin, ref.localId, school, minSkill });
+        }
+        logger::info("Spell learn pool: {} teachable spells", g_spellPool.size());
+    }
+
+    std::string TryTeachMissionSpell(RE::Actor* actor, RE::ActorValue preferSchoolAv, std::uint32_t seed) {
+        if (!actor || g_spellPool.empty() || !mission::ShouldTryLearnSpell(seed)) {
+            return {};
+        }
+        auto* av = actor->AsActorValueOwner();
+        if (!av) {
+            return {};
+        }
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (!data) {
+            return {};
+        }
+
+        RE::ActorValue school = preferSchoolAv;
+        if (!IsTeachableMagicSchool(school)) {
+            using AV = RE::ActorValue;
+            const AV schools[] = { AV::kDestruction, AV::kRestoration, AV::kAlteration, AV::kConjuration, AV::kIllusion };
+            float best = -1.0f;
+            school = AV::kDestruction;
+            for (auto s : schools) {
+                const float v = av->GetPermanentActorValue(s);
+                if (v > best) {
+                    best = v;
+                    school = s;
+                }
+            }
+        }
+
+        std::vector<const SpellPoolEntry*> preferred;
+        std::vector<const SpellPoolEntry*> fallback;
+        preferred.reserve(32);
+        fallback.reserve(64);
+        for (const auto& entry : g_spellPool) {
+            const float skill = av->GetPermanentActorValue(entry.school);
+            if (!mission::CanLearnSpellAtSkill(skill, entry.minSkill)) {
+                continue;
+            }
+            auto* form = data->LookupForm(entry.localId, entry.plugin);
+            auto* spell = form ? form->As<RE::SpellItem>() : nullptr;
+            if (!spell || actor->HasSpell(spell)) {
+                continue;
+            }
+            if (entry.school == school) {
+                preferred.push_back(&entry);
+            } else {
+                fallback.push_back(&entry);
+            }
+        }
+        const auto& pool = !preferred.empty() ? preferred : fallback;
+        if (pool.empty()) {
+            return {};
+        }
+
+        std::mt19937 rng(seed ^ 0x7EACu);
+        std::uniform_int_distribution<std::size_t> pick(0, pool.size() - 1);
+        const auto* chosen = pool[pick(rng)];
+        auto* form = data->LookupForm(chosen->localId, chosen->plugin);
+        auto* spell = form ? form->As<RE::SpellItem>() : nullptr;
+        if (!spell) {
+            return {};
+        }
+        actor->AddSpell(spell);
+        const char* name = spell->GetName();
+        return name && name[0] ? std::string(name) : std::string{};
+    }
+
     void RebuildGearLootPool() {
         g_gearPool.clear();
         g_smithingPool.clear();
@@ -746,7 +860,8 @@ namespace nffa::game {
         BuildHaul(tier, std::clamp(tier, 1, 5), { RT::Gold, RT::Collectables, RT::Smithing }, 0.75f, family, out, 0);
     }
 
-    std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance) {
+    std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance,
+        RE::ActorValue focusAv) {
         std::vector<mission::SkillGain> gains;
         if (!actor) {
             return gains;
@@ -767,7 +882,7 @@ namespace nffa::game {
                 return;
             }
             av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, v, applied);
-            gains.push_back({ SkillLabel(v), applied });
+            mission::MergeSkillGains(gains, SkillLabel(v), applied);
         };
         switch (family) {
         case mission::Family::Stealth:
@@ -796,6 +911,10 @@ namespace nffa::game {
             bumpAv(RE::ActorValue::kHeavyArmor, bump * 0.4f);
             bumpAv(RE::ActorValue::kArchery, bump * 0.3f);
             break;
+        }
+        if (focusAv != RE::ActorValue::kNone) {
+            // Full primary bump on the starred skill (merges if already in the family mix).
+            bumpAv(focusAv, bump);
         }
         return gains;
     }

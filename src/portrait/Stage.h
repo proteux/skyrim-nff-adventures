@@ -76,8 +76,9 @@ namespace nffa::portrait {
         void ForceFadeVisible(RE::Actor* copy);
         bool EnsureCopy3D();
         void OnCopyReady();
-        // FaceGen hair/eyes often attach a frame after Is3DLoaded — re-soft-tint then.
+        // Early body-ready passes; BoothTick finishes tint once FaceGen head exists.
         void ScheduleCloneAppearanceResync();
+        void TrySettleCloneAppearance();
         void FailCopy(const char* reason);
         void DeleteCopy();          // cull now, Disable+SetDelete after a short delay
         void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load)
@@ -109,12 +110,14 @@ namespace nffa::portrait {
         bool wasFirstPerson_ = false;
         bool live_ = false;
         bool faceGenReady_ = false;
+        bool cloneAppearanceSettled_ = false;
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
         Pose pose_ = Pose::IdleStand;
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;
+        int cloneAppearanceWaitTicks_ = 0;
 
         RE::FormID targetId_ = 0;
         RE::FormID lastTargetId_ = 0;

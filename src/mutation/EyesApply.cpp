@@ -7,6 +7,7 @@
 #include "mutation/Ids.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SKEEOverlay.h"
+#include "portrait/Settings.h"
 
 #include <RE/B/BSLightingShaderProperty.h>
 #include <RE/B/BSVisit.h>
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,15 +25,30 @@
 namespace nffa::mutation {
     namespace {
         constexpr skee::skee_u8 kNoIndex = skee::OverrideParam::kIndexMax;
-        // Soft eye glow (VampireReal / WereReal). RGB packed 0xRRGGBB; multiple is OwnEmit strength.
+        constexpr skee::skee_u8 kDiffuseIndex = 0;
+        constexpr skee::skee_u8 kGlowMapIndex = 3;
+        // Soft eye glow (VampireReal / WereReal). OwnEmit alone is ignored by the eye shader —
+        // need a glow-map (slot 3) + kGlowMap, and a vivid diffuse when available.
         struct EyeGlow {
             std::uint32_t rgb;
             float multiple;
+            const char* diffuseRel;  // under Data/Textures, NiOverride backslash form
         };
-        // High multiples — eye meshes often need a push; tint also forces iris hue.
-        constexpr EyeGlow kVampGlow{ 0xFF2020, 16.0f };
-        constexpr EyeGlow kWereGlow{ 0xFFE010, 16.0f };
+        constexpr EyeGlow kVampGlow{ 0xFF2020, 12.0f, "actors\\character\\eyes\\eyevampire_01.dds" };
+        constexpr EyeGlow kWereGlow{ 0xFFE010, 12.0f, "actors\\character\\eyes\\eyewerewolf.dds" };
+        constexpr const char* kEyeGlowMap = "actors\\character\\overlays\\NFFA\\eye_glow.dds";
         constexpr const char* kFallbackEyeNodes[] = { "Eyes" };
+
+        bool TextureLooseExists(const char* niPath) {
+            if (!niPath || !*niPath) {
+                return false;
+            }
+            std::string norm(niPath);
+            std::replace(norm.begin(), norm.end(), '\\', '/');
+            const auto full = portrait::GameDir() / "Data" / "Textures" / norm;
+            std::error_code ec;
+            return std::filesystem::is_regular_file(full, ec);
+        }
 
         bool SexMatches(const RE::BGSHeadPart* hp, bool female) {
             if (!hp) {
@@ -86,8 +103,8 @@ namespace nffa::mutation {
                 return { "vampire" };
             }
             if (keyword == "yellow") {
-                // Prefer gold/yellow; amber is a muted last resort (vanilla Eyes*Amber).
-                return { "gold", "yellow", "amber" };
+                // Prefer werewolf/beast/gold; amber is a muted last resort.
+                return { "werewolf", "beast", "gold", "yellow", "amber" };
             }
             return { keyword };
         }
@@ -98,13 +115,13 @@ namespace nffa::mutation {
             if (lower.empty()) {
                 return 0;
             }
-            const bool gold = lower.find("gold") != std::string::npos;
-            const bool yellow = lower.find("yellow") != std::string::npos;
-            const bool amber = lower.find("amber") != std::string::npos;
-            if (gold || yellow) {
+            if (lower.find("werewolf") != std::string::npos || lower.find("beast") != std::string::npos) {
+                return 3;
+            }
+            if (lower.find("gold") != std::string::npos || lower.find("yellow") != std::string::npos) {
                 return 2;
             }
-            if (amber) {
+            if (lower.find("amber") != std::string::npos) {
                 return 1;
             }
             return 0;
@@ -281,12 +298,14 @@ namespace nffa::mutation {
                     }
                     lighting->emissiveMult = glow->multiple;
                     lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kOwnEmit, true);
+                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kGlowMap, true);
                 } else {
                     if (lighting->emissiveColor) {
                         *lighting->emissiveColor = RE::NiColor{ 0.0f, 0.0f, 0.0f };
                     }
                     lighting->emissiveMult = 1.0f;
                     lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kOwnEmit, false);
+                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kGlowMap, false);
                 }
                 return RE::BSVisit::BSVisitControl::kContinue;
             });
@@ -302,23 +321,32 @@ namespace nffa::mutation {
             if (nodes.empty()) {
                 return false;
             }
+            const bool haveGlowMap = TextureLooseExists(kEyeGlowMap);
+            const bool haveDiffuse = glow.diffuseRel && TextureLooseExists(glow.diffuseRel);
             skee::IntVariant color(static_cast<skee::skee_i32>(glow.rgb & 0x00FFFFFFu));
             skee::FloatVariant multiple(glow.multiple);
+            skee::StringVariant glowMap(kEyeGlowMap);
+            skee::StringVariant diffuse(haveDiffuse ? glow.diffuseRel : "");
             for (const auto& node : nodes) {
                 ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderEmissiveColor,
                     kNoIndex, color);
                 ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderEmissiveMultiple,
                     kNoIndex, multiple);
-                // Tint forces iris hue even when OwnEmit is ignored by the eye shader.
-                ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor,
-                    kNoIndex, color);
+                if (haveDiffuse) {
+                    ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
+                        kDiffuseIndex, diffuse);
+                }
+                if (haveGlowMap) {
+                    ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
+                        kGlowMapIndex, glowMap);
+                }
             }
             if (auto* root = actor->Get3D(false)) {
                 ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
             }
             WriteMaterialEyeGlow(actor, &glow);
-            logger::info("Eyes: glow {:08X} rgb={:06X} mult={:.1f} nodes={}", actor->GetFormID(), glow.rgb,
-                glow.multiple, nodes.size());
+            logger::info("Eyes: glow {:08X} rgb={:06X} mult={:.1f} nodes={} diffuse={} glowMap={}",
+                actor->GetFormID(), glow.rgb, glow.multiple, nodes.size(), haveDiffuse, haveGlowMap);
             return true;
         }
 
@@ -337,6 +365,10 @@ namespace nffa::mutation {
                     skee::OverrideParam::kParam_ShaderEmissiveMultiple, kNoIndex);
                 ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor,
                     kNoIndex);
+                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
+                    kDiffuseIndex);
+                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
+                    kGlowMapIndex);
             }
             if (auto* root = actor->Get3D(false)) {
                 ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);

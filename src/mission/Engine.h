@@ -7,6 +7,7 @@
 
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -43,6 +44,12 @@ namespace nffa::mission {
         std::int32_t RosterTrackActorCount() const;
         RE::Actor* RosterTrackActorAt(std::int32_t index) const;
         std::int32_t RosterTrackSignature() const;
+
+        // One starred trainable skill per follower (board Skills tab). Empty = none.
+        // skillKey is a SkillFocus key (e.g. "Destruction"); empty clears.
+        std::string GetSkillFocus(std::uint32_t formId) const;
+        // Returns "ok", "bad", or "".
+        std::string SetSkillFocus(std::uint32_t formId, std::string_view skillKey);
 
         int OrderRank() const;       // adventure level (from XP)
         int Successes() const;       // vanity win counter
@@ -179,6 +186,7 @@ namespace nffa::mission {
         bool showChanceDetails_ = false;
         bool trackSera_ = false;
         std::vector<std::string> rosterTrackKeys_;  // stable ActorKey order; max kMaxRosterTracks
+        std::unordered_map<std::string, std::string> skillFocusByKey_;  // ActorKey → SkillFocus key
         int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
         std::unordered_map<std::string, float> mutationWeightOverrides_;
         mutation::Ledger mutations_;

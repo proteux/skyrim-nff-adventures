@@ -1,6 +1,7 @@
 #include "portrait/Stage.h"
 
 #include "Debug.h"
+#include "mutation/HairTintApply.h"
 #include "portrait/BodySync.h"
 #include "portrait/BoothUi.h"
 #include "portrait/Capture.h"
@@ -133,6 +134,8 @@ namespace nffa::portrait {
         expression_ = Expression::Neutral;
         live_ = false;
         faceGenReady_ = false;
+        cloneAppearanceSettled_ = false;
+        cloneAppearanceWaitTicks_ = 0;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         boothTickPending_ = false;
@@ -166,6 +169,8 @@ namespace nffa::portrait {
         copyReady_ = false;
         live_ = false;
         faceGenReady_ = false;
+        cloneAppearanceSettled_ = false;
+        cloneAppearanceWaitTicks_ = 0;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         expression_ = Expression::Neutral;
@@ -282,33 +287,36 @@ namespace nffa::portrait {
         HideOthers();
         FaceSubject(true);
         copyReady_ = true;
+        cloneAppearanceSettled_ = false;
+        cloneAppearanceWaitTicks_ = 0;
         boothTickPending_ = false;
         ++boothGen_;
         RefreshHints();
+        // Kick async FaceGen rebuild — do NOT sync-remesh while the head is still missing.
+        mutation::RequestFaceGenRebuild(copy);
         ScheduleCloneAppearanceResync();
+        TrySettleCloneAppearance();
         logger::info("Portrait stage: copy {:08X} ready", copyId_);
     }
 
     void Stage::ScheduleCloneAppearanceResync() {
-        // Soft hair tint / SetEyeTexture need FaceGen hair+eye geoms. Head often attaches after
-        // body/weapons; sync remesh + several delayed retries cover that.
+        // A few early passes; BoothTick keeps polling until FaceGen head attaches.
         const auto gen = boothGen_;
         auto* tasks = SKSE::GetTaskInterface();
         if (!tasks) {
             return;
         }
-        constexpr int kResyncPasses = 6;
+        constexpr int kResyncPasses = 3;
         auto pass = std::make_shared<int>(1);
         auto tick = std::make_shared<std::function<void()>>();
         *tick = [this, gen, pass, tick]() {
             if (gen != boothGen_ || !active_ || !copyReady_) {
                 return;
             }
-            if (auto* target = target_.get(); auto* copy = copy_.get()) {
-                SyncCloneBody(target, copy, /*mirrorOBody=*/false);
-                logger::info("Portrait stage: appearance resync {} on clone {:08X}", *pass, copyId_);
-            }
-            if (*pass < kResyncPasses) {
+            TrySettleCloneAppearance();
+            logger::info("Portrait stage: appearance resync {} on clone {:08X} settled={}", *pass, copyId_,
+                cloneAppearanceSettled_);
+            if (!cloneAppearanceSettled_ && *pass < kResyncPasses) {
                 ++(*pass);
                 if (auto* t = SKSE::GetTaskInterface()) {
                     t->AddTask(*tick);
@@ -316,6 +324,23 @@ namespace nffa::portrait {
             }
         };
         tasks->AddTask(*tick);
+    }
+
+    void Stage::TrySettleCloneAppearance() {
+        if (cloneAppearanceSettled_ || !copyReady_) {
+            return;
+        }
+        auto* target = target_.get();
+        auto* copy = copy_.get();
+        if (!target || !copy) {
+            return;
+        }
+        if (!mutation::ActorHasFaceGraph(copy)) {
+            return;
+        }
+        SyncCloneBody(target, copy, /*mirrorOBody=*/false);
+        cloneAppearanceSettled_ = true;
+        logger::info("Portrait stage: FaceGen head ready — appearance settled on {:08X}", copyId_);
     }
 
     void Stage::FailCopy(const char* reason) {
@@ -702,6 +727,15 @@ namespace nffa::portrait {
         FaceSubject(false);
         if (!faceGenReady_) {
             ApplyExpression();
+        }
+        if (!cloneAppearanceSettled_) {
+            ++cloneAppearanceWaitTicks_;
+            TrySettleCloneAppearance();
+            if (!cloneAppearanceSettled_ &&
+                (cloneAppearanceWaitTicks_ == 1 || cloneAppearanceWaitTicks_ % 120 == 0)) {
+                logger::info("Portrait stage: waiting FaceGen head on {:08X} ticks={}", copyId_,
+                    cloneAppearanceWaitTicks_);
+            }
         }
         if (live_) {
             if (auto* copy = copy_.get()) {

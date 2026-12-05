@@ -1,6 +1,7 @@
 #include "mission/Chance.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
+#include "mission/SkillFocus.h"
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
 #include "model/FormRef.h"
@@ -161,6 +162,58 @@ int main() {
         // Dispatch cost rises with both difficulty and rarity.
         CHECK(static_cast<float>(GoldBaseline(3, 2)) * nffa::mission::RarityCostFactor(2) <
               static_cast<float>(GoldBaseline(3, 4)) * nffa::mission::RarityCostFactor(4));
+
+        using nffa::mission::CanLearnSpellAtSkill;
+        using nffa::mission::IsMagicSchoolFocus;
+        using nffa::mission::IsValidSkillFocusKey;
+        using nffa::mission::MergeSkillGains;
+        using nffa::mission::ShouldTryLearnSpell;
+        using nffa::mission::SkillFocusActorValue;
+        using nffa::mission::SkillFocusLabel;
+        using nffa::mission::SpellMinSkillForEffectLevel;
+        CHECK(IsValidSkillFocusKey("Destruction"));
+        CHECK(IsValidSkillFocusKey("OneHanded"));
+        CHECK(!IsValidSkillFocusKey("DamageResist"));
+        CHECK(!IsValidSkillFocusKey(""));
+        CHECK(std::string(SkillFocusLabel("OneHanded")) == "One-handed");
+        CHECK(std::string(SkillFocusLabel("HeavyArmor")) == "Heavy Armor");
+        CHECK(SkillFocusActorValue("Destruction") == 20u);
+        CHECK(SkillFocusActorValue("Sneak") == 15u);
+        CHECK(IsMagicSchoolFocus("Destruction"));
+        CHECK(IsMagicSchoolFocus("Illusion"));
+        CHECK(!IsMagicSchoolFocus("OneHanded"));
+        CHECK(SpellMinSkillForEffectLevel(0) == 0);
+        CHECK(SpellMinSkillForEffectLevel(10) == 0);
+        CHECK(SpellMinSkillForEffectLevel(25) == 25);
+        CHECK(SpellMinSkillForEffectLevel(50) == 50);
+        CHECK(SpellMinSkillForEffectLevel(75) == 75);
+        CHECK(SpellMinSkillForEffectLevel(100) == -1);
+        CHECK(CanLearnSpellAtSkill(24.0f, 25) == false);
+        CHECK(CanLearnSpellAtSkill(25.0f, 25) == true);
+        CHECK(CanLearnSpellAtSkill(90.0f, 100) == false);
+        {
+            std::vector<nffa::mission::SkillGain> gains;
+            MergeSkillGains(gains, "One-handed", 3.0f);
+            MergeSkillGains(gains, "Block", 1.5f);
+            MergeSkillGains(gains, "One-handed", 2.0f);
+            CHECK(gains.size() == 2);
+            CHECK(gains[0].skill == "One-handed" && gains[0].amount > 4.9f && gains[0].amount < 5.1f);
+            CHECK(gains[1].skill == "Block");
+            MergeSkillGains(gains, "Archery", 0.0f);
+            CHECK(gains.size() == 2);
+        }
+        {
+            int hits = 0;
+            constexpr int kTrials = 200;
+            for (std::uint32_t s = 1; s <= static_cast<std::uint32_t>(kTrials); ++s) {
+                if (ShouldTryLearnSpell(s)) {
+                    ++hits;
+                }
+            }
+            // ~30% → expect roughly 40–90 hits out of 200 (wide band for determinism).
+            CHECK(hits >= 40);
+            CHECK(hits <= 90);
+        }
 
         // Haul economy: high success chance → modest positive liquidate EV for Gold+Gear.
         using nffa::mission::GearBudgetAmount;

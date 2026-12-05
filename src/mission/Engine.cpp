@@ -14,6 +14,7 @@
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/Score.h"
+#include "mission/SkillFocus.h"
 #include "model/FormRef.h"
 #include "mutation/Apply.h"
 #include "mutation/Bonds.h"
@@ -311,6 +312,7 @@ namespace nffa::mission {
             showChanceDetails_ = false;
             trackSera_ = false;
             rosterTrackKeys_.clear();
+            skillFocusByKey_.clear();
             // Keep mutationChancePercent_ — Config preference for testing.
             RefreshOffersUnlocked(true);
         }
@@ -1047,10 +1049,44 @@ namespace nffa::mission {
                 std::find(types.begin(), types.end(), RewardType::Experience) != types.end() || types.empty();
             if (wantsXp) {
                 for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
-                    auto gains = game::ApplySkillXp(game::ActorByFormId(m.memberFormIds[mi]), m.family, m.tier, perf);
+                    auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
+                    RE::ActorValue focusAv = RE::ActorValue::kNone;
+                    const auto focusKey = [&]() -> std::string {
+                        const auto key = ActorKeyUnlocked(m.memberFormIds[mi]);
+                        if (key.empty()) {
+                            return {};
+                        }
+                        const auto it = skillFocusByKey_.find(key);
+                        return it == skillFocusByKey_.end() ? std::string{} : it->second;
+                    }();
+                    if (!focusKey.empty()) {
+                        focusAv = static_cast<RE::ActorValue>(SkillFocusActorValue(focusKey));
+                    }
+                    auto gains = game::ApplySkillXp(actor, m.family, m.tier, perf, focusAv);
                     if (mi < report.memberDetails.size()) {
                         report.memberDetails[mi].skills = std::move(gains);
                     }
+                }
+            }
+            // Spell learning is independent of the Experience reward flag — training on the road.
+            for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
+                auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
+                RE::ActorValue preferSchool = RE::ActorValue::kNone;
+                const auto focusKey = [&]() -> std::string {
+                    const auto key = ActorKeyUnlocked(m.memberFormIds[mi]);
+                    if (key.empty()) {
+                        return {};
+                    }
+                    const auto it = skillFocusByKey_.find(key);
+                    return it == skillFocusByKey_.end() ? std::string{} : it->second;
+                }();
+                if (IsMagicSchoolFocus(focusKey)) {
+                    preferSchool = static_cast<RE::ActorValue>(SkillFocusActorValue(focusKey));
+                }
+                const auto spellSeed = seedBase + static_cast<std::uint32_t>(mi) * 211u + 41u;
+                auto learned = game::TryTeachMissionSpell(actor, preferSchool, spellSeed);
+                if (!learned.empty() && mi < report.memberDetails.size()) {
+                    report.memberDetails[mi].learnedSpells.push_back(std::move(learned));
                 }
             }
             ++successes_;
@@ -1469,6 +1505,33 @@ namespace nffa::mission {
             SyncRosterTrackUnlocked();
             return "on";
         }
+    }
+
+    std::string Engine::GetSkillFocus(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return {};
+        }
+        const auto it = skillFocusByKey_.find(key);
+        return it == skillFocusByKey_.end() ? std::string{} : it->second;
+    }
+
+    std::string Engine::SetSkillFocus(std::uint32_t formId, std::string_view skillKey) {
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return {};
+        }
+        if (skillKey.empty()) {
+            skillFocusByKey_.erase(key);
+            return "ok";
+        }
+        if (!IsValidSkillFocusKey(skillKey)) {
+            return "bad";
+        }
+        skillFocusByKey_[key] = std::string(skillKey);
+        return "ok";
     }
 
     std::int32_t Engine::PendingTalkActorCount() const {
@@ -1916,6 +1979,29 @@ namespace nffa::mission {
                 j["rosterTrack"].push_back(ref);
             }
         }
+        j["skillFocus"] = nlohmann::json::array();
+        for (const auto& [key, skill] : skillFocusByKey_) {
+            if (skill.empty() || !IsValidSkillFocusKey(skill)) {
+                continue;
+            }
+            const auto colon = key.find(':');
+            if (colon == std::string::npos) {
+                continue;
+            }
+            model::FormRef ref;
+            ref.plugin = key.substr(0, colon);
+            try {
+                ref.localId = static_cast<std::uint32_t>(std::stoul(key.substr(colon + 1), nullptr, 16));
+            } catch (...) {
+                continue;
+            }
+            if (ref.empty()) {
+                continue;
+            }
+            nlohmann::json row = ref;
+            row["skill"] = skill;
+            j["skillFocus"].push_back(std::move(row));
+        }
         j["mutationChancePercent"] = mutationChancePercent_;
         j["mutationWeights"] = nlohmann::json::object();
         for (const auto& [name, w] : mutationWeightOverrides_) {
@@ -1977,7 +2063,8 @@ namespace nffa::mission {
                     skills.push_back({ { "skill", g.skill }, { "amount", g.amount } });
                 }
                 details.push_back({ { "actor", FormRefOrLegacy(md.formId) }, { "name", md.name },
-                    { "skills", std::move(skills) }, { "wantsTalk", md.wantsTalk } });
+                    { "skills", std::move(skills) }, { "learnedSpells", md.learnedSpells },
+                    { "wantsTalk", md.wantsTalk } });
             }
             nlohmann::json loot = nlohmann::json::array();
             for (const auto& line : r.loot) {
@@ -2071,6 +2158,21 @@ namespace nffa::mission {
                     rosterTrackKeys_.end()) {
                     rosterTrackKeys_.push_back(std::move(key));
                 }
+            }
+        }
+        skillFocusByKey_.clear();
+        if (j.contains("skillFocus") && j["skillFocus"].is_array()) {
+            for (const auto& node : j["skillFocus"]) {
+                if (!node.is_object()) {
+                    continue;
+                }
+                model::FormRef ref;
+                from_json(node, ref);
+                const auto skill = node.value("skill", "");
+                if (ref.empty() || !IsValidSkillFocusKey(skill)) {
+                    continue;
+                }
+                skillFocusByKey_[ref.key()] = skill;
             }
         }
         mutationChancePercent_ = j.value("mutationChancePercent", -1);
@@ -2257,6 +2359,13 @@ namespace nffa::mission {
                         if (md.contains("skills")) {
                             for (const auto& g : md["skills"]) {
                                 mr.skills.push_back({ g.value("skill", ""), g.value("amount", 0.0f) });
+                            }
+                        }
+                        if (md.contains("learnedSpells")) {
+                            for (const auto& s : md["learnedSpells"]) {
+                                if (s.is_string()) {
+                                    mr.learnedSpells.push_back(s.get<std::string>());
+                                }
                             }
                         }
                         e.memberDetails.push_back(std::move(mr));
