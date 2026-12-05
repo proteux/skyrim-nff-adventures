@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "Version.h"
 #include "game/Nff.h"
+#include "game/OutfitKit.h"
 #include "game/Park.h"
 #include "game/Task.h"
 #include "game/TutorialNotify.h"
@@ -202,8 +203,36 @@ namespace nffa::ui {
                 return;
             }
             const char* name = form->GetName();
+            const auto ref = model::RefOf(form);
             arr.push_back({ { "name", name && name[0] ? name : "Unknown" }, { "kind", kind },
-                { "count", count }, { "value", value } });
+                { "count", count }, { "value", value }, { "formId", form->GetFormID() },
+                { "plugin", ref.plugin }, { "localId", ref.localId } });
+        }
+
+        void PushPlayerGearJson() {
+            if (!g_view || !g_mod.v4()) {
+                return;
+            }
+            const auto script = std::format(
+                "window.__nffa && window.__nffa.setPlayerGear && window.__nffa.setPlayerGear({})",
+                DumpJson(game::PlayerGearJson()));
+            g_mod.v4()->InvokeJS(g_view, script.c_str());
+        }
+
+        void PushOutfitKitJson(std::uint32_t formId) {
+            if (!g_view || !g_mod.v4()) {
+                return;
+            }
+            auto* actor = formId ? game::ActorByFormId(formId) : nullptr;
+            nlohmann::json payload = {
+                { "formId", formId },
+                { "hasKit", actor && game::HasAdventureKit(actor) },
+                { "items", actor ? game::AdventureKitJson(actor) : nlohmann::json::array() },
+            };
+            const auto script = std::format(
+                "window.__nffa && window.__nffa.setOutfitKit && window.__nffa.setOutfitKit({})",
+                DumpJson(payload));
+            g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
         // Same sources as gearScore: NFF Normal outfit chest, else worn/inventory weapons & armor.
@@ -293,6 +322,7 @@ namespace nffa::ui {
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
                     { "equipment", EquipmentJson(actor, chest) },
+                    { "hasAdventureKit", chest != nullptr },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
@@ -900,6 +930,91 @@ namespace nffa::ui {
                 PushPortraitList(stem);
                 // Refresh roster mtimes so the card shot updates after deleting latest.
                 SendState();
+                return;
+            }
+            if (cmd == "getPlayerGear") {
+                PushPlayerGearJson();
+                return;
+            }
+            if (cmd == "getOutfitKit") {
+                PushOutfitKitJson(ParseFormId(req.text));
+                return;
+            }
+            if (cmd == "sendKit" || cmd == "recallKit") {
+                std::uint32_t followerId = 0;
+                std::uint32_t itemId = 0;
+                std::int32_t count = 1;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    followerId = j.value("formId", 0u);
+                    if (followerId == 0 && j.contains("formId") && j["formId"].is_string()) {
+                        followerId = ParseFormId(j["formId"].get<std::string>());
+                    }
+                    itemId = j.value("itemFormId", 0u);
+                    if (itemId == 0 && j.contains("itemFormId") && j["itemFormId"].is_string()) {
+                        itemId = static_cast<std::uint32_t>(std::strtoul(j["itemFormId"].get<std::string>().c_str(),
+                                                                         nullptr, 0));
+                    }
+                    if (itemId == 0 && j.contains("plugin") && j.contains("localId")) {
+                        model::FormRef ref;
+                        ref.plugin = j.value("plugin", "");
+                        if (j["localId"].is_string()) {
+                            ref.localId = static_cast<std::uint32_t>(
+                                              std::stoul(j["localId"].get<std::string>(), nullptr, 0)) &
+                                          0xFFFFFFu;
+                        } else {
+                            ref.localId = j.value("localId", 0u) & 0xFFFFFFu;
+                        }
+                        itemId = model::ResolveRuntimeId(ref);
+                    }
+                    count = j.value("count", 1);
+                } catch (...) {
+                    Notify(cmd == "sendKit" ? "Could not send kit piece" : "Could not recall kit piece");
+                    return;
+                }
+                const auto result = cmd == "sendKit"
+                                        ? game::SendToAdventureKit(followerId, itemId, count)
+                                        : game::RecallFromAdventureKit(followerId, itemId, count);
+                Notify(result.c_str());
+                SendState();
+                PushOutfitKitJson(followerId);
+                if (cmd == "sendKit") {
+                    PushPlayerGearJson();
+                }
+                return;
+            }
+            if (cmd == "refreshOutfit") {
+                std::uint32_t id = 0;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    if (j.is_object()) {
+                        id = j.value("formId", 0u);
+                        if (id == 0 && j.contains("formId") && j["formId"].is_string()) {
+                            id = ParseFormId(j["formId"].get<std::string>());
+                        }
+                    } else if (j.is_number_unsigned() || j.is_number_integer()) {
+                        id = j.get<std::uint32_t>();
+                    } else if (j.is_string()) {
+                        id = ParseFormId(j.get<std::string>());
+                    }
+                } catch (...) {
+                    id = ParseFormId(req.text);
+                }
+                if (id == 0) {
+                    Notify("Could not refresh adventure outfit");
+                    return;
+                }
+                game::RefreshAdventureOutfit(id, [id](std::string result) {
+                    game::RunOnGame([id, result = std::move(result)] {
+                        if (result.rfind("ok", 0) == 0) {
+                            Notify("Adventure outfit applied");
+                        } else {
+                            Notify(result.c_str());
+                        }
+                        SendState();
+                        PushOutfitKitJson(id);
+                    });
+                });
                 return;
             }
         }

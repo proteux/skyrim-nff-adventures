@@ -336,3 +336,136 @@ Function OpenBoardFresh()
 	CacheFollowerChests()
 	NFFAdventures.OpenBoard()
 EndFunction
+
+; --- Adventure kit (NFF Normal outfit) refresh ---
+; Blank → rebuild leveled list from Normal chest → custom outfit.
+; When New Day New Duds is present, soft-call its Normal picked WriteList instead
+; of dumping the full chest (avoids enforce flicker).
+
+ndnd_RandomHomeScript Function GetNdnd()
+	return Game.GetFormFromFile(0x800, "NewDayNewDuds.esp") as ndnd_RandomHomeScript
+EndFunction
+
+Bool Function NdndPresent()
+	return GetNdnd() != None
+EndFunction
+
+nwsFollowerSetsScript Function GetNffSets()
+	return Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
+EndFunction
+
+Int Function NffFollowerSlot(Actor akTarget, nwsFollowerSetsScript sets)
+	If !akTarget || !sets || !sets.nwsFF_storedFac || !akTarget.IsInFaction(sets.nwsFF_storedFac)
+		Return -1
+	EndIf
+	Return akTarget.GetFactionRank(sets.nwsFF_storedFac)
+EndFunction
+
+ObjectReference Function NffNormalChest(Actor akTarget, nwsFollowerSetsScript sets)
+	Int slot = NffFollowerSlot(akTarget, sets)
+	If slot < 0 || !sets.nwsFFOutfitChestList
+		Return None
+	EndIf
+	Return sets.nwsFFOutfitChestList.GetAt(slot) as ObjectReference
+EndFunction
+
+LeveledItem Function NffCustomList(Actor akTarget, nwsFollowerSetsScript sets)
+	Int slot = NffFollowerSlot(akTarget, sets)
+	If slot < 0 || !sets.nwsFFOutfitCustomList
+		Return None
+	EndIf
+	Return sets.nwsFFOutfitCustomList.GetAt(slot) as LeveledItem
+EndFunction
+
+Outfit Function NffCustomOutfit(Actor akTarget, nwsFollowerSetsScript sets)
+	Int slot = NffFollowerSlot(akTarget, sets)
+	If slot < 0 || !sets.nwsFFOutfitsCustom
+		Return None
+	EndIf
+	Return sets.nwsFFOutfitsCustom.GetAt(slot) as Outfit
+EndFunction
+
+; Returns "ok:..." or an error string for the C++ callback.
+String Function RefreshNormalOutfitFromChest(Actor akTarget)
+	If !akTarget
+		Return "No target"
+	EndIf
+	If akTarget.IsInCombat() || akTarget.IsBleedingOut()
+		Return "They are busy"
+	EndIf
+	If Game.GetDialogueTarget() == akTarget as ObjectReference
+		Return "Finish talking first"
+	EndIf
+
+	; NDND: re-apply Normal pick only (kind 0). Do not write the full chest into the LL
+	; (NDND enforce would flicker back to today's pick within seconds).
+	ndnd_RandomHomeScript ndnd = GetNdnd()
+	If ndnd
+		Int written = ndnd.WriteList(akTarget, 0, true, false, true)
+		If written == 1
+			Return "ok:ndnd-normal-pick"
+		ElseIf written == 0
+			Return "They are busy"
+		EndIf
+		Return "Kit updated — NDND will dress on next roll"
+	EndIf
+
+	nwsFollowerSetsScript sets = GetNffSets()
+	If !sets
+		Return "NFF missing"
+	EndIf
+	ObjectReference chest = NffNormalChest(akTarget, sets)
+	LeveledItem list = NffCustomList(akTarget, sets)
+	Outfit custom = NffCustomOutfit(akTarget, sets)
+	If !chest || !list || !custom || !sets.nwsFFBlankOutfit
+		Return "Create an NFF Normal outfit for them first"
+	EndIf
+
+	Int n = chest.GetNumItems()
+	If n > 255
+		Return "Adventure kit has too many forms (max 255)"
+	EndIf
+
+	Form[] pieces = Utility.CreateFormArray(n)
+	Int count = 0
+	Int i = 0
+	While i < n
+		Form f = chest.GetNthForm(i)
+		If f
+			; Dedupe base forms.
+			Int j = 0
+			Bool seen = false
+			While j < count && !seen
+				If pieces[j] == f
+					seen = true
+				EndIf
+				j += 1
+			EndWhile
+			If !seen
+				pieces[count] = f
+				count += 1
+			EndIf
+		EndIf
+		i += 1
+	EndWhile
+
+	list.Revert()
+	i = 0
+	While i < count
+		If pieces[i]
+			list.AddForm(pieces[i], 1, 1)
+		EndIf
+		i += 1
+	EndWhile
+
+	Bool loaded = akTarget.Is3DLoaded()
+	If loaded
+		akTarget.SetOutfit(sets.nwsFFBlankOutfit, false)
+		Utility.WaitMenuMode(0.3)
+	EndIf
+	akTarget.SetOutfit(custom, false)
+	If loaded
+		Utility.WaitMenuMode(0.1)
+	EndIf
+	Return "ok:nff-normal"
+EndFunction

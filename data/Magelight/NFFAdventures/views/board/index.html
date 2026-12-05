@@ -1540,7 +1540,7 @@ body::before {
 .card .skill-row.starred .bar span { background: var(--ember); }
 .card .equip-list { display: flex; flex-direction: column; gap: 5px; }
 .card .equip-row {
-  display: grid; grid-template-columns: 1fr auto; gap: 2px 8px;
+  display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: center;
   font-size: 11px; padding: 4px 0;
   border-bottom: 1px solid rgba(126,184,212,0.08);
 }
@@ -1548,7 +1548,57 @@ body::before {
 .card .equip-row .lbl { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 1 / -1; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .equip-row .recall {
+  font-size: 10px; padding: 2px 7px; border-radius: 4px;
+  border: 1px solid rgba(126,184,212,0.28); background: rgba(0,0,0,0.25);
+  color: var(--ink); cursor: pointer;
+}
+.card .equip-row .recall:hover { border-color: var(--ember-dim); color: var(--ember); }
 .card .equip-empty { font-size: 12px; color: var(--faint); margin: 4px 0 0; }
+.card .equip-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 0 0 6px;
+}
+.card .equip-head .title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
+.card .equip-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.card .equip-actions .btn { font-size: 11px; padding: 5px 10px; }
+.card .equip-hint { font-size: 10px; color: var(--faint); margin: 6px 0 0; line-height: 1.35; }
+#kitModal {
+  position: fixed; inset: 0; z-index: 80;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(4, 8, 12, 0.72); padding: 24px;
+}
+#kitModal.on { display: flex; }
+#kitModal .kit-panel {
+  width: min(420px, 100%); max-height: min(70vh, 560px);
+  display: flex; flex-direction: column; gap: 10px;
+  background: linear-gradient(180deg, rgba(18,28,36,0.98), rgba(10,16,22,0.98));
+  border: 1px solid rgba(126,184,212,0.22); border-radius: 12px;
+  padding: 14px 14px 12px; box-shadow: 0 18px 48px rgba(0,0,0,0.45);
+}
+#kitModal .kit-panel h3 { margin: 0; font-size: 15px; color: var(--ink); }
+#kitModal .kit-panel .sub { margin: 0; font-size: 11px; color: var(--faint); }
+#kitModal .kit-search {
+  width: 100%; box-sizing: border-box; font-size: 12px; padding: 7px 9px;
+  border-radius: 6px; border: 1px solid rgba(126,184,212,0.22);
+  background: rgba(0,0,0,0.35); color: var(--ink);
+}
+#kitModal .kit-list {
+  overflow: auto; flex: 1; min-height: 120px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+#kitModal .kit-item {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center;
+  font-size: 12px; padding: 6px 8px; border-radius: 6px;
+  border: 1px solid transparent; background: rgba(255,255,255,0.03);
+  cursor: pointer; text-align: left; color: inherit; font: inherit;
+}
+#kitModal .kit-item:hover { border-color: rgba(126,184,212,0.3); background: rgba(126,184,212,0.08); }
+#kitModal .kit-item .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#kitModal .kit-item .meta { color: var(--faint); font-size: 10px; }
+#kitModal .kit-item .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+#kitModal .kit-empty { font-size: 12px; color: var(--faint); padding: 12px 4px; }
+#kitModal .kit-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .team-wells {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   margin-bottom: 14px;
@@ -2828,6 +2878,17 @@ body::before {
     </div>
   </div>
 </div>
+<div id="kitModal" role="dialog" aria-modal="true" aria-label="Send adventure kit">
+  <div class="kit-panel">
+    <h3>Send to adventure kit</h3>
+    <p class="sub" id="kitModalSub">Choose gear from your inventory.</p>
+    <input class="kit-search" id="kitSearch" type="search" placeholder="Search your gear…" autocomplete="off"/>
+    <div class="kit-list" id="kitList"></div>
+    <div class="kit-foot">
+      <button type="button" class="btn ghost" id="kitModalClose">Close</button>
+    </div>
+  </div>
+</div>
 <script>
 const ASSET = '../../assets/';
 const state = {
@@ -2839,6 +2900,7 @@ const state = {
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '' },
   config: { mutQ: '' },
+  kitModal: { formId: 0, name: '', gear: [], q: '' },
 };
 
 const HIST_SUB_LABEL = {
@@ -3101,8 +3163,69 @@ window.__nffa = {
   },
   setPortraits(list) {
     onPortraitList(Array.isArray(list) ? list : []);
+  },
+  setPlayerGear(list) {
+    state.kitModal.gear = Array.isArray(list) ? list : [];
+    renderKitModalList();
+  },
+  setOutfitKit(payload) {
+    if (!payload || !state.data || !Array.isArray(state.data.roster)) return;
+    const fid = Number(payload.formId || 0);
+    const row = state.data.roster.find(f => Number(f.formId) === fid);
+    if (!row) return;
+    if ('hasKit' in payload) row.hasAdventureKit = !!payload.hasKit;
+    if (Array.isArray(payload.items)) row.equipment = payload.items;
+    const card = document.querySelector(`.card[data-fid="${fid}"]`);
+    if (card && cardTabOf(fid) === 'equipment') fillRosterCard(card, row);
   }
 };
+
+function openKitModal(f) {
+  state.kitModal = { formId: f.formId, name: f.name || 'follower', gear: [], q: '' };
+  const modal = document.getElementById('kitModal');
+  const sub = document.getElementById('kitModalSub');
+  const search = document.getElementById('kitSearch');
+  if (sub) sub.textContent = 'Choose gear from your inventory for ' + (f.name || 'them') + '.';
+  if (search) search.value = '';
+  if (modal) modal.classList.add('on');
+  renderKitModalList();
+  call('getPlayerGear', '');
+}
+
+function closeKitModal() {
+  const modal = document.getElementById('kitModal');
+  if (modal) modal.classList.remove('on');
+  state.kitModal.formId = 0;
+  state.kitModal.gear = [];
+  state.kitModal.q = '';
+}
+
+function renderKitModalList() {
+  const list = document.getElementById('kitList');
+  if (!list) return;
+  const q = (state.kitModal.q || '').trim().toLowerCase();
+  let gear = state.kitModal.gear || [];
+  if (q) gear = gear.filter(g => (g.name || '').toLowerCase().includes(q));
+  if (!gear.length) {
+    list.innerHTML = `<div class="kit-empty">${(state.kitModal.gear || []).length ? 'No matches' : 'No sendable gear in your inventory (worn and favorited items are skipped).'}</div>`;
+    return;
+  }
+  list.innerHTML = gear.map(g => {
+    const count = g.count > 1 ? ` ×${g.count}` : '';
+    return `<button type="button" class="kit-item" data-item="${esc(String(g.formId || 0))}">
+      <span class="nm">${esc(g.name || 'Unknown')}${count}</span>
+      <span class="meta">${esc(g.kind || 'Gear')}</span>
+      <span class="val">${Math.round(g.value || 0)}</span>
+    </button>`;
+  }).join('');
+  list.querySelectorAll('.kit-item').forEach(btn => {
+    btn.onclick = () => {
+      const itemFormId = Number(btn.dataset.item || 0);
+      if (!itemFormId || !state.kitModal.formId) return;
+      call('sendKit', { formId: state.kitModal.formId, itemFormId, count: 1 });
+    };
+  });
+}
 
 function nudgeTutorialTab() {
   const step = state.data?.tutorialStep;
@@ -4029,18 +4152,28 @@ function allSkillsHtml(f, filterSkill) {
 }
 
 function equipmentHtml(f) {
+  const hasKit = !!f.hasAdventureKit;
   const items = f.equipment || [];
-  if (!items.length) {
-    return '<p class="equip-empty">No Normal outfit gear on file</p>';
-  }
-  return `<div class="equip-list">${items.map(e => {
-    const count = e.count > 1 ? ` ×${e.count}` : '';
-    return `<div class="equip-row">
+  const rows = items.length
+    ? `<div class="equip-list">${items.map(e => {
+        const count = e.count > 1 ? ` ×${e.count}` : '';
+        const fid = e.formId != null ? String(e.formId) : '';
+        return `<div class="equip-row" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
       <span class="val">${Math.round(e.value || 0)}</span>
+      <button type="button" class="recall" data-recall="${esc(fid)}" title="Return to your inventory"${hasKit && fid ? '' : ' disabled'}>Recall</button>
       <span class="meta">${esc(e.kind || 'Gear')}</span>
     </div>`;
-  }).join('')}</div>`;
+      }).join('')}</div>`
+    : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No Normal outfit gear on file'}</p>`;
+  const actions = hasKit
+    ? `<div class="equip-actions">
+        <button type="button" class="btn send-kit">Send kit…</button>
+        <button type="button" class="btn ghost apply-kit">Apply outfit</button>
+      </div>
+      <p class="equip-hint">Sends from your bags into their NFF Normal (adventure) chest. Worn look uses base forms — tempering may not show.</p>`
+    : `<p class="equip-hint">Create an NFF Normal outfit for them first, then you can kit them from the board.</p>`;
+  return `<div class="equip-head"><span class="title">Adventure kit</span><span class="val">${Math.round(f.gearScore || 0)}</span></div>${rows}${actions}`;
 }
 
 function cardTabOf(formId) {
@@ -4114,7 +4247,9 @@ function rosterCardSig(f) {
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
+      formId: e.formId || 0,
     })),
+    hasAdventureKit: !!f.hasAdventureKit,
     status: f.status,
     location: f.location || '',
     health: Math.round(f.health || 0),
@@ -4172,6 +4307,28 @@ function bindRosterCard(el, f) {
       const fid = Number(btn.dataset.fid || f.formId);
       const next = (f.focusSkill === skill) ? '' : skill;
       call('setFocusSkill', { formId: fid, skill: next });
+    };
+  });
+  const sendKit = el.querySelector('.send-kit');
+  if (sendKit) {
+    sendKit.onclick = (e) => {
+      e.stopPropagation();
+      openKitModal(f);
+    };
+  }
+  const applyKit = el.querySelector('.apply-kit');
+  if (applyKit) {
+    applyKit.onclick = (e) => {
+      e.stopPropagation();
+      call('refreshOutfit', { formId: f.formId });
+    };
+  }
+  el.querySelectorAll('.recall[data-recall]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const itemFormId = Number(btn.dataset.recall || 0);
+      if (!itemFormId) return;
+      call('recallKit', { formId: f.formId, itemFormId, count: 1 });
     };
   });
 }
@@ -5963,6 +6120,31 @@ if (debugMutSearch) {
     if (gallery.confirm) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); galleryStep(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); galleryStep(1); }
+  }, true);
+})();
+
+(function bindKitModal() {
+  const modal = document.getElementById('kitModal');
+  const close = document.getElementById('kitModalClose');
+  const search = document.getElementById('kitSearch');
+  if (close) close.onclick = (e) => { e.stopPropagation(); closeKitModal(); };
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeKitModal();
+    });
+  }
+  if (search) {
+    search.addEventListener('input', () => {
+      state.kitModal.q = search.value || '';
+      renderKitModalList();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!modal || !modal.classList.contains('on')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeKitModal();
   }, true);
 })();
 
