@@ -117,6 +117,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Uneventful returns (no new body mut) visibly ease Heavy/Gaunt toward normal; no talk for heal alone
 - [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; opposing zeals)
 - [x] Portrait booth clone shows current hair / overlays / morphs
+- [ ] Portrait booth clone shows MTF tattoos (NiOverride textures + live alpha/tint)
 - [ ] Second mutation on same return (~12%) when not Solo’d
 
 ---

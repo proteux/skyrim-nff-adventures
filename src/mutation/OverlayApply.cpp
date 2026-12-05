@@ -15,6 +15,7 @@
 #include <mutex>
 #include <random>
 #include <string>
+#include <thread>
 #include <unordered_set>
 
 namespace nffa::mutation {
@@ -64,7 +65,7 @@ namespace nffa::mutation {
         // DispatchStaticCall reject args as "incompatible", so scars never painted).
         // Pack as TESObjectREFR* — Actor* is not MakeFunctionArguments-convertible; util casts back.
         bool CallOverlayUtil(const char* fn, RE::Actor* actor, bool female, const char* node, const char* path,
-            std::int32_t tint, float alpha = 1.0f) {
+            std::int32_t tint, float alpha = 1.0f, RE::Actor* other = nullptr) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm || !actor) {
                 return false;
@@ -84,6 +85,13 @@ namespace nffa::mutation {
             } else if (std::strcmp(fn, "EnsureOverlays") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor));
                 ok = vm->DispatchStaticCall("nffa_OverlayUtil", "EnsureOverlays", args, callback);
+            } else if (std::strcmp(fn, "CopyOverlaysFrom") == 0) {
+                if (!other) {
+                    return false;
+                }
+                auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor),
+                    static_cast<RE::TESObjectREFR*>(other), bool{ female });
+                ok = vm->DispatchStaticCall("nffa_OverlayUtil", "CopyOverlaysFrom", args, callback);
             }
             if (!ok) {
                 logger::warn("Overlay: DispatchStaticCall nffa_OverlayUtil.{} failed", fn);
@@ -118,6 +126,40 @@ namespace nffa::mutation {
             }
             return lower == "default.dds" || lower.ends_with("\\default.dds") ||
                    lower.find("overlays\\default.dds") != std::string::npos;
+        }
+
+        bool IsOverlayGeomName(std::string_view name) {
+            return name.find("[ovl") != std::string_view::npos || name.find("[sovl") != std::string_view::npos ||
+                   name.find("[Ovl") != std::string_view::npos;
+        }
+
+        bool GeomHoldsNonDefaultDiffuse(RE::BSGeometry* geom) {
+            auto* shader = geom ? geom->GetGeometryRuntimeData().shaderProperty.get() : nullptr;
+            auto* material = shader ? static_cast<RE::BSLightingShaderMaterialBase*>(shader->material) : nullptr;
+            if (!material || !material->textureSet) {
+                return false;
+            }
+            const char* path = material->textureSet->GetTexturePath(RE::BSTextureSet::Texture::kDiffuse);
+            return path && path[0] && !IsDefaultOrEmptyOverlayTex(path);
+        }
+
+        // RaceMenu app-culls empty overlay slots at 3D build; textures written later stay hidden
+        // until shown (same lesson as Magic Tattoos UI WatchOverlaysFor).
+        int ShowDrawnOverlays(RE::Actor* actor) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            if (!root) {
+                return 0;
+            }
+            int shown = 0;
+            RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
+                if (geom && geom->GetAppCulled() && IsOverlayGeomName(geom->name.c_str()) &&
+                    GeomHoldsNonDefaultDiffuse(geom)) {
+                    geom->SetAppCulled(false);
+                    ++shown;
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+            return shown;
         }
 
         // True when another mod (MTF, etc.) already has a real texture on this node.
@@ -499,6 +541,43 @@ namespace nffa::mutation {
             return;
         }
         WriteAll(clone, state, IsFemaleActor(clone));
+    }
+
+    void CopySubjectOverlaysToClone(RE::Actor* subject, RE::Actor* clone) {
+        if (!subject || !clone || subject == clone || !OverrideReady() || !g_writesAllowed.load()) {
+            return;
+        }
+        if (!clone->Is3DLoaded()) {
+            return;
+        }
+        const bool female = IsFemaleActor(subject);
+        if (!CallOverlayUtil("CopyOverlaysFrom", subject, female, nullptr, nullptr, -1, 1.0f, clone)) {
+            return;
+        }
+        logger::info("Overlay: queued CopyOverlaysFrom {:08X} -> clone {:08X}", subject->GetFormID(),
+            clone->GetFormID());
+
+        // Papyrus runs async; RaceMenu also app-culls empty ovl nodes at build. Poll a few
+        // times after the copy so textured slots become visible (MTF WatchOverlays lesson).
+        const auto cloneId = clone->GetFormID();
+        std::thread([cloneId] {
+            for (const int delayMs : { 100, 400, 1000 }) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+                auto* ti = SKSE::GetTaskInterface();
+                if (!ti) {
+                    return;
+                }
+                ti->AddTask([cloneId] {
+                    auto* actor = RE::TESForm::LookupByID<RE::Actor>(cloneId);
+                    if (!actor || actor->IsDeleted() || !actor->Is3DLoaded()) {
+                        return;
+                    }
+                    if (const int shown = ShowDrawnOverlays(actor); shown > 0) {
+                        logger::info("Overlay: showed {} RaceMenu-hidden slot(s) on clone {:08X}", shown, cloneId);
+                    }
+                });
+            }
+        }).detach();
     }
 
     void TickAppearanceWrites(Ledger& ledger) {

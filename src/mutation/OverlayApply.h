@@ -17,6 +17,8 @@ namespace nffa::mutation {
 
     void ApplyOverlays(RE::Actor* actor, FollowerState& state);
     void ApplyOverlaysToClone(RE::Actor* clone, const FollowerState& state);
+    // Portrait booth: mirror RaceMenu overlay textures (MTF tattoos + scars) onto a clone.
+    void CopySubjectOverlaysToClone(RE::Actor* subject, RE::Actor* clone);
     // Debug / strip: clear every stored overlay assignment on the actor now (C++ + Papyrus).
     void ForceClearOverlays(RE::Actor* actor, FollowerState& state);
 

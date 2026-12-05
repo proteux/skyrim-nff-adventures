@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "mission/Engine.h"
+#include "mutation/OverlayApply.h"
 #include "portrait/SKEEBodyMorph.h"
 
 // OBody's API uses bare Actor / TESForm; alias before including.
@@ -195,5 +196,8 @@ namespace nffa::portrait {
 
         // Adventure overlay scars/paints — same soft-map assignments as the subject.
         mission::Engine::Get().SyncCloneOverlays(target, clone);
+        // MTF tattoos (+ any other RaceMenu overlay textures on the subject) — PlaceAtMe
+        // clones start with an empty NiOverride store, so scars alone aren't enough.
+        mutation::CopySubjectOverlaysToClone(target, clone);
     }
 }
