@@ -430,6 +430,8 @@ int main() {
         CHECK(MutIdFromName("FelTouched") == MutId::FelTouched);
         CHECK(std::string(MutIdName(MutId::DaedraTouched)) == "DaedraTouched");
         CHECK(MutIdFromName("DaedraTouched") == MutId::DaedraTouched);
+        CHECK(std::string(MutIdName(MutId::Haunted)) == "Haunted");
+        CHECK(MutIdFromName("Haunted") == MutId::Haunted);
         CHECK(Conflicts(MutId::VampireReal, MutId::WereCosmetic));
         CHECK(Conflicts(MutId::VampireReal, MutId::WereReal));
         CHECK(Conflicts(MutId::VampireReal, MutId::FelTouched));
@@ -880,6 +882,11 @@ int main() {
         CHECK(EyesKeywordFor(MutId::LuckyCharm) == "green");
         CHECK(EyesKeywordFor(MutId::SkillQuirkSocial) == "blue");
         CHECK(EyesKeywordFor(MutId::WereReal) == "yellow");
+        CHECK(FindMutDef(MutId::Haunted) != nullptr);
+        if (const auto* hauntedDef = FindMutDef(MutId::Haunted)) {
+            CHECK(hauntedDef->biasTag == nffa::mutation::Tag::Undead);
+            CHECK(hauntedDef->minTier == 3);
+        }
         if (const auto* vampDef = FindMutDef(MutId::VampireReal)) {
             CHECK(vampDef->overlayPriority == 0);
             CHECK(vampDef->overlayTint == 0x6A5A78);

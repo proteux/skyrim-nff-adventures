@@ -7,7 +7,6 @@
 #include "mutation/Ids.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SKEEOverlay.h"
-#include "portrait/Settings.h"
 
 #include <RE/B/BSLightingShaderProperty.h>
 #include <RE/B/BSVisit.h>
@@ -15,7 +14,6 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -25,29 +23,36 @@
 namespace nffa::mutation {
     namespace {
         constexpr skee::skee_u8 kNoIndex = skee::OverrideParam::kIndexMax;
-        constexpr skee::skee_u8 kDiffuseIndex = 0;
-        constexpr skee::skee_u8 kGlowMapIndex = 3;
-        // Soft eye glow (VampireReal / WereReal). OwnEmit alone is ignored by the eye shader —
-        // need a glow-map (slot 3) + kGlowMap, and a vivid diffuse when available.
+        // Match Beast_Eye / MTF RaceMenu connector: emissive color + multiple only.
+        // Do NOT set tint, glow-map texture, or GlowMap flags — those crash Community Shaders
+        // (TruePBR SetupMaterial) on FaceGen eye materials.
         struct EyeGlow {
             std::uint32_t rgb;
             float multiple;
-            const char* diffuseRel;  // under Data/Textures, NiOverride backslash form
         };
-        constexpr EyeGlow kVampGlow{ 0xFF2020, 12.0f, "actors\\character\\eyes\\eyevampire_01.dds" };
-        constexpr EyeGlow kWereGlow{ 0xFFE010, 12.0f, "actors\\character\\eyes\\eyewerewolf.dds" };
-        constexpr const char* kEyeGlowMap = "actors\\character\\overlays\\NFFA\\eye_glow.dds";
+        // Beast_Eye.json eyeglow param1=8944423 (0x887B27), param2=3.
+        constexpr EyeGlow kWereGlow{ 0x887B27, 3.0f };
+        constexpr EyeGlow kVampGlow{ 0xAA2828, 3.0f };
         constexpr const char* kFallbackEyeNodes[] = { "Eyes" };
 
-        bool TextureLooseExists(const char* niPath) {
-            if (!niPath || !*niPath) {
-                return false;
+        RE::BGSTextureSet* LookupTxst(RE::FormID localId, const char* plugin) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* form = data ? data->LookupForm(localId, plugin) : nullptr;
+            return form ? form->As<RE::BGSTextureSet>() : nullptr;
+        }
+
+        // Curated TextureSets from MTF_Plugin_RaceMenu._eyeLookTexture (Beast_Eye uses orc_yellow).
+        RE::BGSTextureSet* CuratedEyeTex(std::string_view keyword) {
+            if (keyword == "yellow") {
+                return LookupTxst(0x40254, "Skyrim.esm");  // orc_yellow
             }
-            std::string norm(niPath);
-            std::replace(norm.begin(), norm.end(), '\\', '/');
-            const auto full = portrait::GameDir() / "Data" / "Textures" / norm;
-            std::error_code ec;
-            return std::filesystem::is_regular_file(full, ec);
+            if (keyword == "vampire") {
+                if (auto* vamp = LookupTxst(0x6F89, "Dawnguard.esm")) {
+                    return vamp;
+                }
+                return LookupTxst(0xE7AEF, "Skyrim.esm");
+            }
+            return nullptr;
         }
 
         bool SexMatches(const RE::BGSHeadPart* hp, bool female) {
@@ -103,31 +108,10 @@ namespace nffa::mutation {
                 return { "vampire" };
             }
             if (keyword == "yellow") {
-                // Prefer werewolf/beast/gold; amber is a muted last resort.
-                return { "werewolf", "beast", "gold", "yellow", "amber" };
+                return { "yellow", "gold", "amber" };
             }
             return { keyword };
         }
-
-        // Higher = better wild-animal yellow. Amber alone is weak.
-        int YellowPickRank(const RE::BGSHeadPart* hp) {
-            const auto lower = LowerEdid(hp);
-            if (lower.empty()) {
-                return 0;
-            }
-            if (lower.find("werewolf") != std::string::npos || lower.find("beast") != std::string::npos) {
-                return 3;
-            }
-            if (lower.find("gold") != std::string::npos || lower.find("yellow") != std::string::npos) {
-                return 2;
-            }
-            if (lower.find("amber") != std::string::npos) {
-                return 1;
-            }
-            return 0;
-        }
-
-        bool IsWeakYellowPick(const RE::BGSHeadPart* hp) { return YellowPickRank(hp) < 2; }
 
         bool EditorMatchesKeyword(const RE::BGSHeadPart* hp, std::string_view keyword) {
             if (keyword.empty()) {
@@ -258,6 +242,10 @@ namespace nffa::mutation {
                     out.emplace_back(name);
                 }
             };
+            // RaceMenu connector: HeadPart editor ID is the live eye node name.
+            if (auto* eyes = CurrentEyes(actor)) {
+                add(eyes->GetFormEditorID());
+            }
             auto* root = actor ? actor->Get3D(false) : nullptr;
             if (root) {
                 RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
@@ -273,44 +261,7 @@ namespace nffa::mutation {
             return out;
         }
 
-        RE::NiColor NiColorFromRgb(std::uint32_t rgb) {
-            return RE::NiColor{ static_cast<float>((rgb >> 16) & 0xFF) / 255.0f,
-                static_cast<float>((rgb >> 8) & 0xFF) / 255.0f, static_cast<float>(rgb & 0xFF) / 255.0f };
-        }
-
-        void WriteMaterialEyeGlow(RE::Actor* actor, const EyeGlow* glow) {
-            auto* root = actor ? actor->Get3D(false) : nullptr;
-            if (!root) {
-                return;
-            }
-            RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
-                if (!IsEyeGeometry(geom)) {
-                    return RE::BSVisit::BSVisitControl::kContinue;
-                }
-                auto* shaderProp = geom->GetGeometryRuntimeData().shaderProperty.get();
-                auto* lighting = shaderProp ? netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProp) : nullptr;
-                if (!lighting) {
-                    return RE::BSVisit::BSVisitControl::kContinue;
-                }
-                if (glow) {
-                    if (lighting->emissiveColor) {
-                        *lighting->emissiveColor = NiColorFromRgb(glow->rgb);
-                    }
-                    lighting->emissiveMult = glow->multiple;
-                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kOwnEmit, true);
-                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kGlowMap, true);
-                } else {
-                    if (lighting->emissiveColor) {
-                        *lighting->emissiveColor = RE::NiColor{ 0.0f, 0.0f, 0.0f };
-                    }
-                    lighting->emissiveMult = 1.0f;
-                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kOwnEmit, false);
-                    lighting->SetFlags(RE::BSShaderProperty::EShaderPropertyFlag8::kGlowMap, false);
-                }
-                return RE::BSVisit::BSVisitControl::kContinue;
-            });
-        }
-
+        // Emissive only — mirrors MTF_Plugin_RaceMenu._applyEyeGlowNode.
         bool ApplyOverrideEyeGlow(RE::Actor* actor, const EyeGlow& glow) {
             auto* ov = GetOverrideApi();
             if (!ov || !actor) {
@@ -321,39 +272,25 @@ namespace nffa::mutation {
             if (nodes.empty()) {
                 return false;
             }
-            const bool haveGlowMap = TextureLooseExists(kEyeGlowMap);
-            const bool haveDiffuse = glow.diffuseRel && TextureLooseExists(glow.diffuseRel);
             skee::IntVariant color(static_cast<skee::skee_i32>(glow.rgb & 0x00FFFFFFu));
             skee::FloatVariant multiple(glow.multiple);
-            skee::StringVariant glowMap(kEyeGlowMap);
-            skee::StringVariant diffuse(haveDiffuse ? glow.diffuseRel : "");
             for (const auto& node : nodes) {
                 ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderEmissiveColor,
                     kNoIndex, color);
                 ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderEmissiveMultiple,
                     kNoIndex, multiple);
-                if (haveDiffuse) {
-                    ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
-                        kDiffuseIndex, diffuse);
-                }
-                if (haveGlowMap) {
-                    ov->AddNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
-                        kGlowMapIndex, glowMap);
-                }
             }
             if (auto* root = actor->Get3D(false)) {
                 ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
             }
-            WriteMaterialEyeGlow(actor, &glow);
-            logger::info("Eyes: glow {:08X} rgb={:06X} mult={:.1f} nodes={} diffuse={} glowMap={}",
-                actor->GetFormID(), glow.rgb, glow.multiple, nodes.size(), haveDiffuse, haveGlowMap);
+            logger::info("Eyes: glow {:08X} rgb={:06X} mult={:.1f} nodes={}", actor->GetFormID(), glow.rgb,
+                glow.multiple, nodes.size());
             return true;
         }
 
         void ClearOverrideEyeGlow(RE::Actor* actor) {
             auto* ov = GetOverrideApi();
             if (!ov || !actor) {
-                WriteMaterialEyeGlow(actor, nullptr);
                 return;
             }
             const bool female = IsFemaleActor(actor);
@@ -363,17 +300,15 @@ namespace nffa::mutation {
                     skee::OverrideParam::kParam_ShaderEmissiveColor, kNoIndex);
                 ov->RemoveNodeOverride(actor, female, node.c_str(),
                     skee::OverrideParam::kParam_ShaderEmissiveMultiple, kNoIndex);
+                // Strip any prior crashy overrides from older NFFA builds.
                 ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTintColor,
                     kNoIndex);
-                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
-                    kDiffuseIndex);
-                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture,
-                    kGlowMapIndex);
+                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture, 0);
+                ov->RemoveNodeOverride(actor, female, node.c_str(), skee::OverrideParam::kParam_ShaderTexture, 3);
             }
             if (auto* root = actor->Get3D(false)) {
                 ov->ApplyNodeOverrides(actor, reinterpret_cast<skee::NiAVObject*>(root), true);
             }
-            WriteMaterialEyeGlow(actor, nullptr);
         }
 
         void SyncEyeGlow(RE::Actor* actor, std::string_view keyword, bool bypassGrace) {
@@ -385,11 +320,7 @@ namespace nffa::mutation {
             }
             InitOverrideApi();
             if (const auto glow = GlowForKeyword(keyword)) {
-                if (!ApplyOverrideEyeGlow(actor, *glow)) {
-                    WriteMaterialEyeGlow(actor, &*glow);
-                    logger::info("Eyes: glow material-only {:08X} rgb={:06X} (no Override nodes)",
-                        actor->GetFormID(), glow->rgb);
-                }
+                ApplyOverrideEyeGlow(actor, *glow);
             } else {
                 ClearOverrideEyeGlow(actor);
             }
@@ -418,27 +349,11 @@ namespace nffa::mutation {
             if (!data || keyword.empty()) {
                 return out;
             }
-            std::vector<std::pair<int, std::uint32_t>> ranked;
             for (auto* hp : data->GetFormArray<RE::BGSHeadPart>()) {
                 if (!IsEyeCandidate(hp, female, race, keyword)) {
                     continue;
                 }
-                const int rank = keyword == "yellow" ? YellowPickRank(hp) : 1;
-                ranked.emplace_back(rank, hp->GetFormID());
-            }
-            if (ranked.empty()) {
-                return out;
-            }
-            // Yellow: keep only the best rank tier (gold/yellow over amber).
-            if (keyword == "yellow") {
-                const int best = std::max_element(ranked.begin(), ranked.end(),
-                    [](const auto& a, const auto& b) { return a.first < b.first; })->first;
-                ranked.erase(std::remove_if(ranked.begin(), ranked.end(),
-                                 [best](const auto& p) { return p.first < best; }),
-                    ranked.end());
-            }
-            for (const auto& [_, id] : ranked) {
-                out.push_back(id);
+                out.push_back(hp->GetFormID());
             }
             std::sort(out.begin(), out.end());
             out.erase(std::unique(out.begin(), out.end()), out.end());
@@ -459,17 +374,12 @@ namespace nffa::mutation {
         bool EnsureAssignment(RE::Actor* actor, FollowerState& state, std::string_view keyword) {
             if (auto* chosen = ResolveEyes(state.eyesChosen);
                 chosen && EditorMatchesKeyword(chosen, keyword)) {
-                // Upgrade stuck amber picks when a real gold/yellow HeadPart exists.
-                if (keyword == "yellow" && IsWeakYellowPick(chosen)) {
-                    state.eyesChosen = {};
-                } else {
-                    if (state.eyesOriginal.empty()) {
-                        if (auto* cur = CurrentEyes(actor)) {
-                            state.eyesOriginal = model::RefOf(cur);
-                        }
+                if (state.eyesOriginal.empty()) {
+                    if (auto* cur = CurrentEyes(actor)) {
+                        state.eyesOriginal = model::RefOf(cur);
                     }
-                    return true;
                 }
+                return true;
             }
 
             auto* base = actor ? actor->GetActorBase() : nullptr;
@@ -559,6 +469,30 @@ namespace nffa::mutation {
             return;
         }
 
+        // Beast_Eye path: curated TextureSet (orc_yellow / vamp) + soft emissive glow.
+        if (auto* curated = CuratedEyeTex(want)) {
+            if (state.eyesOriginal.empty()) {
+                if (auto* cur = CurrentEyes(actor)) {
+                    state.eyesOriginal = model::RefOf(cur);
+                }
+            }
+            // Drop legacy HeadPart yellow/amber picks; store the TextureSet form instead.
+            if (ResolveEyes(state.eyesChosen) || state.eyesChosen.empty()) {
+                state.eyesChosen = model::RefOf(curated);
+                logger::info("Eyes: {} [{}] curated TextureSet {:08X}", state.key, want, curated->GetFormID());
+            }
+            if (AppearanceWritesAllowed()) {
+                CallEyesUtil(actor, curated);
+                SyncEyeGlow(actor, want, /*bypassGrace=*/false);
+            }
+            return;
+        }
+
+        // Leaving a curated TextureSet assignment for a HeadPart keyword.
+        if (!state.eyesChosen.empty() && !ResolveEyes(state.eyesChosen)) {
+            RestoreEyes(actor, state);
+        }
+
         // Keyword changed (e.g. vamp → blue) — drop prior assignment so we re-pick.
         if (auto* chosen = ResolveEyes(state.eyesChosen);
             chosen && !EditorMatchesKeyword(chosen, want)) {
@@ -582,12 +516,18 @@ namespace nffa::mutation {
         if (!clone || state.eyesChosen.empty()) {
             return;
         }
+        const auto want = ActiveEyesKeyword(state);
+        if (auto* curated = CuratedEyeTex(want)) {
+            CallEyesUtil(clone, curated);
+            SyncEyeGlow(clone, want, /*bypassGrace=*/true);
+            return;
+        }
         auto* chosen = ResolveEyes(state.eyesChosen);
         if (!chosen) {
             return;
         }
         // Never remesh the booth clone for eyes — preserves FaceGen custom hair.
         ApplyEyeHeadPart(clone, chosen, /*remeshFallback=*/false, /*bypassGrace=*/true);
-        SyncEyeGlow(clone, ActiveEyesKeyword(state), /*bypassGrace=*/true);
+        SyncEyeGlow(clone, want, /*bypassGrace=*/true);
     }
 }

@@ -128,6 +128,11 @@ namespace nffa::mutation {
                     m.powerMult *= 1.1f;
                 }
                 break;
+            case MutId::Haunted:
+                if (HasTag(offerTags, "undead")) {
+                    m.powerMult *= 1.08f;
+                }
+                break;
             case MutId::DwemerScrap:
                 bumpFam(mission::Family::Combat, 1.08f, 1.0f);
                 if (HasTag(offerTags, "dwemer")) {

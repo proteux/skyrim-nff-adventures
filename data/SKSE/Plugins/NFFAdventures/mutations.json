@@ -947,6 +947,21 @@
       }
     },
     {
+      "id": "Haunted",
+      "weight": 0.15,
+      "minTier": 3,
+      "onSuccess": true,
+      "onFail": true,
+      "group": "Rare",
+      "cryptic": "Light passes through them a little too easily.",
+      "reveal": [
+        "Something of the dead clung on. I look solid enough until the light hits me wrong - then you can see through. Not all the way. Just... enough.",
+        "I came back thinner somehow. Not flesh - presence. Edges go soft. People walk into me in markets. I'm still here. Mostly."
+      ],
+      "tag": "Undead",
+      "tagBias": 3.0
+    },
+    {
       "id": "DivineFavor",
       "weight": 0.5,
       "minTier": 2,

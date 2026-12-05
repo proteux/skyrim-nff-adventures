@@ -50,6 +50,7 @@ CRYPTIC = {
     "HagravenBargain": "Power, yes. But something was traded away.",
     "Frostbitten": "Fingers still bluish at the tips.",
     "SprigganMark": "Bark-like mottling along the forearm.",
+    "Haunted": "Light passes through them a little too easily.",
     "DivineFavor": "There's a quiet light about them - like a blessing that stuck.",
     "ArcaneAttuned": "Sparks answer them a little too eagerly now.",
     "BattleHardened": "They stand like the fight never quite left them.",
@@ -222,6 +223,10 @@ REVEAL = {
     "SprigganMark": [
         "Bark mottling on the arm. Grove left a signature. Itches before rain. Animals watch me longer.",
         "Spriggan touch under the skin. Greenish when light's kind. Nature's not done with me.",
+    ],
+    "Haunted": [
+        "Something of the dead clung on. I look solid enough until the light hits me wrong - then you can see through. Not all the way. Just... enough.",
+        "I came back thinner somehow. Not flesh - presence. Edges go soft. People walk into me in markets. I'm still here. Mostly.",
     ],
     "DivineFavor": [
         "Quiet light sticks to me - a blessing that didn't fade. Wounds close a hair faster. I try to deserve it.",
@@ -410,6 +415,7 @@ ROWS = [
     ("HagravenBargain", 0.1, 4, True, True, "Daedra", 2.0, "Rare", None, None, None),
     ("Frostbitten", 0.55, 2, False, True, "Wilderness", 2.0, "Rare", None, None, None),
     ("SprigganMark", 0.15, 3, True, True, "Wilderness", 3.0, "Rare", None, None, None),
+    ("Haunted", 0.15, 3, True, True, "Undead", 3.0, "Rare", None, None, None),
     ("DivineFavor", 0.5, 2, True, False, "Divine", 3.0, "Boons", None, None, None),
     ("ArcaneAttuned", 0.45, 2, True, False, None, None, "Boons", {"Arcane": 2.5}, None, None),
     ("BattleHardened", 1.0, 2, True, False, None, None, "Boons", {"Combat": 2.5}, None, None),
