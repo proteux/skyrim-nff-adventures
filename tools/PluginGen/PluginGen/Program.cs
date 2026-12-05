@@ -236,7 +236,7 @@ quest.Stages.Add(MakeStage(0,
     "Sera Halden is at the Bannered Mare in Whiterun. She wants to talk about putting my followers to work.",
     QuestStage.Flag.StartUpStage));
 quest.Stages.Add(MakeStage(10,
-    "Sera unlocked the Adventures Board. I should open it with the lesser power, or by asking the guild master about missions."));
+    "Sera unlocked Adventures: Missions. I should open the board with that lesser power, or by asking the guild master about missions."));
 quest.Stages.Add(MakeStage(20,
     "The board is open. I need to pick a contract, assign one to three available followers, and send them out."));
 quest.Stages.Add(MakeStage(30,
@@ -255,7 +255,7 @@ quest.Objectives.Add(objMeet);
 quest.Objectives.Add(new QuestObjective
 {
     Index = 10,
-    DisplayText = "Open the Adventures Board",
+    DisplayText = "Open Adventures: Missions",
 });
 quest.Objectives.Add(new QuestObjective
 {
@@ -289,13 +289,13 @@ var seraAlias = new QuestAlias
 seraAlias.ForcedReference.SetTo(seraRef.FormKey);
 quest.Aliases.Add(seraAlias);
 
-var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures Board");
-var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures Board",
+var openEffect = MakePowerEffect(Key(0x802), "nffa_OpenEffect", "Adventures: Missions");
+var openPower = MakePower(Key(0x803), "nffa_OpenPower", "Adventures: Missions",
     "Opens the NFF Adventures mission board (Magelight). Talk to Sera Halden first.", openEffect);
 
-var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Photograph");
-var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Photograph",
-    "Photograph the target under your reticle, or snap the portrait booth.", portraitEffect);
+var portraitEffect = MakePowerEffect(Key(0x832), "nffa_PortraitEffect", "Adventures: Photo Booth");
+var portraitPower = MakePower(Key(0x833), "nffa_PortraitPower", "Adventures: Photo Booth",
+    "Open the photo booth for the target under your reticle, or take a shot if the booth is already open.", portraitEffect);
 
 // Boon abilities: Constant Effect + FX Persist Hit Shader (vanilla EFSH). Local IDs fixed for Apply.cpp.
 var (divineFavorFx, divineFavorAb) = MakePersistShaderAbility(
@@ -440,7 +440,7 @@ var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
         "Pick a job from the board, assign one to three available followers, pay the gold, and wait.",
         "Success depends on their level, skills, and the gear in their NFF Normal outfit chest.",
         "When they return, talk to me to trade the haul, then sell what's left.",
-        "I'll grant you the Adventures Board power. Use it when you're ready to look at the ledger.",
+        "I'll grant you the Adventures: Missions power. Use it when you're ready to look at the ledger.",
     ]);
 // GetIsAliasRef (not GetIsID): ESL local FormIDs in GetIsID CTDAs often fail to match.
 introInfo.Conditions.Clear();

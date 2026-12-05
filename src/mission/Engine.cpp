@@ -21,11 +21,8 @@
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
 #include "mutation/Ids.h"
-#include "mutation/EyesApply.h"
 #include "mutation/BeastForm.h"
 #include "mutation/Beastblood.h"
-#include "mutation/HairApply.h"
-#include "mutation/HairTintApply.h"
 #include "mutation/Hemomancy.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
@@ -1362,42 +1359,17 @@ namespace nffa::mission {
         std::lock_guard lock(mx_);
         const auto key = ActorKeyUnlocked(subject->GetFormID());
         if (key.empty()) {
-            logger::info("HairTint: booth sync skip — no follower key for subject {:08X}", subject->GetFormID());
+            logger::info("Booth: sync skip — no follower key for subject {:08X}", subject->GetFormID());
             return;
         }
         auto it = mutations_.followers.find(key);
         if (it == mutations_.followers.end()) {
-            logger::info("HairTint: booth sync skip — no mut state for {}", key);
+            logger::info("Booth: sync skip — no mut state for {}", key);
             return;
         }
-        logger::info("HairTint: booth sync {} sub={:08X} clone={:08X} hairTintRgb={} eyesChosen={} hairShift={}", key,
-            subject->GetFormID(), clone->GetFormID(), it->second.hairTintRgb, !it->second.eyesChosen.empty(),
-            !it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift));
-        if (!it->second.overlays.empty()) {
-            mutation::ApplyOverlaysToClone(clone, it->second);
-        }
-        // HairShift intentionally remeshes HeadParts; FaceGen refresh is OK there.
-        const bool hairShift =
-            !it->second.hairChosen.empty() || it->second.Has(mutation::MutId::HairShift);
-        if (hairShift) {
-            mutation::ApplyHairToClone(clone, it->second);
-        }
-        // Eyes independent of HairShift (e.g. ZealDivine). No FaceGen remesh — that would
-        // replace custom FaceGen hair with ActorBase HeadPart hair.
-        if (!it->second.eyesChosen.empty()) {
-            mutation::ApplyEyesToClone(clone, it->second);
-        }
-        // Soft NiOverride/material tint — preserves FaceGen custom styles.
-        if (it->second.hairTintRgb >= 0) {
-            mutation::ApplyHairTintToClone(subject, clone, it->second);
-        } else {
-            logger::info("HairTint: booth sync {} — no active hairTintRgb", key);
-        }
-        if (hairShift) {
-            mutation::RefreshFaceGenAppearance(clone);
-            clone->DoReset3D(false);
-            clone->Update3DModel();
-        }
+        // Reapply NFFA mut appearance (live soft paths). Foreign MTF overlays stay in BodySync
+        // CopySubjectOverlaysToClone — PlaceAtMe does not inherit per-actor NiOverride.
+        mutation::ApplyBoothAppearance(clone, it->second);
     }
 
     std::vector<std::string> Engine::PendingTalkKeysUnlocked() const {

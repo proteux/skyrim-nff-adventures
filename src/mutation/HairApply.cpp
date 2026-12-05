@@ -168,17 +168,4 @@ namespace nffa::mutation {
         }
     }
 
-    void ApplyHairToClone(RE::Actor* clone, const FollowerState& state) {
-        if (!clone || state.hairChosen.empty()) {
-            return;
-        }
-        auto* chosen = ResolveHair(state.hairChosen);
-        if (!chosen) {
-            return;
-        }
-        auto* cur = CurrentHair(clone);
-        if (cur != chosen) {
-            WriteHairSwap(clone, cur, chosen);
-        }
-    }
 }

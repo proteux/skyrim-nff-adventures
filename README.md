@@ -34,9 +34,9 @@ NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) 
 
 1. Install the mod and Magelight UI.
 2. Talk to **Sera Halden** at the Bannered Mare in Whiterun — she walks you through the Order (journal quest).
-3. Open the board with the **Adventures Board** lesser power, or ask Sera about missions.
+3. Open the board with the **Adventures: Missions** lesser power, or ask Sera about missions.
 4. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera for the haul chest — take everything to settle, or sell the leftovers. History → **Track Sera on the map** puts a quest marker on her.
-5. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** looks for the background (subject stays framed facing you), **hold Space** for live pose/expression settle, **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Esc** to cancel, then Retake/Accept. The **Photograph** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
+5. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** looks for the background (subject stays framed facing you), **hold Space** for live pose/expression settle, **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Esc** to cancel, then Retake/Accept. The **Adventures: Photo Booth** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
 
 ## Roguelike effects
 

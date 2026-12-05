@@ -338,9 +338,10 @@ namespace nffa::portrait {
         if (!mutation::ActorHasFaceGraph(copy)) {
             return;
         }
+        // Morphs/MTF mirror + ApplyBoothAppearance (reapply muts) once FaceGen head exists.
         SyncCloneBody(target, copy, /*mirrorOBody=*/false);
         cloneAppearanceSettled_ = true;
-        logger::info("Portrait stage: FaceGen head ready — appearance settled on {:08X}", copyId_);
+        logger::info("Portrait stage: FaceGen head ready — muts reapplied on {:08X}", copyId_);
     }
 
     void Stage::FailCopy(const char* reason) {

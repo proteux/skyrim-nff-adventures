@@ -5,11 +5,8 @@
 namespace nffa::mutation {
     // Catalog hairTint: ColorForm on ActorBase + NiOverride/material tint (keeps FaceGen hair).
     // FaceGen remesh only as last resort when soft path cannot run.
-    void ApplyHairTint(RE::Actor* actor, FollowerState& state);
-
-    // Portrait clone: UpdateHairColor when FaceGen head exists. Returns false if head not ready yet
-    // (caller should retry). Does not remesh while the face is still missing — that blocks FaceGen load.
-    bool ApplyHairTintToClone(RE::Actor* subject, RE::Actor* clone, const FollowerState& state);
+    // bypassGrace: portrait booth — skip post-load appearance write grace.
+    void ApplyHairTint(RE::Actor* actor, FollowerState& state, bool bypassGrace = false);
 
     // Async Papyrus QueueNiNodeUpdate with FaceGen preprocessed heads briefly off.
     void RequestFaceGenRebuild(RE::Actor* actor);

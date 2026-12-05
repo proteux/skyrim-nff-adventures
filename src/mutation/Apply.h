@@ -11,6 +11,10 @@ namespace nffa::mutation {
     // Morphs + gear always; AV/skill bumps only when state.needsApply (fresh mut).
     void ApplyFollower(RE::Actor* actor, FollowerState& state);
 
+    // Portrait booth: reapply NFFA appearance muts on a PlaceAtMe clone (same soft paths as live).
+    // No AV/boons/gear/vamp. Overlay WriteAll only (no RebuildAssignments). HairShift remesh OK.
+    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state);
+
     // Debug: wipe muts/gear/talks and restore appearance immediately (overlays/hair/eyes/morphs/boons).
     void StripFollowerMutations(RE::Actor* actor, FollowerState& state);
 

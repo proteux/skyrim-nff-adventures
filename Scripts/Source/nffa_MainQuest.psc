@@ -140,7 +140,7 @@ Function BeginAdventures()
 	CompleteObjective(0)
 	SetStage(10)
 	EnsureObjective(10)
-	Debug.Notification("Adventures Board unlocked. Use the lesser power to open it.")
+	Debug.Notification("Adventures: Missions unlocked. Use the lesser power to open the board.")
 EndFunction
 
 ; Legacy name — unlock only; board opens via the power / open-board topic.

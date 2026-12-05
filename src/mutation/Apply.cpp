@@ -176,6 +176,28 @@ namespace nffa::mutation {
             ApplyEyes(actor, state);
         }
 
+        void ApplyBoothAppearanceImpl(RE::Actor* clone, FollowerState& state) {
+            CoalesceVampMut(state);
+            CoalesceWereMut(state);
+            ApplyBody(clone, state);
+            // WriteAll only — do not RebuildAssignments while photographing.
+            ApplyOverlaysToClone(clone, state);
+            const bool hairShift =
+                !state.hairChosen.empty() || state.Has(MutId::HairShift);
+            ApplyHair(clone, state);
+            ApplyHairTint(clone, state, /*bypassGrace=*/true);
+            // Soft SetEyeTexture + glow; never remesh (preserves FaceGen hair).
+            ApplyEyesToClone(clone, state);
+            if (hairShift) {
+                RefreshFaceGenAppearance(clone);
+                clone->DoReset3D(false);
+                clone->Update3DModel();
+            }
+            logger::info(
+                "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={}",
+                clone->GetFormID(), state.key, state.hairTintRgb, !state.eyesChosen.empty(), hairShift);
+        }
+
         void ApplyAvTweaksOnce(RE::Actor* actor, FollowerState& state) {
             if (!actor) {
                 return;
@@ -501,6 +523,13 @@ namespace nffa::mutation {
         // Override is independent — BodyMorph keeps working if this fails.
         InitOverrideApi();
         SetAppearanceApplyHook(&ApplyAppearanceNow);
+    }
+
+    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state) {
+        if (!clone) {
+            return;
+        }
+        ApplyBoothAppearanceImpl(clone, state);
     }
 
     void ApplyFollower(RE::Actor* actor, FollowerState& state) {
