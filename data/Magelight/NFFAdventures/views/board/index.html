@@ -1454,6 +1454,10 @@ body::before {
   padding-right: 2px;
 }
 .card .card-pane.on { display: flex; flex-direction: column; gap: 8px; }
+.card .card-pane[data-cpane="equipment"].on {
+  overflow: hidden;
+  gap: 0;
+}
 .card .card-pane[data-cpane="general"].on {
   display: grid;
   grid-template-columns: 128px 1fr;
@@ -1541,6 +1545,16 @@ body::before {
 .card .skill-row.hot .bar span { background: var(--ember); }
 .card .skill-row.starred .lbl, .card .skill-row.starred .val { color: var(--ember); }
 .card .skill-row.starred .bar span { background: var(--ember); }
+.card .equip-panel {
+  display: flex; flex-direction: column;
+  flex: 1; min-height: 0; gap: 0;
+}
+.card .equip-scroll {
+  flex: 1; min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
 .card .equip-list { display: flex; flex-direction: column; gap: 5px; }
 .card .equip-row {
   display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: center;
@@ -1563,7 +1577,13 @@ body::before {
   margin: 0 0 6px;
 }
 .card .equip-head .title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
-.card .equip-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.card .equip-footer {
+  flex: none;
+  padding-top: 8px;
+  margin-top: 6px;
+  border-top: 1px solid rgba(126,184,212,0.16);
+}
+.card .equip-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .card .equip-actions .btn { font-size: 11px; padding: 5px 10px; }
 .card .equip-hint { font-size: 10px; color: var(--faint); margin: 6px 0 0; line-height: 1.35; }
 #kitModal {
@@ -4246,16 +4266,25 @@ function equipmentHtml(f) {
   const applyBtn = hasChest
     ? `<button type="button" class="btn ghost apply-kit">Apply outfit</button>`
     : '';
-  const actions = hasKit
-    ? `<div class="equip-actions">
-        <button type="button" class="btn send-kit">Send kit…</button>
-        ${applyBtn}
-      </div>
-      <p class="equip-hint">${hasChest
-        ? 'Armor goes to their NFF Normal chest; weapons always go into their inventory. Worn look uses base forms — tempering may not show.'
-        : 'No NFF Normal outfit yet — armor and weapons go into their inventory and count toward missions the same way.'}</p>`
-    : `<p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p>`;
-  return `<div class="equip-head"><span class="title">Adventure kit</span><span class="val">${Math.round(f.gearScore || 0)}</span></div>${rows}${actions}`;
+  const footer = hasKit
+    ? `<div class="equip-footer">
+        <div class="equip-actions">
+          <button type="button" class="btn send-kit">Send kit…</button>
+          ${applyBtn}
+          <button type="button" class="btn ghost keep-best" title="Equip the best piece per slot and return the rest">Keep best</button>
+        </div>
+        <p class="equip-hint">${hasChest
+          ? 'Armor goes to their NFF Normal chest; weapons always go into their inventory. Keep best equips top gear per slot and returns the rest. Worn look uses base forms — tempering may not show.'
+          : 'No NFF Normal outfit yet — armor and weapons go into their inventory. Keep best equips top gear per slot and returns the rest.'}</p>
+      </div>`
+    : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
+  return `<div class="equip-panel">
+    <div class="equip-scroll">
+      <div class="equip-head"><span class="title">Adventure kit</span><span class="val">${Math.round(f.gearScore || 0)}</span></div>
+      ${rows}
+    </div>
+    ${footer}
+  </div>`;
 }
 
 function cardTabOf(formId) {
@@ -4404,6 +4433,13 @@ function bindRosterCard(el, f) {
     applyKit.onclick = (e) => {
       e.stopPropagation();
       call('refreshOutfit', { formId: f.formId });
+    };
+  }
+  const keepBest = el.querySelector('.keep-best');
+  if (keepBest) {
+    keepBest.onclick = (e) => {
+      e.stopPropagation();
+      call('keepBestKit', { formId: f.formId });
     };
   }
   el.querySelectorAll('.recall[data-recall]').forEach(btn => {

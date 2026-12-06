@@ -63,6 +63,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/TutorialNotify.cpp
         src/game/Task.cpp
         src/model/FormRef.cpp
+        src/model/Slots.cpp
         src/ui/Board.cpp
         src/mission/Score.cpp
         src/mission/Engine.cpp

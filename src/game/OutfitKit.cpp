@@ -4,6 +4,12 @@
 #include "game/Nff.h"
 #include "mission/GearFormulas.h"
 #include "model/FormRef.h"
+#include "model/Slots.h"
+
+#include <algorithm>
+#include <format>
+#include <unordered_map>
+#include <vector>
 
 namespace nffa::game {
     namespace {
@@ -213,6 +219,114 @@ namespace nffa::game {
             }
             return ArmorKitContainer(actor);
         }
+
+        float ArmorScore(RE::TESObjectARMO* armor) {
+            if (!armor) {
+                return 0.0f;
+            }
+            return mission::ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
+                static_cast<float>(armor->GetGoldValue()));
+        }
+
+        float WeaponScore(RE::TESObjectWEAP* weap) {
+            if (!weap) {
+                return 0.0f;
+            }
+            return mission::WeaponPieceScore(weap->GetAttackDamage(),
+                static_cast<float>(weap->GetGoldValue()), weap->IsStaff());
+        }
+
+        // Best non-overlapping armor on Outfit Cannon managed slots (2 rings ok).
+        std::vector<RE::TESObjectARMO*> PickBestArmor(const std::vector<RE::TESObjectARMO*>& armors) {
+            struct Piece {
+                RE::TESObjectARMO* armor = nullptr;
+                float value = 0.0f;
+                std::uint32_t managed = 0;
+            };
+            const auto managedMask = model::ManagedMask();
+            std::vector<Piece> pieces;
+            pieces.reserve(armors.size());
+            for (auto* armor : armors) {
+                if (!armor || !armor->GetPlayable()) {
+                    continue;
+                }
+                const auto full = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                const auto managed = full & managedMask;
+                if (managed == 0) {
+                    continue;
+                }
+                pieces.push_back({ armor, ArmorScore(armor), managed });
+            }
+            std::sort(pieces.begin(), pieces.end(),
+                [](const Piece& a, const Piece& b) { return a.value > b.value; });
+
+            std::vector<RE::TESObjectARMO*> keep;
+            std::uint32_t taken = 0;
+            int rings = 0;
+            for (const auto& p : pieces) {
+                const std::uint32_t overlap = taken & p.managed;
+                const bool usesRing = (p.managed & model::kRingBit) != 0;
+                const bool blocked =
+                    (overlap != 0 && overlap != model::kRingBit) || (usesRing && rings >= 2);
+                if (blocked) {
+                    continue;
+                }
+                keep.push_back(p.armor);
+                if (usesRing) {
+                    ++rings;
+                }
+                taken |= p.managed;
+            }
+            return keep;
+        }
+
+        std::vector<RE::TESObjectWEAP*> PickBestWeapons(const std::vector<RE::TESObjectWEAP*>& weapons,
+                                                       std::size_t limit = 2) {
+            struct Piece {
+                RE::TESObjectWEAP* weap = nullptr;
+                float value = 0.0f;
+            };
+            std::vector<Piece> pieces;
+            pieces.reserve(weapons.size());
+            for (auto* weap : weapons) {
+                if (!weap || !weap->GetPlayable()) {
+                    continue;
+                }
+                pieces.push_back({ weap, WeaponScore(weap) });
+            }
+            std::sort(pieces.begin(), pieces.end(),
+                [](const Piece& a, const Piece& b) { return a.value > b.value; });
+            std::vector<RE::TESObjectWEAP*> keep;
+            for (std::size_t i = 0; i < pieces.size() && keep.size() < limit; ++i) {
+                keep.push_back(pieces[i].weap);
+            }
+            return keep;
+        }
+
+        void MoveToPlayer(RE::TESObjectREFR* from, RE::TESBoundObject* bound, std::int32_t count) {
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!from || !bound || !player || count < 1) {
+                return;
+            }
+            from->RemoveItem(bound, count, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            player->AddObjectToContainer(bound, nullptr, count, nullptr);
+        }
+
+        void EquipArmor(RE::Actor* actor, RE::TESObjectARMO* armor) {
+            auto* mgr = RE::ActorEquipManager::GetSingleton();
+            if (!mgr || !actor || !armor) {
+                return;
+            }
+            mgr->EquipObject(actor, armor, nullptr, 1, nullptr, false, true, false, true);
+        }
+
+        void EquipWeapon(RE::Actor* actor, RE::TESObjectWEAP* weap) {
+            auto* mgr = RE::ActorEquipManager::GetSingleton();
+            if (!mgr || !actor || !weap) {
+                return;
+            }
+            mgr->EquipObject(actor, weap, nullptr, 1, nullptr, false, true, false, true);
+        }
     }
 
     bool HasNormalOutfitChest(RE::Actor* actor) {
@@ -353,6 +467,116 @@ namespace nffa::game {
                                                         : (viaChest ? "Normal chest" : "inventory");
         logger::info("OutfitKit: recalled {:08X} x{} from {:08X} {}", itemFormId, take, followerFormId, src);
         return "Recalled to your inventory";
+    }
+
+    std::string KeepBestAndReturnUnused(std::uint32_t followerFormId, std::int32_t& outReturned,
+                                        bool& outNeedsOutfitRefresh) {
+        outReturned = 0;
+        outNeedsOutfitRefresh = false;
+        auto* actor = ActorByFormId(followerFormId);
+        if (!actor || !IsNffFollower(actor)) {
+            return "Not an NFF follower";
+        }
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return "No player";
+        }
+
+        auto* armorContainer = ArmorKitContainer(actor);
+        if (!armorContainer) {
+            return "No kit storage";
+        }
+        const bool viaChest = armorContainer != static_cast<RE::TESObjectREFR*>(actor);
+
+        std::vector<RE::TESObjectARMO*> armors;
+        std::unordered_map<RE::TESObjectARMO*, std::int32_t> armorCounts;
+        for (const auto& [form, pair] : armorContainer->GetInventory()) {
+            if (!form || pair.first <= 0) {
+                continue;
+            }
+            auto* armor = form->As<RE::TESObjectARMO>();
+            if (!armor || !IsSendableGear(armor)) {
+                continue;
+            }
+            armorCounts[armor] = pair.first;
+            const auto managed =
+                static_cast<std::uint32_t>(armor->GetSlotMask().get()) & model::ManagedMask();
+            // Rings may keep two of the same form; other slots only need one candidate.
+            const int instances =
+                (managed & model::kRingBit) != 0 ? std::min(pair.first, 2) : 1;
+            for (int i = 0; i < instances; ++i) {
+                armors.push_back(armor);
+            }
+        }
+
+        std::vector<RE::TESObjectWEAP*> weapons;
+        std::unordered_map<RE::TESObjectWEAP*, std::int32_t> weaponCounts;
+        for (const auto& [form, pair] : actor->GetInventory()) {
+            if (!form || pair.first <= 0) {
+                continue;
+            }
+            auto* weap = form->As<RE::TESObjectWEAP>();
+            if (!weap || !IsSendableGear(weap)) {
+                continue;
+            }
+            weapons.push_back(weap);
+            weaponCounts[weap] = pair.first;
+        }
+
+        const auto keepArmor = PickBestArmor(armors);
+        const auto keepWeapons = PickBestWeapons(weapons);
+        std::unordered_map<RE::TESObjectARMO*, std::int32_t> armorKeepNeed;
+        for (auto* armor : keepArmor) {
+            ++armorKeepNeed[armor];
+        }
+        std::unordered_map<RE::TESObjectWEAP*, std::int32_t> weaponKeepNeed;
+        for (auto* weap : keepWeapons) {
+            ++weaponKeepNeed[weap];
+        }
+
+        // Return surplus / non-kept armor.
+        std::int32_t armorReturned = 0;
+        for (const auto& [armor, have] : armorCounts) {
+            const auto need = armorKeepNeed.contains(armor) ? armorKeepNeed[armor] : 0;
+            const auto give = have - need;
+            if (give > 0) {
+                MoveToPlayer(armorContainer, armor, give);
+                armorReturned += give;
+                outReturned += give;
+            }
+        }
+
+        // Return surplus / non-kept weapons from inventory.
+        for (const auto& [weap, have] : weaponCounts) {
+            const auto need = weaponKeepNeed.contains(weap) ? weaponKeepNeed[weap] : 0;
+            const auto give = have - need;
+            if (give > 0) {
+                MoveToPlayer(actor, weap, give);
+                outReturned += give;
+            }
+        }
+
+        // Equip keepers that live on the actor (inventory armor + weapons).
+        if (!viaChest) {
+            for (auto* armor : keepArmor) {
+                EquipArmor(actor, armor);
+            }
+        }
+        for (auto* weap : keepWeapons) {
+            EquipWeapon(actor, weap);
+        }
+
+        outNeedsOutfitRefresh = viaChest && (armorReturned > 0 || !keepArmor.empty());
+        logger::info("OutfitKit: keep-best {:08X} returned {} viaChest={}", followerFormId, outReturned,
+            viaChest);
+        if (outReturned <= 0 && keepArmor.empty() && keepWeapons.empty()) {
+            return "No gear to trim";
+        }
+        if (outReturned <= 0) {
+            return viaChest ? "Best kit kept — apply outfit to dress"
+                            : "Best kit equipped — nothing unused";
+        }
+        return std::format("Returned {} unused to you", outReturned);
     }
 
     void RefreshAdventureOutfit(std::uint32_t followerFormId, std::function<void(std::string result)> done) {

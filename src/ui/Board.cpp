@@ -1035,6 +1035,44 @@ namespace nffa::ui {
                 }
                 return;
             }
+            if (cmd == "keepBestKit") {
+                std::uint32_t id = 0;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    id = j.value("formId", 0u);
+                    if (id == 0 && j.contains("formId") && j["formId"].is_string()) {
+                        id = ParseFormId(j["formId"].get<std::string>());
+                    }
+                } catch (...) {
+                    id = ParseFormId(req.text);
+                }
+                if (id == 0) {
+                    Notify("Could not trim adventure kit");
+                    return;
+                }
+                std::int32_t returned = 0;
+                bool needsRefresh = false;
+                const auto result = game::KeepBestAndReturnUnused(id, returned, needsRefresh);
+                Notify(result.c_str());
+                PushPlayerGearJson();
+                if (needsRefresh) {
+                    game::RefreshAdventureOutfit(id, [id](std::string refresh) {
+                        game::RunOnGame([id, refresh = std::move(refresh)] {
+                            if (refresh.rfind("ok", 0) == 0) {
+                                Notify("Adventure outfit applied");
+                            } else {
+                                Notify(refresh.c_str());
+                            }
+                            SendState();
+                            PushOutfitKitJson(id);
+                        });
+                    });
+                } else {
+                    SendState();
+                    PushOutfitKitJson(id);
+                }
+                return;
+            }
             if (cmd == "refreshOutfit") {
                 std::uint32_t id = 0;
                 try {
