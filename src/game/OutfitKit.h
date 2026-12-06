@@ -7,19 +7,20 @@
 #include <nlohmann/json.hpp>
 
 namespace nffa::game {
-    // Adventure kit = NFF Normal outfit chest only.
+    // Adventure kit = NFF Normal outfit chest when present, else the follower's inventory.
 
     bool HasAdventureKit(RE::Actor* actor);
+    bool HasNormalOutfitChest(RE::Actor* actor);
     nlohmann::json AdventureKitJson(RE::Actor* actor);
     nlohmann::json PlayerGearJson();
 
-    // Move playable ARMO/WEAP from player inventory into the follower's Normal chest.
+    // Move playable ARMO/WEAP from player inventory into Normal chest (or follower inventory).
     std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count = 1);
 
-    // Move one stack from the Normal chest back to the player.
+    // Move one stack from the kit container back to the player.
     std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count = 1);
 
     // Rebuild NFF Normal leveled list (or NDND pick refresh) and apply wear.
-    // Callback runs on the game thread after Papyrus returns (may be async).
+    // Requires a Normal outfit chest. Callback runs on the game thread after Papyrus returns.
     void RefreshAdventureOutfit(std::uint32_t followerFormId, std::function<void(std::string result)> done);
 }

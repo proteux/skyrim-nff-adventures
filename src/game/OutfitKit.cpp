@@ -191,19 +191,35 @@ namespace nffa::game {
                 }
             }
         }
+
+        // Kit storage: NFF Normal chest when present, otherwise the follower themselves.
+        RE::TESObjectREFR* KitContainer(RE::Actor* actor) {
+            if (!actor) {
+                return nullptr;
+            }
+            if (auto* chest = NormalOutfitChest(actor)) {
+                return chest;
+            }
+            return actor;
+        }
+    }
+
+    bool HasNormalOutfitChest(RE::Actor* actor) {
+        return NormalOutfitChest(actor) != nullptr;
     }
 
     bool HasAdventureKit(RE::Actor* actor) {
-        return NormalOutfitChest(actor) != nullptr;
+        // Inventory always works when there is no Normal chest.
+        return actor && IsNffFollower(actor);
     }
 
     nlohmann::json AdventureKitJson(RE::Actor* actor) {
         nlohmann::json arr = nlohmann::json::array();
-        auto* chest = NormalOutfitChest(actor);
-        if (!chest) {
+        auto* container = KitContainer(actor);
+        if (!container) {
             return arr;
         }
-        for (const auto& [form, pair] : chest->GetInventory()) {
+        for (const auto& [form, pair] : container->GetInventory()) {
             if (!form || pair.first <= 0 || !IsSendableGear(form)) {
                 continue;
             }
@@ -250,10 +266,11 @@ namespace nffa::game {
         if (!actor || !IsNffFollower(actor)) {
             return "Not an NFF follower";
         }
-        auto* chest = NormalOutfitChest(actor);
-        if (!chest) {
-            return "Create an NFF Normal outfit for them first";
+        auto* container = KitContainer(actor);
+        if (!container) {
+            return "No kit storage";
         }
+        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
         auto* form = RE::TESForm::LookupByID(itemFormId);
         auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
         if (!bound || !IsSendableGear(bound)) {
@@ -274,9 +291,10 @@ namespace nffa::game {
             return "You do not have that many";
         }
         player->RemoveItem(bound, count, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-        chest->AddObjectToContainer(bound, nullptr, count, nullptr);
+        container->AddObjectToContainer(bound, nullptr, count, nullptr);
         const char* name = actor->GetDisplayFullName();
-        logger::info("OutfitKit: sent {:08X} x{} to {:08X} Normal chest", itemFormId, count, followerFormId);
+        logger::info("OutfitKit: sent {:08X} x{} to {:08X} {}", itemFormId, count, followerFormId,
+            viaChest ? "Normal chest" : "inventory");
         return std::format("Sent to {}'s adventure kit", name && name[0] ? name : "follower");
     }
 
@@ -289,10 +307,11 @@ namespace nffa::game {
         if (!actor || !IsNffFollower(actor)) {
             return "Not an NFF follower";
         }
-        auto* chest = NormalOutfitChest(actor);
-        if (!chest) {
-            return "No adventure kit on file";
+        auto* container = KitContainer(actor);
+        if (!container) {
+            return "No kit storage";
         }
+        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
         auto* form = RE::TESForm::LookupByID(itemFormId);
         auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
         if (!bound) {
@@ -302,14 +321,15 @@ namespace nffa::game {
         if (!player) {
             return "No player";
         }
-        const auto have = CountOn(chest, bound);
+        const auto have = CountOn(container, bound);
         if (have < 1) {
             return "Not in their adventure kit";
         }
         const auto take = std::min(count, have);
-        chest->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+        container->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
         player->AddObjectToContainer(bound, nullptr, take, nullptr);
-        logger::info("OutfitKit: recalled {:08X} x{} from {:08X} Normal chest", itemFormId, take, followerFormId);
+        logger::info("OutfitKit: recalled {:08X} x{} from {:08X} {}", itemFormId, take, followerFormId,
+            viaChest ? "Normal chest" : "inventory");
         return "Recalled to your inventory";
     }
 

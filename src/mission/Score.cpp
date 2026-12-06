@@ -105,22 +105,6 @@ namespace nffa::mission {
             return score;
         }
 
-        bool ArmorWornBy(RE::Actor* actor, RE::TESObjectARMO* armor) {
-            if (!actor || !armor) {
-                return false;
-            }
-            const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
-            for (std::uint32_t bit = 0; bit < 32; ++bit) {
-                if ((mask & (1u << bit)) == 0) {
-                    continue;
-                }
-                if (actor->GetWornArmor(static_cast<RE::BIPED_OBJECT>(bit)) == armor) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         float SpellPoints(RE::SpellItem* spell) {
             if (!spell || spell->GetSpellType() != RE::MagicSystem::SpellType::kSpell) {
                 return 0.0f;
@@ -144,6 +128,25 @@ namespace nffa::mission {
         std::vector<RE::TESObjectARMO*> armors;
         std::vector<RE::TESObjectWEAP*> weapons;
         for (const auto& [form, pair] : chest->GetInventory()) {
+            if (!form || pair.first <= 0) {
+                continue;
+            }
+            if (auto* armor = form->As<RE::TESObjectARMO>()) {
+                armors.push_back(armor);
+            } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
+                weapons.push_back(weap);
+            }
+        }
+        return ScoreEquippableKit(armors, weapons);
+    }
+
+    float GearScoreFromInventory(RE::Actor* actor) {
+        if (!actor) {
+            return 0.0f;
+        }
+        std::vector<RE::TESObjectARMO*> armors;
+        std::vector<RE::TESObjectWEAP*> weapons;
+        for (const auto& [form, pair] : actor->GetInventory()) {
             if (!form || pair.first <= 0) {
                 continue;
             }
@@ -239,30 +242,8 @@ namespace nffa::mission {
         m.formId = actor->GetFormID();
         m.level = static_cast<float>(actor->GetLevel());
         m.skills = SkillScore(actor, family);
-        m.gear = GearScoreFromChest(normalChest);
-        if (m.gear <= 0.0f) {
-            // Fallback until Normal chest is resolved via Papyrus — worn/equipped only.
-            std::vector<RE::TESObjectARMO*> armors;
-            std::vector<RE::TESObjectWEAP*> weapons;
-            if (auto* changes = actor->GetInventoryChanges(); changes && changes->entryList) {
-                for (auto* entry : *changes->entryList) {
-                    if (!entry || !entry->object || entry->countDelta <= 0 || !entry->IsWorn()) {
-                        continue;
-                    }
-                    if (auto* armor = entry->object->As<RE::TESObjectARMO>()) {
-                        if (ArmorWornBy(actor, armor)) {
-                            armors.push_back(armor);
-                        }
-                    } else if (auto* weap = entry->object->As<RE::TESObjectWEAP>()) {
-                        if (actor->GetEquippedObject(true) == weap ||
-                            actor->GetEquippedObject(false) == weap) {
-                            weapons.push_back(weap);
-                        }
-                    }
-                }
-            }
-            m.gear = ScoreEquippableKit(armors, weapons);
-        }
+        // Prefer NFF Normal outfit chest; otherwise score their carried inventory.
+        m.gear = normalChest ? GearScoreFromChest(normalChest) : GearScoreFromInventory(actor);
         m.gear += SpellbookScore(actor);
         m.pillar = SkillPillar(actor);
         m.total = m.level * 2.0f + m.skills * 1.5f + m.gear * 0.5f;

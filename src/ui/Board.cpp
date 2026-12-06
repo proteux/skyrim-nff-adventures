@@ -230,6 +230,7 @@ namespace nffa::ui {
             nlohmann::json payload = {
                 { "formId", formId },
                 { "hasKit", actor && game::HasAdventureKit(actor) },
+                { "hasNormalChest", actor && game::HasNormalOutfitChest(actor) },
                 { "items", actor ? game::AdventureKitJson(actor) : nlohmann::json::array() },
             };
             const auto script = std::format(
@@ -238,7 +239,7 @@ namespace nffa::ui {
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
-        // Same sources as gearScore: NFF Normal outfit chest, else worn/inventory weapons & armor.
+        // Same sources as gearScore: NFF Normal outfit chest, else carried inventory.
         nlohmann::json EquipmentJson(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
             nlohmann::json arr = nlohmann::json::array();
             if (normalChest) {
@@ -325,7 +326,8 @@ namespace nffa::ui {
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
                     { "equipment", EquipmentJson(actor, chest) },
-                    { "hasAdventureKit", chest != nullptr },
+                    { "hasAdventureKit", game::HasAdventureKit(actor) },
+                    { "hasNormalChest", chest != nullptr },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
@@ -1001,18 +1003,24 @@ namespace nffa::ui {
                     PushOutfitKitJson(followerId);
                     return;
                 }
-                // Dress from the updated Normal chest (NDND re-rolls Normal; else full LL).
-                game::RefreshAdventureOutfit(followerId, [followerId](std::string refresh) {
-                    game::RunOnGame([followerId, refresh = std::move(refresh)] {
-                        if (refresh.rfind("ok", 0) == 0) {
-                            Notify("Adventure outfit applied");
-                        } else {
-                            Notify(refresh.c_str());
-                        }
-                        SendState();
-                        PushOutfitKitJson(followerId);
+                auto* follower = game::ActorByFormId(followerId);
+                // Dress only when they have a Normal chest (inventory kit has nothing to rebuild).
+                if (follower && game::HasNormalOutfitChest(follower)) {
+                    game::RefreshAdventureOutfit(followerId, [followerId](std::string refresh) {
+                        game::RunOnGame([followerId, refresh = std::move(refresh)] {
+                            if (refresh.rfind("ok", 0) == 0) {
+                                Notify("Adventure outfit applied");
+                            } else {
+                                Notify(refresh.c_str());
+                            }
+                            SendState();
+                            PushOutfitKitJson(followerId);
+                        });
                     });
-                });
+                } else {
+                    SendState();
+                    PushOutfitKitJson(followerId);
+                }
                 return;
             }
             if (cmd == "refreshOutfit") {

@@ -21,9 +21,12 @@ namespace nffa::mission {
     };
 
     float GearScoreFromChest(RE::TESObjectREFR* chest);
+    // Playable armor/weapons in the actor's inventory (best non-overlapping kit).
+    float GearScoreFromInventory(RE::Actor* actor);
     float SpellbookScore(RE::Actor* actor);
     float SkillScore(RE::Actor* actor, Family family);
     int SkillPillar(RE::Actor* actor);
+    // normalChest = NFF Normal outfit chest; when null, scores inventory instead.
     MemberPower ScoreMember(RE::Actor* actor, Family family, RE::TESObjectREFR* normalChest);
     TeamScore ScoreTeam(const std::vector<MemberPower>& members, const MissionOffer& offer);
     bool DemandMet(const std::vector<RE::Actor*>& actors, const SkillDemand& demand);

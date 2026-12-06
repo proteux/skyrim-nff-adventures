@@ -280,7 +280,7 @@ Function CacheFollowerChests()
 		EndWhile
 	EndIf
 
-	; Outfit-set followers + Normal/Home chest cache (gear score prefers these).
+	; Outfit-set followers + Normal/Home chest cache (gear score prefers Normal; else inventory).
 	nwsFollowerSetsScript sets = Game.GetFormFromFile(0x0487C1, "nwsFollowerFramework.esp") as nwsFollowerSetsScript
 	If sets && sets.nwsFFOutfitChestList && sets.nwsFF_storedFac && sets.outfitActors
 		Int i = 0

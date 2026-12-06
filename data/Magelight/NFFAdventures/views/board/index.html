@@ -3178,6 +3178,7 @@ window.__nffa = {
     const row = state.data.roster.find(f => Number(f.formId) === fid);
     if (!row) return;
     if ('hasKit' in payload) row.hasAdventureKit = !!payload.hasKit;
+    if ('hasNormalChest' in payload) row.hasNormalChest = !!payload.hasNormalChest;
     if (Array.isArray(payload.items)) row.equipment = payload.items;
     const card = document.querySelector(`.card[data-fid="${fid}"]`);
     if (card && cardTabOf(fid) === 'equipment') fillRosterCard(card, row);
@@ -4228,6 +4229,7 @@ function allSkillsHtml(f, filterSkill) {
 
 function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
+  const hasChest = !!f.hasNormalChest;
   const items = f.equipment || [];
   const rows = items.length
     ? `<div class="equip-list">${items.map(e => {
@@ -4240,14 +4242,19 @@ function equipmentHtml(f) {
       <span class="meta">${esc(e.kind || 'Gear')}</span>
     </div>`;
       }).join('')}</div>`
-    : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No Normal outfit gear on file'}</p>`;
+    : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No gear on file'}</p>`;
+  const applyBtn = hasChest
+    ? `<button type="button" class="btn ghost apply-kit">Apply outfit</button>`
+    : '';
   const actions = hasKit
     ? `<div class="equip-actions">
         <button type="button" class="btn send-kit">Send kit…</button>
-        <button type="button" class="btn ghost apply-kit">Apply outfit</button>
+        ${applyBtn}
       </div>
-      <p class="equip-hint">Sends from your bags into their NFF Normal (adventure) chest. Worn look uses base forms — tempering may not show.</p>`
-    : `<p class="equip-hint">Create an NFF Normal outfit for them first, then you can kit them from the board.</p>`;
+      <p class="equip-hint">${hasChest
+        ? 'Sends from your bags into their NFF Normal (adventure) chest. Worn look uses base forms — tempering may not show.'
+        : 'No NFF Normal outfit yet — gear goes into their inventory and counts toward missions the same way.'}</p>`
+    : `<p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p>`;
   return `<div class="equip-head"><span class="title">Adventure kit</span><span class="val">${Math.round(f.gearScore || 0)}</span></div>${rows}${actions}`;
 }
 
@@ -4325,6 +4332,7 @@ function rosterCardSig(f) {
       formId: e.formId || 0,
     })),
     hasAdventureKit: !!f.hasAdventureKit,
+    hasNormalChest: !!f.hasNormalChest,
     status: f.status,
     location: f.location || '',
     health: Math.round(f.health || 0),
