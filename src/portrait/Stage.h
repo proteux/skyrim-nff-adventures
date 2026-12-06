@@ -1,5 +1,13 @@
 #pragma once
 
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
 namespace nffa::portrait {
     // Standing idle presets on the clone only (no Magelight required).
     enum class Pose : std::uint8_t {
@@ -45,11 +53,18 @@ namespace nffa::portrait {
         // Present-thread safe: schedule at most one game-thread tick (reframe / live settle).
         void ScheduleBoothTick();
 
+        // Idle orphan sweep (TickEngine): drain stuck deletes + faction-tagged leftovers.
+        void SweepOrphans();
+
         [[nodiscard]] bool Active() const { return active_; }
         [[nodiscard]] bool Ready() const { return active_ && copyReady_; }
         [[nodiscard]] bool Live() const { return live_; }
         [[nodiscard]] RE::FormID TargetId() const { return targetId_; }
         [[nodiscard]] RE::FormID LastTargetId() const { return lastTargetId_; }
+        [[nodiscard]] RE::FormID CopyId() const { return copyId_; }
+
+        // True for this mod's portrait clones (faction tag or tracked/disabled pointer).
+        [[nodiscard]] bool IsPortraitClone(const RE::Actor* actor) const;
 
         bool Take();  // Capture::Request for the real actor stem
         void Quit();  // End + notify
@@ -81,7 +96,13 @@ namespace nffa::portrait {
         void TrySettleCloneAppearance();
         void FailCopy(const char* reason);
         void DeleteCopy();          // silence+cull, delay Disable, delay SetDelete
-        void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load)
+        void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load/End)
+        void TrackClone(RE::Actor* copy);
+        void ForgetClone(RE::Actor* copy);
+        void MarkCloneFaction(RE::Actor* copy);
+        void UnmarkCloneFaction(RE::Actor* copy);
+        void QueueHardDelete(RE::NiPointer<RE::Actor> copy);  // Disable now, SetDelete next task
+        void SweepFactionClones();
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
         // clones headless. Clear that bit for the booth session / strip helmets, remesh.
@@ -108,6 +129,8 @@ namespace nffa::portrait {
         void QueuePump();
         void RefreshHints();
 
+        mutable std::recursive_mutex copyMx_;
+
         bool active_ = false;
         bool copyReady_ = false;
         bool controlsLocked_ = false;
@@ -130,7 +153,8 @@ namespace nffa::portrait {
         RE::NiPointer<RE::Actor> target_;
         RE::NiPointer<RE::Actor> copy_;
         std::vector<RE::NiPointer<RE::NiAVObject>> hidden_;
-        std::vector<RE::NiPointer<RE::Actor>> disabledCopies_;
+        std::vector<std::pair<RE::NiPointer<RE::Actor>, std::chrono::steady_clock::time_point>> disabledCopies_;
+        std::vector<RE::NiPointer<RE::Actor>> trackedClones_;
         // Skin forms whose head biped bit we cleared for the booth; restored on End.
         std::vector<std::pair<RE::TESObjectARMO*, std::uint32_t>> skinHeadRestores_;
 

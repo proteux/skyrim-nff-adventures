@@ -41,6 +41,13 @@ var wantsWordFac = new Faction(Key(0x850), SkyrimRelease.SkyrimSE)
 };
 var wantsWordFacKey = wantsWordFac.FormKey;
 
+// Ref-level tag on PlaceAtMe portrait clones (ExtraFactionChanges — not on ActorBase).
+var portraitCloneFac = new Faction(Key(0x876), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_PortraitCloneFac",
+    Name = "NFF Adventures Portrait Clone",
+};
+
 // Female EncBandit Nord — same base as Training Dummy females (RaceMenu FaceGen layered on).
 var template = skyrimMod.Npcs.FirstOrDefault(n => n.EditorID == "EncBandit01Melee1HNordF")
     ?? throw new InvalidOperationException("Missing EncBandit01Melee1HNordF in Skyrim.esm");
@@ -681,6 +688,7 @@ mod.Colors.Add(hairTintDaedra);
 mod.Colors.Add(hairTintDark);
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
+mod.Factions.Add(portraitCloneFac);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);

@@ -940,14 +940,13 @@ body::before {
   text-shadow: 0 1px 8px rgba(0,0,0,0.7);
 }
 .report .body {
-  display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   padding: 12px;
   flex: 1; min-height: 0;
-  align-items: start;
 }
-.report .body.no-crew { grid-template-columns: 1fr; }
+.report .body.no-crew { /* crew omitted */ }
 .report .file {
   display: flex; flex-direction: column; gap: 8px;
   min-width: 0;
@@ -1021,17 +1020,22 @@ body::before {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .report-crew {
-  display: flex; flex-direction: column; gap: 10px;
-  width: 116px; flex: none;
+  display: flex; flex-direction: row; flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
   min-height: 0;
 }
 .report-crew .mate {
-  flex: none; width: 116px;
+  flex: 1 1 0;
+  min-width: 108px;
+  max-width: 200px;
   display: flex; flex-direction: column; align-items: stretch; gap: 5px;
 }
 .report-crew .mate img, .report-crew .mate .ph {
-  width: 116px; height: 116px;
-  flex: none; min-height: 0; max-height: 116px;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  flex: none; min-height: 0;
   border-radius: 10px;
   object-fit: cover; object-position: top center;
   border: 1px solid var(--line);
@@ -4209,12 +4213,18 @@ function stagedRosterMembers() {
     .filter(Boolean);
 }
 
-// Any staged follower meeting the gate counts (same rule as C++ DemandMet).
+// Skills sum across the staged party; resists need one member (same as C++ DemandMet).
 function teamMeetsDemand(demand) {
   const key = skillKeyFromLabel(demand.label);
   if (!key) return false;
   const min = Number(demand.minimum) || 0;
-  return stagedRosterMembers().some(f => skillOf(f, key) >= min);
+  const members = stagedRosterMembers();
+  if (RESIST_KEYS.includes(key)) {
+    return members.some(f => skillOf(f, key) >= min);
+  }
+  let sum = 0;
+  for (const f of members) sum += skillOf(f, key);
+  return sum >= min;
 }
 
 // Color threats from the staged team on every contract. Prefer the live preview for

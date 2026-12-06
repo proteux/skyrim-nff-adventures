@@ -10,7 +10,9 @@
 
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -28,6 +30,14 @@ namespace nffa::portrait {
         // enough (Neisa / Adventurer AV at SkyrimSE+0CB5C5E / +0CB5C61).
         constexpr auto kCopyDeleteDelay = 1500ms;   // after StopMovingSound + cull
         constexpr auto kCopySetDeleteDelay = 500ms; // after Disable, before SetDelete
+        constexpr auto kDisabledCopyStale = 5s;     // orphan pump force-finishes past this
+        constexpr const char* kEsp = "NFFAdventures.esp";
+        constexpr RE::FormID kPortraitCloneFac = 0x876;
+
+        RE::TESFaction* PortraitCloneFaction() {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            return data ? data->LookupForm<RE::TESFaction>(kPortraitCloneFac, kEsp) : nullptr;
+        }
 
         std::uint32_t CountHeadLikeGeoms(RE::Actor* actor) {
             auto* root = actor ? actor->Get3D(false) : nullptr;
@@ -220,10 +230,12 @@ namespace nffa::portrait {
         ++boothGen_;
         if (!active_ && !copy_) {
             RestoreSkinHeadSlots();
+            FlushDisabledCopies();
             return;
         }
         LeaveScene();
         DeleteCopy();
+        FlushDisabledCopies();
         RestoreSkinHeadSlots();
         target_.reset();
         targetId_ = 0;
@@ -247,7 +259,37 @@ namespace nffa::portrait {
 
     void Stage::OnSave() {
         End();
-        FlushDisabledCopies();
+        // Prefer immediate teardown so the cell write does not serialize the temp ref.
+        // End already FlushDisabledCopies via AddTask; also wipe tracked leftovers now.
+        std::vector<RE::NiPointer<RE::Actor>> pending;
+        {
+            std::lock_guard lock{copyMx_};
+            for (auto& entry : disabledCopies_) {
+                if (entry.first && !entry.first->IsDeleted()) {
+                    pending.push_back(entry.first);
+                }
+            }
+            disabledCopies_.clear();
+            for (auto& tracked : trackedClones_) {
+                if (tracked && !tracked->IsDeleted()) {
+                    pending.push_back(tracked);
+                }
+            }
+        }
+        for (auto& copy : pending) {
+            if (!copy || copy->IsDeleted()) {
+                continue;
+            }
+            SilenceCloneAudio(copy.get());
+            if (!copy->IsDisabled()) {
+                copy->Disable();
+            }
+            copy->SetDelete(true);
+            UnmarkCloneFaction(copy.get());
+            ForgetClone(copy.get());
+            logger::info("Portrait stage: save-path deleted copy {:08X}", copy->GetFormID());
+        }
+        SweepFactionClones();
     }
 
     void Stage::QueuePump() {
@@ -301,6 +343,8 @@ namespace nffa::portrait {
         copy->SetScale(static_cast<float>(target->GetReferenceRuntimeData().refScale) / 100.0F);
         SyncCloneBody(target, copy);
         CopyWornArmor(target, copy);
+        MarkCloneFaction(copy);
+        TrackClone(copy);
         PlaceCopyInFront(copy);
         EnsureCopy3D();
         return true;
@@ -1050,6 +1094,173 @@ namespace nffa::portrait {
         }
     }
 
+    void Stage::TrackClone(RE::Actor* copy) {
+        if (!copy) {
+            return;
+        }
+        std::lock_guard lock{copyMx_};
+        const auto already =
+            std::ranges::any_of(trackedClones_, [copy](const auto& p) { return p.get() == copy; });
+        if (!already) {
+            trackedClones_.emplace_back(copy);
+        }
+    }
+
+    void Stage::ForgetClone(RE::Actor* copy) {
+        std::lock_guard lock{copyMx_};
+        std::erase_if(trackedClones_, [copy](const auto& p) {
+            return !p || p->IsDeleted() || (copy && p.get() == copy);
+        });
+        std::erase_if(disabledCopies_, [copy](const auto& entry) {
+            const auto& p = entry.first;
+            return !p || p->IsDeleted() || (copy && p.get() == copy);
+        });
+    }
+
+    void Stage::MarkCloneFaction(RE::Actor* copy) {
+        auto* fac = PortraitCloneFaction();
+        if (!copy || !fac || copy->IsInFaction(fac)) {
+            return;
+        }
+        copy->AddToFaction(fac, 0);
+    }
+
+    void Stage::UnmarkCloneFaction(RE::Actor* copy) {
+        auto* fac = PortraitCloneFaction();
+        if (!copy || !fac || !copy->IsInFaction(fac)) {
+            return;
+        }
+        copy->RemoveFromFaction(fac);
+    }
+
+    void Stage::QueueHardDelete(RE::NiPointer<RE::Actor> copy) {
+        if (!copy || copy->IsDeleted()) {
+            ForgetClone(copy.get());
+            return;
+        }
+        SilenceCloneAudio(copy.get());
+        if (auto* object = copy->Get3D()) {
+            object->SetAppCulled(true);
+        }
+        if (!copy->IsDisabled()) {
+            copy->Disable();
+            logger::info("Portrait stage: disabled copy {:08X}", copy->GetFormID());
+        }
+        const auto id = copy->GetFormID();
+        auto* tasks = SKSE::GetTaskInterface();
+        if (!tasks) {
+            return;
+        }
+        tasks->AddTask([this, copy = std::move(copy), id]() mutable {
+            if (!copy || copy->IsDeleted()) {
+                ForgetClone(copy.get());
+                return;
+            }
+            copy->SetDelete(true);
+            UnmarkCloneFaction(copy.get());
+            ForgetClone(copy.get());
+            logger::info("Portrait stage: deleted copy {:08X}", id);
+        });
+    }
+
+    bool Stage::IsPortraitClone(const RE::Actor* actor) const {
+        if (!actor || actor->IsPlayerRef()) {
+            return false;
+        }
+        if (auto* fac = PortraitCloneFaction(); fac && actor->IsInFaction(fac)) {
+            return true;
+        }
+        std::lock_guard lock{copyMx_};
+        if (copyId_ != 0 && actor->GetFormID() == copyId_) {
+            return true;
+        }
+        if (std::ranges::any_of(trackedClones_, [actor](const auto& p) { return p.get() == actor; })) {
+            return true;
+        }
+        return std::ranges::any_of(disabledCopies_,
+                                   [actor](const auto& entry) { return entry.first.get() == actor; });
+    }
+
+    void Stage::SweepFactionClones() {
+        auto* fac = PortraitCloneFaction();
+        auto* lists = RE::ProcessLists::GetSingleton();
+        if (!fac || !lists) {
+            return;
+        }
+        const auto liveId = copyId_;
+        lists->ForAllActors([this, fac, liveId](RE::Actor* actor) {
+            if (!actor || actor->IsPlayerRef() || actor->IsDeleted() || !actor->IsInFaction(fac)) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            if (liveId != 0 && actor->GetFormID() == liveId) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            if (active_ && copy_.get() == actor) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            logger::info("Portrait stage: sweeping faction orphan clone {:08X}", actor->GetFormID());
+            TrackClone(actor);
+            {
+                std::lock_guard lock{copyMx_};
+                disabledCopies_.emplace_back(actor, std::chrono::steady_clock::now());
+            }
+            QueueHardDelete(RE::NiPointer<RE::Actor>{actor});
+            return RE::BSContainer::ForEachResult::kContinue;
+        });
+    }
+
+    void Stage::SweepOrphans() {
+        if (active_) {
+            // Age out delayed deletes that never finished while a new booth is open.
+            std::vector<RE::NiPointer<RE::Actor>> stale;
+            {
+                std::lock_guard lock{copyMx_};
+                const auto now = std::chrono::steady_clock::now();
+                std::erase_if(disabledCopies_, [&](const auto& entry) {
+                    if (!entry.first || entry.first->IsDeleted()) {
+                        return true;
+                    }
+                    if (now - entry.second < kDisabledCopyStale) {
+                        return false;
+                    }
+                    stale.push_back(entry.first);
+                    return true;
+                });
+            }
+            for (auto& copy : stale) {
+                logger::info("Portrait stage: force-finishing stale delete {:08X}", copy->GetFormID());
+                QueueHardDelete(std::move(copy));
+            }
+            return;
+        }
+
+        std::vector<RE::NiPointer<RE::Actor>> pending;
+        {
+            std::lock_guard lock{copyMx_};
+            for (auto& entry : disabledCopies_) {
+                if (entry.first && !entry.first->IsDeleted()) {
+                    pending.push_back(entry.first);
+                }
+            }
+            disabledCopies_.clear();
+            for (auto& tracked : trackedClones_) {
+                if (!tracked || tracked->IsDeleted()) {
+                    continue;
+                }
+                if (copyId_ != 0 && tracked->GetFormID() == copyId_) {
+                    continue;
+                }
+                pending.push_back(tracked);
+            }
+            std::erase_if(trackedClones_, [](const auto& p) { return !p || p->IsDeleted(); });
+        }
+        for (auto& copy : pending) {
+            logger::info("Portrait stage: sweeping tracked orphan clone {:08X}", copy->GetFormID());
+            QueueHardDelete(std::move(copy));
+        }
+        SweepFactionClones();
+    }
+
     void Stage::DeleteCopy() {
         auto copy = std::move(copy_);
         copyId_ = 0;
@@ -1064,7 +1275,10 @@ namespace nffa::portrait {
             object->SetAppCulled(true);
         }
         const auto id = copy->GetFormID();
-        disabledCopies_.push_back(copy);
+        {
+            std::lock_guard lock{copyMx_};
+            disabledCopies_.emplace_back(copy, std::chrono::steady_clock::now());
+        }
         logger::info("Portrait stage: silenced+hidden copy {:08X}, disable in {}ms", id,
                      std::chrono::duration_cast<std::chrono::milliseconds>(kCopyDeleteDelay).count());
         std::thread([this, copy = std::move(copy)]() mutable {
@@ -1075,11 +1289,12 @@ namespace nffa::portrait {
             }
             tasks->AddTask([this, copy = std::move(copy)]() mutable {
                 if (!copy || copy->IsDeleted()) {
-                    std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
+                    ForgetClone(copy.get());
                     return;
                 }
                 SilenceCloneAudio(copy.get());
                 const auto id = copy->GetFormID();
+                // Keep faction mark until SetDelete so orphans stay findable.
                 copy->Disable();
                 logger::info("Portrait stage: disabled copy {:08X}, delete in {}ms", id,
                              std::chrono::duration_cast<std::chrono::milliseconds>(kCopySetDeleteDelay).count());
@@ -1091,12 +1306,13 @@ namespace nffa::portrait {
                     }
                     tasks2->AddTask([this, copy = std::move(copy), id]() mutable {
                         if (!copy || copy->IsDeleted()) {
-                            std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
+                            ForgetClone(copy.get());
                             return;
                         }
                         copy->SetDelete(true);
+                        UnmarkCloneFaction(copy.get());
+                        ForgetClone(copy.get());
                         logger::info("Portrait stage: deleted copy {:08X}", id);
-                        std::erase_if(disabledCopies_, [&](const auto& p) { return p.get() == copy.get(); });
                     });
                 }).detach();
             });
@@ -1104,19 +1320,27 @@ namespace nffa::portrait {
     }
 
     void Stage::FlushDisabledCopies() {
-        // Load/save path: tear down any still-pending delayed deletes now.
-        auto pending = std::move(disabledCopies_);
-        disabledCopies_.clear();
+        // End/save/load: tear down any still-pending delayed deletes now (two-step).
+        std::vector<RE::NiPointer<RE::Actor>> pending;
+        {
+            std::lock_guard lock{copyMx_};
+            for (auto& entry : disabledCopies_) {
+                if (entry.first && !entry.first->IsDeleted()) {
+                    pending.push_back(entry.first);
+                }
+            }
+            disabledCopies_.clear();
+        }
         if (pending.empty()) {
             return;
         }
-        SKSE::GetTaskInterface()->AddTask([pending = std::move(pending)]() mutable {
+        auto* tasks = SKSE::GetTaskInterface();
+        if (!tasks) {
+            return;
+        }
+        tasks->AddTask([this, pending = std::move(pending)]() mutable {
             for (auto& copy : pending) {
-                if (copy && !copy->IsDeleted()) {
-                    SilenceCloneAudio(copy.get());
-                    copy->Disable();
-                    copy->SetDelete(true);
-                }
+                QueueHardDelete(std::move(copy));
             }
         });
     }

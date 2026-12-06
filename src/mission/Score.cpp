@@ -280,6 +280,9 @@ namespace nffa::mission {
     bool DemandMet(const std::vector<RE::Actor*>& actors, const SkillDemand& demand) {
         const auto av = static_cast<RE::ActorValue>(demand.actorValue);
         const bool resist = IsResistanceAv(demand.actorValue);
+        // Skills pool across the party (16+16 meets a 32 Restoration gate).
+        // Resists stay personal — one member must clear the threshold.
+        float skillSum = 0.0f;
         for (auto* a : actors) {
             if (!a) {
                 continue;
@@ -290,11 +293,15 @@ namespace nffa::mission {
             }
             // Skills: permanent (ignore temp fortify). Resists: current (worn gear counts).
             const float value = resist ? owner->GetActorValue(av) : owner->GetPermanentActorValue(av);
-            if (value >= demand.minimum) {
-                return true;
+            if (resist) {
+                if (value >= demand.minimum) {
+                    return true;
+                }
+            } else {
+                skillSum += value;
             }
         }
-        return false;
+        return !resist && skillSum >= demand.minimum;
     }
 
     TeamScore ScoreTeam(const std::vector<MemberPower>& members, const MissionOffer& offer) {

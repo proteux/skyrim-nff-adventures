@@ -37,7 +37,8 @@ namespace nffa::portrait {
             for (auto& handle : processes->highActorHandles) {
                 auto actor = handle.get();
                 auto* root = actor ? actor->Get3D() : nullptr;
-                if (!root || actor->IsPlayerRef() || actor->IsDisabled()) {
+                if (!root || actor->IsPlayerRef() || actor->IsDisabled() ||
+                    Stage::Get().IsPortraitClone(actor.get())) {
                     continue;
                 }
                 auto* head = root->GetObjectByName(headName);
@@ -85,11 +86,15 @@ namespace nffa::portrait {
     RE::Actor* FindLiveTarget() {
         if (auto* pick = RE::CrosshairPickData::GetSingleton()) {
             if (auto* actor = AsActor(pick->GetActiveTarget().get().get())) {
-                return actor;
+                if (!Stage::Get().IsPortraitClone(actor)) {
+                    return actor;
+                }
             }
         }
         if (auto* actor = AsActor(RE::Console::GetSelectedRef().get())) {
-            return actor;
+            if (!Stage::Get().IsPortraitClone(actor)) {
+                return actor;
+            }
         }
         return ActorWithHeadNearCentre();
     }

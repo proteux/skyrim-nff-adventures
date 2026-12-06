@@ -8,6 +8,7 @@
 #include "game/TutorialNotify.h"
 #include "mission/Engine.h"
 #include "portrait/Portrait.h"
+#include "portrait/Stage.h"
 #include "ui/Board.h"
 
 namespace nffa::game {
@@ -85,7 +86,10 @@ namespace nffa::game {
         }
 
         void TickEngine(RE::StaticFunctionTag*) {
-            RunOnGame([] { mission::Engine::Get().Tick(); });
+            RunOnGame([] {
+                mission::Engine::Get().Tick();
+                portrait::Stage::Get().SweepOrphans();
+            });
         }
 
         void CapturePortraitNative(RE::StaticFunctionTag*) {
