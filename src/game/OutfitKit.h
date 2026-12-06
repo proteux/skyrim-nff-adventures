@@ -7,7 +7,7 @@
 #include <nlohmann/json.hpp>
 
 namespace nffa::game {
-    // Adventure kit = NFF Normal outfit chest when present, else the follower's inventory.
+    // Adventure kit: armor in NFF Normal chest (else inventory); weapons always inventory.
 
     bool HasAdventureKit(RE::Actor* actor);
     bool HasNormalOutfitChest(RE::Actor* actor);

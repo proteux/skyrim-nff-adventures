@@ -126,18 +126,15 @@ namespace nffa::mission {
             return 0.0f;
         }
         std::vector<RE::TESObjectARMO*> armors;
-        std::vector<RE::TESObjectWEAP*> weapons;
         for (const auto& [form, pair] : chest->GetInventory()) {
             if (!form || pair.first <= 0) {
                 continue;
             }
             if (auto* armor = form->As<RE::TESObjectARMO>()) {
                 armors.push_back(armor);
-            } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
-                weapons.push_back(weap);
             }
         }
-        return ScoreEquippableKit(armors, weapons);
+        return ScoreEquippableKit(armors, {});
     }
 
     float GearScoreFromInventory(RE::Actor* actor) {
@@ -242,8 +239,37 @@ namespace nffa::mission {
         m.formId = actor->GetFormID();
         m.level = static_cast<float>(actor->GetLevel());
         m.skills = SkillScore(actor, family);
-        // Prefer NFF Normal outfit chest; otherwise score their carried inventory.
-        m.gear = normalChest ? GearScoreFromChest(normalChest) : GearScoreFromInventory(actor);
+        // Armor: Normal chest when present, else inventory. Weapons: always inventory.
+        std::vector<RE::TESObjectARMO*> armors;
+        std::vector<RE::TESObjectWEAP*> weapons;
+        if (normalChest) {
+            for (const auto& [form, pair] : normalChest->GetInventory()) {
+                if (!form || pair.first <= 0) {
+                    continue;
+                }
+                if (auto* armor = form->As<RE::TESObjectARMO>()) {
+                    armors.push_back(armor);
+                }
+            }
+        } else {
+            for (const auto& [form, pair] : actor->GetInventory()) {
+                if (!form || pair.first <= 0) {
+                    continue;
+                }
+                if (auto* armor = form->As<RE::TESObjectARMO>()) {
+                    armors.push_back(armor);
+                }
+            }
+        }
+        for (const auto& [form, pair] : actor->GetInventory()) {
+            if (!form || pair.first <= 0) {
+                continue;
+            }
+            if (auto* weap = form->As<RE::TESObjectWEAP>()) {
+                weapons.push_back(weap);
+            }
+        }
+        m.gear = ScoreEquippableKit(armors, weapons);
         m.gear += SpellbookScore(actor);
         m.pillar = SkillPillar(actor);
         m.total = m.level * 2.0f + m.skills * 1.5f + m.gear * 0.5f;

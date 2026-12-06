@@ -301,19 +301,24 @@ namespace nffa::mutation {
             }
             for (auto& g : state.gear) {
                 if (g.removeInstead) {
-                    // Damaged kit: chew something from the NFF outfit chest when present.
-                    auto* chest = game::NormalOutfitChest(actor);
-                    RE::TESObjectREFR* container = chest ? static_cast<RE::TESObjectREFR*>(chest)
-                                                        : static_cast<RE::TESObjectREFR*>(actor);
-                    const auto inv = container->GetInventory();
+                    // Damaged kit: weapons from inventory; armor from Normal chest (else inv).
+                    RE::TESObjectREFR* container = actor;
                     RE::TESBoundObject* victim = nullptr;
-                    for (const auto& [form, pair] : inv) {
-                        if (!form || pair.first <= 0) {
-                            continue;
-                        }
-                        if (form->As<RE::TESObjectWEAP>() || form->As<RE::TESObjectARMO>()) {
+                    for (const auto& [form, pair] : actor->GetInventory()) {
+                        if (form && pair.first > 0 && form->As<RE::TESObjectWEAP>()) {
                             victim = form->As<RE::TESBoundObject>();
                             break;
+                        }
+                    }
+                    if (!victim) {
+                        auto* chest = game::NormalOutfitChest(actor);
+                        container = chest ? static_cast<RE::TESObjectREFR*>(chest)
+                                          : static_cast<RE::TESObjectREFR*>(actor);
+                        for (const auto& [form, pair] : container->GetInventory()) {
+                            if (form && pair.first > 0 && form->As<RE::TESObjectARMO>()) {
+                                victim = form->As<RE::TESBoundObject>();
+                                break;
+                            }
                         }
                     }
                     if (victim) {

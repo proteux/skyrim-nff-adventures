@@ -192,8 +192,8 @@ namespace nffa::game {
             }
         }
 
-        // Kit storage: NFF Normal chest when present, otherwise the follower themselves.
-        RE::TESObjectREFR* KitContainer(RE::Actor* actor) {
+        // Armor kit storage: NFF Normal chest when present, otherwise the follower.
+        RE::TESObjectREFR* ArmorKitContainer(RE::Actor* actor) {
             if (!actor) {
                 return nullptr;
             }
@@ -201,6 +201,17 @@ namespace nffa::game {
                 return chest;
             }
             return actor;
+        }
+
+        // Weapons always live on the follower; armor uses the chest when present.
+        RE::TESObjectREFR* KitContainerFor(RE::Actor* actor, RE::TESForm* form) {
+            if (!actor || !form) {
+                return nullptr;
+            }
+            if (form->As<RE::TESObjectWEAP>()) {
+                return actor;
+            }
+            return ArmorKitContainer(actor);
         }
     }
 
@@ -215,12 +226,21 @@ namespace nffa::game {
 
     nlohmann::json AdventureKitJson(RE::Actor* actor) {
         nlohmann::json arr = nlohmann::json::array();
-        auto* container = KitContainer(actor);
-        if (!container) {
+        if (!actor) {
             return arr;
         }
-        for (const auto& [form, pair] : container->GetInventory()) {
-            if (!form || pair.first <= 0 || !IsSendableGear(form)) {
+        auto* armorContainer = ArmorKitContainer(actor);
+        if (armorContainer) {
+            for (const auto& [form, pair] : armorContainer->GetInventory()) {
+                if (!form || pair.first <= 0 || !form->As<RE::TESObjectARMO>() || !IsSendableGear(form)) {
+                    continue;
+                }
+                arr.push_back(GearRow(form, pair.first));
+            }
+        }
+        // Weapons always from inventory (even when a Normal chest exists).
+        for (const auto& [form, pair] : actor->GetInventory()) {
+            if (!form || pair.first <= 0 || !form->As<RE::TESObjectWEAP>() || !IsSendableGear(form)) {
                 continue;
             }
             arr.push_back(GearRow(form, pair.first));
@@ -266,16 +286,16 @@ namespace nffa::game {
         if (!actor || !IsNffFollower(actor)) {
             return "Not an NFF follower";
         }
-        auto* container = KitContainer(actor);
-        if (!container) {
-            return "No kit storage";
-        }
-        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
         auto* form = RE::TESForm::LookupByID(itemFormId);
         auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
         if (!bound || !IsSendableGear(bound)) {
             return "That item cannot go in the adventure kit";
         }
+        auto* container = KitContainerFor(actor, bound);
+        if (!container) {
+            return "No kit storage";
+        }
+        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
         if (IsWornByPlayer(bound)) {
             return "Unequip it first";
         }
@@ -293,8 +313,9 @@ namespace nffa::game {
         player->RemoveItem(bound, count, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
         container->AddObjectToContainer(bound, nullptr, count, nullptr);
         const char* name = actor->GetDisplayFullName();
-        logger::info("OutfitKit: sent {:08X} x{} to {:08X} {}", itemFormId, count, followerFormId,
-            viaChest ? "Normal chest" : "inventory");
+        const char* dest = bound->As<RE::TESObjectWEAP>() ? "inventory"
+                                                          : (viaChest ? "Normal chest" : "inventory");
+        logger::info("OutfitKit: sent {:08X} x{} to {:08X} {}", itemFormId, count, followerFormId, dest);
         return std::format("Sent to {}'s adventure kit", name && name[0] ? name : "follower");
     }
 
@@ -307,16 +328,16 @@ namespace nffa::game {
         if (!actor || !IsNffFollower(actor)) {
             return "Not an NFF follower";
         }
-        auto* container = KitContainer(actor);
-        if (!container) {
-            return "No kit storage";
-        }
-        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
         auto* form = RE::TESForm::LookupByID(itemFormId);
         auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
         if (!bound) {
             return "Unknown item";
         }
+        auto* container = KitContainerFor(actor, bound);
+        if (!container) {
+            return "No kit storage";
+        }
+        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return "No player";
@@ -328,8 +349,9 @@ namespace nffa::game {
         const auto take = std::min(count, have);
         container->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
         player->AddObjectToContainer(bound, nullptr, take, nullptr);
-        logger::info("OutfitKit: recalled {:08X} x{} from {:08X} {}", itemFormId, take, followerFormId,
-            viaChest ? "Normal chest" : "inventory");
+        const char* src = bound->As<RE::TESObjectWEAP>() ? "inventory"
+                                                        : (viaChest ? "Normal chest" : "inventory");
+        logger::info("OutfitKit: recalled {:08X} x{} from {:08X} {}", itemFormId, take, followerFormId, src);
         return "Recalled to your inventory";
     }
 

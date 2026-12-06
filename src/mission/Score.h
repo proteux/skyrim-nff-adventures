@@ -20,13 +20,14 @@ namespace nffa::mission {
         float gateFactor = 1.0f;
     };
 
+    // Armor in the NFF Normal chest only (weapons are scored from inventory).
     float GearScoreFromChest(RE::TESObjectREFR* chest);
-    // Playable armor/weapons in the actor's inventory (best non-overlapping kit).
+    // Full playable kit from the actor's inventory (armor + weapons).
     float GearScoreFromInventory(RE::Actor* actor);
     float SpellbookScore(RE::Actor* actor);
     float SkillScore(RE::Actor* actor, Family family);
     int SkillPillar(RE::Actor* actor);
-    // normalChest = NFF Normal outfit chest; when null, scores inventory instead.
+    // Armor from normalChest when present, else inventory; weapons always from inventory.
     MemberPower ScoreMember(RE::Actor* actor, Family family, RE::TESObjectREFR* normalChest);
     TeamScore ScoreTeam(const std::vector<MemberPower>& members, const MissionOffer& offer);
     bool DemandMet(const std::vector<RE::Actor*>& actors, const SkillDemand& demand);

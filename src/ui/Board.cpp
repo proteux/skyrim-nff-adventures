@@ -239,19 +239,28 @@ namespace nffa::ui {
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
-        // Same sources as gearScore: NFF Normal outfit chest, else carried inventory.
+        // Same sources as gearScore: armor from Normal chest (else inv); weapons always inv.
         nlohmann::json EquipmentJson(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
             nlohmann::json arr = nlohmann::json::array();
+            if (!actor) {
+                return arr;
+            }
             if (normalChest) {
                 for (const auto& [form, pair] : normalChest->GetInventory()) {
-                    PushGearItem(arr, form, pair.first);
-                }
-            } else if (auto* changes = actor ? actor->GetInventoryChanges() : nullptr; changes && changes->entryList) {
-                for (auto* entry : *changes->entryList) {
-                    if (!entry || !entry->object || entry->countDelta <= 0) {
-                        continue;
+                    if (form && form->As<RE::TESObjectARMO>()) {
+                        PushGearItem(arr, form, pair.first);
                     }
-                    PushGearItem(arr, entry->object, entry->countDelta);
+                }
+            } else {
+                for (const auto& [form, pair] : actor->GetInventory()) {
+                    if (form && form->As<RE::TESObjectARMO>()) {
+                        PushGearItem(arr, form, pair.first);
+                    }
+                }
+            }
+            for (const auto& [form, pair] : actor->GetInventory()) {
+                if (form && form->As<RE::TESObjectWEAP>()) {
+                    PushGearItem(arr, form, pair.first);
                 }
             }
             std::sort(arr.begin(), arr.end(), [](const nlohmann::json& a, const nlohmann::json& b) {
@@ -1004,8 +1013,11 @@ namespace nffa::ui {
                     return;
                 }
                 auto* follower = game::ActorByFormId(followerId);
-                // Dress only when they have a Normal chest (inventory kit has nothing to rebuild).
-                if (follower && game::HasNormalOutfitChest(follower)) {
+                auto* movedForm = RE::TESForm::LookupByID(itemId);
+                // Rebuild Normal outfit only when armor landed in the chest (weapons stay in inv).
+                const bool dressChest = follower && game::HasNormalOutfitChest(follower) && movedForm &&
+                                        movedForm->As<RE::TESObjectARMO>() && cmd == "sendKit";
+                if (dressChest) {
                     game::RefreshAdventureOutfit(followerId, [followerId](std::string refresh) {
                         game::RunOnGame([followerId, refresh = std::move(refresh)] {
                             if (refresh.rfind("ok", 0) == 0) {

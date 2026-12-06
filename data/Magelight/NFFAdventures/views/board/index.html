@@ -4252,8 +4252,8 @@ function equipmentHtml(f) {
         ${applyBtn}
       </div>
       <p class="equip-hint">${hasChest
-        ? 'Sends from your bags into their NFF Normal (adventure) chest. Worn look uses base forms — tempering may not show.'
-        : 'No NFF Normal outfit yet — gear goes into their inventory and counts toward missions the same way.'}</p>`
+        ? 'Armor goes to their NFF Normal chest; weapons always go into their inventory. Worn look uses base forms — tempering may not show.'
+        : 'No NFF Normal outfit yet — armor and weapons go into their inventory and count toward missions the same way.'}</p>`
     : `<p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p>`;
   return `<div class="equip-head"><span class="title">Adventure kit</span><span class="val">${Math.round(f.gearScore || 0)}</span></div>${rows}${actions}`;
 }
