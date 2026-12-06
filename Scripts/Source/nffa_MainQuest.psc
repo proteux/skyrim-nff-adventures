@@ -63,11 +63,8 @@ Function EnsureGuildContact()
 	EndIf
 EndFunction
 
-; Patch actor-side faction/relationship so DialogueFollower / NFF show "Follow me"
-; (covers older saves that baked the swapped FormIDs, and softens missing RELA).
-; CurrentFollowerFaction rank drives Part Ways vs Follow me. Keep rank 0 only while she
-; is actually in the active party (teammate / nwsFF_FollowerFac). Outfit-slot (storedFac)
-; and home-base stay after dismiss — treating those as "hired" left Part Ways stuck on.
+; One-shot hygiene for older saves / missing RELA. Hire and dismiss ranks belong to
+; DialogueFollower / NFF — do not SetFactionRank(CurrentFollowerFaction) here.
 Function EnsureSeraRecruitable(Actor sera)
 	If !sera
 		Return
@@ -82,27 +79,10 @@ Function EnsureSeraRecruitable(Actor sera)
 	If pot && !sera.IsInFaction(pot)
 		sera.AddToFaction(pot)
 	EndIf
-
-	; Active party only — not storedFac / HomeFac (those persist after Part Ways).
-	Bool inParty = sera.IsPlayerTeammate()
-	If !inParty
-		Faction nffParty = Game.GetFormFromFile(0x16EB3, "nwsFollowerFramework.esp") as Faction
-		If nffParty && sera.IsInFaction(nffParty)
-			inParty = True
-		EndIf
-	EndIf
-
-	If cur
-		If !sera.IsInFaction(cur)
-			sera.AddToFaction(cur)
-		EndIf
-		If inParty
-			If sera.GetFactionRank(cur) < 0
-				sera.SetFactionRank(cur, 0)
-			EndIf
-		ElseIf sera.GetFactionRank(cur) != -1
-			sera.SetFactionRank(cur, -1)
-		EndIf
+	; Missing only: AddToFaction defaults to rank 0 (Part Ways). Seed -1 like the ESP.
+	If cur && !sera.IsInFaction(cur)
+		sera.AddToFaction(cur)
+		sera.SetFactionRank(cur, -1)
 	EndIf
 	Actor player = Game.GetPlayer()
 	If player && sera.GetRelationshipRank(player) < 1
