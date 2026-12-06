@@ -50,6 +50,9 @@ namespace nffa::mission {
         std::string GetSkillFocus(std::uint32_t formId) const;
         // Returns "ok", "bad", or "".
         std::string SetSkillFocus(std::uint32_t formId, std::string_view skillKey);
+        // If no focus is set, star the highest permanent trainable skill and persist it.
+        // Returns the focus key (existing or newly defaulted); empty if actor/key unavailable.
+        std::string EnsureSkillFocus(std::uint32_t formId);
 
         int OrderRank() const;       // adventure level (from XP)
         int Successes() const;       // vanity win counter
@@ -180,6 +183,8 @@ namespace nffa::mission {
         void PruneConsumablesToMembers(std::vector<StagedConsumable>& items,
             const std::vector<std::uint32_t>& memberIds, bool returnRemoved);
         std::string ActorKeyUnlocked(std::uint32_t formId) const;
+        // Caller holds mx_. Stars highest permanent skill when focus is empty.
+        std::string EnsureSkillFocusUnlocked(std::uint32_t formId);
         void ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
             const std::vector<std::uint32_t>& memberIds);
         void ApplyTrackSera();

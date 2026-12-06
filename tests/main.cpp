@@ -252,12 +252,15 @@ int main() {
               static_cast<float>(GoldBaseline(3, 4)) * nffa::mission::RarityCostFactor(4));
 
         using nffa::mission::CanLearnSpellAtSkill;
+        using nffa::mission::HighestSkillFocusKey;
         using nffa::mission::IsMagicSchoolFocus;
         using nffa::mission::IsValidSkillFocusKey;
         using nffa::mission::MergeSkillGains;
         using nffa::mission::ShouldTryLearnSpell;
         using nffa::mission::SkillFocusActorValue;
         using nffa::mission::SkillFocusLabel;
+        using nffa::mission::SkillXpBump;
+        using nffa::mission::SkillXpScale;
         using nffa::mission::SpellMinSkillForEffectLevel;
         CHECK(IsValidSkillFocusKey("Destruction"));
         CHECK(IsValidSkillFocusKey("OneHanded"));
@@ -270,6 +273,29 @@ int main() {
         CHECK(IsMagicSchoolFocus("Destruction"));
         CHECK(IsMagicSchoolFocus("Illusion"));
         CHECK(!IsMagicSchoolFocus("OneHanded"));
+        CHECK(SkillXpScale(false) == 0.35f);
+        CHECK(SkillXpScale(true) == 1.0f);
+        CHECK(SkillXpBump(1, 1.0f, 1.0f) > 2.7f && SkillXpBump(1, 1.0f, 1.0f) < 2.8f);
+        CHECK(SkillXpBump(5, 1.0f, 1.0f) > 5.7f && SkillXpBump(5, 1.0f, 1.0f) < 5.8f);
+        CHECK(SkillXpBump(3, 1.0f, 0.35f) > 1.4f && SkillXpBump(3, 1.0f, 0.35f) < 1.5f);
+        {
+            // Values keyed by ActorValue ordinals used in kSkillFocusDefs.
+            const auto pick = [](std::uint32_t av) -> float {
+                if (av == 20u) {
+                    return 55.0f;  // Destruction
+                }
+                if (av == 6u) {
+                    return 55.0f;  // OneHanded — earlier def, wins tie
+                }
+                if (av == 15u) {
+                    return 40.0f;  // Sneak
+                }
+                return 10.0f;
+            };
+            CHECK(std::string(HighestSkillFocusKey(pick)) == "OneHanded");
+            const auto sneakWins = [](std::uint32_t av) -> float { return av == 15u ? 80.0f : 20.0f; };
+            CHECK(std::string(HighestSkillFocusKey(sneakWins)) == "Sneak");
+        }
         CHECK(SpellMinSkillForEffectLevel(0) == 0);
         CHECK(SpellMinSkillForEffectLevel(10) == 0);
         CHECK(SpellMinSkillForEffectLevel(25) == 25);

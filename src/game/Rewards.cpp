@@ -861,7 +861,7 @@ namespace nffa::game {
     }
 
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance,
-        RE::ActorValue focusAv) {
+        RE::ActorValue focusAv, float scale) {
         std::vector<mission::SkillGain> gains;
         if (!actor) {
             return gains;
@@ -870,8 +870,7 @@ namespace nffa::game {
         if (!av) {
             return gains;
         }
-        const float perf = std::clamp(performance, 0.2f, 1.0f);
-        const float bump = std::min(2.0f + static_cast<float>(tier) * 0.75f, 6.0f) * perf;
+        const float bump = mission::SkillXpBump(tier, performance, scale);
         auto bumpAv = [&](RE::ActorValue v, float amount) {
             const float cur = av->GetPermanentActorValue(v);
             if (cur >= 90.0f || amount <= 0.0f) {

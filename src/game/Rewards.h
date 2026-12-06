@@ -19,9 +19,10 @@ namespace nffa::game {
 
     // Applies permanent AV bumps for the mission family. Returns non-zero skill gains.
     // Optional focusAv adds a full primary bump on that skill (merged if already in the family mix).
-    // Pass ActorValue::kNone (default) for no star focus.
+    // Pass ActorValue::kNone (default) for no star focus. scale multiplies the primary bump
+    // (1.0 Training / mutation quirks; SkillXpScale(false) for baseline mission XP).
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier,
-        float performance = 1.0f, RE::ActorValue focusAv = RE::ActorValue::kNone);
+        float performance = 1.0f, RE::ActorValue focusAv = RE::ActorValue::kNone, float scale = 1.0f);
 
     // Scan load-order SPEL once after data load (teachable magic-school spells).
     void RebuildSpellLearnPool();

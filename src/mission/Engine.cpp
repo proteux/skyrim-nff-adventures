@@ -1335,41 +1335,26 @@ namespace nffa::mission {
             }
             game::BuildHaul(m.tier, m.rarity > 0 ? m.rarity : m.tier, types, perf, m.family, m, haulSeed);
             m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
-            const bool wantsXp =
-                std::find(types.begin(), types.end(), RewardType::Experience) != types.end() || types.empty();
-            if (wantsXp) {
-                for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
-                    auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
-                    RE::ActorValue focusAv = RE::ActorValue::kNone;
-                    const auto focusKey = [&]() -> std::string {
-                        const auto key = ActorKeyUnlocked(m.memberFormIds[mi]);
-                        if (key.empty()) {
-                            return {};
-                        }
-                        const auto it = skillFocusByKey_.find(key);
-                        return it == skillFocusByKey_.end() ? std::string{} : it->second;
-                    }();
-                    if (!focusKey.empty()) {
-                        focusAv = static_cast<RE::ActorValue>(SkillFocusActorValue(focusKey));
-                    }
-                    auto gains = game::ApplySkillXp(actor, m.family, m.tier, perf, focusAv);
-                    if (mi < report.memberDetails.size()) {
-                        report.memberDetails[mi].skills = std::move(gains);
-                    }
+            const bool trainingReward =
+                std::find(types.begin(), types.end(), RewardType::Experience) != types.end();
+            const float xpScale = SkillXpScale(trainingReward);
+            for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
+                auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
+                RE::ActorValue focusAv = RE::ActorValue::kNone;
+                const auto focusKey = EnsureSkillFocusUnlocked(m.memberFormIds[mi]);
+                if (!focusKey.empty()) {
+                    focusAv = static_cast<RE::ActorValue>(SkillFocusActorValue(focusKey));
+                }
+                auto gains = game::ApplySkillXp(actor, m.family, m.tier, perf, focusAv, xpScale);
+                if (mi < report.memberDetails.size()) {
+                    report.memberDetails[mi].skills = std::move(gains);
                 }
             }
             // Spell learning is independent of the Experience reward flag — training on the road.
             for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
                 auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
                 RE::ActorValue preferSchool = RE::ActorValue::kNone;
-                const auto focusKey = [&]() -> std::string {
-                    const auto key = ActorKeyUnlocked(m.memberFormIds[mi]);
-                    if (key.empty()) {
-                        return {};
-                    }
-                    const auto it = skillFocusByKey_.find(key);
-                    return it == skillFocusByKey_.end() ? std::string{} : it->second;
-                }();
+                const auto focusKey = EnsureSkillFocusUnlocked(m.memberFormIds[mi]);
                 if (IsMagicSchoolFocus(focusKey)) {
                     preferSchool = static_cast<RE::ActorValue>(SkillFocusActorValue(focusKey));
                 }
@@ -1809,6 +1794,38 @@ namespace nffa::mission {
         }
         skillFocusByKey_[key] = std::string(skillKey);
         return "ok";
+    }
+
+    std::string Engine::EnsureSkillFocusUnlocked(std::uint32_t formId) {
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return {};
+        }
+        const auto it = skillFocusByKey_.find(key);
+        if (it != skillFocusByKey_.end() && !it->second.empty() && IsValidSkillFocusKey(it->second)) {
+            return it->second;
+        }
+        auto* actor = game::ActorByFormId(formId);
+        if (!actor) {
+            return {};
+        }
+        auto* owner = actor->AsActorValueOwner();
+        if (!owner) {
+            return {};
+        }
+        const char* picked = HighestSkillFocusKey([&](std::uint32_t av) {
+            return owner->GetPermanentActorValue(static_cast<RE::ActorValue>(av));
+        });
+        if (!picked || !IsValidSkillFocusKey(picked)) {
+            return {};
+        }
+        skillFocusByKey_[key] = picked;
+        return picked;
+    }
+
+    std::string Engine::EnsureSkillFocus(std::uint32_t formId) {
+        std::lock_guard lock(mx_);
+        return EnsureSkillFocusUnlocked(formId);
     }
 
     std::int32_t Engine::PendingTalkActorCount() const {

@@ -341,7 +341,7 @@ namespace nffa::ui {
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
-                    { "focusSkill", eng.GetSkillFocus(id) },
+                    { "focusSkill", eng.EnsureSkillFocus(id) },
                     { "portraitRev", portraitRev }, { "location", ActorPlaceName(actor) } };
                 PushVitals(row, actor);
                 arr.push_back(std::move(row));

@@ -2,7 +2,9 @@
 
 #include "mission/Types.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <random>
 #include <string>
 #include <string_view>
@@ -95,6 +97,36 @@ namespace nffa::mission {
             return d->magicSchool;
         }
         return false;
+    }
+
+    // Training reward = full bump; every other success = ~1/3 so Training stays meaningful.
+    inline constexpr float kSkillXpBaselineScale = 0.35f;
+    inline constexpr float kSkillXpTrainingScale = 1.0f;
+
+    inline float SkillXpScale(bool trainingReward) {
+        return trainingReward ? kSkillXpTrainingScale : kSkillXpBaselineScale;
+    }
+
+    // Primary permanent-AV bump before family secondary fractions / focus merge.
+    inline float SkillXpBump(int tier, float performance, float scale) {
+        const float perf = std::clamp(performance, 0.2f, 1.0f);
+        const float base = std::min(2.0f + static_cast<float>(tier) * 0.75f, 6.0f);
+        return base * perf * std::max(0.0f, scale);
+    }
+
+    // Pick highest among kSkillFocusDefs; ties keep the earliest def. Fn: (actorValue) -> permanent skill.
+    template <typename Fn>
+    inline const char* HighestSkillFocusKey(Fn&& valueOf) {
+        const char* bestKey = kSkillFocusDefs[0].key;
+        float best = valueOf(kSkillFocusDefs[0].actorValue);
+        for (std::size_t i = 1; i < std::size(kSkillFocusDefs); ++i) {
+            const float v = valueOf(kSkillFocusDefs[i].actorValue);
+            if (v > best) {
+                best = v;
+                bestKey = kSkillFocusDefs[i].key;
+            }
+        }
+        return bestKey;
     }
 
     // Effect GetMinimumSkillLevel() already returns 0/25/50/75/100.
