@@ -1,4 +1,5 @@
 #include "mission/Chance.h"
+#include "mission/ConsumableFormulas.h"
 #include "mission/GearFormulas.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
@@ -20,6 +21,7 @@
 #include "portrait/History.h"
 
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <filesystem>
@@ -110,6 +112,48 @@ int main() {
                                WeaponPieceScore(12.0f, 80.0f, false) + WeaponPieceScore(10.0f, 50.0f, false);
         CHECK(mageKit > heavyKit * 0.7f);
         CHECK(mageKit < heavyKit * 1.5f);
+    }
+
+    {
+        using nffa::mission::BestAppropriateness;
+        using nffa::mission::ConsumableEffectHint;
+        using nffa::mission::ConsumablePower;
+        using nffa::mission::ConsumableQuality;
+        using nffa::mission::EffectAppropriateness;
+        using nffa::mission::Family;
+        using nffa::mission::SkillDemand;
+        using nffa::mission::SuccessChance;
+        using nffa::mission::kAvDestruction;
+        using nffa::mission::kAvHealth;
+        using nffa::mission::kAvOneHanded;
+        using nffa::mission::kAvSmithing;
+
+        CHECK(ConsumableQuality(50.0f, 60.0f, 200.0f) == 24.0f);  // capped
+        CHECK(ConsumableQuality(20.0f, 0.0f, 50.0f) == 9.0f);      // 8 + 1
+        CHECK(std::fabs(ConsumableQuality(5.0f, 0.0f, 2.0f) - 2.04f) < 0.001f);
+
+        std::vector<SkillDemand> arcaneDemands = { { kAvDestruction, "Destruction", 56.0f } };
+        ConsumableEffectHint fortifyDest{ kAvDestruction, 40.0f, 60.0f, false, false };
+        ConsumableEffectHint fortifySmith{ kAvSmithing, 40.0f, 60.0f, false, false };
+        ConsumableEffectHint restoreHp{ kAvHealth, 50.0f, 0.0f, false, true };
+        ConsumableEffectHint poison{ kAvHealth, 30.0f, 10.0f, true, false };
+
+        CHECK(EffectAppropriateness(fortifyDest, Family::Arcane, arcaneDemands) == 1.0f);
+        CHECK(EffectAppropriateness(fortifySmith, Family::Arcane, arcaneDemands) == 0.08f);
+        CHECK(EffectAppropriateness(restoreHp, Family::Combat, {}) == 0.35f);
+        CHECK(EffectAppropriateness(poison, Family::Combat, {}) == 0.7f);
+        CHECK(EffectAppropriateness(poison, Family::Arcane, {}) == 0.15f);
+
+        const float matchQ = ConsumableQuality(50.0f, 60.0f, 200.0f);
+        const float matchP = ConsumablePower(matchQ, 1.0f);
+        CHECK(matchP >= 20.0f && matchP <= 24.0f);
+        // ~+3% success from one excellent matching supply at equal power/requirement.
+        CHECK(SuccessChance(100.0f + matchP, 1.0f, 100.0f) - SuccessChance(100.0f, 1.0f, 100.0f) >= 2.5f);
+        CHECK(SuccessChance(100.0f + matchP, 1.0f, 100.0f) - SuccessChance(100.0f, 1.0f, 100.0f) <= 3.5f);
+
+        const float missP = ConsumablePower(matchQ, BestAppropriateness({ fortifySmith }, Family::Arcane, arcaneDemands));
+        CHECK(missP < 3.0f);
+        CHECK(ConsumablePower(matchQ, 0.85f) > ConsumablePower(9.0f, 0.08f));
     }
 
     CHECK(nffa::mission::PerformanceFromChance(15.0f) == 0.2f);

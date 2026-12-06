@@ -8,6 +8,7 @@ namespace nffa::mission {
         float level = 0;
         float skills = 0;
         float gear = 0;
+        float consumable = 0;  // quality × appropriateness from packed supply
         float total = 0;
         int pillar = 0;  // rough specialty bucket for diversity
     };

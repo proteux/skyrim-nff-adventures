@@ -14,7 +14,7 @@ Give NFF-stored followers something meaningful to do off-screen. Level in specif
 
 - The player plans on a Magelight board.
 - Followers leave, work, and return on a timer shaped by travel and on-site hours.
-- Success hinges on **level, skills, and the gear in their NFF Normal outfit chest** — not pure RNG.
+- Success hinges on **level, skills, the gear in their NFF Normal outfit chest, and packed consumables** (potion / scroll / edible, one per follower, scored by quality × mission fit) — not pure RNG.
 - Rewards are claimed **in the world** by trading the haul with the guild master (then selling the rest), so the Order still feels present in Tamriel.
 
 Sera Halden at the Bannered Mare is the face of that system: she keeps the books, unlocks the Adventures Board power, and is the only contact for turn-ins. She is recruitable so you can move her (via NFF) if you want the Order's desk somewhere else. Magelight History can put a quest marker on her.

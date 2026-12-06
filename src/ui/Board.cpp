@@ -9,6 +9,7 @@
 #include "game/TutorialNotify.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
+#include "mission/ConsumableFormulas.h"
 #include "mission/Engine.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
@@ -410,6 +411,13 @@ namespace nffa::ui {
                 for (auto rt : m.rewardTypes) {
                     types.push_back(mission::RewardTypeName(rt));
                 }
+                nlohmann::json cons = nlohmann::json::array();
+                for (const auto& c : m.consumables) {
+                    cons.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
+                        { "localId", c.localId }, { "quality", c.quality },
+                        { "appropriateness", c.appropriateness }, { "power", c.power },
+                        { "match", mission::AppropriatenessHint(c.appropriateness) } });
+                }
                 arr.push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title }, { "tier", m.tier },
                     { "members", m.memberFormIds }, { "startGameDays", m.startGameDays },
                     { "endGameDays", m.endGameDays }, { "durationHours", durationHours },
@@ -426,7 +434,8 @@ namespace nffa::ui {
                     { "revealedDurationHours", view.revealedDurationHours },
                     { "revealedRemainingHours", view.revealedRemainingHours },
                     { "setback", std::string(view.setback) },
-                    { "baseGold", m.baseGold }, { "goldSpent", m.goldSpent }, { "demands", dem } });
+                    { "baseGold", m.baseGold }, { "goldSpent", m.goldSpent }, { "demands", dem },
+                    { "consumables", cons } });
             }
             return arr;
         }
@@ -549,6 +558,7 @@ namespace nffa::ui {
                     { "demands", dem } });
             }
             j["active"] = ActiveJson(nowDays);
+            j["draftConsumables"] = eng.DraftConsumablesJson();
             j["reports"] = nlohmann::json::array();
             const auto reports = eng.Reports();
             for (const auto& r : reports) {
@@ -956,6 +966,72 @@ namespace nffa::ui {
                 }
                 PushPortraitList(stem);
                 // Refresh roster mtimes so the card shot updates after deleting latest.
+                SendState();
+                return;
+            }
+            if (cmd == "listPlayerConsumables") {
+                std::string offerId;
+                std::string missionId;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    offerId = j.value("offerId", "");
+                    missionId = j.value("missionId", "");
+                } catch (...) {
+                }
+                if (offerId.empty()) {
+                    offerId = req.offerId;
+                }
+                if (missionId.empty()) {
+                    missionId = req.missionId;
+                }
+                if (g_view && g_mod.v4()) {
+                    const auto list = eng.ListPlayerConsumables(offerId, missionId);
+                    const auto script = std::format(
+                        "window.__nffa && window.__nffa.setPlayerConsumables && window.__nffa.setPlayerConsumables({})",
+                        DumpJson(list));
+                    g_mod.v4()->InvokeJS(g_view, script.c_str());
+                }
+                return;
+            }
+            if (cmd == "setConsumable" || cmd == "clearConsumable") {
+                std::string offerId;
+                std::string missionId;
+                std::uint32_t memberId = 0;
+                std::string plugin;
+                std::uint32_t localId = 0;
+                try {
+                    const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    offerId = j.value("offerId", req.offerId);
+                    missionId = j.value("missionId", req.missionId);
+                    memberId = j.value("memberFormId", 0u);
+                    if (memberId == 0 && j.contains("memberFormId") && j["memberFormId"].is_string()) {
+                        memberId = ParseFormId(j["memberFormId"].get<std::string>());
+                    }
+                    plugin = j.value("plugin", "");
+                    if (j.contains("localId")) {
+                        if (j["localId"].is_string()) {
+                            localId = static_cast<std::uint32_t>(
+                                          std::stoul(j["localId"].get<std::string>(), nullptr, 0)) &
+                                      0xFFFFFFu;
+                        } else {
+                            localId = j.value("localId", 0u) & 0xFFFFFFu;
+                        }
+                    }
+                } catch (...) {
+                    Notify(cmd == "setConsumable" ? "Could not pack supply" : "Could not clear supply");
+                    return;
+                }
+                const auto err = cmd == "setConsumable"
+                                     ? eng.SetConsumable(offerId, missionId, memberId, plugin, localId)
+                                     : eng.ClearConsumable(offerId, missionId, memberId);
+                if (err != "ok") {
+                    Notify(err);
+                }
+                SendState();
+                return;
+            }
+            if (cmd == "releaseDraftConsumables") {
+                eng.ReleaseDraftConsumables();
                 SendState();
                 return;
             }

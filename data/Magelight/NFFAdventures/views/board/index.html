@@ -295,6 +295,22 @@ body::before {
 .offer.rarity-rare { --rarity: #5a9fd4; --rarity-rgb: 90, 159, 212; }
 .offer.rarity-epic { --rarity: #b07ad4; --rarity-rgb: 176, 122, 212; }
 .offer.rarity-legendary { --rarity: #e0a15a; --rarity-rgb: 224, 161, 90; }
+.offer.family-Combat, .report.family-Combat {
+  --family: #d48472; --family-rgb: 212, 132, 114;
+}
+.offer.family-Stealth, .report.family-Stealth {
+  --family: #8aadc0; --family-rgb: 138, 173, 192;
+}
+.offer.family-Arcane, .report.family-Arcane {
+  --family: #a892e0; --family-rgb: 168, 146, 224;
+}
+.offer.family-Excavation, .report.family-Excavation,
+.offer.family-Dig, .report.family-Dig {
+  --family: #d0b060; --family-rgb: 208, 176, 96;
+}
+.offer.family-Social, .report.family-Social {
+  --family: #7cbc94; --family-rgb: 124, 188, 148;
+}
 .offer .hero {
   position: relative;
   height: 96px; flex: none;
@@ -318,21 +334,66 @@ body::before {
     linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%),
     linear-gradient(0deg, rgba(var(--rarity-rgb), 0.18), transparent 55%);
 }
-.offer .hero .family-pip {
-  position: absolute; top: 8px; left: 8px; z-index: 1;
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 7px; border-radius: 999px;
-  background: rgba(8,12,18,0.8);
-  border: 1px solid rgba(126,184,212,0.28);
-  font-size: 9px; font-weight: 700; letter-spacing: 0.1em;
-  text-transform: uppercase; color: var(--ink);
+/* Mission-type icon stamp — corner seal; label lives in .family-badge */
+.family-stamp {
+  --family: #d48472;
+  --family-rgb: 212, 132, 114;
+  position: absolute;
+  top: 4px; left: -2px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 34px; height: 34px;
+  padding: 2px;
+  transform: rotate(-11deg);
+  border: 2px solid rgba(var(--family-rgb), 0.92);
+  border-radius: 3px;
+  background:
+    linear-gradient(150deg, rgba(var(--family-rgb), 0.55), rgba(6,10,14,0.9) 62%),
+    rgba(8,12,18,0.94);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,0.55),
+    0 6px 14px rgba(0,0,0,0.5),
+    inset 0 0 0 1px rgba(255,255,255,0.12),
+    0 0 18px rgba(var(--family-rgb), 0.32);
+  pointer-events: none;
 }
-.offer .hero .family-pip img {
-  width: 12px; height: 12px; border-radius: 2px; object-fit: cover;
-  filter: none; transform: none;
+.family-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px dashed rgba(var(--family-rgb), 0.45);
+  border-radius: 1px;
+  pointer-events: none;
+}
+.family-stamp img {
+  width: 26px; height: 26px;
+  border-radius: 2px;
+  object-fit: cover;
+  position: relative;
+  z-index: 1;
+  filter: none !important;
+  transform: none !important;
+  box-shadow: 0 0 8px rgba(var(--family-rgb), 0.3);
+}
+.offer .hero .hero-pills {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  display: flex; align-items: center; gap: 5px;
+  max-width: calc(100% - 48px);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.offer .hero .family-badge {
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(var(--family-rgb), 0.65);
+  font: 700 9px/1 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgb(var(--family-rgb));
+  box-shadow: 0 0 12px rgba(var(--family-rgb), 0.28);
+  white-space: nowrap;
 }
 .offer .hero .rarity-badge {
-  position: absolute; top: 8px; right: 8px; z-index: 1;
   padding: 4px 8px; border-radius: 6px;
   background: rgba(8,12,18,0.84);
   border: 1px solid rgba(var(--rarity-rgb), 0.55);
@@ -340,9 +401,10 @@ body::before {
   letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--rarity);
   box-shadow: 0 0 12px rgba(var(--rarity-rgb), 0.25);
+  white-space: nowrap;
 }
 .offer .hero .tier-badge {
-  position: absolute; bottom: 8px; right: 8px; z-index: 1;
+  position: absolute; bottom: 8px; right: 8px; z-index: 2;
   min-width: 40px; padding: 4px 6px;
   text-align: center;
   border-radius: 7px;
@@ -813,27 +875,21 @@ body::before {
     linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%),
     linear-gradient(0deg, rgba(208,112,96,0.22), transparent 55%);
 }
-.report .hero .family-pip {
-  position: absolute; top: 8px; left: 8px; z-index: 1;
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 7px; border-radius: 999px;
-  background: rgba(8,12,18,0.8);
-  border: 1px solid rgba(126,184,212,0.28);
-  font-size: 9px; font-weight: 700; letter-spacing: 0.1em;
-  text-transform: uppercase; color: var(--ink);
-}
-.report .hero .family-pip img {
-  width: 12px; height: 12px; border-radius: 2px; object-fit: cover;
-  filter: none;
+.report .hero .hero-pills {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  display: flex; align-items: center; gap: 5px;
+  max-width: calc(100% - 48px);
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 .report .hero .outcome-badge {
-  position: absolute; top: 8px; right: 8px; z-index: 1;
   padding: 4px 8px; border-radius: 6px;
   background: rgba(8,12,18,0.84);
   border: 1px solid rgba(124,184,138,0.55);
   font: 700 9px/1 var(--font-display);
   letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--outcome);
+  white-space: nowrap;
 }
 .report.bad .hero .outcome-badge {
   border-color: rgba(208,112,96,0.55);
@@ -841,17 +897,26 @@ body::before {
 .report.recalled .hero .outcome-badge {
   border-color: rgba(138,154,171,0.45);
 }
+.report .hero .family-badge {
+  padding: 3px 7px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(var(--family-rgb), 0.65);
+  font: 700 8px/1 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgb(var(--family-rgb));
+  white-space: nowrap;
+}
 .report .hero .rarity-badge {
-  position: absolute; top: 34px; right: 8px; z-index: 1;
   padding: 3px 7px; border-radius: 6px;
   background: rgba(8,12,18,0.84);
   border: 1px solid rgba(var(--rarity-rgb), 0.55);
   font: 700 8px/1 var(--font-display);
   letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--rarity);
+  white-space: nowrap;
 }
 .report .hero .tier-badge {
-  position: absolute; bottom: 8px; right: 8px; z-index: 1;
+  position: absolute; bottom: 8px; right: 8px; z-index: 2;
   min-width: 36px; padding: 3px 6px;
   text-align: center;
   border-radius: 7px;
@@ -1586,46 +1651,47 @@ body::before {
 .card .equip-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .card .equip-actions .btn { font-size: 11px; padding: 5px 10px; }
 .card .equip-hint { font-size: 10px; color: var(--faint); margin: 6px 0 0; line-height: 1.35; }
-#kitModal {
+#kitModal, #supplyModal {
   position: fixed; inset: 0; z-index: 80;
   display: none; align-items: center; justify-content: center;
   background: rgba(4, 8, 12, 0.72); padding: 24px;
 }
-#kitModal.on { display: flex; }
-#kitModal .kit-panel {
+#kitModal.on, #supplyModal.on { display: flex; }
+#kitModal .kit-panel, #supplyModal .kit-panel {
   width: min(420px, 100%); max-height: min(70vh, 560px);
   display: flex; flex-direction: column; gap: 10px;
   background: linear-gradient(180deg, rgba(18,28,36,0.98), rgba(10,16,22,0.98));
   border: 1px solid rgba(126,184,212,0.22); border-radius: 12px;
   padding: 14px 14px 12px; box-shadow: 0 18px 48px rgba(0,0,0,0.45);
 }
-#kitModal .kit-panel h3 { margin: 0; font-size: 15px; color: var(--ink); }
-#kitModal .kit-panel .sub { margin: 0; font-size: 11px; color: var(--faint); }
-#kitModal .kit-search {
+#kitModal .kit-panel h3, #supplyModal .kit-panel h3 { margin: 0; font-size: 15px; color: var(--ink); }
+#kitModal .kit-panel .sub, #supplyModal .kit-panel .sub { margin: 0; font-size: 11px; color: var(--faint); }
+#kitModal .kit-search, #supplyModal .kit-search {
   width: 100%; box-sizing: border-box; font-size: 12px; padding: 7px 9px;
   border-radius: 6px; border: 1px solid rgba(126,184,212,0.22);
   background: rgba(0,0,0,0.35); color: var(--ink);
 }
-#kitModal .kit-list {
+#kitModal .kit-list, #supplyModal .kit-list {
   overflow: auto; flex: 1; min-height: 120px;
   display: flex; flex-direction: column; gap: 4px;
 }
-#kitModal .kit-item {
+#kitModal .kit-item, #supplyModal .kit-item {
   display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center;
   font-size: 12px; padding: 6px 8px; border-radius: 6px;
   border: 1px solid transparent; background: rgba(255,255,255,0.03);
   cursor: pointer; text-align: left; color: inherit; font: inherit;
 }
-#kitModal .kit-item:hover { border-color: rgba(126,184,212,0.3); background: rgba(126,184,212,0.08); }
-#kitModal .kit-item .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#kitModal .kit-item .meta { color: var(--faint); font-size: 10px; }
-#kitModal .kit-item .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
-#kitModal .kit-empty { font-size: 12px; color: var(--faint); padding: 12px 4px; }
-#kitModal .kit-foot { display: flex; justify-content: flex-end; gap: 8px; }
+#kitModal .kit-item:hover, #supplyModal .kit-item:hover { border-color: rgba(126,184,212,0.3); background: rgba(126,184,212,0.08); }
+#kitModal .kit-item .nm, #supplyModal .kit-item .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#kitModal .kit-item .meta, #supplyModal .kit-item .meta { color: var(--faint); font-size: 10px; }
+#kitModal .kit-item .val, #supplyModal .kit-item .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+#kitModal .kit-empty, #supplyModal .kit-empty { font-size: 12px; color: var(--faint); padding: 12px 4px; }
+#kitModal .kit-foot, #supplyModal .kit-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .team-wells {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
   margin-bottom: 14px;
 }
+.well-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .well {
   aspect-ratio: 1; border-radius: 10px;
   border: 1px dashed rgba(126,184,212,0.3);
@@ -1648,6 +1714,20 @@ body::before {
 }
 .well.filled .label { color: var(--ink); }
 .well.empty-hint { color: var(--faint); font-size: 20px; }
+.supply-chip {
+  display: block; width: 100%; box-sizing: border-box;
+  border: 1px dashed rgba(126,184,212,0.28);
+  border-radius: 6px; padding: 4px 6px;
+  background: rgba(0,0,0,0.22); color: var(--faint);
+  font-size: 10px; letter-spacing: 0.04em; text-align: center;
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.supply-chip.filled {
+  border-style: solid; border-color: rgba(126,184,212,0.4);
+  color: var(--ink); background: rgba(126,184,212,0.08);
+}
+.supply-chip:disabled { opacity: 0.35; cursor: default; }
+.supply-chip .match { display: block; color: var(--faint); font-size: 9px; letter-spacing: 0.06em; }
 
 .chance {
   border: 1px solid var(--line); border-radius: 8px;
@@ -2838,9 +2918,18 @@ body::before {
       </div>
       <img class="zone-thumb" id="zoneThumb" alt=""/>
       <div class="team-wells" id="wells">
-        <div class="well" data-slot="0"><span class="empty-hint">+</span></div>
-        <div class="well" data-slot="1"><span class="empty-hint">+</span></div>
-        <div class="well" data-slot="2"><span class="empty-hint">+</span></div>
+        <div class="well-col" data-slot="0">
+          <div class="well"><span class="empty-hint">+</span></div>
+          <button type="button" class="supply-chip" disabled>+ supply</button>
+        </div>
+        <div class="well-col" data-slot="1">
+          <div class="well"><span class="empty-hint">+</span></div>
+          <button type="button" class="supply-chip" disabled>+ supply</button>
+        </div>
+        <div class="well-col" data-slot="2">
+          <div class="well"><span class="empty-hint">+</span></div>
+          <button type="button" class="supply-chip" disabled>+ supply</button>
+        </div>
       </div>
       <div class="chance" id="chanceBox">
         <div class="big">
@@ -2913,6 +3002,18 @@ body::before {
     </div>
   </div>
 </div>
+<div id="supplyModal" role="dialog" aria-modal="true" aria-label="Pack a supply">
+  <div class="kit-panel">
+    <h3>Pack a supply</h3>
+    <p class="sub" id="supplyModalSub">Choose a potion, scroll, or edible from your inventory.</p>
+    <input class="kit-search" id="supplySearch" type="search" placeholder="Search supplies…" autocomplete="off"/>
+    <div class="kit-list" id="supplyList"></div>
+    <div class="kit-foot">
+      <button type="button" class="btn ghost" id="supplyClear" hidden>Clear slot</button>
+      <button type="button" class="btn ghost" id="supplyModalClose">Close</button>
+    </div>
+  </div>
+</div>
 <script>
 const ASSET = '../../assets/';
 const state = {
@@ -2925,6 +3026,7 @@ const state = {
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '' },
   config: { mutQ: '' },
   kitModal: { formId: 0, name: '', gear: [], q: '' },
+  supplyModal: { memberFormId: 0, name: '', items: [], q: '' },
 };
 
 const HIST_SUB_LABEL = {
@@ -3192,6 +3294,10 @@ window.__nffa = {
     state.kitModal.gear = Array.isArray(list) ? list : [];
     renderKitModalList();
   },
+  setPlayerConsumables(list) {
+    state.supplyModal.items = Array.isArray(list) ? list : [];
+    renderSupplyModalList();
+  },
   setOutfitKit(payload) {
     if (!payload || !state.data || !Array.isArray(state.data.roster)) return;
     const fid = Number(payload.formId || 0);
@@ -3248,6 +3354,70 @@ function renderKitModalList() {
       const itemFormId = Number(btn.dataset.item || 0);
       if (!itemFormId || !state.kitModal.formId) return;
       call('sendKit', { formId: state.kitModal.formId, itemFormId, count: 1 });
+    };
+  });
+}
+
+function openSupplyModal(f) {
+  if (!f || !f.formId) return;
+  if (!state.offerId && !state.editMissionId) return;
+  state.supplyModal = { memberFormId: f.formId, name: f.name || 'follower', items: [], q: '' };
+  const modal = document.getElementById('supplyModal');
+  const sub = document.getElementById('supplyModalSub');
+  const search = document.getElementById('supplySearch');
+  const clearBtn = document.getElementById('supplyClear');
+  if (sub) sub.textContent = 'Pack one potion, scroll, or edible for ' + (f.name || 'them') + '.';
+  if (search) search.value = '';
+  if (clearBtn) clearBtn.hidden = !consumableForMember(f.formId);
+  if (modal) modal.classList.add('on');
+  renderSupplyModalList();
+  call('listPlayerConsumables', {
+    offerId: state.offerId || '',
+    missionId: state.editMissionId || '',
+  });
+}
+
+function closeSupplyModal() {
+  const modal = document.getElementById('supplyModal');
+  if (modal) modal.classList.remove('on');
+  state.supplyModal.memberFormId = 0;
+  state.supplyModal.items = [];
+  state.supplyModal.q = '';
+}
+
+function renderSupplyModalList() {
+  const list = document.getElementById('supplyList');
+  if (!list) return;
+  const q = (state.supplyModal.q || '').trim().toLowerCase();
+  let items = state.supplyModal.items || [];
+  if (q) items = items.filter(g => (g.name || '').toLowerCase().includes(q));
+  if (!items.length) {
+    list.innerHTML = `<div class="kit-empty">${(state.supplyModal.items || []).length ? 'No matches' : 'No potions, scrolls, or edibles in your inventory.'}</div>`;
+    return;
+  }
+  list.innerHTML = items.map(g => {
+    const count = g.count > 1 ? ` ×${g.count}` : '';
+    const match = g.match ? ` · ${g.match}` : '';
+    return `<button type="button" class="kit-item" data-plugin="${esc(g.plugin || '')}" data-local="${esc(String(g.localId || 0))}">
+      <span class="nm">${esc(g.name || 'Unknown')}${count}</span>
+      <span class="meta">${esc(g.kind || 'Item')}${esc(match)}</span>
+      <span class="val">+${Math.round(g.power || 0)}</span>
+    </button>`;
+  }).join('');
+  list.querySelectorAll('.kit-item').forEach(btn => {
+    btn.onclick = () => {
+      const plugin = btn.dataset.plugin || '';
+      const localId = Number(btn.dataset.local || 0);
+      if (!plugin || !localId || !state.supplyModal.memberFormId) return;
+      call('setConsumable', {
+        memberFormId: state.supplyModal.memberFormId,
+        plugin,
+        localId,
+        offerId: state.offerId || '',
+        missionId: state.editMissionId || '',
+      });
+      closeSupplyModal();
+      preview();
     };
   });
 }
@@ -3570,20 +3740,56 @@ function renderAttention() {
   box.onclick = () => setTab(hurt.length && !claims.length ? 'roster' : 'reports');
 }
 
+function consumableForMember(memberId) {
+  const mid = Number(memberId);
+  const fromPreview = (state.preview?.consumables || []).find(c => Number(c.memberFormId) === mid);
+  if (fromPreview) return fromPreview;
+  if (state.editMissionId) {
+    const m = editingPending();
+    return (m?.consumables || []).find(c => Number(c.memberFormId) === mid) || null;
+  }
+  const draft = state.data?.draftConsumables;
+  if (draft && draft.offerId === state.offerId) {
+    return (draft.items || []).find(c => Number(c.memberFormId) === mid) || null;
+  }
+  return null;
+}
+
 function renderWells() {
   const roster = state.data?.roster || [];
-  document.querySelectorAll('.well').forEach((well, i) => {
+  document.querySelectorAll('.well-col').forEach((col, i) => {
+    const well = col.querySelector('.well');
+    const chip = col.querySelector('.supply-chip');
     const id = state.members[i];
     const f = roster.find(x => x.formId === id);
+    if (!well) return;
     if (!f) {
       well.className = 'well';
       well.innerHTML = '<span class="empty-hint">+</span>';
       well.onclick = () => setTab('roster');
+      if (chip) {
+        chip.disabled = true;
+        chip.className = 'supply-chip';
+        chip.innerHTML = '+ supply';
+        chip.onclick = null;
+      }
       return;
     }
     well.className = 'well filled';
     well.innerHTML = `<img src="${portrait(f.formIdHex, f.portraitRev)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/><div class="label">${esc(f.name)}</div>`;
     well.onclick = () => toggleMember(f.formId);
+    if (chip) {
+      const packed = consumableForMember(f.formId);
+      chip.disabled = false;
+      if (packed) {
+        chip.className = 'supply-chip filled';
+        chip.innerHTML = `${esc(packed.name || 'Supply')}<span class="match">${esc(packed.match || '')}</span>`;
+      } else {
+        chip.className = 'supply-chip';
+        chip.innerHTML = '+ supply';
+      }
+      chip.onclick = (ev) => { ev.stopPropagation(); openSupplyModal(f); };
+    }
   });
 }
 
@@ -3651,8 +3857,9 @@ function renderChance() {
     bar.style.animation = 'barFill 0.55s ease-out';
   }
   const dem = demandChipsHtml(p.demands || []);
+  const consPower = Number(p.consumablePower || 0);
   const detail = state.data?.showChanceDetails
-    ? `<br/><strong>Power</strong> ${Math.round(p.teamPower)} · undersize ×${p.undersizeFactor} · gates ×${Number(p.gateFactor).toFixed(2)}`
+    ? `<br/><strong>Power</strong> ${Math.round(p.teamPower)} · undersize ×${p.undersizeFactor} · gates ×${Number(p.gateFactor).toFixed(2)}${consPower > 0 ? ` · supplies +${Math.round(consPower)}` : ''}`
     : '';
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${detail}`;
   bindStagingDemandClicks(facts);
@@ -4056,14 +4263,19 @@ function fillOfferCard(el, o) {
   const demPreview = demPreviewForOffer(o);
   const family = o.family || 'Combat';
   const parts = offerTitleParts(o);
-  el.className = 'offer ' + rarityClass(o.rarity)
+  el.className = 'offer family-' + family + ' ' + rarityClass(o.rarity)
     + (selected ? ' selected' : '');
   el.tabIndex = 0;
   el.innerHTML = `
     <div class="hero">
       <img src="${zoneAsset(o.zone)}" alt=""/>
-      <span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>
-      <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(o.rarity))}</div>
+      <span class="family-stamp" title="Mission type: ${esc(family)}">
+        <img src="${familyIcon(family)}" alt=""/>
+      </span>
+      <div class="hero-pills">
+        <div class="family-badge" title="Mission type">${esc(family)}</div>
+        <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(o.rarity))}</div>
+      </div>
       <div class="tier-badge">
         <div class="n">${o.tier}</div>
         <div class="l">Tier</div>
@@ -5667,13 +5879,20 @@ function fillReportCard(el, r) {
   const when = reportWhenLabel(r);
   const zone = parts.zone || r.zone || '';
   const crewHtml = reportCrewHtml(r);
-  el.className = 'report ' + outcome.key + (r.rarity ? ' ' + rarityClass(r.rarity) : '');
+  el.className = 'report ' + outcome.key
+    + (family ? ' family-' + family : '')
+    + (r.rarity ? ' ' + rarityClass(r.rarity) : '');
   el.innerHTML = `
     <div class="hero">
       <img src="${zoneAsset(zone)}" alt=""/>
-      ${family ? `<span class="family-pip"><img src="${familyIcon(family)}" alt=""/>${esc(family)}</span>` : ''}
-      <div class="outcome-badge">${esc(outcome.label)}</div>
-      ${r.rarity ? `<div class="rarity-badge">${esc(rarityLabel(r.rarity))}</div>` : ''}
+      ${family ? `<span class="family-stamp" title="Mission type: ${esc(family)}">
+        <img src="${familyIcon(family)}" alt=""/>
+      </span>` : ''}
+      <div class="hero-pills">
+        <div class="outcome-badge">${esc(outcome.label)}</div>
+        ${family ? `<div class="family-badge" title="Mission type">${esc(family)}</div>` : ''}
+        ${r.rarity ? `<div class="rarity-badge">${esc(rarityLabel(r.rarity))}</div>` : ''}
+      </div>
       <div class="zone-name">${esc(zone)}</div>
       ${r.tier ? `<div class="tier-badge"><div class="n">${r.tier}</div><div class="l">Tier</div></div>` : ''}
     </div>
@@ -5852,8 +6071,12 @@ function syncStagingActions() {
 
 function toggleMember(id) {
   const i = state.members.indexOf(id);
-  if (i >= 0) state.members.splice(i, 1);
-  else if (state.members.length < 3) state.members.push(id);
+  if (i >= 0) {
+    state.members.splice(i, 1);
+    clearMemberConsumable(id);
+  } else if (state.members.length < 3) {
+    state.members.push(id);
+  }
   preview();
   render();
 }
@@ -5866,7 +6089,19 @@ function preview() {
   }
 }
 
+function clearMemberConsumable(memberFormId) {
+  const payload = {
+    memberFormId,
+    offerId: state.offerId || '',
+    missionId: state.editMissionId || '',
+  };
+  call('clearConsumable', payload);
+}
+
 function clearStaging() {
+  if (!state.editMissionId) {
+    call('releaseDraftConsumables');
+  }
   state.editMissionId = null;
   state.offerId = null;
   state.members = [];
@@ -6156,7 +6391,11 @@ document.getElementById('btnStart').onclick = () => {
 };
 document.getElementById('btnSkip').onclick = () => {
   if (state.editMissionId) return;
-  if (state.offerId) call('skip', state.offerId);
+  if (!state.offerId) return;
+  call('skip', state.offerId);
+  clearStaging();
+  preview();
+  render();
 };
 document.getElementById('btnClear').onclick = () => { clearStaging(); preview(); render(); };
 document.getElementById('btnReset').onclick = () => {
@@ -6298,6 +6537,41 @@ if (debugMutSearch) {
     e.preventDefault();
     e.stopPropagation();
     closeKitModal();
+  }, true);
+})();
+
+(function bindSupplyModal() {
+  const modal = document.getElementById('supplyModal');
+  const close = document.getElementById('supplyModalClose');
+  const clearBtn = document.getElementById('supplyClear');
+  const search = document.getElementById('supplySearch');
+  if (close) close.onclick = (e) => { e.stopPropagation(); closeSupplyModal(); };
+  if (clearBtn) {
+    clearBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (!state.supplyModal.memberFormId) return;
+      clearMemberConsumable(state.supplyModal.memberFormId);
+      closeSupplyModal();
+      preview();
+    };
+  }
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeSupplyModal();
+    });
+  }
+  if (search) {
+    search.addEventListener('input', () => {
+      state.supplyModal.q = search.value || '';
+      renderSupplyModalList();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!modal || !modal.classList.contains('on')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeSupplyModal();
   }, true);
 })();
 

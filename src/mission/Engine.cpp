@@ -11,6 +11,8 @@
 #include "game/WantsWord.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
+#include "mission/Consumable.h"
+#include "mission/ConsumableFormulas.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/Score.h"
@@ -309,9 +311,14 @@ namespace nffa::mission {
         std::vector<std::uint32_t> toReturn;
         {
             std::lock_guard lock(mx_);
-            for (const auto& m : active_) {
+            ReleaseDraftConsumablesUnlocked();
+            for (auto& m : active_) {
                 if (!m.completed) {
                     toReturn.insert(toReturn.end(), m.memberFormIds.begin(), m.memberFormIds.end());
+                }
+                // Return only pending packs; dispatched supplies are already spent.
+                if (m.pending && !m.completed) {
+                    ReturnConsumablesUnlocked(m.consumables);
                 }
             }
             active_.clear();
@@ -541,15 +548,106 @@ namespace nffa::mission {
         return o;
     }
 
+    float Engine::ConsumablePowerForMember(const std::vector<StagedConsumable>& consumables,
+        std::uint32_t memberFormId) const {
+        for (const auto& c : consumables) {
+            if (c.memberFormId == memberFormId) {
+                return c.power;
+            }
+        }
+        return 0.0f;
+    }
+
+    std::vector<StagedConsumable> Engine::DraftConsumablesForMembers(
+        const std::vector<std::uint32_t>& memberIds) const {
+        std::vector<StagedConsumable> out;
+        for (auto id : memberIds) {
+            auto it = draftConsumables_.find(id);
+            if (it != draftConsumables_.end()) {
+                out.push_back(it->second);
+            }
+        }
+        return out;
+    }
+
+    void Engine::ReturnConsumablesUnlocked(std::vector<StagedConsumable>& items) {
+        for (auto& item : items) {
+            ReturnConsumableToPlayer(item);
+        }
+        items.clear();
+    }
+
+    void Engine::ReleaseDraftConsumablesUnlocked() {
+        for (auto& [id, item] : draftConsumables_) {
+            (void)id;
+            ReturnConsumableToPlayer(item);
+        }
+        draftConsumables_.clear();
+        draftOfferId_.clear();
+    }
+
+    void Engine::ReleaseDraftConsumables() {
+        std::lock_guard lock(mx_);
+        ReleaseDraftConsumablesUnlocked();
+    }
+
+    void Engine::PruneConsumablesToMembers(std::vector<StagedConsumable>& items,
+        const std::vector<std::uint32_t>& memberIds, bool returnRemoved) {
+        std::unordered_set<std::uint32_t> keep(memberIds.begin(), memberIds.end());
+        std::vector<StagedConsumable> kept;
+        kept.reserve(items.size());
+        for (auto& item : items) {
+            if (keep.contains(item.memberFormId)) {
+                kept.push_back(std::move(item));
+            } else if (returnRemoved) {
+                ReturnConsumableToPlayer(item);
+            }
+        }
+        items = std::move(kept);
+    }
+
+    nlohmann::json Engine::DraftConsumablesJson() const {
+        std::lock_guard lock(mx_);
+        nlohmann::json arr = nlohmann::json::array();
+        for (const auto& [id, c] : draftConsumables_) {
+            (void)id;
+            arr.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
+                { "localId", c.localId }, { "quality", c.quality }, { "appropriateness", c.appropriateness },
+                { "power", c.power }, { "match", AppropriatenessHint(c.appropriateness) } });
+        }
+        return nlohmann::json{ { "offerId", draftOfferId_ }, { "items", std::move(arr) } };
+    }
+
     nlohmann::json Engine::PreviewAgainstOfferUnlocked(const MissionOffer& offer,
-        const std::vector<std::uint32_t>& memberIds) {
+        const std::vector<std::uint32_t>& memberIds, const std::vector<StagedConsumable>& consumables) {
         nlohmann::json j;
         std::vector<RE::Actor*> actors;
         std::vector<MemberPower> powers;
+        float consumablePower = 0.0f;
+        nlohmann::json consJson = nlohmann::json::array();
         for (auto id : memberIds) {
             auto* a = game::ActorByFormId(id);
             actors.push_back(a);
-            powers.push_back(ScoreMember(a, offer.family, game::NormalOutfitChest(a)));
+            auto mp = ScoreMember(a, offer.family, game::NormalOutfitChest(a));
+            mp.consumable = ConsumablePowerForMember(consumables, id);
+            mp.total += mp.consumable;
+            consumablePower += mp.consumable;
+            powers.push_back(mp);
+        }
+        for (const auto& c : consumables) {
+            bool onTeam = false;
+            for (auto id : memberIds) {
+                if (id == c.memberFormId) {
+                    onTeam = true;
+                    break;
+                }
+            }
+            if (!onTeam) {
+                continue;
+            }
+            consJson.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
+                { "localId", c.localId }, { "quality", c.quality }, { "appropriateness", c.appropriateness },
+                { "power", c.power }, { "match", AppropriatenessHint(c.appropriateness) } });
         }
         auto team = ScoreTeam(powers, offer);
         ApplyMutationScoreUnlocked(team, offer, memberIds);
@@ -572,6 +670,8 @@ namespace nffa::mission {
         j["successChance"] = team.successChance;
         j["undersizeFactor"] = team.undersizeFactor;
         j["gateFactor"] = team.gateFactor;
+        j["consumablePower"] = consumablePower;
+        j["consumables"] = std::move(consJson);
         j["workHours"] = workHours;
         j["travelHours"] = travelHours;
         j["durationHours"] = totalHours;
@@ -590,7 +690,12 @@ namespace nffa::mission {
             j["error"] = "unknown offer";
             return j;
         }
-        return PreviewAgainstOfferUnlocked(*offer, memberIds);
+        // Offer switch: drop draft escrow for a different contract.
+        if (!draftOfferId_.empty() && draftOfferId_ != offerId) {
+            ReleaseDraftConsumablesUnlocked();
+        }
+        draftOfferId_ = offerId;
+        return PreviewAgainstOfferUnlocked(*offer, memberIds, DraftConsumablesForMembers(memberIds));
     }
 
     nlohmann::json Engine::PreviewPendingUnlocked(const std::string& missionId,
@@ -601,7 +706,7 @@ namespace nffa::mission {
             j["error"] = "not a pending mission";
             return j;
         }
-        return PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), memberIds);
+        return PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), memberIds, m->consumables);
     }
 
     nlohmann::json Engine::PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
@@ -689,6 +794,12 @@ namespace nffa::mission {
             staged.pending = true;
             staged.successChance = preview.value("successChance", 50.0f);
             staged.goldSpent = 0;
+            // Move matching draft escrow onto the pending mission; return leftovers.
+            staged.consumables = DraftConsumablesForMembers(unique);
+            for (const auto& c : staged.consumables) {
+                draftConsumables_.erase(c.memberFormId);
+            }
+            ReleaseDraftConsumablesUnlocked();
 
             active_.push_back(staged);
             std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
@@ -744,7 +855,8 @@ namespace nffa::mission {
             }
         }
 
-        auto preview = PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), unique);
+        PruneConsumablesToMembers(m->consumables, unique, true);
+        auto preview = PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), unique, m->consumables);
         m->memberFormIds = unique;
         m->durationHours = preview.value("durationHours", m->workHours);
         m->oneWayHours = std::max(0.0f, (m->durationHours - m->workHours) * 0.5f);
@@ -756,6 +868,131 @@ namespace nffa::mission {
         const std::vector<std::uint32_t>& memberIds) {
         std::lock_guard lock(mx_);
         return UpdatePendingMissionUnlocked(missionId, memberIds);
+    }
+
+    nlohmann::json Engine::ListPlayerConsumables(const std::string& offerId, const std::string& missionId) {
+        std::lock_guard lock(mx_);
+        if (!missionId.empty()) {
+            auto* m = FindActiveUnlocked(missionId);
+            if (!m || !m->pending || m->completed) {
+                return nlohmann::json::array();
+            }
+            return PlayerConsumablesJson(m->family, m->demands);
+        }
+        const auto* offer = FindOfferUnlocked(offerId);
+        if (!offer) {
+            return nlohmann::json::array();
+        }
+        return PlayerConsumablesJson(offer->family, offer->demands);
+    }
+
+    std::string Engine::SetConsumable(const std::string& offerId, const std::string& missionId,
+        std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId) {
+        std::lock_guard lock(mx_);
+        if (memberFormId == 0 || plugin.empty() || localId == 0) {
+            return "Invalid consumable";
+        }
+        model::FormRef ref;
+        ref.plugin = plugin;
+        ref.localId = localId & 0xFFFFFFu;
+        auto* form = model::Resolve(ref);
+        if (!IsPackableConsumable(form)) {
+            return "That item cannot be packed";
+        }
+
+        if (!missionId.empty()) {
+            auto* m = FindActiveUnlocked(missionId);
+            if (!m || !m->pending || m->completed) {
+                return "Not a pending mission";
+            }
+            bool onTeam = false;
+            for (auto id : m->memberFormIds) {
+                if (id == memberFormId) {
+                    onTeam = true;
+                    break;
+                }
+            }
+            if (!onTeam) {
+                return "Follower is not on this team";
+            }
+            StagedConsumable staged;
+            if (!FillStagedConsumable(form, memberFormId, m->family, m->demands, staged)) {
+                return "Could not pack that item";
+            }
+            if (!TakeConsumableFromPlayer(form)) {
+                return "You do not have that item";
+            }
+            for (auto it = m->consumables.begin(); it != m->consumables.end(); ++it) {
+                if (it->memberFormId == memberFormId) {
+                    ReturnConsumableToPlayer(*it);
+                    m->consumables.erase(it);
+                    break;
+                }
+            }
+            m->consumables.push_back(std::move(staged));
+            auto preview = PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), m->memberFormIds, m->consumables);
+            m->successChance = preview.value("successChance", m->successChance);
+            return "ok";
+        }
+
+        const auto* offer = FindOfferUnlocked(offerId);
+        if (!offer) {
+            return "Mission not available";
+        }
+        if (!draftOfferId_.empty() && draftOfferId_ != offerId) {
+            ReleaseDraftConsumablesUnlocked();
+        }
+        draftOfferId_ = offerId;
+        StagedConsumable staged;
+        if (!FillStagedConsumable(form, memberFormId, offer->family, offer->demands, staged)) {
+            return "Could not pack that item";
+        }
+        if (!TakeConsumableFromPlayer(form)) {
+            return "You do not have that item";
+        }
+        auto old = draftConsumables_.find(memberFormId);
+        if (old != draftConsumables_.end()) {
+            ReturnConsumableToPlayer(old->second);
+        }
+        draftConsumables_[memberFormId] = std::move(staged);
+        return "ok";
+    }
+
+    std::string Engine::ClearConsumable(const std::string& offerId, const std::string& missionId,
+        std::uint32_t memberFormId) {
+        std::lock_guard lock(mx_);
+        if (memberFormId == 0) {
+            return "Invalid follower";
+        }
+        if (!missionId.empty()) {
+            auto* m = FindActiveUnlocked(missionId);
+            if (!m || !m->pending || m->completed) {
+                return "Not a pending mission";
+            }
+            for (auto it = m->consumables.begin(); it != m->consumables.end(); ++it) {
+                if (it->memberFormId == memberFormId) {
+                    ReturnConsumableToPlayer(*it);
+                    m->consumables.erase(it);
+                    auto preview =
+                        PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), m->memberFormIds, m->consumables);
+                    m->successChance = preview.value("successChance", m->successChance);
+                    return "ok";
+                }
+            }
+            return "ok";
+        }
+        if (!offerId.empty() && !draftOfferId_.empty() && draftOfferId_ != offerId) {
+            return "ok";
+        }
+        auto it = draftConsumables_.find(memberFormId);
+        if (it != draftConsumables_.end()) {
+            ReturnConsumableToPlayer(it->second);
+            draftConsumables_.erase(it);
+        }
+        if (draftConsumables_.empty()) {
+            // Keep offer id so a later pack still scopes correctly.
+        }
+        return "ok";
     }
 
     void Engine::ActivatePendingMissionsUnlocked(
@@ -1219,6 +1456,12 @@ namespace nffa::mission {
         }
         const bool wasPending = m->pending;
         const std::int32_t spent = m->goldSpent;
+        // Cancel before dispatch returns packed supplies; post-dispatch they are spent.
+        if (wasPending) {
+            ReturnConsumablesUnlocked(m->consumables);
+        } else {
+            m->consumables.clear();
+        }
         m->completed = true;
         m->success = false;
         m->recalled = true;
@@ -2070,6 +2313,12 @@ namespace nffa::mission {
             for (const auto& d : m.demands) {
                 dem.push_back({ { "actorValue", d.actorValue }, { "label", d.label }, { "minimum", d.minimum } });
             }
+            nlohmann::json cons = nlohmann::json::array();
+            for (const auto& c : m.consumables) {
+                cons.push_back({ { "memberFormId", FormRefOrLegacy(c.memberFormId) }, { "plugin", c.plugin },
+                    { "formId", std::format("0x{:06X}", c.localId) }, { "name", c.name }, { "quality", c.quality },
+                    { "appropriateness", c.appropriateness }, { "power", c.power } });
+            }
             j["active"].push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title },
                 { "family", static_cast<int>(m.family) }, { "tier", m.tier }, { "members", members },
                 { "start", m.startGameDays }, { "end", m.endGameDays }, { "durationHours", m.durationHours },
@@ -2082,7 +2331,7 @@ namespace nffa::mission {
                 { "delayOutbound", m.delayOutbound }, { "delayWork", m.delayWork },
                 { "delayReturn", m.delayReturn }, { "setbackOutbound", m.setbackOutbound },
                 { "setbackWork", m.setbackWork }, { "setbackReturn", m.setbackReturn },
-                { "baseGold", m.baseGold }, { "demands", dem } });
+                { "baseGold", m.baseGold }, { "demands", dem }, { "consumables", cons } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -2338,6 +2587,36 @@ namespace nffa::mission {
                         dem.label = d.value("label", "");
                         dem.minimum = d.value("minimum", 25.0f);
                         m.demands.push_back(std::move(dem));
+                    }
+                }
+                m.consumables.clear();
+                if (a.contains("consumables") && a["consumables"].is_array()) {
+                    for (const auto& c : a["consumables"]) {
+                        StagedConsumable sc;
+                        if (c.contains("memberFormId")) {
+                            sc.memberFormId = parseId(c["memberFormId"]);
+                        } else {
+                            sc.memberFormId = c.value("member", 0u);
+                        }
+                        sc.plugin = c.value("plugin", "");
+                        if (c.contains("formId")) {
+                            if (c["formId"].is_string()) {
+                                sc.localId = static_cast<std::uint32_t>(
+                                                 std::stoul(c["formId"].get<std::string>(), nullptr, 0)) &
+                                             0xFFFFFFu;
+                            } else {
+                                sc.localId = c["formId"].get<std::uint32_t>() & 0xFFFFFFu;
+                            }
+                        } else {
+                            sc.localId = c.value("localId", 0u) & 0xFFFFFFu;
+                        }
+                        sc.name = c.value("name", "");
+                        sc.quality = c.value("quality", 0.0f);
+                        sc.appropriateness = c.value("appropriateness", 0.0f);
+                        sc.power = c.value("power", 0.0f);
+                        if (sc.memberFormId != 0 && !sc.plugin.empty() && sc.localId != 0) {
+                            m.consumables.push_back(std::move(sc));
+                        }
                     }
                 }
                 active_.push_back(std::move(m));

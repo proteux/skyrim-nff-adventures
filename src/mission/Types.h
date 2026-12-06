@@ -43,7 +43,7 @@ namespace nffa::mission {
         float requirement = 100.0f;
         // Tier 1 Common/Uncommon keep a single skill demand (Catalog::Compose).
         std::vector<SkillDemand> demands;
-        std::int32_t baseGold = 50;  // dispatch cost (difficulty + rarity); no inventory supplies
+        std::int32_t baseGold = 50;  // dispatch cost (difficulty + rarity); consumables packed separately
         // Soft tags bias mutation pools and (tier 2+) resist demands:
         // undead, falmer, dwemer, nightlife, wilderness, cave, fire, frost, daedra, divine.
         std::vector<std::string> tags;
@@ -80,6 +80,17 @@ namespace nffa::mission {
         std::string name;
         std::string category;
         std::int32_t count = 1;
+    };
+
+    // One packed potion / scroll / edible per follower on a mission.
+    struct StagedConsumable {
+        std::uint32_t memberFormId = 0;
+        std::string plugin;
+        std::uint32_t localId = 0;
+        std::string name;
+        float quality = 0.0f;
+        float appropriateness = 0.0f;
+        float power = 0.0f;
     };
 
     struct ActiveMission {
@@ -121,6 +132,8 @@ namespace nffa::mission {
         std::string setbackReturn;
         std::int32_t baseGold = 0;
         std::vector<SkillDemand> demands;
+        // Packed supplies (taken from player on pack; spent on Dispatch).
+        std::vector<StagedConsumable> consumables;
     };
 
     struct InjuryRecord {

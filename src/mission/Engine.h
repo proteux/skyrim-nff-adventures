@@ -76,6 +76,17 @@ namespace nffa::mission {
         // Returns "ok" or an error (board stays open on failure).
         std::string ActivatePendingMissions();
         std::string RecallMission(const std::string& missionId);
+
+        // Pack one consumable per follower from the player inventory (taken immediately).
+        // Pass offerId for pre-Plan draft escrow, or missionId for a pending outing.
+        nlohmann::json ListPlayerConsumables(const std::string& offerId, const std::string& missionId);
+        std::string SetConsumable(const std::string& offerId, const std::string& missionId,
+            std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId);
+        std::string ClearConsumable(const std::string& offerId, const std::string& missionId,
+            std::uint32_t memberFormId);
+        // Return every draft-escrow item to the player (Clear staging / offer switch).
+        void ReleaseDraftConsumables();
+        nlohmann::json DraftConsumablesJson() const;
         std::string ForceComplete(const std::string& missionId, bool success);
         // Debug: plop every non-mission roster/parked follower at the player and force 3D.
         // Returns "ok N" or an error string.
@@ -154,12 +165,20 @@ namespace nffa::mission {
             std::vector<std::pair<std::vector<std::uint32_t>, std::string>>* outDeparts = nullptr);
         MissionOffer OfferSnapshotFromActive(const ActiveMission& m) const;
         nlohmann::json PreviewAgainstOfferUnlocked(const MissionOffer& offer,
-            const std::vector<std::uint32_t>& memberIds);
+            const std::vector<std::uint32_t>& memberIds, const std::vector<StagedConsumable>& consumables);
         nlohmann::json PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
         nlohmann::json PreviewPendingUnlocked(const std::string& missionId,
             const std::vector<std::uint32_t>& memberIds);
         std::string UpdatePendingMissionUnlocked(const std::string& missionId,
             const std::vector<std::uint32_t>& memberIds);
+        float ConsumablePowerForMember(const std::vector<StagedConsumable>& consumables,
+            std::uint32_t memberFormId) const;
+        std::vector<StagedConsumable> DraftConsumablesForMembers(
+            const std::vector<std::uint32_t>& memberIds) const;
+        void ReleaseDraftConsumablesUnlocked();
+        void ReturnConsumablesUnlocked(std::vector<StagedConsumable>& items);
+        void PruneConsumablesToMembers(std::vector<StagedConsumable>& items,
+            const std::vector<std::uint32_t>& memberIds, bool returnRemoved);
         std::string ActorKeyUnlocked(std::uint32_t formId) const;
         void ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
             const std::vector<std::uint32_t>& memberIds);
@@ -198,5 +217,9 @@ namespace nffa::mission {
         mutation::Ledger mutations_;
         // mutable: ToJson may mint on first save while remaining const.
         mutable std::string portraitScope_;  // 16 lowercase hex; empty until Ensure / load
+
+        // Pre-Plan pack escrow: items already removed from the player.
+        std::string draftOfferId_;
+        std::unordered_map<std::uint32_t, StagedConsumable> draftConsumables_;
     };
 }

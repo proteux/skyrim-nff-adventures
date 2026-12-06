@@ -66,6 +66,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/model/Slots.cpp
         src/ui/Board.cpp
         src/mission/Score.cpp
+        src/mission/Consumable.cpp
         src/mission/Engine.cpp
         src/mission/Serialize.cpp
         src/mutation/SoftDeps.cpp

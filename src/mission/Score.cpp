@@ -272,7 +272,8 @@ namespace nffa::mission {
         m.gear = ScoreEquippableKit(armors, weapons);
         m.gear += SpellbookScore(actor);
         m.pillar = SkillPillar(actor);
-        m.total = m.level * 2.0f + m.skills * 1.5f + m.gear * 0.5f;
+        // Consumable power is applied by Engine preview after packing lookup.
+        m.total = m.level * 2.0f + m.skills * 1.5f + m.gear * 0.5f + m.consumable;
         return m;
     }
 
