@@ -663,11 +663,6 @@ namespace nffa::mission {
                 }
             }
 
-            std::int32_t goldSpent = 0;
-            if (ChargeGold(*offer, goldSpent) < 0) {
-                return "Not enough gold";
-            }
-
             auto preview = PreviewTeamUnlocked(offerId, unique);
             const float totalHours = preview.value("durationHours", offer->durationHours);
             ActiveMission staged;
@@ -686,14 +681,14 @@ namespace nffa::mission {
             staged.baseGold = offer->baseGold;
             staged.demands = offer->demands;
             staged.memberFormIds = unique;
-            // Clock starts on Dispatch (ActivatePendingMissions); keep duration for then.
+            // Clock + gold charge start on Dispatch (ActivatePendingMissions); keep duration for then.
             staged.durationHours = totalHours;
             staged.oneWayHours = std::max(0.0f, (totalHours - staged.workHours) * 0.5f);
             staged.startGameDays = 0.0f;
             staged.endGameDays = 0.0f;
             staged.pending = true;
             staged.successChance = preview.value("successChance", 50.0f);
-            staged.goldSpent = goldSpent;
+            staged.goldSpent = 0;
 
             active_.push_back(staged);
             std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
@@ -820,10 +815,34 @@ namespace nffa::mission {
         }
     }
 
-    void Engine::ActivatePendingMissions() {
+    std::string Engine::ActivatePendingMissions() {
         std::vector<std::pair<std::vector<std::uint32_t>, std::string>> departs;
         {
             std::lock_guard lock(mx_);
+            std::int32_t need = 0;
+            for (const auto& m : active_) {
+                if (!m.pending || m.completed) {
+                    continue;
+                }
+                // Legacy pending already charged at Plan; new pending charge here.
+                if (m.goldSpent <= 0) {
+                    need += std::max(0, m.baseGold);
+                }
+            }
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (need > 0 && (!player || player->GetGoldAmount() < need)) {
+                return "Not enough gold";
+            }
+            for (auto& m : active_) {
+                if (!m.pending || m.completed || m.goldSpent > 0) {
+                    continue;
+                }
+                std::int32_t spent = 0;
+                if (ChargeGold(OfferSnapshotFromActive(m), spent) < 0) {
+                    return "Not enough gold";
+                }
+                m.goldSpent = spent;
+            }
             // Never dispatch while mid Beast Form — revert first.
             mutation::RevertAllBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
                 return ActorFromKeyUnlocked(key);
@@ -833,6 +852,7 @@ namespace nffa::mission {
         for (const auto& [members, zone] : departs) {
             game::BeginMissionDepart(members, zone);
         }
+        return "ok";
     }
 
     void Engine::CompleteMissionUnlocked(ActiveMission& m, bool success) {
@@ -1197,6 +1217,8 @@ namespace nffa::mission {
         if (!m || m->completed) {
             return "Mission not running";
         }
+        const bool wasPending = m->pending;
+        const std::int32_t spent = m->goldSpent;
         m->completed = true;
         m->success = false;
         m->recalled = true;
@@ -1205,7 +1227,7 @@ namespace nffa::mission {
         m->goldLoot = 0;
 
         auto* player = RE::PlayerCharacter::GetSingleton();
-        const std::int32_t refund = RecallRefund(m->goldSpent);
+        const std::int32_t refund = RecallRefund(spent);
         if (player && refund > 0) {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, refund, nullptr);
         }
@@ -1218,7 +1240,11 @@ namespace nffa::mission {
         rec.recalled = true;
         rec.whenGameDays = NowDays();
         rec.members = m->memberFormIds;
-        rec.summary = "Recalled - rewards forfeited, 50% cost refunded";
+        if (wasPending && spent <= 0) {
+            rec.summary = "Cancelled before dispatch";
+        } else {
+            rec.summary = "Recalled - rewards forfeited, 50% cost refunded";
+        }
         CopyContractToReport(rec, *m);
         rec.memberDetails.reserve(m->memberFormIds.size());
         for (auto id : m->memberFormIds) {
@@ -1228,7 +1254,7 @@ namespace nffa::mission {
             rec.memberDetails.push_back(std::move(mr));
         }
         reports_.push_back(std::move(rec));
-        Notify("Mission recalled");
+        Notify(wasPending && spent <= 0 ? "Mission cancelled" : "Mission recalled");
         SyncTalkTrackUnlocked();
         SyncRosterTrackUnlocked();
         game::ScheduleForceRefreshTrackers();

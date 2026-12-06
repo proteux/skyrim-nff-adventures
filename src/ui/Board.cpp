@@ -471,6 +471,13 @@ namespace nffa::ui {
             j["orderRank"] = eng.OrderRank();
             j["successes"] = eng.Successes();
             {
+                std::int32_t gold = 0;
+                if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+                    gold = player->GetGoldAmount();
+                }
+                j["playerGold"] = gold;
+            }
+            {
                 const int xp = eng.AdventureXp();
                 const int level = eng.OrderRank();
                 j["adventureXp"] = xp;
@@ -870,7 +877,12 @@ namespace nffa::ui {
                 return;
             }
             if (cmd == "dispatch") {
-                mission::Engine::Get().ActivatePendingMissions();
+                const auto err = mission::Engine::Get().ActivatePendingMissions();
+                if (err != "ok") {
+                    Notify(err);
+                    SendState();
+                    return;
+                }
                 CloseBoard();
                 return;
             }

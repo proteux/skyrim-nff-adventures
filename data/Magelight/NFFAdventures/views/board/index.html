@@ -419,6 +419,8 @@ body::before {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .offer .reward.cost .ico, .bay .reward.cost .ico { color: var(--ember); }
+.offer .reward.cost.unaffordable .ico, .bay .reward.cost.unaffordable .ico { color: var(--bad); }
+.offer .reward.cost.unaffordable .name, .bay .reward.cost.unaffordable .name { color: var(--bad); }
 .offer .reward.effort .ico, .bay .reward.effort .ico { color: var(--frost); }
 .offer .threats, .bay .threats {
   padding: 8px;
@@ -494,6 +496,7 @@ body::before {
 .chip[hidden] { display: none !important; }
 .chip img { width: 14px; height: 14px; border-radius: 2px; object-fit: cover; }
 .chip.ember { border-color: rgba(224,161,90,0.4); color: var(--ember); }
+.chip.bad { border-color: rgba(208,112,96,0.45); color: var(--bad); }
 .chip.warn { border-color: rgba(212,168,74,0.45); color: var(--warn); }
 
 /* Active Missions — three equal mission bays */
@@ -2083,6 +2086,7 @@ body::before {
   font-size: 12px; color: var(--ember); margin-top: 6px;
   display: flex; align-items: center; gap: 6px;
 }
+.cost-line.unaffordable { color: var(--bad); }
 .cost-line img { width: 14px; height: 14px; border-radius: 2px; }
 
 .card .shot:has(img) { cursor: zoom-in; }
@@ -3473,7 +3477,7 @@ function editingPending() {
 
 function offerFromPending(m) {
   if (!m) return null;
-  const paid = m.goldSpent != null ? m.goldSpent : m.baseGold;
+  const cost = m.baseGold || 0;
   return {
     id: m.offerId || m.id,
     title: m.title,
@@ -3483,8 +3487,9 @@ function offerFromPending(m) {
     durationHours: m.workHours != null ? m.workHours : m.durationHours,
     workHours: m.workHours != null ? m.workHours : m.durationHours,
     requirement: m.requirement,
-    baseGold: paid,
-    estGold: paid,
+    baseGold: cost,
+    estGold: cost,
+    goldSpent: m.goldSpent || 0,
     difficulty: m.difficulty,
     rarity: m.rarity,
     rewardTypes: m.rewardTypes || [],
@@ -3577,9 +3582,16 @@ function renderChance() {
     thumb.src = zoneAsset(offer.zone);
     thumb.classList.add('show');
     costLine.hidden = false;
-    costText.textContent = editingPending()
-      ? `Paid ${offer.estGold ?? offer.baseGold} gold (dispatch already charged)`
-      : `Cost ${offer.estGold ?? offer.baseGold} gold`;
+    {
+      const cost = offer.estGold ?? offer.baseGold ?? 0;
+      const pending = editingPending();
+      const alreadyCharged = !!(pending && (pending.goldSpent > 0));
+      const broke = !alreadyCharged && !canAffordCost(cost);
+      costLine.classList.toggle('unaffordable', broke);
+      costText.textContent = alreadyCharged
+        ? `Paid ${cost} gold (dispatch already charged)`
+        : `Cost ${cost} gold`;
+    }
     if (xpLine && xpLineVal) {
       xpLine.hidden = false;
       const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
@@ -3589,6 +3601,7 @@ function renderChance() {
   } else {
     thumb.classList.remove('show');
     costLine.hidden = true;
+    costLine.classList.remove('unaffordable');
     if (xpLine) xpLine.hidden = true;
   }
 
@@ -3841,10 +3854,27 @@ function rewardsHtml(o) {
   return `<div class="rewards">${rewardSlotHtml(primary, 'primary')}${rewardSlotHtml(secondary, 'secondary')}</div>`;
 }
 
+function playerGold() {
+  return Number(state.data?.playerGold ?? 0);
+}
+
+function offerCost(o) {
+  return o.estGold ?? o.baseGold ?? 0;
+}
+
+function canAffordCost(cost) {
+  return playerGold() >= Number(cost || 0);
+}
+
+function canAffordOffer(o) {
+  return canAffordCost(offerCost(o));
+}
+
 function costEffortHtml(o) {
-  const cost = o.estGold ?? o.baseGold ?? 0;
+  const cost = offerCost(o);
+  const broke = !canAffordOffer(o);
   return `<div class="rewards">
-    <div class="reward cost" title="Dispatch cost">
+    <div class="reward cost${broke ? ' unaffordable' : ''}" title="${broke ? 'Not enough gold' : 'Dispatch cost'}">
       <span class="ico">${iconSvg('Gold')}</span>
       <span class="txt">
         <span class="role">Cost</span>
@@ -3859,6 +3889,48 @@ function costEffortHtml(o) {
       </span>
     </div>
   </div>`;
+}
+
+function stagedRosterMembers() {
+  const roster = state.data?.roster || [];
+  return state.members
+    .map(id => roster.find(f => f.formId === id))
+    .filter(Boolean);
+}
+
+// Any staged follower meeting the gate counts (same rule as C++ DemandMet).
+function teamMeetsDemand(demand) {
+  const key = skillKeyFromLabel(demand.label);
+  if (!key) return false;
+  const min = Number(demand.minimum) || 0;
+  return stagedRosterMembers().some(f => skillOf(f, key) >= min);
+}
+
+// Color threats from the staged team on every contract. Prefer the live preview for
+// the selected offer when it is back; otherwise score from roster skills.
+function demPreviewForOffer(o) {
+  if (!o || !state.members.length) return null;
+  if (state.offerId === o.id && state.preview && !state.preview.error && Array.isArray(state.preview.demands)) {
+    return state.preview.demands;
+  }
+  return (o.demands || []).map(d => ({
+    label: d.label,
+    minimum: d.minimum,
+    met: teamMeetsDemand(d),
+  }));
+}
+
+function applyThreatClasses(el, demPreview) {
+  if (!el) return;
+  el.querySelectorAll('.threats .threat').forEach((node, i) => {
+    if (!demPreview) {
+      node.classList.remove('met', 'unmet');
+      return;
+    }
+    const met = !!(demPreview[i] && demPreview[i].met);
+    node.classList.toggle('met', met);
+    node.classList.toggle('unmet', !met);
+  });
 }
 
 function threatsHtml(demands, demPreview) {
@@ -3915,10 +3987,14 @@ function updateStagedMeta() {
   const xp = offerXpEstimate(offer, chance);
   const longCls = offerDurationLong(offer) || (p && p.durationHours >= 18) ? ' long' : '';
 
+  const cost = offerCost(offer);
+  const pending = editingPending();
+  const alreadyCharged = !!(pending && (pending.goldSpent > 0));
+  const costBroke = !alreadyCharged && !canAffordCost(cost);
   chips.innerHTML = `
     <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
     <span class="chip${longCls}" title="${esc(dur.note)}"><img src="${ASSET}icon-clock.jpg" alt=""/>${esc(dur.chip)}</span>
-    <span class="chip ember"><img src="${ASSET}icon-gold.jpg" alt=""/>${offer.estGold ?? offer.baseGold}g cost</span>
+    <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${costBroke ? 'Not enough gold' : 'Dispatch cost'}"><img src="${ASSET}icon-gold.jpg" alt=""/>${cost}g cost</span>
     ${estHaulChip(offer)}
     <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
 
@@ -3956,7 +4032,7 @@ function bindOfferCard(el, o) {
 
 function fillOfferCard(el, o) {
   const selected = state.offerId === o.id;
-  const demPreview = selected && state.preview && !state.preview.error ? state.preview.demands : null;
+  const demPreview = demPreviewForOffer(o);
   const family = o.family || 'Combat';
   const parts = offerTitleParts(o);
   el.className = 'offer ' + rarityClass(o.rarity)
@@ -3993,16 +4069,12 @@ function updateOfferCard(el, o) {
   for (const name of RARITY_NAMES) {
     if (name) el.classList.toggle('rarity-' + name, rarityClass(o.rarity) === 'rarity-' + name);
   }
-  const demPreview = state.preview && !state.preview.error ? state.preview.demands : null;
-  if (selected && demPreview) {
-    el.querySelectorAll('.threats .threat').forEach((node, i) => {
-      node.classList.toggle('met', !!(demPreview[i] && demPreview[i].met));
-      node.classList.toggle('unmet', !!(demPreview[i] && !demPreview[i].met));
-    });
-  } else {
-    el.querySelectorAll('.threats .threat').forEach(node => {
-      node.classList.remove('met', 'unmet');
-    });
+  applyThreatClasses(el, demPreviewForOffer(o));
+  const costEl = el.querySelector('.reward.cost');
+  if (costEl) {
+    const broke = !canAffordOffer(o);
+    costEl.classList.toggle('unaffordable', broke);
+    costEl.title = broke ? 'Not enough gold' : 'Dispatch cost';
   }
   const effortName = el.querySelector('.reward.effort .name');
   if (effortName) effortName.textContent = offerEffortLabel(o);
@@ -4707,12 +4779,26 @@ function patchBayLive(el, m) {
   }
 }
 
+function demPreviewForMission(m, editing) {
+  if (!m || !state.members.length) return null;
+  if (editing && state.preview && !state.preview.error && Array.isArray(state.preview.demands)) {
+    return state.preview.demands;
+  }
+  if (!editing) return null;
+  return (m.demands || []).map(d => ({
+    label: d.label,
+    minimum: d.minimum,
+    met: teamMeetsDemand(d),
+  }));
+}
+
 function fillActiveCard(el, m) {
   const editing = state.editMissionId === m.id;
   const family = m.family || 'Combat';
   const parts = offerTitleParts(m);
-  const cost = m.goldSpent != null ? m.goldSpent : (m.baseGold || 0);
-  const demPreview = editing && state.preview && !state.preview.error ? state.preview.demands : null;
+  const cost = m.pending ? (m.baseGold || 0) : (m.goldSpent != null ? m.goldSpent : (m.baseGold || 0));
+  const costBroke = !!(m.pending && (m.goldSpent || 0) <= 0 && !canAffordCost(pendingUnpaidCost()));
+  const demPreview = demPreviewForMission(m, editing);
   el.className = 'bay family-' + family + ' ' + rarityClass(m.rarity)
     + ((state.activeId === m.id || editing) ? ' selected' : '');
   el.dataset.mid = m.id;
@@ -4768,7 +4854,7 @@ function fillActiveCard(el, m) {
     <div class="bay-meta">
       <span class="chip ember">Tier ${m.tier}</span>
       <span class="chip">${esc(family)}</span>
-      <span class="chip ember">${esc(String(cost))}g</span>
+      <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${costBroke ? 'Not enough gold to dispatch' : (m.pending ? 'Charged on dispatch' : 'Dispatch cost')}">${esc(String(cost))}g</span>
       <span class="chip warn" data-delayed-chip ${delayed ? '' : 'hidden'}>Delayed</span>
     </div>
     <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${setback ? `Setback — ${esc(setback)}` : ''}</div>`;
@@ -4777,12 +4863,15 @@ function fillActiveCard(el, m) {
     row.className = 'bay-actions';
     const b = document.createElement('button');
     b.className = 'btn';
-    b.textContent = m.pending ? 'Cancel (50% refund)' : 'Recall (50% refund)';
+    const unpaidPending = m.pending && (m.goldSpent || 0) <= 0;
+    b.textContent = unpaidPending ? 'Cancel' : (m.pending ? 'Cancel (50% refund)' : 'Recall (50% refund)');
     b.onclick = (e) => {
       e.stopPropagation();
-      const msg = m.pending
-        ? 'Cancel this pending mission? 50% of spent gold is refunded.'
-        : 'Recall this team? Rewards are forfeited; 50% of spent gold is refunded.';
+      const msg = unpaidPending
+        ? 'Cancel this pending mission? Gold is only charged on Dispatch.'
+        : (m.pending
+          ? 'Cancel this pending mission? 50% of spent gold is refunded.'
+          : 'Recall this team? Rewards are forfeited; 50% of spent gold is refunded.');
       if (confirm(msg)) {
         if (state.editMissionId === m.id) clearStaging();
         call('recall', m.id);
@@ -4815,12 +4904,14 @@ function updateActiveCard(el, m) {
     return;
   }
   const wasEmpty = el.classList.contains('empty') || !el.dataset.mid;
-  el.classList.toggle('selected', state.activeId === m.id || state.editMissionId === m.id);
+  const editing = state.editMissionId === m.id;
+  el.classList.toggle('selected', state.activeId === m.id || editing);
   const sig = activeSig(m);
   if (wasEmpty || el.dataset.sig !== sig) {
     fillActiveCard(el, m);
     return;
   }
+  applyThreatClasses(el, demPreviewForMission(m, editing));
   if (!m.completed && !m.pending) patchBayLive(el, m);
   el.onclick = () => {
     state.activeId = m.id;
@@ -4833,12 +4924,25 @@ function pendingMissions() {
   return (state.data?.active || []).filter(m => m.pending && !m.completed);
 }
 
+function pendingUnpaidCost(list) {
+  return (list || pendingMissions()).reduce((sum, m) => {
+    if ((m.goldSpent || 0) > 0) return sum;
+    return sum + (m.baseGold || 0);
+  }, 0);
+}
+
 function syncDispatchButton() {
   const btn = document.getElementById('btnDispatch');
   if (!btn) return;
-  const n = pendingMissions().length;
-  btn.disabled = n < 1;
+  const pending = pendingMissions();
+  const n = pending.length;
+  const need = pendingUnpaidCost(pending);
+  const broke = n >= 1 && !canAffordCost(need);
+  btn.disabled = n < 1 || broke;
   btn.textContent = n < 1 ? 'Dispatch Teams' : (n === 1 ? 'Dispatch Team' : `Dispatch ${n} Teams`);
+  btn.title = broke
+    ? `Need ${need}g to dispatch (you have ${playerGold()}g)`
+    : 'Send all pending teams and close the board';
 }
 
 function renderActive() {
@@ -5746,7 +5850,9 @@ function setTab(tab) {
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 document.getElementById('btnClose').onclick = () => call('close', '');
 document.getElementById('btnDispatch').onclick = () => {
-  if (pendingMissions().length < 1) return;
+  const pending = pendingMissions();
+  if (pending.length < 1) return;
+  if (!canAffordCost(pendingUnpaidCost(pending))) return;
   call('dispatch', '');
 };
 

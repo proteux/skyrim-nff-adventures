@@ -65,8 +65,9 @@ EndFunction
 
 ; Patch actor-side faction/relationship so DialogueFollower / NFF show "Follow me"
 ; (covers older saves that baked the swapped FormIDs, and softens missing RELA).
-; Do not force CurrentFollowerFaction to -1 after she is hired/stored — that makes NFF
-; show recruitable again while still treating her as already in the party.
+; CurrentFollowerFaction rank drives Part Ways vs Follow me. Keep rank 0 only while she
+; is actually in the active party (teammate / nwsFF_FollowerFac). Outfit-slot (storedFac)
+; and home-base stay after dismiss — treating those as "hired" left Part Ways stuck on.
 Function EnsureSeraRecruitable(Actor sera)
 	If !sera
 		Return
@@ -82,27 +83,21 @@ Function EnsureSeraRecruitable(Actor sera)
 		sera.AddToFaction(pot)
 	EndIf
 
-	Bool hired = sera.IsPlayerTeammate()
-	If !hired
-		Faction nffStored = Game.GetFormFromFile(0x487D2, "nwsFollowerFramework.esp") as Faction
-		If nffStored && sera.IsInFaction(nffStored)
-			hired = True
-		ElseIf cur && sera.IsInFaction(cur) && sera.GetFactionRank(cur) >= 0
-			hired = True
+	; Active party only — not storedFac / HomeFac (those persist after Part Ways).
+	Bool inParty = sera.IsPlayerTeammate()
+	If !inParty
+		Faction nffParty = Game.GetFormFromFile(0x16EB3, "nwsFollowerFramework.esp") as Faction
+		If nffParty && sera.IsInFaction(nffParty)
+			inParty = True
 		EndIf
 	EndIf
 
 	If cur
 		If !sera.IsInFaction(cur)
 			sera.AddToFaction(cur)
-			If hired
-				sera.SetFactionRank(cur, 0)
-			Else
-				sera.SetFactionRank(cur, -1)
-			EndIf
-		ElseIf hired
-			; Heal saves we previously stomped back to -1 while she was still following.
-			If sera.IsPlayerTeammate() && sera.GetFactionRank(cur) < 0
+		EndIf
+		If inParty
+			If sera.GetFactionRank(cur) < 0
 				sera.SetFactionRank(cur, 0)
 			EndIf
 		ElseIf sera.GetFactionRank(cur) != -1

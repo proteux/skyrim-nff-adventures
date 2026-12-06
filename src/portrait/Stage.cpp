@@ -10,6 +10,10 @@
 
 #include <functional>
 #include <memory>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 namespace nffa::portrait {
     namespace {
@@ -24,6 +28,32 @@ namespace nffa::portrait {
         // enough (Neisa / Adventurer AV at SkyrimSE+0CB5C5E / +0CB5C61).
         constexpr auto kCopyDeleteDelay = 1500ms;   // after StopMovingSound + cull
         constexpr auto kCopySetDeleteDelay = 500ms; // after Disable, before SetDelete
+
+        std::uint32_t CountHeadLikeGeoms(RE::Actor* actor) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            if (!root) {
+                return 0;
+            }
+            std::uint32_t n = 0;
+            RE::BSVisit::TraverseScenegraphGeometries(root, [&](RE::BSGeometry* geom) {
+                const char* name = geom && geom->name.c_str() ? geom->name.c_str() : nullptr;
+                if (!name || !*name) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                std::string lower(name);
+                for (char& c : lower) {
+                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                }
+                // FaceGen / HPH / hair — anything that means a head is actually drawn.
+                if (lower.find("head") != std::string::npos || lower.find("face") != std::string::npos ||
+                    lower.find("hair") != std::string::npos || lower.find("brow") != std::string::npos ||
+                    lower.find("eyes") != std::string::npos) {
+                    ++n;
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+            return n;
+        }
 
         void SilenceCloneAudio(RE::Actor* copy) {
             if (!copy) {
@@ -168,6 +198,7 @@ namespace nffa::portrait {
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         boothTickPending_ = false;
+        RestoreSkinHeadSlots();
         ++boothGen_;
 
         if (!SpawnCopy(real, error)) {
@@ -188,10 +219,12 @@ namespace nffa::portrait {
         ++pumpGen_;
         ++boothGen_;
         if (!active_ && !copy_) {
+            RestoreSkinHeadSlots();
             return;
         }
         LeaveScene();
         DeleteCopy();
+        RestoreSkinHeadSlots();
         target_.reset();
         targetId_ = 0;
         active_ = false;
@@ -309,6 +342,9 @@ namespace nffa::portrait {
         ForceFadeVisible(copy);
         SyncCloneBody(target, copy);
         CopyWornArmor(target, copy);
+        // Some follower skins claim the head biped slot with no head ARMA (MinMin SkinNaked).
+        // Equip then kills FaceGen on PlaceAtMe clones — repair before settle/tint.
+        static_cast<void>(EnsureCloneFaceHead(copy));
         PlaceCopyInFront(copy);
         lastPlaceYaw_ = RE::PlayerCharacter::GetSingleton() ? RE::PlayerCharacter::GetSingleton()->GetAngleZ() : 0.0F;
         ApplyPose();
@@ -322,7 +358,7 @@ namespace nffa::portrait {
         ++boothGen_;
         RefreshHints();
         // Do not QueueNiNodeUpdate / FaceGen-off remesh here — that replaces custom FaceGen
-        // hair styles. Soft tint/eyes wait for ActorHasFaceGraph in TrySettleCloneAppearance.
+        // hair styles. Soft tint/eyes wait for a real face node in TrySettleCloneAppearance.
         ScheduleCloneAppearanceResync();
         TrySettleCloneAppearance();
         logger::info("Portrait stage: copy {:08X} ready", copyId_);
@@ -364,13 +400,18 @@ namespace nffa::portrait {
         if (!target || !copy) {
             return;
         }
-        if (!mutation::ActorHasFaceGraph(copy)) {
-            return;
+        // FaceGen NiNode can exist with zero head geoms (MinMin SkinNaked head slot).
+        if (CountHeadLikeGeoms(copy) == 0) {
+            static_cast<void>(EnsureCloneFaceHead(copy));
+            if (CountHeadLikeGeoms(copy) == 0) {
+                return;
+            }
         }
         // Morphs/MTF mirror + ApplyBoothAppearance (reapply muts) once FaceGen head exists.
         SyncCloneBody(target, copy, /*mirrorOBody=*/false);
         cloneAppearanceSettled_ = true;
-        logger::info("Portrait stage: FaceGen head ready — muts reapplied on {:08X}", copyId_);
+        logger::info("Portrait stage: FaceGen head ready — muts reapplied on {:08X} headGeoms={}", copyId_,
+            CountHeadLikeGeoms(copy));
     }
 
     void Stage::FailCopy(const char* reason) {
@@ -428,6 +469,101 @@ namespace nffa::portrait {
             }
             mgr->EquipObject(to, armor, nullptr, 1, nullptr, false, true, false, true);
         }
+    }
+
+    void Stage::RestoreSkinHeadSlots() {
+        using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+        for (const auto& [armor, mask] : skinHeadRestores_) {
+            if (armor) {
+                armor->SetSlotMask(static_cast<Slot>(mask));
+                logger::info("Portrait stage: restored head slot mask {:08X} -> {:08X}", armor->GetFormID(), mask);
+            }
+        }
+        skinHeadRestores_.clear();
+    }
+
+    bool Stage::EnsureCloneFaceHead(RE::Actor* copy) {
+        if (!copy || !copy->Is3DLoaded()) {
+            return false;
+        }
+
+        using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+        auto* mgr = RE::ActorEquipManager::GetSingleton();
+        const auto headGeomsBefore = CountHeadLikeGeoms(copy);
+        auto* target = target_.get();
+        const auto subjectGeoms = CountHeadLikeGeoms(target);
+        logger::info(
+            "Portrait stage: EnsureCloneFaceHead {:08X} headGeoms={} subjectGeoms={} faceNode={} facePart={}",
+            copy->GetFormID(), headGeomsBefore, subjectGeoms,
+            copy->GetFaceNodeSkinned() != nullptr || copy->GetFaceNode() != nullptr,
+            copy->GetHeadPartObject(RE::BGSHeadPart::HeadPartType::kFace) != nullptr);
+
+        // FaceGen NiNode alone is a false positive on broken SkinNaked (node, no geoms).
+        if (headGeomsBefore > 0) {
+            return true;
+        }
+
+        std::unordered_set<RE::FormID> seen;
+        bool changed = false;
+
+        const auto consider = [&](RE::TESObjectARMO* armor) {
+            if (!armor || !seen.insert(armor->GetFormID()).second) {
+                return;
+            }
+            if (!armor->HasPartOf(Slot::kHead)) {
+                return;
+            }
+            const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+            // Body+head = SkinNaked claiming head with no head ARMA (MinMin). Keep the bit
+            // cleared for the whole booth — restoring immediately lets the next update
+            // strip FaceGen again.
+            if ((mask & static_cast<std::uint32_t>(Slot::kBody)) != 0) {
+                armor->RemoveSlotFromMask(Slot::kHead);
+                skinHeadRestores_.push_back({ armor, mask });
+                changed = true;
+                logger::info("Portrait stage: cleared head slot on skin-like {:08X} for clone {:08X}",
+                    armor->GetFormID(), copy->GetFormID());
+                return;
+            }
+            if (mgr) {
+                mgr->UnequipObject(copy, armor, nullptr, 1, nullptr, false, true, false, true);
+                changed = true;
+                logger::info("Portrait stage: unequipped headgear {:08X} on clone {:08X}", armor->GetFormID(),
+                    copy->GetFormID());
+            }
+        };
+
+        consider(copy->GetSkin());
+        consider(copy->GetSkin(Slot::kHead));
+        for (std::uint32_t bit = 0; bit < 32; ++bit) {
+            consider(copy->GetWornArmor(static_cast<Slot>(1u << bit)));
+        }
+
+        if (!changed && headGeomsBefore == 0) {
+            logger::warn("Portrait stage: headless clone {:08X} but no head-slot armor to fix", copy->GetFormID());
+        }
+
+        // FaceGen ON remesh — loads facegeom/<plugin>/<baseId>.nif; do not flip
+        // bUseFaceGenPreprocessedHeads (that replaces custom FaceGen hair styles).
+        copy->DoReset3D(false);
+        copy->Update3DModel();
+        if (!copy->Is3DLoaded()) {
+            copy->Load3D(false);
+        }
+        ForceFadeVisible(copy);
+
+        auto headGeoms = CountHeadLikeGeoms(copy);
+        if (headGeoms == 0) {
+            // Last resort: FaceGen-off remesh so HeadPart face/hair attach (style may change).
+            logger::warn("Portrait stage: FaceGen-on remesh still headless on {:08X} — trying HeadPart remesh",
+                copy->GetFormID());
+            mutation::RefreshFaceGenAppearance(copy);
+            headGeoms = CountHeadLikeGeoms(copy);
+        }
+
+        logger::info("Portrait stage: EnsureCloneFaceHead {:08X} -> headGeoms={} faceNode={}", copy->GetFormID(),
+            headGeoms, copy->GetFaceNodeSkinned() != nullptr || copy->GetFaceNode() != nullptr);
+        return headGeoms > 0;
     }
 
     const char* Stage::PoseName(Pose pose) {

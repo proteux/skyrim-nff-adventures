@@ -70,10 +70,11 @@ namespace nffa::mission {
         nlohmann::json PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
         nlohmann::json PreviewPending(const std::string& missionId, const std::vector<std::uint32_t>& memberIds);
         std::string StartMission(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
-        // Swap the team on a pending outing before Dispatch (gold already charged).
+        // Swap the team on a pending outing before Dispatch (gold charged on Dispatch).
         std::string UpdatePendingMission(const std::string& missionId, const std::vector<std::uint32_t>& memberIds);
-        // Start clocks + PathTo send-off for staged missions (Dispatch only — not board close/load).
-        void ActivatePendingMissions();
+        // Charge unpaid pending gold, then start clocks + PathTo send-off (Dispatch only — not board close/load).
+        // Returns "ok" or an error (board stays open on failure).
+        std::string ActivatePendingMissions();
         std::string RecallMission(const std::string& missionId);
         std::string ForceComplete(const std::string& missionId, bool success);
         // Debug: plop every non-mission roster/parked follower at the player and force 3D.

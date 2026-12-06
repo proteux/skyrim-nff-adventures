@@ -83,6 +83,10 @@ namespace nffa::portrait {
         void DeleteCopy();          // silence+cull, delay Disable, delay SetDelete
         void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load)
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
+        // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
+        // clones headless. Clear that bit for the booth session / strip helmets, remesh.
+        [[nodiscard]] bool EnsureCloneFaceHead(RE::Actor* copy);
+        void RestoreSkinHeadSlots();
         void ApplyPose();
         void ApplyExpression();
         [[nodiscard]] bool WriteExpression();
@@ -127,6 +131,8 @@ namespace nffa::portrait {
         RE::NiPointer<RE::Actor> copy_;
         std::vector<RE::NiPointer<RE::NiAVObject>> hidden_;
         std::vector<RE::NiPointer<RE::Actor>> disabledCopies_;
+        // Skin forms whose head biped bit we cleared for the booth; restored on End.
+        std::vector<std::pair<RE::TESObjectARMO*, std::uint32_t>> skinHeadRestores_;
 
         std::chrono::steady_clock::time_point copyRequestedAt_{};
         std::uint32_t pumpGen_ = 0;
