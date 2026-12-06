@@ -1,4 +1,5 @@
 #include "mission/Chance.h"
+#include "mission/GearFormulas.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/SkillFocus.h"
@@ -72,6 +73,44 @@ int main() {
 
     CHECK(RecallRefund(100) == 50);
     CHECK(RecallRefund(1) == 0);
+
+    {
+        using nffa::mission::ArmorPieceScore;
+        using nffa::mission::CombatSkillBlend;
+        using nffa::mission::SpellMinSkillForEffectLevel;
+        using nffa::mission::SpellTierPoints;
+        using nffa::mission::SpellbookScoreFromRaw;
+        using nffa::mission::WeaponPieceScore;
+
+        CHECK(ArmorPieceScore(0.0f, 0.0f) == 12.0f);
+        CHECK(ArmorPieceScore(12.0f, 0.0f) == 12.0f);
+        CHECK(ArmorPieceScore(0.0f, 100.0f) == 14.0f);  // floor 12 + gold×0.02
+        CHECK(ArmorPieceScore(20.0f, 100.0f) == 22.0f);  // no clothing floor once AR ≥ 12
+        CHECK(WeaponPieceScore(14.0f, 100.0f, false) == 16.0f);
+        CHECK(WeaponPieceScore(0.0f, 200.0f, true) == 30.0f);  // staff: gold×0.05 + 20
+        CHECK(WeaponPieceScore(50.0f, 200.0f, true) == 30.0f);  // staff ignores melee damage
+
+        CHECK(SpellTierPoints(0) == 8.0f);
+        CHECK(SpellTierPoints(25) == 14.0f);
+        CHECK(SpellTierPoints(50) == 22.0f);
+        CHECK(SpellTierPoints(75) == 30.0f);
+        CHECK(SpellTierPoints(-1) == 0.0f);
+        CHECK(SpellTierPoints(SpellMinSkillForEffectLevel(100)) == 0.0f);
+        CHECK(SpellbookScoreFromRaw(200.0f) == 120.0f);
+        CHECK(SpellbookScoreFromRaw(86.0f) == 86.0f);
+
+        CHECK(CombatSkillBlend(50.0f, 0.0f, 0.0f, 50.0f, 0.0f, 0.0f, 0.0f) == 25.0f);
+        CHECK(CombatSkillBlend(40.0f, 60.0f, 10.0f, 0.0f, 30.0f, 50.0f, 20.0f) == 35.0f);
+
+        // Mage kit (cloth + staff + mid spellbook) in the same ballpark as mid heavy.
+        const float mageKit = 4.0f * ArmorPieceScore(0.0f, 80.0f) + WeaponPieceScore(0.0f, 350.0f, true) +
+                              SpellbookScoreFromRaw(3.0f * 14.0f + 2.0f * 22.0f);
+        const float heavyKit = ArmorPieceScore(40.0f, 60.0f) + ArmorPieceScore(25.0f, 40.0f) +
+                               ArmorPieceScore(20.0f, 30.0f) + ArmorPieceScore(15.0f, 25.0f) +
+                               WeaponPieceScore(12.0f, 80.0f, false) + WeaponPieceScore(10.0f, 50.0f, false);
+        CHECK(mageKit > heavyKit * 0.7f);
+        CHECK(mageKit < heavyKit * 1.5f);
+    }
 
     CHECK(nffa::mission::PerformanceFromChance(15.0f) == 0.2f);
     CHECK(nffa::mission::PerformanceFromChance(95.0f) == 1.0f);
@@ -156,6 +195,11 @@ int main() {
             CHECK(ResistDemandForTag("falmer", av, label) && av == 40);
             CHECK(!ResistDemandForTag("wilderness", av, label));
         }
+        using nffa::mission::SkillDemandCount;
+        CHECK(SkillDemandCount(1, 1, 3) == 1);
+        CHECK(SkillDemandCount(1, 2, 2) == 1);
+        CHECK(SkillDemandCount(1, 3, 3) == 3);
+        CHECK(SkillDemandCount(2, 1, 2) == 2);
         CHECK(GoldBaseline(1, 1) < GoldBaseline(1, 5));
         CHECK(GoldBaseline(1, 5) < GoldBaseline(5, 5));
         CHECK(GoldBaseline(1, 1) < GoldBaseline(5, 5));

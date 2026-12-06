@@ -461,7 +461,9 @@ var introBranch = new DialogBranch(Key(0x808), SkyrimRelease.SkyrimSE)
 introTopic.Branch = introBranch.ToNullableLink();
 
 // Open board (after unlock): guild master only (BoardTalkFac synced at runtime).
+// Priority stack for the post-unlock trio: Settle → Sell → Missions (higher first in the list).
 var openBoardTopic = MakeTopic(Key(0x806), "nffa_OpenBoardTopic", "Let's see what missions are available.");
+openBoardTopic.Priority = 50;
 var openBoardInfo = MakeInfo(Key(0x807), "nffa_OpenBoard_0", "Of course - here's the ledger.");
 openBoardInfo.Conditions.Add(StageDone(questKey, 10));
 openBoardTopic.Responses.Add(openBoardInfo);
@@ -479,6 +481,7 @@ openBoardTopic.Branch = openBoardBranch.ToNullableLink();
 
 // Settle haul: deposit into Order Haul chest + open it (guild master / BoardTalkFac).
 var openHaulTopic = MakeTopic(Key(0x811), "nffa_OpenHaulTopic", "Let's settle the haul.");
+openHaulTopic.Priority = 52;
 var openHaulInfo = MakeInfo(Key(0x812), "nffa_OpenHaul_0", "Here's the Order's haul chest. Take what you need.");
 openHaulInfo.Conditions.Add(StageDone(questKey, 10));
 openHaulTopic.Responses.Add(openHaulInfo);
@@ -496,6 +499,7 @@ openHaulTopic.Branch = openHaulBranch.ToNullableLink();
 
 // Sell remaining haul items for gold.
 var sellHaulTopic = MakeTopic(Key(0x814), "nffa_SellHaulTopic", "Sell the rest of the haul.");
+sellHaulTopic.Priority = 51;
 var sellHaulInfo = MakeInfo(Key(0x815), "nffa_SellHaul_0", "I'll convert what's left and settle the books.");
 sellHaulInfo.Conditions.Add(StageDone(questKey, 10));
 sellHaulTopic.Responses.Add(sellHaulInfo);

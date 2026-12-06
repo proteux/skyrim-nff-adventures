@@ -28,6 +28,7 @@ configure_file(src/mutation/EmbeddedMutations.h.in "${CMAKE_CURRENT_BINARY_DIR}/
 add_library(nffa_core STATIC
     src/portrait/Crop.cpp
     src/portrait/History.cpp
+    src/mission/Catalog.cpp
     src/mutation/Bonds.cpp
     src/mutation/Catalog.cpp
     src/mutation/CatalogData.cpp
@@ -64,7 +65,6 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/model/FormRef.cpp
         src/ui/Board.cpp
         src/mission/Score.cpp
-        src/mission/Catalog.cpp
         src/mission/Engine.cpp
         src/mission/Serialize.cpp
         src/mutation/SoftDeps.cpp

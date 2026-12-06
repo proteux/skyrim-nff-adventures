@@ -21,6 +21,7 @@ namespace nffa::mission {
     };
 
     float GearScoreFromChest(RE::TESObjectREFR* chest);
+    float SpellbookScore(RE::Actor* actor);
     float SkillScore(RE::Actor* actor, Family family);
     int SkillPillar(RE::Actor* actor);
     MemberPower ScoreMember(RE::Actor* actor, Family family, RE::TESObjectREFR* normalChest);

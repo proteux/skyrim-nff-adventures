@@ -314,8 +314,8 @@ EndFunction
 
 ; --- Adventure kit (NFF Normal outfit) refresh ---
 ; Blank → rebuild leveled list from Normal chest → custom outfit.
-; When New Day New Duds is present, soft-call its Normal picked WriteList instead
-; of dumping the full chest (avoids enforce flicker).
+; When New Day New Duds is present, re-roll Normal then WriteList(pickedOnly)
+; so new kit pieces can be worn without dumping the full chest (enforce flicker).
 
 ndnd_RandomHomeScript Function GetNdnd()
 	return Game.GetFormFromFile(0x800, "NewDayNewDuds.esp") as ndnd_RandomHomeScript
@@ -372,10 +372,11 @@ String Function RefreshNormalOutfitFromChest(Actor akTarget)
 		Return "Finish talking first"
 	EndIf
 
-	; NDND: re-apply Normal pick only (kind 0). Do not write the full chest into the LL
-	; (NDND enforce would flicker back to today's pick within seconds).
+	; NDND: force-random Normal re-pick from the live chest, then apply that pick.
+	; Do not dump the full chest into the LL (enforce would flicker it back).
 	ndnd_RandomHomeScript ndnd = GetNdnd()
 	If ndnd
+		ndnd.RollOutfit(akTarget, 0, false, true)
 		Int written = ndnd.WriteList(akTarget, 0, true, false, true)
 		If written == 1
 			Return "ok:ndnd-normal-pick"

@@ -41,6 +41,7 @@ namespace nffa::mission {
         // On-site work only; travel (round-trip from member map XY) is added at preview/start.
         float durationHours = 6.0f;
         float requirement = 100.0f;
+        // Tier 1 Common/Uncommon keep a single skill demand (Catalog::Compose).
         std::vector<SkillDemand> demands;
         std::int32_t baseGold = 50;  // dispatch cost (difficulty + rarity); no inventory supplies
         // Soft tags bias mutation pools and (tier 2+) resist demands:

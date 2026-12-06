@@ -12,6 +12,7 @@
 #include "mission/Engine.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
+#include "mission/GearFormulas.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
 #include "mutation/SoftDeps.h"
@@ -195,11 +196,12 @@ namespace nffa::ui {
             float value = 0.0f;
             if (auto* armor = form->As<RE::TESObjectARMO>()) {
                 kind = "Armor";
-                value = static_cast<float>(armor->GetArmorRating()) +
-                        static_cast<float>(armor->GetGoldValue()) * 0.02f;
+                value = mission::ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
+                    static_cast<float>(armor->GetGoldValue()));
             } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
                 kind = "Weapon";
-                value = weap->GetAttackDamage() + static_cast<float>(weap->GetGoldValue()) * 0.02f;
+                value = mission::WeaponPieceScore(weap->GetAttackDamage(),
+                    static_cast<float>(weap->GetGoldValue()), weap->IsStaff());
             } else {
                 return;
             }
@@ -989,12 +991,28 @@ namespace nffa::ui {
                 const auto result = cmd == "sendKit"
                                         ? game::SendToAdventureKit(followerId, itemId, count)
                                         : game::RecallFromAdventureKit(followerId, itemId, count);
+                const bool moved = result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
                 Notify(result.c_str());
-                SendState();
-                PushOutfitKitJson(followerId);
                 if (cmd == "sendKit") {
                     PushPlayerGearJson();
                 }
+                if (!moved) {
+                    SendState();
+                    PushOutfitKitJson(followerId);
+                    return;
+                }
+                // Dress from the updated Normal chest (NDND re-rolls Normal; else full LL).
+                game::RefreshAdventureOutfit(followerId, [followerId](std::string refresh) {
+                    game::RunOnGame([followerId, refresh = std::move(refresh)] {
+                        if (refresh.rfind("ok", 0) == 0) {
+                            Notify("Adventure outfit applied");
+                        } else {
+                            Notify(refresh.c_str());
+                        }
+                        SendState();
+                        PushOutfitKitJson(followerId);
+                    });
+                });
                 return;
             }
             if (cmd == "refreshOutfit") {

@@ -1,5 +1,7 @@
 #include "mission/Catalog.h"
 
+#include "mission/SkillFocus.h"
+
 #include "mission/Chance.h"
 #include "mission/Progression.h"
 
@@ -11,11 +13,10 @@
 
 namespace nffa::mission {
     namespace {
-        using AV = RE::ActorValue;
         using RT = RewardType;
 
         struct SkillSpec {
-            AV av;
+            std::uint32_t av;
             const char* label;
         };
 
@@ -29,161 +30,161 @@ namespace nffa::mission {
             std::array<RT, 2> rewards;  // primary, secondary — board card shows both
         };
 
-        constexpr AV kNone = static_cast<AV>(-1);
+        constexpr std::uint32_t kNone = static_cast<std::uint32_t>(-1);
 
         // ~7–8 stems per family. Rewards are always primary + secondary.
         const Archetype kArchetypes[] = {
             // Combat
             { "Clear the roadside camp", Family::Combat,
-                { { { AV::kOneHanded, "One-handed" }, { kNone, "" }, { kNone, "" } } }, 1,
+                { { { kAvOneHanded, "One-handed" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "wilderness", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Gear } } },
             { "Hold the bridge", Family::Combat,
-                { { { AV::kBlock, "Block" }, { AV::kHeavyArmor, "Heavy Armor" }, { kNone, "" } } }, 2,
+                { { { kAvBlock, "Block" }, { kAvHeavyArmor, "Heavy Armor" }, { kNone, "" } } }, 2,
                 { { "wilderness", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Gear } } },
             { "Hunt the frost troll den", Family::Combat,
-                { { { AV::kTwoHanded, "Two-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
+                { { { kAvTwoHanded, "Two-handed" }, { kAvArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", "frost" } }, 3,
                 { { RT::Gold, RT::Smithing } } },
             { "Break the bandit redoubt", Family::Combat,
-                { { { AV::kOneHanded, "One-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
+                { { { kAvOneHanded, "One-handed" }, { kAvArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", nullptr } }, 2,
                 { { RT::Gold, RT::Gear } } },
             { "Cull the giant camp", Family::Combat,
-                { { { AV::kTwoHanded, "Two-handed" }, { AV::kBlock, "Block" }, { kNone, "" } } }, 2,
+                { { { kAvTwoHanded, "Two-handed" }, { kAvBlock, "Block" }, { kNone, "" } } }, 2,
                 { { "wilderness", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Smithing } } },
             { "Escort the grain caravan", Family::Combat,
-                { { { AV::kArchery, "Archery" }, { AV::kLightArmor, "Light Armor" }, { kNone, "" } } }, 2,
+                { { { kAvArchery, "Archery" }, { kAvLightArmor, "Light Armor" }, { kNone, "" } } }, 2,
                 { { "wilderness", "divine", nullptr } }, 2,
                 { { RT::Gold, RT::Experience } } },
             { "Storm the warlord's hall", Family::Combat,
-                { { { AV::kOneHanded, "One-handed" }, { AV::kHeavyArmor, "Heavy Armor" }, { AV::kBlock, "Block" } } }, 3,
+                { { { kAvOneHanded, "One-handed" }, { kAvHeavyArmor, "Heavy Armor" }, { kAvBlock, "Block" } } }, 3,
                 { { "wilderness", "nightlife", nullptr } }, 2,
                 { { RT::Gear, RT::Collectables } } },
             { "Drive out the forsaken pack", Family::Combat,
-                { { { AV::kTwoHanded, "Two-handed" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
+                { { { kAvTwoHanded, "Two-handed" }, { kAvArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", nullptr } }, 2,
                 { { RT::Gold, RT::Gear } } },
 
             // Stealth
             { "Lift a merchant's purse", Family::Stealth,
-                { { { AV::kPickpocket, "Pickpocket" }, { kNone, "" }, { kNone, "" } } }, 1,
+                { { { kAvPickpocket, "Pickpocket" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "nightlife", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Collectables } } },
             { "Crack the East Empire strongbox", Family::Stealth,
-                { { { AV::kSneak, "Sneak" }, { AV::kLockpicking, "Lockpicking" }, { kNone, "" } } }, 2,
+                { { { kAvSneak, "Sneak" }, { kAvLockpicking, "Lockpicking" }, { kNone, "" } } }, 2,
                 { { "nightlife", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Collectables } } },
             { "Infiltrate the smugglers", Family::Stealth,
-                { { { AV::kSneak, "Sneak" }, { AV::kPickpocket, "Pickpocket" }, { AV::kLockpicking, "Lockpicking" } } }, 3,
+                { { { kAvSneak, "Sneak" }, { kAvPickpocket, "Pickpocket" }, { kAvLockpicking, "Lockpicking" } } }, 3,
                 { { "nightlife", "cave", nullptr } }, 2,
                 { { RT::Gold, RT::Gear } } },
             { "Shadow the tax collector", Family::Stealth,
-                { { { AV::kSneak, "Sneak" }, { AV::kPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
+                { { { kAvSneak, "Sneak" }, { kAvPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
                 { { "nightlife", "divine", nullptr } }, 2,
                 { { RT::Gold, RT::Collectables } } },
             { "Silent strike on the lookouts", Family::Stealth,
-                { { { AV::kSneak, "Sneak" }, { AV::kArchery, "Archery" }, { kNone, "" } } }, 2,
+                { { { kAvSneak, "Sneak" }, { kAvArchery, "Archery" }, { kNone, "" } } }, 2,
                 { { "wilderness", "cave", nullptr } }, 2,
                 { { RT::Gold, RT::Gear } } },
             { "Plant false papers at the docks", Family::Stealth,
-                { { { AV::kSneak, "Sneak" }, { AV::kSpeech, "Speech" }, { kNone, "" } } }, 2,
+                { { { kAvSneak, "Sneak" }, { kAvSpeech, "Speech" }, { kNone, "" } } }, 2,
                 { { "nightlife", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Experience } } },
             { "Lift the jarl's seal", Family::Stealth,
-                { { { AV::kLockpicking, "Lockpicking" }, { AV::kPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
+                { { { kAvLockpicking, "Lockpicking" }, { kAvPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
                 { { "nightlife", "divine", nullptr } }, 2,
                 { { RT::Collectables, RT::Gear } } },
 
             // Arcane — soul gems / alchemy / museum finds
             { "Quiet a restless barrow", Family::Arcane,
-                { { { AV::kDestruction, "Destruction" }, { kNone, "" }, { kNone, "" } } }, 1,
+                { { { kAvDestruction, "Destruction" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "undead", "cave", nullptr } }, 2,
                 { { RT::Arcane, RT::Experience } } },
             { "Seal the atronach breach", Family::Arcane,
-                { { { AV::kConjuration, "Conjuration" }, { AV::kAlteration, "Alteration" }, { kNone, "" } } }, 2,
+                { { { kAvConjuration, "Conjuration" }, { kAvAlteration, "Alteration" }, { kNone, "" } } }, 2,
                 { { "daedra", "fire", nullptr } }, 2,
                 { { RT::Arcane, RT::Collectables } } },
             { "Ward the ritual circle", Family::Arcane,
-                { { { AV::kRestoration, "Restoration" }, { AV::kAlteration, "Alteration" }, { kNone, "" } } }, 2,
+                { { { kAvRestoration, "Restoration" }, { kAvAlteration, "Alteration" }, { kNone, "" } } }, 2,
                 { { "daedra", "divine", nullptr } }, 2,
                 { { RT::Arcane, RT::Alchemy } } },
             { "Bind the haunted reliquary", Family::Arcane,
-                { { { AV::kConjuration, "Conjuration" }, { AV::kDestruction, "Destruction" }, { kNone, "" } } }, 2,
+                { { { kAvConjuration, "Conjuration" }, { kAvDestruction, "Destruction" }, { kNone, "" } } }, 2,
                 { { "undead", "cave", nullptr } }, 2,
                 { { RT::Collectables, RT::Arcane } } },
             { "Drain the mage-trap nexus", Family::Arcane,
-                { { { AV::kDestruction, "Destruction" }, { AV::kEnchanting, "Enchanting" }, { kNone, "" } } }, 2,
+                { { { kAvDestruction, "Destruction" }, { kAvEnchanting, "Enchanting" }, { kNone, "" } } }, 2,
                 { { "daedra", "fire", nullptr } }, 2,
                 { { RT::Arcane, RT::Gear } } },
             { "Chart the ley scar", Family::Arcane,
-                { { { AV::kAlteration, "Alteration" }, { AV::kIllusion, "Illusion" }, { kNone, "" } } }, 2,
+                { { { kAvAlteration, "Alteration" }, { kAvIllusion, "Illusion" }, { kNone, "" } } }, 2,
                 { { "wilderness", "divine", nullptr } }, 2,
                 { { RT::Experience, RT::Alchemy } } },
             { "Silence the whispering idol", Family::Arcane,
-                { { { AV::kIllusion, "Illusion" }, { AV::kRestoration, "Restoration" }, { AV::kDestruction, "Destruction" } } },
+                { { { kAvIllusion, "Illusion" }, { kAvRestoration, "Restoration" }, { kAvDestruction, "Destruction" } } },
                 3, { { "daedra", "undead", nullptr } }, 2,
                 { { RT::Collectables, RT::Arcane } } },
 
             // Dig / Excavation — smithing mats + museum collectables; themed alchemy/gear outliers
             { "Survey a Nordic ruin", Family::Dig,
-                { { { AV::kSmithing, "Smithing" }, { kNone, "" }, { kNone, "" } } }, 1,
+                { { { kAvSmithing, "Smithing" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "undead", "cave", nullptr } }, 2,
                 { { RT::Smithing, RT::Collectables } } },
             { "Dwemer dig under Markarth", Family::Dig,
-                { { { AV::kEnchanting, "Enchanting" }, { AV::kAlchemy, "Alchemy" }, { kNone, "" } } }, 2,
+                { { { kAvEnchanting, "Enchanting" }, { kAvAlchemy, "Alchemy" }, { kNone, "" } } }, 2,
                 { { "dwemer", "cave", nullptr } }, 2,
                 { { RT::Smithing, RT::Collectables } } },
             { "Recover Falmer keystones", Family::Dig,
-                { { { AV::kAlchemy, "Alchemy" }, { AV::kSmithing, "Smithing" }, { kNone, "" } } }, 2,
+                { { { kAvAlchemy, "Alchemy" }, { kAvSmithing, "Smithing" }, { kNone, "" } } }, 2,
                 { { "falmer", "dwemer", "cave" } }, 3,
                 { { RT::Alchemy, RT::Collectables } } },
             { "Map the barrow annex", Family::Dig,
-                { { { AV::kSmithing, "Smithing" }, { AV::kAlchemy, "Alchemy" }, { kNone, "" } } }, 2,
+                { { { kAvSmithing, "Smithing" }, { kAvAlchemy, "Alchemy" }, { kNone, "" } } }, 2,
                 { { "undead", "cave", nullptr } }, 2,
                 { { RT::Smithing, RT::Collectables } } },
             { "Salvage the automaton scrap", Family::Dig,
-                { { { AV::kEnchanting, "Enchanting" }, { AV::kSmithing, "Smithing" }, { kNone, "" } } }, 2,
+                { { { kAvEnchanting, "Enchanting" }, { kAvSmithing, "Smithing" }, { kNone, "" } } }, 2,
                 { { "dwemer", "cave", nullptr } }, 2,
                 { { RT::Smithing, RT::Gear } } },
             { "Excavate the frost crypt", Family::Dig,
-                { { { AV::kAlchemy, "Alchemy" }, { AV::kEnchanting, "Enchanting" }, { kNone, "" } } }, 2,
+                { { { kAvAlchemy, "Alchemy" }, { kAvEnchanting, "Enchanting" }, { kNone, "" } } }, 2,
                 { { "undead", "cave", "frost" } }, 3,
                 { { RT::Alchemy, RT::Collectables } } },
             { "Probe the deep shaft", Family::Dig,
-                { { { AV::kSmithing, "Smithing" }, { AV::kAlchemy, "Alchemy" }, { AV::kEnchanting, "Enchanting" } } }, 3,
+                { { { kAvSmithing, "Smithing" }, { kAvAlchemy, "Alchemy" }, { kAvEnchanting, "Enchanting" } } }, 3,
                 { { "falmer", "cave", nullptr } }, 2,
                 { { RT::Smithing, RT::Gear } } },
 
             // Social
             { "Negotiate caravan passage", Family::Social,
-                { { { AV::kSpeech, "Speech" }, { kNone, "" }, { kNone, "" } } }, 1,
+                { { { kAvSpeech, "Speech" }, { kNone, "" }, { kNone, "" } } }, 1,
                 { { "divine", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Experience } } },
             { "Settle the hold feud", Family::Social,
-                { { { AV::kSpeech, "Speech" }, { AV::kIllusion, "Illusion" }, { kNone, "" } } }, 2,
+                { { { kAvSpeech, "Speech" }, { kAvIllusion, "Illusion" }, { kNone, "" } } }, 2,
                 { { "divine", "nightlife", nullptr } }, 2,
                 { { RT::Gold, RT::Experience } } },
             { "Broker the mercenary contract", Family::Social,
-                { { { AV::kSpeech, "Speech" }, { AV::kOneHanded, "One-handed" }, { kNone, "" } } }, 2,
+                { { { kAvSpeech, "Speech" }, { kAvOneHanded, "One-handed" }, { kNone, "" } } }, 2,
                 { { "wilderness", "nightlife", nullptr } }, 2,
                 { { RT::Gold, RT::Gear } } },
             { "Calm the temple riot", Family::Social,
-                { { { AV::kSpeech, "Speech" }, { AV::kRestoration, "Restoration" }, { kNone, "" } } }, 2,
+                { { { kAvSpeech, "Speech" }, { kAvRestoration, "Restoration" }, { kNone, "" } } }, 2,
                 { { "divine", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Experience } } },
             { "Win the jarl's banquet wager", Family::Social,
-                { { { AV::kSpeech, "Speech" }, { AV::kPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
+                { { { kAvSpeech, "Speech" }, { kAvPickpocket, "Pickpocket" }, { kNone, "" } } }, 2,
                 { { "nightlife", "divine", nullptr } }, 2,
                 { { RT::Gold, RT::Collectables } } },
             { "Recruit for the Order", Family::Social,
-                { { { AV::kSpeech, "Speech" }, { AV::kLightArmor, "Light Armor" }, { kNone, "" } } }, 2,
+                { { { kAvSpeech, "Speech" }, { kAvLightArmor, "Light Armor" }, { kNone, "" } } }, 2,
                 { { "wilderness", "divine", nullptr } }, 2,
                 { { RT::Experience, RT::Gold } } },
             { "Mediate the dockside strike", Family::Social,
-                { { { AV::kSpeech, "Speech" }, { AV::kBlock, "Block" }, { kNone, "" } } }, 2,
+                { { { kAvSpeech, "Speech" }, { kAvBlock, "Block" }, { kNone, "" } } }, 2,
                 { { "nightlife", nullptr, nullptr } }, 1,
                 { { RT::Gold, RT::Experience } } },
         };
@@ -298,11 +299,12 @@ namespace nffa::mission {
             o.durationHours = WorkHours(tier, difficulty);
             o.requirement = RequirementFor(tier, difficulty);
 
+            const int skillsToUse = SkillDemandCount(tier, rarity, arch.skillCount);
             const float skillMin = SkillMinForTier(tier);
-            for (int i = 0; i < arch.skillCount; ++i) {
+            for (int i = 0; i < skillsToUse; ++i) {
                 const float min = (i == 0) ? skillMin : std::max(20.0f, skillMin - 12.0f * static_cast<float>(i));
                 o.demands.push_back(
-                    { static_cast<std::uint32_t>(arch.skills[i].av), arch.skills[i].label, min });
+                    { arch.skills[i].av, arch.skills[i].label, min });
             }
 
             // Tier 2+: soft tags can gate on resistances (one demand per matching tag).

@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "game/Nff.h"
+#include "mission/GearFormulas.h"
 #include "model/FormRef.h"
 
 namespace nffa::game {
@@ -71,11 +72,12 @@ namespace nffa::game {
 
         float GearValue(RE::TESForm* form) {
             if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                return static_cast<float>(armor->GetArmorRating()) +
-                       static_cast<float>(armor->GetGoldValue()) * 0.02f;
+                return mission::ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
+                    static_cast<float>(armor->GetGoldValue()));
             }
             if (auto* weap = form->As<RE::TESObjectWEAP>()) {
-                return weap->GetAttackDamage() + static_cast<float>(weap->GetGoldValue()) * 0.02f;
+                return mission::WeaponPieceScore(weap->GetAttackDamage(),
+                    static_cast<float>(weap->GetGoldValue()), weap->IsStaff());
             }
             return 0.0f;
         }

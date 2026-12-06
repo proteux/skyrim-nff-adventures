@@ -71,6 +71,15 @@ namespace nffa::mission {
         return 20.0f + static_cast<float>(std::clamp(tier, 1, 5)) * 12.0f;
     }
 
+    // How many archetype skill gates to attach. Tier 1 Common/Uncommon stay at one.
+    inline int SkillDemandCount(int tier, int rarity, int archSkillCount) {
+        const int n = std::max(1, archSkillCount);
+        if (tier == 1 && rarity <= 2) {
+            return 1;
+        }
+        return n;
+    }
+
     // Resistance demand minimum (tier 2+). Lower than skills — gear is the usual source.
     // T2=20, T3=30, T4=40, T5=50.
     inline float ResistMinForTier(int tier) {

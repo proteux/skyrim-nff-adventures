@@ -2,11 +2,19 @@
 
 #include "Debug.h"
 #include "mission/Chance.h"
+#include "mission/GearFormulas.h"
 #include "mission/Progression.h"
+#include "mission/SkillFocus.h"
+
+#include <algorithm>
+#include <unordered_set>
+#include <vector>
 
 namespace nffa::mission {
     namespace {
         using AV = RE::ActorValue;
+        // Matches NDND: two rings share BIPED ring bit 0x40.
+        constexpr std::uint32_t kRingMask = 0x00000040u;
 
         // Permanent = base + lasting mods (training / our mission XP). Skips temporary
         // fortify from worn gear and spells, which often pushed custom followers to a flat 100.
@@ -21,22 +29,111 @@ namespace nffa::mission {
             return owner->GetPermanentActorValue(v);
         }
 
+        bool IsTeachableSchool(AV school) {
+            return school == AV::kAlteration || school == AV::kConjuration || school == AV::kDestruction ||
+                   school == AV::kIllusion || school == AV::kRestoration;
+        }
+
         float ArmorValue(RE::TESObjectARMO* armor) {
             if (!armor) {
                 return 0.0f;
             }
-            float v = static_cast<float>(armor->GetArmorRating());
-            v += static_cast<float>(armor->GetGoldValue()) * 0.02f;
-            return v;
+            return ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
+                static_cast<float>(armor->GetGoldValue()));
         }
 
         float WeaponValue(RE::TESObjectWEAP* weap) {
             if (!weap) {
                 return 0.0f;
             }
-            float v = weap->GetAttackDamage();
-            v += static_cast<float>(weap->GetGoldValue()) * 0.02f;
-            return v;
+            return WeaponPieceScore(weap->GetAttackDamage(), static_cast<float>(weap->GetGoldValue()),
+                weap->IsStaff());
+        }
+
+        // One worn set: best non-overlapping armor (2 rings ok) + up to two best weapons.
+        float ScoreEquippableKit(const std::vector<RE::TESObjectARMO*>& armors,
+                                 const std::vector<RE::TESObjectWEAP*>& weapons) {
+            struct Piece {
+                RE::TESObjectARMO* armor = nullptr;
+                float value = 0.0f;
+                std::uint32_t mask = 0;
+            };
+            std::vector<Piece> pieces;
+            pieces.reserve(armors.size());
+            for (auto* armor : armors) {
+                if (!armor) {
+                    continue;
+                }
+                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                if (mask == 0) {
+                    continue;
+                }
+                pieces.push_back({ armor, ArmorValue(armor), mask });
+            }
+            std::sort(pieces.begin(), pieces.end(),
+                [](const Piece& a, const Piece& b) { return a.value > b.value; });
+
+            float score = 0.0f;
+            std::uint32_t taken = 0;
+            int rings = 0;
+            for (const auto& p : pieces) {
+                const std::uint32_t overlap = taken & p.mask;
+                const bool usesRing = (p.mask & kRingMask) != 0;
+                const bool blocked =
+                    (overlap != 0 && overlap != kRingMask) || (usesRing && rings >= 2);
+                if (blocked) {
+                    continue;
+                }
+                score += p.value;
+                if (usesRing) {
+                    ++rings;
+                }
+                taken |= p.mask;
+            }
+
+            std::vector<float> weaponVals;
+            weaponVals.reserve(weapons.size());
+            for (auto* weap : weapons) {
+                if (weap) {
+                    weaponVals.push_back(WeaponValue(weap));
+                }
+            }
+            std::sort(weaponVals.begin(), weaponVals.end(), [](float a, float b) { return a > b; });
+            for (std::size_t i = 0; i < weaponVals.size() && i < 2; ++i) {
+                score += weaponVals[i];
+            }
+            return score;
+        }
+
+        bool ArmorWornBy(RE::Actor* actor, RE::TESObjectARMO* armor) {
+            if (!actor || !armor) {
+                return false;
+            }
+            const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+            for (std::uint32_t bit = 0; bit < 32; ++bit) {
+                if ((mask & (1u << bit)) == 0) {
+                    continue;
+                }
+                if (actor->GetWornArmor(static_cast<RE::BIPED_OBJECT>(bit)) == armor) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        float SpellPoints(RE::SpellItem* spell) {
+            if (!spell || spell->GetSpellType() != RE::MagicSystem::SpellType::kSpell) {
+                return 0.0f;
+            }
+            if (!IsTeachableSchool(spell->GetAssociatedSkill())) {
+                return 0.0f;
+            }
+            std::int32_t minSkill = 0;
+            if (auto* effect = spell->GetCostliestEffectItem(); effect && effect->baseEffect) {
+                minSkill = effect->baseEffect->GetMinimumSkillLevel();
+            }
+            const auto gate = SpellMinSkillForEffectLevel(minSkill);
+            return SpellTierPoints(gate);
         }
     }
 
@@ -44,19 +141,46 @@ namespace nffa::mission {
         if (!chest) {
             return 0.0f;
         }
-        const auto inv = chest->GetInventory();
-        float score = 0.0f;
-        for (const auto& [form, pair] : inv) {
+        std::vector<RE::TESObjectARMO*> armors;
+        std::vector<RE::TESObjectWEAP*> weapons;
+        for (const auto& [form, pair] : chest->GetInventory()) {
             if (!form || pair.first <= 0) {
                 continue;
             }
             if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                score += ArmorValue(armor) * static_cast<float>(pair.first);
+                armors.push_back(armor);
             } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
-                score += WeaponValue(weap) * static_cast<float>(pair.first);
+                weapons.push_back(weap);
             }
         }
-        return score;
+        return ScoreEquippableKit(armors, weapons);
+    }
+
+    float SpellbookScore(RE::Actor* actor) {
+        if (!actor) {
+            return 0.0f;
+        }
+        float raw = 0.0f;
+        std::unordered_set<RE::FormID> seen;
+
+        const auto consider = [&](RE::SpellItem* spell) {
+            if (!spell || !seen.insert(spell->GetFormID()).second) {
+                return;
+            }
+            raw += SpellPoints(spell);
+        };
+
+        if (auto* base = actor->GetActorBase()) {
+            if (auto* data = base->actorEffects; data && data->spells) {
+                for (std::uint32_t i = 0; i < data->numSpells; ++i) {
+                    consider(data->spells[i]);
+                }
+            }
+        }
+        for (auto* spell : actor->GetActorRuntimeData().addedSpells) {
+            consider(spell);
+        }
+        return SpellbookScoreFromRaw(raw);
     }
 
     float SkillScore(RE::Actor* actor, Family family) {
@@ -77,9 +201,9 @@ namespace nffa::mission {
             return Av(actor, AV::kSpeech);
         case Family::Combat:
         default:
-            return (Av(actor, AV::kOneHanded) + Av(actor, AV::kTwoHanded) + Av(actor, AV::kArchery) + Av(actor, AV::kBlock) +
-                       Av(actor, AV::kHeavyArmor) + Av(actor, AV::kLightArmor)) /
-                   6.0f;
+            return CombatSkillBlend(Av(actor, AV::kOneHanded), Av(actor, AV::kTwoHanded), Av(actor, AV::kArchery),
+                Av(actor, AV::kDestruction), Av(actor, AV::kBlock), Av(actor, AV::kHeavyArmor),
+                Av(actor, AV::kLightArmor));
         }
     }
 
@@ -117,20 +241,29 @@ namespace nffa::mission {
         m.skills = SkillScore(actor, family);
         m.gear = GearScoreFromChest(normalChest);
         if (m.gear <= 0.0f) {
-            // Fallback until Normal chest is resolved via Papyrus.
+            // Fallback until Normal chest is resolved via Papyrus — worn/equipped only.
+            std::vector<RE::TESObjectARMO*> armors;
+            std::vector<RE::TESObjectWEAP*> weapons;
             if (auto* changes = actor->GetInventoryChanges(); changes && changes->entryList) {
                 for (auto* entry : *changes->entryList) {
-                    if (!entry || !entry->object || entry->countDelta <= 0) {
+                    if (!entry || !entry->object || entry->countDelta <= 0 || !entry->IsWorn()) {
                         continue;
                     }
                     if (auto* armor = entry->object->As<RE::TESObjectARMO>()) {
-                        m.gear += ArmorValue(armor);
+                        if (ArmorWornBy(actor, armor)) {
+                            armors.push_back(armor);
+                        }
                     } else if (auto* weap = entry->object->As<RE::TESObjectWEAP>()) {
-                        m.gear += WeaponValue(weap);
+                        if (actor->GetEquippedObject(true) == weap ||
+                            actor->GetEquippedObject(false) == weap) {
+                            weapons.push_back(weap);
+                        }
                     }
                 }
             }
+            m.gear = ScoreEquippableKit(armors, weapons);
         }
+        m.gear += SpellbookScore(actor);
         m.pillar = SkillPillar(actor);
         m.total = m.level * 2.0f + m.skills * 1.5f + m.gear * 0.5f;
         return m;
