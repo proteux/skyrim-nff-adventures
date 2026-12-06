@@ -260,6 +260,8 @@ body::before {
 .offer {
   --rarity: #8a9aab;
   --rarity-rgb: 138, 154, 171;
+  --family: #d48472;
+  --family-rgb: 212, 132, 114;
   display: flex; flex-direction: column;
   min-height: 0;
   border-radius: 12px;
@@ -334,52 +336,50 @@ body::before {
     linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%),
     linear-gradient(0deg, rgba(var(--rarity-rgb), 0.18), transparent 55%);
 }
-/* Mission-type icon stamp — corner seal; label lives in .family-badge */
+/* Mission-type icon stamp — inherits --family* from .offer/.report */
 .family-stamp {
-  --family: #d48472;
-  --family-rgb: 212, 132, 114;
   position: absolute;
-  top: 4px; left: -2px;
+  top: 2px; left: -4px;
   z-index: 5;
   display: grid;
   place-items: center;
-  width: 34px; height: 34px;
-  padding: 2px;
+  width: 68px; height: 68px;
+  padding: 3px;
   transform: rotate(-11deg);
   border: 2px solid rgba(var(--family-rgb), 0.92);
-  border-radius: 3px;
+  border-radius: 4px;
   background:
     linear-gradient(150deg, rgba(var(--family-rgb), 0.55), rgba(6,10,14,0.9) 62%),
     rgba(8,12,18,0.94);
   box-shadow:
     0 0 0 1px rgba(0,0,0,0.55),
-    0 6px 14px rgba(0,0,0,0.5),
+    0 8px 18px rgba(0,0,0,0.5),
     inset 0 0 0 1px rgba(255,255,255,0.12),
-    0 0 18px rgba(var(--family-rgb), 0.32);
+    0 0 22px rgba(var(--family-rgb), 0.35);
   pointer-events: none;
 }
 .family-stamp::before {
   content: "";
   position: absolute;
-  inset: 2px;
-  border: 1px dashed rgba(var(--family-rgb), 0.45);
-  border-radius: 1px;
+  inset: 3px;
+  border: 1px dashed rgba(var(--family-rgb), 0.5);
+  border-radius: 2px;
   pointer-events: none;
 }
 .family-stamp img {
-  width: 26px; height: 26px;
+  width: 56px; height: 56px;
   border-radius: 2px;
   object-fit: cover;
   position: relative;
   z-index: 1;
   filter: none !important;
   transform: none !important;
-  box-shadow: 0 0 8px rgba(var(--family-rgb), 0.3);
+  box-shadow: 0 0 10px rgba(var(--family-rgb), 0.35);
 }
 .offer .hero .hero-pills {
   position: absolute; top: 8px; right: 8px; z-index: 2;
   display: flex; align-items: center; gap: 5px;
-  max-width: calc(100% - 48px);
+  max-width: calc(100% - 78px);
   justify-content: flex-end;
   flex-wrap: wrap;
 }
@@ -820,6 +820,8 @@ body::before {
 .report {
   --rarity: #8a9aab;
   --rarity-rgb: 138, 154, 171;
+  --family: #d48472;
+  --family-rgb: 212, 132, 114;
   --outcome: var(--ok);
   display: flex; flex-direction: column;
   border-radius: 12px;
@@ -878,7 +880,7 @@ body::before {
 .report .hero .hero-pills {
   position: absolute; top: 8px; right: 8px; z-index: 2;
   display: flex; align-items: center; gap: 5px;
-  max-width: calc(100% - 48px);
+  max-width: calc(100% - 78px);
   justify-content: flex-end;
   flex-wrap: wrap;
 }
@@ -1610,6 +1612,15 @@ body::before {
 .card .skill-row.hot .bar span { background: var(--ember); }
 .card .skill-row.starred .lbl, .card .skill-row.starred .val { color: var(--ember); }
 .card .skill-row.starred .bar span { background: var(--ember); }
+.card .skill-row.starred.capped .lbl,
+.card .skill-row.starred.capped .val { color: var(--warn); }
+.card .skill-row.starred.capped .star { color: var(--warn); }
+.card .skill-row.starred.capped .bar span { background: var(--warn); }
+.card .skill-row .cap-alert {
+  display: inline-block; margin-right: 3px;
+  color: var(--warn); font-weight: 700; font-size: 11px; line-height: 1;
+  vertical-align: -1px;
+}
 .card .equip-panel {
   display: flex; flex-direction: column;
   flex: 1; min-height: 0; gap: 0;
@@ -1670,6 +1681,37 @@ body::before {
   width: 100%; box-sizing: border-box; font-size: 12px; padding: 7px 9px;
   border-radius: 6px; border: 1px solid rgba(126,184,212,0.22);
   background: rgba(0,0,0,0.35); color: var(--ink);
+}
+#kitModal .kit-tabs {
+  display: flex; gap: 4px; flex: none;
+}
+#kitModal .kit-tab {
+  appearance: none; cursor: pointer; flex: 1;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: 700 11px/1 var(--font-body);
+  letter-spacing: 0.1em; text-transform: uppercase;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+#kitModal .kit-tab:hover { color: var(--ink); background: rgba(126,184,212,0.08); }
+#kitModal .kit-tab.on {
+  color: var(--ember);
+  border-color: rgba(224,161,90,0.4);
+  background: rgba(224,161,90,0.1);
+}
+#kitModal .kit-tab .count {
+  min-width: 18px; padding: 2px 6px; border-radius: 999px;
+  background: rgba(0,0,0,0.35); border: 1px solid var(--line);
+  font: 600 10px/1 var(--font-body); letter-spacing: 0;
+  color: var(--faint); text-transform: none;
+}
+#kitModal .kit-tab.on .count {
+  border-color: rgba(224,161,90,0.35);
+  color: var(--ember);
 }
 #kitModal .kit-list, #supplyModal .kit-list {
   overflow: auto; flex: 1; min-height: 120px;
@@ -2995,6 +3037,14 @@ body::before {
   <div class="kit-panel">
     <h3>Send to adventure kit</h3>
     <p class="sub" id="kitModalSub">Choose gear from your inventory.</p>
+    <div class="kit-tabs" id="kitTabs" role="tablist">
+      <button type="button" class="kit-tab on" data-kit-tab="Armor" role="tab" aria-selected="true">
+        Armor <span class="count" id="kitArmorCount">0</span>
+      </button>
+      <button type="button" class="kit-tab" data-kit-tab="Weapon" role="tab" aria-selected="false">
+        Weapons <span class="count" id="kitWeaponCount">0</span>
+      </button>
+    </div>
     <input class="kit-search" id="kitSearch" type="search" placeholder="Search your gear…" autocomplete="off"/>
     <div class="kit-list" id="kitList"></div>
     <div class="kit-foot">
@@ -3025,7 +3075,7 @@ const state = {
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '' },
   config: { mutQ: '' },
-  kitModal: { formId: 0, name: '', gear: [], q: '' },
+  kitModal: { formId: 0, name: '', gear: [], q: '', tab: 'Armor' },
   supplyModal: { memberFormId: 0, name: '', items: [], q: '' },
 };
 
@@ -3312,13 +3362,14 @@ window.__nffa = {
 };
 
 function openKitModal(f) {
-  state.kitModal = { formId: f.formId, name: f.name || 'follower', gear: [], q: '' };
+  state.kitModal = { formId: f.formId, name: f.name || 'follower', gear: [], q: '', tab: 'Armor' };
   const modal = document.getElementById('kitModal');
   const sub = document.getElementById('kitModalSub');
   const search = document.getElementById('kitSearch');
   if (sub) sub.textContent = 'Choose gear from your inventory for ' + (f.name || 'them') + '.';
   if (search) search.value = '';
   if (modal) modal.classList.add('on');
+  syncKitModalTabs();
   renderKitModalList();
   call('getPlayerGear', '');
 }
@@ -3329,16 +3380,48 @@ function closeKitModal() {
   state.kitModal.formId = 0;
   state.kitModal.gear = [];
   state.kitModal.q = '';
+  state.kitModal.tab = 'Armor';
+}
+
+function kitGearForTab(tab) {
+  const want = tab || state.kitModal.tab || 'Armor';
+  return (state.kitModal.gear || []).filter(g => (g.kind || '') === want);
+}
+
+function syncKitModalTabs() {
+  const tab = state.kitModal.tab || 'Armor';
+  const armorN = kitGearForTab('Armor').length;
+  const weaponN = kitGearForTab('Weapon').length;
+  const armorCount = document.getElementById('kitArmorCount');
+  const weaponCount = document.getElementById('kitWeaponCount');
+  if (armorCount) armorCount.textContent = String(armorN);
+  if (weaponCount) weaponCount.textContent = String(weaponN);
+  document.querySelectorAll('#kitTabs .kit-tab').forEach(btn => {
+    const on = btn.dataset.kitTab === tab;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const search = document.getElementById('kitSearch');
+  if (search) {
+    search.placeholder = tab === 'Weapon' ? 'Search weapons…' : 'Search armor…';
+  }
 }
 
 function renderKitModalList() {
   const list = document.getElementById('kitList');
   if (!list) return;
+  syncKitModalTabs();
+  const tab = state.kitModal.tab || 'Armor';
   const q = (state.kitModal.q || '').trim().toLowerCase();
-  let gear = state.kitModal.gear || [];
+  let gear = kitGearForTab(tab);
   if (q) gear = gear.filter(g => (g.name || '').toLowerCase().includes(q));
   if (!gear.length) {
-    list.innerHTML = `<div class="kit-empty">${(state.kitModal.gear || []).length ? 'No matches' : 'No sendable gear in your inventory (worn and favorited items are skipped).'}</div>`;
+    const total = kitGearForTab(tab).length;
+    const label = tab === 'Weapon' ? 'weapons' : 'armor';
+    const empty = total
+      ? 'No matches'
+      : `No sendable ${label} in your inventory (worn and favorited items are skipped).`;
+    list.innerHTML = `<div class="kit-empty">${empty}</div>`;
     return;
   }
   list.innerHTML = gear.map(g => {
@@ -4431,17 +4514,25 @@ function familyOf(f, key) {
   return typeof v === 'number' ? v : 0;
 }
 
+const SKILL_TRAIN_CAP = 90;
+
 function skillRowHtml(k, v, filterSkill, starredSkill, formId) {
   const pct = Math.max(0, Math.min(100, v));
   const hot = filterSkill && k === filterSkill ? ' hot' : '';
-  const starred = starredSkill && k === starredSkill ? ' starred' : '';
+  const isStarred = !!(starredSkill && k === starredSkill);
+  const starred = isStarred ? ' starred' : '';
+  const capped = isStarred && v >= SKILL_TRAIN_CAP - 0.01 ? ' capped' : '';
   const canStar = FOCUSABLE_SKILLS.has(k);
+  const capTitle = 'Focus skill is at the training cap (90) — pick another to keep gaining focus XP';
   const starBtn = canStar
-    ? `<button type="button" class="star" data-skill="${esc(k)}" data-fid="${esc(String(formId))}" title="${starred ? 'Clear focus skill' : 'Focus training on this skill'}">${starred ? '★' : '☆'}</button>`
+    ? `<button type="button" class="star" data-skill="${esc(k)}" data-fid="${esc(String(formId))}" title="${capped ? capTitle : (isStarred ? 'Clear focus skill' : 'Focus training on this skill')}">${isStarred ? '★' : '☆'}</button>`
     : `<span class="star" aria-hidden="true"></span>`;
-  return `<div class="skill-row${hot}${starred}">
+  const alert = capped
+    ? `<span class="cap-alert" title="${esc(capTitle)}" aria-label="At training cap">⚠</span>`
+    : '';
+  return `<div class="skill-row${hot}${starred}${capped}">
     ${starBtn}
-    <span class="lbl">${esc(SKILL_LABEL[k] || k)}</span>
+    <span class="lbl">${alert}${esc(SKILL_LABEL[k] || k)}</span>
     <span class="val">${Math.round(v)}</span>
     <div class="bar"><span style="width:${pct}%"></span></div>
   </div>`;
@@ -6519,10 +6610,22 @@ if (debugMutSearch) {
   const modal = document.getElementById('kitModal');
   const close = document.getElementById('kitModalClose');
   const search = document.getElementById('kitSearch');
+  const tabs = document.getElementById('kitTabs');
   if (close) close.onclick = (e) => { e.stopPropagation(); closeKitModal(); };
   if (modal) {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeKitModal();
+    });
+  }
+  if (tabs) {
+    tabs.querySelectorAll('.kit-tab').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const next = btn.dataset.kitTab || 'Armor';
+        if (state.kitModal.tab === next) return;
+        state.kitModal.tab = next;
+        renderKitModalList();
+      };
     });
   }
   if (search) {
