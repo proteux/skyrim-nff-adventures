@@ -16,7 +16,7 @@ namespace nffa::game {
     // Magelight unpauses — Call from Dispatch only (not board close/load).
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
 
-    // After UI unpauses: PathTo (re-issued vs NFF sandbox), then park on arrive/timeout. Engine::Tick.
+    // After UI unpauses: at most 2 PathTos at once (queue the rest), repath vs NFF sandbox, park. Engine::Tick.
     void TickDepart();
 
     // Drop walk jobs without parking (mission complete/recall handles the actor).

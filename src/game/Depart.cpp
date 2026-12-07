@@ -14,11 +14,14 @@ namespace nffa::game {
     namespace {
         constexpr float kWalkUnits = 2500.0f;
         constexpr float kArriveUnits = 200.0f;
+        constexpr float kMovedUnits = 96.0f;
         constexpr float kDoorMarkerInset = 96.0f;
         constexpr auto kWalkTimeout = std::chrono::seconds(18);
-        constexpr auto kDoorTimeout = std::chrono::seconds(45);
-        constexpr auto kMinWalkBeforeArrive = std::chrono::milliseconds(1500);
-        constexpr auto kRepathEvery = std::chrono::seconds(3);
+        constexpr auto kDoorTimeout = std::chrono::seconds(30);
+        constexpr auto kMinWalkBeforeArrive = std::chrono::seconds(3);
+        constexpr auto kRepathEvery = std::chrono::seconds(2);
+        // PathToReference is latent and fragile under Papyrus load — only a couple stick at once.
+        constexpr int kMaxConcurrentPaths = 2;
 
         // Skyrim.esm XMarkerHeading
         constexpr RE::FormID kXMarkerHeading = 0x34;
@@ -26,10 +29,13 @@ namespace nffa::game {
         struct DepartJob {
             std::uint32_t actorId = 0;
             RE::ObjectRefHandle dest;
-            bool ownsDest = false;  // temp XMarker only — never delete real doors
-            bool skipWalk = false;  // park on first unpaused tick
+            bool ownsDest = false;
+            bool skipWalk = false;
             bool pathStarted = false;
             bool doorWalk = false;
+            float startX = 0.0f;
+            float startY = 0.0f;
+            float startDist = 0.0f;
             std::chrono::steady_clock::time_point deadline{};
             std::chrono::steady_clock::time_point earliestArrive{};
             std::chrono::steady_clock::time_point nextPathAt{};
@@ -57,7 +63,6 @@ namespace nffa::game {
                 logger::warn("Depart: no VM handle for {:08X}", actor->GetFormID());
                 return;
             }
-            // NFF sandbox OnUpdate reasserts packages and cancels a single PathTo; Tick re-issues.
             actor->EnableAI(true);
             auto* args =
                 RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(dest), float{ walkRunPercent });
@@ -87,18 +92,34 @@ namespace nffa::game {
             CleanupDest(job);
         }
 
+        float Dist2D(float ax, float ay, float bx, float by) {
+            return mission::Distance2D(ax, ay, bx, by);
+        }
+
         bool NearDest(RE::Actor* actor, RE::TESObjectREFR* dest) {
             if (!actor || !dest) {
                 return false;
             }
             const auto a = actor->GetPosition();
             const auto m = dest->GetPosition();
-            return mission::Distance2D(a.x, a.y, m.x, m.y) <= kArriveUnits;
+            return Dist2D(a.x, a.y, m.x, m.y) <= kArriveUnits;
+        }
+
+        bool HasMoved(const DepartJob& job, RE::Actor* actor) {
+            if (!actor) {
+                return false;
+            }
+            const auto p = actor->GetPosition();
+            return Dist2D(job.startX, job.startY, p.x, p.y) >= kMovedUnits;
         }
 
         bool DepartJobDone(const DepartJob& job, std::chrono::steady_clock::time_point now) {
             if (job.skipWalk) {
                 return true;
+            }
+            // Still waiting for a PathTo slot — never park from the queue.
+            if (!job.pathStarted) {
+                return false;
             }
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId);
             if (!actor || !actor->Is3DLoaded()) {
@@ -114,8 +135,14 @@ namespace nffa::game {
             if (!dest) {
                 return true;
             }
-            // Ignore "already near door" until they've had time to start the send-off.
-            return job.pathStarted && now >= job.earliestArrive && NearDest(actor, dest.get());
+            if (now < job.earliestArrive || !NearDest(actor, dest.get())) {
+                return false;
+            }
+            // Already standing on the door: allow arrive after min time. Otherwise require a real step.
+            if (job.startDist <= kArriveUnits + 32.0f) {
+                return true;
+            }
+            return HasMoved(job, actor);
         }
 
         RE::TESBoundObject* MarkerBase() {
@@ -154,7 +181,6 @@ namespace nffa::game {
             return PlaceMarkerAt(actor, RE::NiPoint3{ pos.x + dx * kWalkUnits, pos.y + dy * kWalkUnits, pos.z });
         }
 
-        // Marker just inside the door so PathTo stays on interior navmesh (doors path poorly).
         RE::TESObjectREFR* PlaceDoorApproachMarker(RE::Actor* actor, RE::TESObjectREFR* door) {
             if (!actor || !door) {
                 return nullptr;
@@ -221,7 +247,7 @@ namespace nffa::game {
                     return RE::BSContainer::ForEachResult::kContinue;
                 }
                 const auto p = ref->GetPosition();
-                const float dist = mission::Distance2D(origin.x, origin.y, p.x, p.y);
+                const float dist = Dist2D(origin.x, origin.y, p.x, p.y);
                 if (dist < bestAnyDist) {
                     bestAnyDist = dist;
                     bestAny = ref;
@@ -235,7 +261,8 @@ namespace nffa::game {
             return bestOutside ? bestOutside : bestAny;
         }
 
-        DepartJob MakeJob(std::uint32_t id, RE::TESObjectREFR* dest, bool ownsDest, bool skipWalk, bool doorWalk) {
+        DepartJob MakeJob(std::uint32_t id, RE::TESObjectREFR* dest, bool ownsDest, bool skipWalk, bool doorWalk,
+            RE::Actor* actor) {
             DepartJob job;
             job.actorId = id;
             if (dest) {
@@ -244,15 +271,33 @@ namespace nffa::game {
             job.ownsDest = ownsDest;
             job.skipWalk = skipWalk;
             job.doorWalk = doorWalk;
+            if (actor) {
+                const auto p = actor->GetPosition();
+                job.startX = p.x;
+                job.startY = p.y;
+                if (dest) {
+                    const auto d = dest->GetPosition();
+                    job.startDist = Dist2D(p.x, p.y, d.x, d.y);
+                }
+            }
             const auto now = std::chrono::steady_clock::now();
-            // Deadline starts when PathTo first runs (or immediately for skipWalk).
             job.deadline = now + (doorWalk ? kDoorTimeout : kWalkTimeout);
             job.earliestArrive = now + kMinWalkBeforeArrive;
             job.nextPathAt = now;
             return job;
         }
 
-        void PumpPath(DepartJob& job, std::chrono::steady_clock::time_point now) {
+        int CountActivePaths(const std::vector<DepartJob>& jobs) {
+            int n = 0;
+            for (const auto& j : jobs) {
+                if (j.pathStarted && !j.skipWalk) {
+                    ++n;
+                }
+            }
+            return n;
+        }
+
+        void StartOrRepath(DepartJob& job, std::chrono::steady_clock::time_point now) {
             if (job.skipWalk || now < job.nextPathAt) {
                 return;
             }
@@ -264,9 +309,15 @@ namespace nffa::game {
             CallPathTo(actor, dest.get(), 1.0f);
             if (!job.pathStarted) {
                 job.pathStarted = true;
+                const auto p = actor->GetPosition();
+                job.startX = p.x;
+                job.startY = p.y;
+                const auto d = dest->GetPosition();
+                job.startDist = Dist2D(p.x, p.y, d.x, d.y);
                 job.earliestArrive = now + kMinWalkBeforeArrive;
                 job.deadline = now + (job.doorWalk ? kDoorTimeout : kWalkTimeout);
-                logger::info("Depart PathTo {:08X} -> {:08X}", job.actorId, dest->GetFormID());
+                logger::info("Depart PathTo {:08X} -> {:08X} (dist={:.0f})", job.actorId, dest->GetFormID(),
+                    job.startDist);
             }
             job.nextPathAt = now + kRepathEvery;
         }
@@ -316,11 +367,9 @@ namespace nffa::game {
             }
             actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
 
-            // Never ParkActor while Magelight still has the game paused — MoveTo fails and AI-off
-            // freezes them in place. Queue a job; TickDepart parks once the UI is gone.
             if (!CanDepartWalk(actor)) {
                 logger::info("Depart {:08X}: not near player — park after UI", id);
-                started.push_back(MakeJob(id, nullptr, false, true, false));
+                started.push_back(MakeJob(id, nullptr, false, true, false, actor));
                 continue;
             }
 
@@ -329,32 +378,32 @@ namespace nffa::game {
                 if (auto* door = FindExitDoor(actor)) {
                     if (auto* marker = PlaceDoorApproachMarker(actor, door)) {
                         logger::info("Depart {:08X}: queue walk to exit door {:08X}", id, door->GetFormID());
-                        started.push_back(MakeJob(id, marker, true, false, true));
+                        started.push_back(MakeJob(id, marker, true, false, true, actor));
                         continue;
                     }
                 }
                 logger::info("Depart {:08X}: no usable exit door — park after UI", id);
-                started.push_back(MakeJob(id, nullptr, false, true, false));
+                started.push_back(MakeJob(id, nullptr, false, true, false, actor));
                 continue;
             }
 
             auto* marker = PlaceWalkMarker(actor, dest.x, dest.y);
             if (!marker) {
                 logger::info("Depart {:08X}: no zone marker — park after UI", id);
-                started.push_back(MakeJob(id, nullptr, false, true, false));
+                started.push_back(MakeJob(id, nullptr, false, true, false, actor));
                 continue;
             }
             logger::info("Depart {:08X}: queue walk toward zone", id);
-            started.push_back(MakeJob(id, marker, true, false, false));
+            started.push_back(MakeJob(id, marker, true, false, false, actor));
         }
         if (!started.empty()) {
             std::lock_guard lock(g_mx);
             g_jobs.insert(g_jobs.end(), started.begin(), started.end());
+            logger::info("Depart queued {} walker(s); {} concurrent max", started.size(), kMaxConcurrentPaths);
         }
     }
 
     void TickDepart() {
-        // Magelight UI pauses the game; PathTo and MoveTo only stick after it closes.
         if (!GameReadyForPath()) {
             return;
         }
@@ -363,8 +412,25 @@ namespace nffa::game {
         std::vector<DepartJob> done;
         {
             std::lock_guard lock(g_mx);
+            int active = CountActivePaths(g_jobs);
+
+            // Repath anyone already walking; start new walkers only while under the concurrent cap.
+            for (auto& job : g_jobs) {
+                if (job.skipWalk) {
+                    continue;
+                }
+                if (job.pathStarted) {
+                    StartOrRepath(job, now);
+                } else if (active < kMaxConcurrentPaths) {
+                    const bool wasStarted = job.pathStarted;
+                    StartOrRepath(job, now);
+                    if (job.pathStarted && !wasStarted) {
+                        ++active;
+                    }
+                }
+            }
+
             for (auto it = g_jobs.begin(); it != g_jobs.end();) {
-                PumpPath(*it, now);
                 if (DepartJobDone(*it, now)) {
                     done.push_back(std::move(*it));
                     it = g_jobs.erase(it);
