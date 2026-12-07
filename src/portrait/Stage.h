@@ -106,8 +106,10 @@ namespace nffa::portrait {
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
         // clones headless. Clear that bit for the booth session / strip helmets, remesh.
+        // Never FaceGen-off remesh — shared ActorBase + INI flip wrecks the live NPC.
         [[nodiscard]] bool EnsureCloneFaceHead(RE::Actor* copy);
         void RestoreSkinHeadSlots();
+        void HealSubjectFace();
         void ApplyPose();
         void ApplyExpression();
         [[nodiscard]] bool WriteExpression();
@@ -138,6 +140,7 @@ namespace nffa::portrait {
         bool live_ = false;
         bool faceGenReady_ = false;
         bool cloneAppearanceSettled_ = false;
+        bool cloneFaceRepairDone_ = false;
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
         Pose pose_ = Pose::IdleStand;

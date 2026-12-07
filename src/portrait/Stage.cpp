@@ -224,6 +224,7 @@ namespace nffa::portrait {
         faceGenReady_ = false;
         cloneAppearanceSettled_ = false;
         cloneAppearanceWaitTicks_ = 0;
+        cloneFaceRepairDone_ = false;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         boothTickPending_ = false;
@@ -252,10 +253,12 @@ namespace nffa::portrait {
             FlushDisabledCopies();
             return;
         }
+        // Shared skin bits first, uncull, FaceGen-ON heal live NPC (never FaceGen-off).
+        RestoreSkinHeadSlots();
         LeaveScene();
+        HealSubjectFace();
         DeleteCopy();
         FlushDisabledCopies();
-        RestoreSkinHeadSlots();
         target_.reset();
         targetId_ = 0;
         active_ = false;
@@ -264,6 +267,7 @@ namespace nffa::portrait {
         faceGenReady_ = false;
         cloneAppearanceSettled_ = false;
         cloneAppearanceWaitTicks_ = 0;
+        cloneFaceRepairDone_ = false;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         expression_ = Expression::Neutral;
@@ -467,12 +471,15 @@ namespace nffa::portrait {
         const auto cloneGeoms = CountHeadLikeGeoms(copy);
         const auto subjectGeoms = CountHeadLikeGeoms(target);
         if (CloneHeadIncomplete(cloneGeoms, subjectGeoms)) {
-            static_cast<void>(EnsureCloneFaceHead(copy));
-            if (CloneHeadIncomplete(CountHeadLikeGeoms(copy), subjectGeoms)) {
+            if (!cloneFaceRepairDone_) {
+                static_cast<void>(EnsureCloneFaceHead(copy));
+            }
+            // One repair pass only — do not spin FaceGen remeshes (hurts shared ActorBase).
+            if (CloneHeadIncomplete(CountHeadLikeGeoms(copy), subjectGeoms) && !cloneFaceRepairDone_) {
                 return;
             }
         }
-        // Morphs/MTF mirror + ApplyBoothAppearance (reapply muts) once FaceGen head exists.
+        // Morphs/MTF mirror + ApplyBoothAppearance even if clone head stayed incomplete.
         SyncCloneBody(target, copy, /*mirrorOBody=*/false);
         cloneAppearanceSettled_ = true;
         logger::info("Portrait stage: FaceGen head ready — muts reapplied on {:08X} headGeoms={}", copyId_,
@@ -547,10 +554,34 @@ namespace nffa::portrait {
         skinHeadRestores_.clear();
     }
 
+    void Stage::HealSubjectFace() {
+        auto* subject = target_.get();
+        if (!subject) {
+            return;
+        }
+        // FaceGen must stay ON — off remesh is what smeared Clarynthe's warpaint.
+        if (auto* setting = RE::GetINISetting("bUseFaceGenPreprocessedHeads:General");
+            setting && setting->GetType() == RE::Setting::Type::kBool && !setting->GetBool()) {
+            setting->data.b = true;
+            logger::warn("Portrait stage: re-enabled bUseFaceGenPreprocessedHeads before subject heal");
+        }
+        if (!subject->Is3DLoaded()) {
+            subject->Load3D(false);
+        }
+        subject->DoReset3D(false);
+        subject->Update3DModel();
+        logger::info("Portrait stage: healed subject face {:08X} headGeoms={}", subject->GetFormID(),
+            CountHeadLikeGeoms(subject));
+    }
+
     bool Stage::EnsureCloneFaceHead(RE::Actor* copy) {
         if (!copy || !copy->Is3DLoaded()) {
             return false;
         }
+        if (cloneFaceRepairDone_) {
+            return !CloneHeadIncomplete(CountHeadLikeGeoms(copy), CountHeadLikeGeoms(target_.get()));
+        }
+        cloneFaceRepairDone_ = true;
 
         using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
         auto* mgr = RE::ActorEquipManager::GetSingleton();
@@ -614,12 +645,14 @@ namespace nffa::portrait {
         }
 
         if (!changed) {
-            logger::warn("Portrait stage: incomplete head on clone {:08X} ({} vs subject {}) — no skin/headgear fix",
+            // No safe fix — do NOT FaceGen-off remesh (shared ActorBase / INI flip ruins live NPC).
+            logger::warn(
+                "Portrait stage: incomplete head on clone {:08X} ({} vs subject {}) — leaving FaceGen alone",
                 copy->GetFormID(), headGeomsBefore, subjectGeoms);
+            return false;
         }
 
-        // FaceGen ON remesh — loads facegeom/<plugin>/<baseId>.nif; do not flip
-        // bUseFaceGenPreprocessedHeads (that replaces custom FaceGen hair styles).
+        // FaceGen ON remesh only — loads facegeom/<plugin>/<baseId>.nif.
         copy->DoReset3D(false);
         copy->Update3DModel();
         if (!copy->Is3DLoaded()) {
@@ -627,15 +660,7 @@ namespace nffa::portrait {
         }
         ForceFadeVisible(copy);
 
-        auto headGeoms = CountHeadLikeGeoms(copy);
-        if (CloneHeadIncomplete(headGeoms, subjectGeoms)) {
-            // Last resort: FaceGen-off remesh so HeadPart face/hair attach (style may change).
-            logger::warn("Portrait stage: FaceGen-on remesh still incomplete on {:08X} ({} vs {}) — HeadPart remesh",
-                copy->GetFormID(), headGeoms, subjectGeoms);
-            mutation::RefreshFaceGenAppearance(copy);
-            headGeoms = CountHeadLikeGeoms(copy);
-        }
-
+        const auto headGeoms = CountHeadLikeGeoms(copy);
         const bool ok = !CloneHeadIncomplete(headGeoms, subjectGeoms);
         logger::info("Portrait stage: EnsureCloneFaceHead {:08X} -> headGeoms={} ok={}", copy->GetFormID(), headGeoms,
             ok);
