@@ -73,6 +73,7 @@ namespace nffa::mission {
         std::string name;
         std::vector<SkillGain> skills;
         std::vector<std::string> learnedSpells;
+        int levelsGained = 0;    // 0 or 1 character level from this mission
         bool wantsTalk = false;  // pendingTalks queued — talk quest / WantsWord dialogue
     };
 

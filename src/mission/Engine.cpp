@@ -11,6 +11,7 @@
 #include "game/WantsWord.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
+#include "mission/CharacterLevel.h"
 #include "mission/Consumable.h"
 #include "mission/ConsumableFormulas.h"
 #include "mission/PhaseDelay.h"
@@ -339,6 +340,7 @@ namespace nffa::mission {
             trackSera_ = false;
             rosterTrackKeys_.clear();
             skillFocusByKey_.clear();
+            charLevelProgressByKey_.clear();
             portraitScope_.clear();
             // Keep mutationChancePercent_ — Config preference for testing.
             RefreshOffersUnlocked(true);
@@ -1346,6 +1348,22 @@ namespace nffa::mission {
                     focusAv = static_cast<RE::ActorValue>(SkillFocusActorValue(focusKey));
                 }
                 auto gains = game::ApplySkillXp(actor, m.family, m.tier, perf, focusAv, xpScale);
+                const auto actorKey = ActorKeyUnlocked(m.memberFormIds[mi]);
+                if (!actorKey.empty()) {
+                    auto& progress = charLevelProgressByKey_[actorKey];
+                    progress += CharLevelProgressFromGains(gains);
+                    auto* player = RE::PlayerCharacter::GetSingleton();
+                    const bool underCap = actor && player && actor->GetLevel() < player->GetLevel();
+                    if (underCap && TrySpendCharLevelProgress(progress) > 0) {
+                        const int leveled = game::ApplyCharacterLevel(actor);
+                        if (leveled == 0) {
+                            progress += kCharLevelProgressThreshold;
+                        }
+                        if (mi < report.memberDetails.size()) {
+                            report.memberDetails[mi].levelsGained = leveled;
+                        }
+                    }
+                }
                 if (mi < report.memberDetails.size()) {
                     report.memberDetails[mi].skills = std::move(gains);
                 }
@@ -2300,6 +2318,29 @@ namespace nffa::mission {
             row["skill"] = skill;
             j["skillFocus"].push_back(std::move(row));
         }
+        j["charLevelProgress"] = nlohmann::json::array();
+        for (const auto& [key, progress] : charLevelProgressByKey_) {
+            if (progress <= 0.0f) {
+                continue;
+            }
+            const auto colon = key.find(':');
+            if (colon == std::string::npos) {
+                continue;
+            }
+            model::FormRef ref;
+            ref.plugin = key.substr(0, colon);
+            try {
+                ref.localId = static_cast<std::uint32_t>(std::stoul(key.substr(colon + 1), nullptr, 16));
+            } catch (...) {
+                continue;
+            }
+            if (ref.empty()) {
+                continue;
+            }
+            nlohmann::json row = ref;
+            row["progress"] = progress;
+            j["charLevelProgress"].push_back(std::move(row));
+        }
         j["mutationChancePercent"] = mutationChancePercent_;
         j["mutationWeights"] = nlohmann::json::object();
         for (const auto& [name, w] : mutationWeightOverrides_) {
@@ -2368,7 +2409,7 @@ namespace nffa::mission {
                 }
                 details.push_back({ { "actor", FormRefOrLegacy(md.formId) }, { "name", md.name },
                     { "skills", std::move(skills) }, { "learnedSpells", md.learnedSpells },
-                    { "wantsTalk", md.wantsTalk } });
+                    { "levelsGained", md.levelsGained }, { "wantsTalk", md.wantsTalk } });
             }
             nlohmann::json loot = nlohmann::json::array();
             for (const auto& line : r.loot) {
@@ -2481,6 +2522,21 @@ namespace nffa::mission {
                     continue;
                 }
                 skillFocusByKey_[ref.key()] = skill;
+            }
+        }
+        charLevelProgressByKey_.clear();
+        if (j.contains("charLevelProgress") && j["charLevelProgress"].is_array()) {
+            for (const auto& node : j["charLevelProgress"]) {
+                if (!node.is_object()) {
+                    continue;
+                }
+                model::FormRef ref;
+                from_json(node, ref);
+                const float progress = node.value("progress", 0.0f);
+                if (ref.empty() || progress <= 0.0f) {
+                    continue;
+                }
+                charLevelProgressByKey_[ref.key()] = progress;
             }
         }
         mutationChancePercent_ = j.value("mutationChancePercent", -1);
@@ -2694,6 +2750,7 @@ namespace nffa::mission {
                         }
                         mr.name = md.value("name", "");
                         mr.wantsTalk = md.value("wantsTalk", false);
+                        mr.levelsGained = md.value("levelsGained", 0);
                         if (md.contains("skills")) {
                             for (const auto& g : md["skills"]) {
                                 mr.skills.push_back({ g.value("skill", ""), g.value("amount", 0.0f) });

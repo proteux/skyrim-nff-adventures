@@ -3,6 +3,7 @@
 #include "mission/GearFormulas.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
+#include "mission/CharacterLevel.h"
 #include "mission/SkillFocus.h"
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
@@ -278,6 +279,47 @@ int main() {
         CHECK(SkillXpBump(1, 1.0f, 1.0f) > 2.7f && SkillXpBump(1, 1.0f, 1.0f) < 2.8f);
         CHECK(SkillXpBump(5, 1.0f, 1.0f) > 5.7f && SkillXpBump(5, 1.0f, 1.0f) < 5.8f);
         CHECK(SkillXpBump(3, 1.0f, 0.35f) > 1.4f && SkillXpBump(3, 1.0f, 0.35f) < 1.5f);
+        {
+            using nffa::mission::AttributeBumpForPillar;
+            using nffa::mission::CharLevelProgressFromGains;
+            using nffa::mission::TrySpendCharLevelProgress;
+            using nffa::mission::kCharLevelProgressThreshold;
+            using nffa::mission::SkillGain;
+            using nffa::mission::SkillXpBump;
+
+            CHECK(kCharLevelProgressThreshold > 13.0f && kCharLevelProgressThreshold < 17.0f);
+            CHECK(CharLevelProgressFromGains({}) == 0.0f);
+            CHECK(CharLevelProgressFromGains({ { "One-handed", 1.5f }, { "Block", 0.7f } }) > 2.1f &&
+                  CharLevelProgressFromGains({ { "One-handed", 1.5f }, { "Block", 0.7f } }) < 2.3f);
+
+            // ~3–4 baseline mid-tier missions ≈ one level (combat family total ≈ primary*2.2 + focus).
+            const float baselinePrimary = SkillXpBump(3, 1.0f, 0.35f);
+            const float baselineMission = baselinePrimary * 2.2f + baselinePrimary;  // family + focus
+            CHECK(baselineMission * 3.0f < kCharLevelProgressThreshold);
+            CHECK(baselineMission * 4.0f > kCharLevelProgressThreshold);
+
+            float progress = 0.0f;
+            CHECK(TrySpendCharLevelProgress(progress) == 0);
+            progress = kCharLevelProgressThreshold - 0.1f;
+            CHECK(TrySpendCharLevelProgress(progress) == 0);
+            progress = kCharLevelProgressThreshold;
+            CHECK(TrySpendCharLevelProgress(progress) == 1);
+            CHECK(progress < 0.01f);
+            // Banked multi-threshold still only spends one per call.
+            progress = kCharLevelProgressThreshold * 3.0f;
+            CHECK(TrySpendCharLevelProgress(progress) == 1);
+            CHECK(progress > kCharLevelProgressThreshold * 1.9f);
+
+            const auto combat = AttributeBumpForPillar(0);
+            CHECK(combat.health == 10.0f && combat.magicka == 2.0f && combat.stamina == 6.0f);
+            const auto stealth = AttributeBumpForPillar(1);
+            CHECK(stealth.health == 6.0f && stealth.magicka == 2.0f && stealth.stamina == 10.0f);
+            const auto arcane = AttributeBumpForPillar(2);
+            CHECK(arcane.health == 4.0f && arcane.magicka == 10.0f && arcane.stamina == 4.0f);
+            const auto dig = AttributeBumpForPillar(3);
+            CHECK(dig.health == 8.0f && dig.magicka == 4.0f && dig.stamina == 6.0f);
+            CHECK(combat.health + combat.magicka + combat.stamina == 18.0f);
+        }
         {
             // Values keyed by ActorValue ordinals used in kSkillFocusDefs.
             const auto pick = [](std::uint32_t av) -> float {

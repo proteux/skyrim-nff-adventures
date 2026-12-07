@@ -217,6 +217,7 @@ namespace nffa::mission {
         bool trackSera_ = false;
         std::vector<std::string> rosterTrackKeys_;  // stable ActorKey order; max kMaxRosterTracks
         std::unordered_map<std::string, std::string> skillFocusByKey_;  // ActorKey → SkillFocus key
+        std::unordered_map<std::string, float> charLevelProgressByKey_;  // ActorKey → skill-gain pool
         int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
         std::unordered_map<std::string, float> mutationWeightOverrides_;
         mutation::Ledger mutations_;

@@ -24,6 +24,10 @@ namespace nffa::game {
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier,
         float performance = 1.0f, RE::ActorValue focusAv = RE::ActorValue::kNone, float scale = 1.0f);
 
+    // +1 character level when below the player: clear PCLevelMult if needed, write base level,
+    // AddChange, and permanent Health/Magicka/Stamina by SkillPillar. Returns 1 if leveled, else 0.
+    int ApplyCharacterLevel(RE::Actor* actor);
+
     // Scan load-order SPEL once after data load (teachable magic-school spells).
     void RebuildSpellLearnPool();
     // ~30% chance: teach one unknown rank-gated spell. preferSchoolAv biases the school.

@@ -5867,6 +5867,7 @@ function reportCrew(r) {
         portraitRev: f?.portraitRev || 0,
         skills: md.skills || [],
         learnedSpells: md.learnedSpells || [],
+        levelsGained: md.levelsGained || 0,
         wantsTalk: !!md.wantsTalk,
       };
     });
@@ -5879,6 +5880,7 @@ function reportCrew(r) {
       portraitRev: f?.portraitRev || 0,
       skills: [],
       learnedSpells: [],
+      levelsGained: 0,
       wantsTalk: false,
     };
   });
@@ -5896,13 +5898,16 @@ function reportCrewHtml(r) {
       const shown = Number.isFinite(amt) ? (Math.round(amt * 10) / 10) : g.amount;
       return `<span class="sk-pill">${esc(g.skill)} <em>+${esc(String(shown))}</em></span>`;
     }).join('');
+    const levelPill = Number(c.levelsGained) > 0
+      ? `<span class="sk-pill">Level <em>+${esc(String(c.levelsGained))}</em></span>`
+      : '';
     const spells = (c.learnedSpells || []).map(s =>
       `<span class="sk-pill spell">learned ${esc(s)}</span>`
     ).join('');
     return `<div class="mate${c.wantsTalk ? ' talk' : ''}">
       ${shot}
       <div class="nm" title="${esc(c.name)}">${esc(c.name)}</div>
-      ${(skills || spells) ? `<div class="sk">${skills}${spells}</div>` : ''}
+      ${(levelPill || skills || spells) ? `<div class="sk">${levelPill}${skills}${spells}</div>` : ''}
     </div>`;
   });
   return `<div class="report-crew">${parts.join('')}</div>`;

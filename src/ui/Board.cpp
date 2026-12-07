@@ -569,7 +569,8 @@ namespace nffa::ui {
                         skills.push_back({ { "skill", g.skill }, { "amount", g.amount } });
                     }
                     details.push_back({ { "formId", md.formId }, { "name", md.name }, { "skills", std::move(skills) },
-                        { "learnedSpells", md.learnedSpells }, { "wantsTalk", md.wantsTalk } });
+                        { "learnedSpells", md.learnedSpells }, { "levelsGained", md.levelsGained },
+                        { "wantsTalk", md.wantsTalk } });
                 }
                 nlohmann::json loot = nlohmann::json::array();
                 for (const auto& line : r.loot) {
