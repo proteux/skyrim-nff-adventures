@@ -9,14 +9,14 @@ namespace RE {
 }
 
 namespace nffa::game {
-    // True when the actor can do a short exterior PathTo send-off near the player.
+    // True when the actor can PathTo away near the player (same exterior worldspace, or same interior).
     bool CanDepartWalk(RE::Actor* actor);
 
-    // Nearby exterior: PathTo toward zone bearing then park on Tick. Otherwise ParkActor now.
-    // Call from Dispatch (ActivatePendingMissions) so closing the board alone does not send them.
+    // Queue send-off jobs (door approach indoors, zone bearing outdoors). PathTo/Park wait until
+    // Magelight unpauses — Call from Dispatch only (not board close/load).
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
 
-    // Finish walks that arrived / timed out / unloaded. Call from Engine::Tick.
+    // After UI unpauses: PathTo (re-issued vs NFF sandbox), then park on arrive/timeout. Engine::Tick.
     void TickDepart();
 
     // Drop walk jobs without parking (mission complete/recall handles the actor).

@@ -65,6 +65,25 @@ namespace nffa::portrait {
             return n;
         }
 
+        // Helmet/veil geoms can match the name filter while FaceGen is missing (Neria: 2 vs 13).
+        bool CloneHeadIncomplete(std::uint32_t cloneGeoms, std::uint32_t subjectGeoms) {
+            if (cloneGeoms == 0) {
+                return true;
+            }
+            if (subjectGeoms >= 6 && cloneGeoms < 4) {
+                return true;
+            }
+            if (subjectGeoms >= 6 && cloneGeoms * 2 < subjectGeoms) {
+                return true;
+            }
+            return false;
+        }
+
+        constexpr std::uint32_t kSkinFaceBlockMask =
+            static_cast<std::uint32_t>(RE::BGSBipedObjectForm::BipedObjectSlot::kHead) |
+            static_cast<std::uint32_t>(RE::BGSBipedObjectForm::BipedObjectSlot::kHair) |
+            static_cast<std::uint32_t>(RE::BGSBipedObjectForm::BipedObjectSlot::kLongHair);
+
         void SilenceCloneAudio(RE::Actor* copy) {
             if (!copy) {
                 return;
@@ -444,10 +463,12 @@ namespace nffa::portrait {
         if (!target || !copy) {
             return;
         }
-        // FaceGen NiNode can exist with zero head geoms (MinMin SkinNaked head slot).
-        if (CountHeadLikeGeoms(copy) == 0) {
+        // FaceGen NiNode / a couple helmet geoms are false positives (MinMin / Neria skins).
+        const auto cloneGeoms = CountHeadLikeGeoms(copy);
+        const auto subjectGeoms = CountHeadLikeGeoms(target);
+        if (CloneHeadIncomplete(cloneGeoms, subjectGeoms)) {
             static_cast<void>(EnsureCloneFaceHead(copy));
-            if (CountHeadLikeGeoms(copy) == 0) {
+            if (CloneHeadIncomplete(CountHeadLikeGeoms(copy), subjectGeoms)) {
                 return;
             }
         }
@@ -542,8 +563,7 @@ namespace nffa::portrait {
             copy->GetFaceNodeSkinned() != nullptr || copy->GetFaceNode() != nullptr,
             copy->GetHeadPartObject(RE::BGSHeadPart::HeadPartType::kFace) != nullptr);
 
-        // FaceGen NiNode alone is a false positive on broken SkinNaked (node, no geoms).
-        if (headGeomsBefore > 0) {
+        if (!CloneHeadIncomplete(headGeomsBefore, subjectGeoms)) {
             return true;
         }
 
@@ -554,21 +574,30 @@ namespace nffa::portrait {
             if (!armor || !seen.insert(armor->GetFormID()).second) {
                 return;
             }
-            if (!armor->HasPartOf(Slot::kHead)) {
+            const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+            const bool blocksFace = (mask & kSkinFaceBlockMask) != 0;
+            if (!blocksFace) {
                 return;
             }
-            const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
-            // Body+head = SkinNaked claiming head with no head ARMA (MinMin). Keep the bit
-            // cleared for the whole booth — restoring immediately lets the next update
-            // strip FaceGen again.
+            // Body + head/hair = SkinNaked claiming face slots with no head ARMA
+            // (MinMin, Neria SkinNakedMiki). Keep bits cleared for the whole booth.
             if ((mask & static_cast<std::uint32_t>(Slot::kBody)) != 0) {
-                armor->RemoveSlotFromMask(Slot::kHead);
+                if ((mask & static_cast<std::uint32_t>(Slot::kHead)) != 0) {
+                    armor->RemoveSlotFromMask(Slot::kHead);
+                }
+                if ((mask & static_cast<std::uint32_t>(Slot::kHair)) != 0) {
+                    armor->RemoveSlotFromMask(Slot::kHair);
+                }
+                if ((mask & static_cast<std::uint32_t>(Slot::kLongHair)) != 0) {
+                    armor->RemoveSlotFromMask(Slot::kLongHair);
+                }
                 skinHeadRestores_.push_back({ armor, mask });
                 changed = true;
-                logger::info("Portrait stage: cleared head slot on skin-like {:08X} for clone {:08X}",
-                    armor->GetFormID(), copy->GetFormID());
+                logger::info("Portrait stage: cleared face slots on skin-like {:08X} (was {:08X}) for clone {:08X}",
+                    armor->GetFormID(), mask, copy->GetFormID());
                 return;
             }
+            // Pure head/hair gear (helmet, hood) — unequip so FaceGen can show.
             if (mgr) {
                 mgr->UnequipObject(copy, armor, nullptr, 1, nullptr, false, true, false, true);
                 changed = true;
@@ -579,12 +608,14 @@ namespace nffa::portrait {
 
         consider(copy->GetSkin());
         consider(copy->GetSkin(Slot::kHead));
+        consider(copy->GetSkin(Slot::kHair));
         for (std::uint32_t bit = 0; bit < 32; ++bit) {
             consider(copy->GetWornArmor(static_cast<Slot>(1u << bit)));
         }
 
-        if (!changed && headGeomsBefore == 0) {
-            logger::warn("Portrait stage: headless clone {:08X} but no head-slot armor to fix", copy->GetFormID());
+        if (!changed) {
+            logger::warn("Portrait stage: incomplete head on clone {:08X} ({} vs subject {}) — no skin/headgear fix",
+                copy->GetFormID(), headGeomsBefore, subjectGeoms);
         }
 
         // FaceGen ON remesh — loads facegeom/<plugin>/<baseId>.nif; do not flip
@@ -597,17 +628,18 @@ namespace nffa::portrait {
         ForceFadeVisible(copy);
 
         auto headGeoms = CountHeadLikeGeoms(copy);
-        if (headGeoms == 0) {
+        if (CloneHeadIncomplete(headGeoms, subjectGeoms)) {
             // Last resort: FaceGen-off remesh so HeadPart face/hair attach (style may change).
-            logger::warn("Portrait stage: FaceGen-on remesh still headless on {:08X} — trying HeadPart remesh",
-                copy->GetFormID());
+            logger::warn("Portrait stage: FaceGen-on remesh still incomplete on {:08X} ({} vs {}) — HeadPart remesh",
+                copy->GetFormID(), headGeoms, subjectGeoms);
             mutation::RefreshFaceGenAppearance(copy);
             headGeoms = CountHeadLikeGeoms(copy);
         }
 
-        logger::info("Portrait stage: EnsureCloneFaceHead {:08X} -> headGeoms={} faceNode={}", copy->GetFormID(),
-            headGeoms, copy->GetFaceNodeSkinned() != nullptr || copy->GetFaceNode() != nullptr);
-        return headGeoms > 0;
+        const bool ok = !CloneHeadIncomplete(headGeoms, subjectGeoms);
+        logger::info("Portrait stage: EnsureCloneFaceHead {:08X} -> headGeoms={} ok={}", copy->GetFormID(), headGeoms,
+            ok);
+        return ok;
     }
 
     const char* Stage::PoseName(Pose pose) {
