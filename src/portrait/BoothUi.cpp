@@ -20,6 +20,8 @@ namespace nffa::portrait {
         MAGELIGHT_API::ViewId g_review = 0;
         bool g_hintsOpen = false;
         bool g_reviewOpen = false;
+        // True after we RequestUIMode until we ExitUIMode or Magelight Esc/onClose already left.
+        bool g_reviewHoldsUiMode = false;
         bool g_reopenBoardAfterReview = false;
         std::string g_pendingStem;
         std::string g_pendingName;
@@ -38,12 +40,24 @@ namespace nffa::portrait {
             logger::info("Portrait review: deleted pending PNGs for {}", g_pendingStem);
         }
 
+        // Hide the review view. Exit UI mode only if we still hold it (Magelight Esc may have left already).
+        void CloseReviewView(bool magelightAlreadyExited) {
+            g_reviewOpen = false;
+            if (g_review && g_mod.v4()) {
+                if (g_reviewHoldsUiMode && !magelightAlreadyExited) {
+                    g_mod.v4()->ExitUIMode();
+                }
+                g_mod.v4()->ShowView(g_review, false);
+            }
+            g_reviewHoldsUiMode = false;
+        }
+
         void FinishAccept() {
             const auto name = g_pendingName.empty() ? std::string("follower") : g_pendingName;
             const auto stem = g_pendingStem;
             const bool reopen = g_reopenBoardAfterReview;
             g_reopenBoardAfterReview = false;
-            HideReview();
+            CloseReviewView(false);
             g_pendingStem.clear();
             g_pendingName.clear();
             if (!stem.empty() && !AcceptPending(ActiveRoot(), stem)) {
@@ -52,11 +66,29 @@ namespace nffa::portrait {
             } else {
                 Notify(std::format("Portrait saved for {}", name));
             }
+            Stage::Get().ForceUnlockControls();
             if (reopen) {
                 // Defer one game task: ExitUIMode is async; OpenBoard uses kUIModeFlagQueue
                 // so Magelight hands UI mode to the board after Booth releases it.
                 game::RunOnGame([] { ui::OpenBoard(); });
             }
+        }
+
+        // Discard pending shot and leave review without reopening the booth.
+        void DiscardReview(bool magelightAlreadyExited) {
+            // Accept/Retake/Cancel already closed the view; Magelight still sends UIModeExited.
+            if (!g_reviewOpen && !g_reviewHoldsUiMode) {
+                Stage::Get().ForceUnlockControls();
+                return;
+            }
+            DeletePendingPngs();
+            g_reopenBoardAfterReview = false;
+            CloseReviewView(magelightAlreadyExited);
+            g_pendingStem.clear();
+            g_pendingName.clear();
+            Stage::Get().End();
+            Stage::Get().ForceUnlockControls();
+            Notify("Portrait discarded");
         }
 
         void OnReviewJs(const char* arg) {
@@ -73,6 +105,8 @@ namespace nffa::portrait {
                 game::PostFromMagelight(g_mod.v4(), [] { Retake(); });
             } else if (cmd == "accept") {
                 game::PostFromMagelight(g_mod.v4(), [] { FinishAccept(); });
+            } else if (cmd == "cancel") {
+                game::PostFromMagelight(g_mod.v4(), [] { DiscardReview(false); });
             }
         }
     }
@@ -95,6 +129,11 @@ namespace nffa::portrait {
         if (g_review && g_mod.v4()) {
             g_mod.v4()->RegisterJSListenerEx(g_review, "nffaBooth",
                 [](MAGELIGHT_API::ViewId, const char* arg, void*) { OnReviewJs(arg); }, nullptr);
+            // Magelight Esc / hotkey / load-boundary leaves UI mode without our HideReview —
+            // treat that as discard so Fighting controls are not left half-restored.
+            g_mod.onClose(g_review, [](MAGELIGHT_API::ViewId) {
+                game::PostFromMagelight(g_mod.v4(), [] { DiscardReview(true); });
+            });
         }
 
         logger::info("Portrait Magelight hints+review ready");
@@ -105,7 +144,8 @@ namespace nffa::portrait {
         if (!g_hints || !g_mod.v4()) {
             if (!g_hintsOpen) {
                 Notify(std::format(
-                    "Portrait ready - look for background, hold Space live, [/] expression, ,/. pose, Enter shoot, Esc cancel{}",
+                    "Portrait ready - look for background, hold Space live, [/] expression, ,/. pose, Enter shoot, "
+                    "Backspace cancel{}",
                     name.empty() ? "" : std::format(" ({})", name)));
             }
             g_hintsOpen = true;
@@ -132,11 +172,12 @@ namespace nffa::portrait {
         HideHints();
         // Booth may still be tearing down on another task; drop it before UI mode.
         Stage::Get().End();
+        Stage::Get().ForceUnlockControls();
         if (auto* ui = RE::UI::GetSingleton()) {
             ui->ShowMenus(true);
         }
         if (auto* map = RE::ControlMap::GetSingleton(); map && !map->IsMenuControlsEnabled()) {
-            map->ToggleControls(RE::UserEvents::USER_EVENT_FLAG::kMenu, true, false);
+            map->ToggleControls(RE::UserEvents::USER_EVENT_FLAG::kMenu, true, true);
         }
 
         g_pendingStem = stem;
@@ -154,6 +195,7 @@ namespace nffa::portrait {
             return;
         }
         g_reviewOpen = true;
+        g_reviewHoldsUiMode = true;
         const auto stamp = static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
         const auto pending = PendingFileName(stem);
         const auto base = MagelightPortraitBase();
@@ -170,21 +212,14 @@ namespace nffa::portrait {
     }
 
     void HideReview() {
-        const bool wasOpen = g_reviewOpen;
-        g_reviewOpen = false;
-        if (g_review && g_mod.v4()) {
-            if (wasOpen) {
-                g_mod.v4()->ExitUIMode();
-            }
-            g_mod.v4()->ShowView(g_review, false);
-        }
+        CloseReviewView(false);
     }
 
     bool ReviewOpen() { return g_reviewOpen; }
 
     void Retake() {
         DeletePendingPngs();
-        HideReview();
+        CloseReviewView(false);
         // Keep g_reopenBoardAfterReview — Accept after a later shot should still return to the journal.
         g_pendingStem.clear();
         g_pendingName.clear();
@@ -196,20 +231,26 @@ namespace nffa::portrait {
             if (Stage::Get().Begin(target, error)) {
                 return;
             }
+            Stage::Get().ForceUnlockControls();
             Notify(error.empty() ? "Portrait discarded - could not reopen booth" : error);
             return;
         }
+        Stage::Get().ForceUnlockControls();
         Notify("Portrait discarded - Photograph again when ready");
     }
 
+    void CancelReview() { DiscardReview(false); }
+
+    void OnBoothCancelled() { g_reopenBoardAfterReview = false; }
+
     void ResetBoothUi() {
         HideHints();
-        HideReview();
-        g_hintsOpen = false;
-        g_reviewOpen = false;
         g_reopenBoardAfterReview = false;
         g_pendingStem.clear();
         g_pendingName.clear();
+        CloseReviewView(false);
+        g_hintsOpen = false;
+        Stage::Get().ForceUnlockControls();
     }
 
     void RequestReopenBoardAfterReview() { g_reopenBoardAfterReview = true; }

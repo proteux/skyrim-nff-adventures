@@ -657,9 +657,28 @@ body::before {
   margin: 0; flex: 1; min-width: 0;
   font: 600 17px/1.25 var(--font-body); color: var(--ink);
 }
-.bay .tier { text-align: center; min-width: 56px; flex-shrink: 0; }
-.bay .tier .n { font: 700 28px/1 var(--font-display); color: var(--ember); }
-.bay .tier .l { font-size: 10px; letter-spacing: 0.12em; color: var(--faint); text-transform: uppercase; }
+.bay-head-stats {
+  display: flex; align-items: center; gap: 10px;
+  flex-shrink: 0;
+}
+.bay .tier {
+  display: flex; align-items: baseline; gap: 1px;
+  flex-shrink: 0;
+}
+.bay .tier .n,
+.bay .tier .l {
+  font: 700 28px/1 var(--font-display); color: var(--ember);
+}
+.bay .outcome-pill {
+  display: inline-flex; align-items: center;
+  padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(0,0,0,0.28);
+  font: 700 12px/1 var(--font-display);
+  letter-spacing: 0.1em; text-transform: uppercase;
+  white-space: nowrap;
+}
+.bay .outcome-pill.ok { color: var(--ok); border-color: rgba(124,184,138,0.45); }
+.bay .outcome-pill.bad { color: var(--bad); border-color: rgba(208,112,96,0.45); }
 .bay-kicker {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   flex-shrink: 0;
@@ -2839,7 +2858,7 @@ body::before {
                      title="Quest marker on Sera Halden"></div>
               </div>
             </div>
-            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Esc cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Roster → Track puts a map marker on up to three followers. Settle hauls with Sera: open the Order Haul chest (multiple returns share one chest), take what you want — emptying it finishes the claim, or ask to sell the rest.</p>
+            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Backspace cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Roster → Track puts a map marker on up to three followers. Settle hauls with Sera: open the Order Haul chest (multiple returns share one chest), take what you want — emptying it finishes the claim, or ask to sell the rest.</p>
           </div>
 
           <div class="hist-panel" id="histPanelEvents" data-hist-panel="events" role="tabpanel" hidden>
@@ -5183,10 +5202,16 @@ function fillActiveCard(el, m) {
       <div class="seg-body"><em>${label}</em><span class="seg-time" data-seg-time>${timeBy[key] || ''}</span></div>
     </div>`;
   };
+  const outcomePill = m.completed
+    ? `<span class="outcome-pill ${m.success ? 'ok' : 'bad'}">${m.success ? 'Success' : 'Failure'}</span>`
+    : '';
   el.innerHTML = `
     <div class="bay-head">
       <h3>${esc(parts.stem || m.title)}</h3>
-      <div class="tier"><div class="n">${Math.round(m.chance)}</div><div class="l">%</div></div>
+      <div class="bay-head-stats">
+        ${outcomePill}
+        <div class="tier"><span class="n">${Math.round(m.chance)}</span><span class="l">%</span></div>
+      </div>
     </div>
     <div class="bay-kicker">
       <div class="bay-zone">${esc(parts.zone || m.zone || 'Unknown')}</div>

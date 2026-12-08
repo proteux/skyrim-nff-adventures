@@ -38,7 +38,7 @@ namespace nffa::portrait {
     // Subject faces the camera; player look picks the background. World time stays
     // running (FaceGen KeyframesUpdate needs dt). Hold Space = live AI + UpdateAnimation
     // settle + reassert expression; DoNothing package (no AI reset) blocks pathing.
-    // Release = AI off. Enter/Photograph = Take, Esc = Quit. Magelight is review-only.
+    // Release = AI off. Enter/Photograph = Take, Backspace = Quit. Magelight is review-only.
     class Stage {
     public:
         static Stage& Get();
@@ -67,7 +67,9 @@ namespace nffa::portrait {
         [[nodiscard]] bool IsPortraitClone(const RE::Actor* actor) const;
 
         bool Take();  // Capture::Request for the real actor stem
-        void Quit();  // End + notify
+        void Quit();  // End + clear reopen + notify
+        // Re-enable Movement/Activate/Fighting even if End's early-return skipped LeaveScene.
+        void ForceUnlockControls();
 
         void SetPose(Pose pose);
         void SetExpression(Expression expression);

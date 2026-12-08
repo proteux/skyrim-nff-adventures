@@ -9,8 +9,10 @@ namespace nffa::portrait {
     void ShowReview(const std::string& stem, const std::string& name);
     void HideReview();
     bool ReviewOpen();
-    void Retake();        // delete pending PNGs and close review
-    void ResetBoothUi();  // game load: hide review/hints, clear state
+    void Retake();         // delete pending PNGs and reopen booth
+    void CancelReview();   // discard pending, leave review, restore controls (Backspace / Magelight Esc)
+    void OnBoothCancelled();  // Quit booth without Accept — drop board-reopen flag
+    void ResetBoothUi();   // game load: hide review/hints, clear state
     // Roster Photograph closes the board first; Accept reopens it with fresh portraits.
     void RequestReopenBoardAfterReview();
 }

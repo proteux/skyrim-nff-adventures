@@ -6,7 +6,9 @@
 
 namespace nffa::portrait {
     namespace {
-        constexpr std::uint32_t kEscape = 0x01;       // DIK_ESCAPE
+        // Esc is Magelight's UI-mode dismiss — do not use it for booth/review, or Fighting
+        // controls can stay disabled after an Escape/ExitUIMode race.
+        constexpr std::uint32_t kBackspace = 0x0E;    // DIK_BACK — cancel booth / discard review
         constexpr std::uint32_t kReturn = 0x1C;       // DIK_RETURN
         constexpr std::uint32_t kNumpadEnter = 0x9C;  // DIK_NUMPADENTER
         constexpr std::uint32_t kSpace = 0x39;        // DIK_SPACE — hold = live
@@ -26,7 +28,7 @@ namespace nffa::portrait {
             input->AddEventSink<RE::InputEvent*>(this);
             logger::info("Portrait input listening");
         } else {
-            logger::error("No input manager; portrait Esc/Enter will not work");
+            logger::error("No input manager; portrait Backspace/Enter will not work");
         }
     }
 
@@ -54,9 +56,9 @@ namespace nffa::portrait {
             if (!button->IsDown()) {
                 continue;
             }
-            if (code == kEscape) {
+            if (code == kBackspace) {
                 if (ReviewOpen()) {
-                    Retake();
+                    CancelReview();
                 } else if (Stage::Get().Active()) {
                     Stage::Get().Quit();
                 }

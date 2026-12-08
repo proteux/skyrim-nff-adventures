@@ -158,7 +158,7 @@ namespace nffa::portrait {
             }
             return static_cast<E>(i);
         }
-        // Keep looking (fine-aim) and Menu (Magelight review needs a cursor). Esc is handled by InputSink.
+        // Keep looking (fine-aim) and Menu (Magelight review needs a cursor). Backspace cancels (InputSink).
         constexpr auto kLockFlags = static_cast<RE::ControlMap::UEFlag>(
             static_cast<std::uint32_t>(UEFlag::kMovement) | static_cast<std::uint32_t>(UEFlag::kActivate) |
             static_cast<std::uint32_t>(UEFlag::kFighting));
@@ -251,6 +251,8 @@ namespace nffa::portrait {
         if (!active_ && !copy_) {
             RestoreSkinHeadSlots();
             FlushDisabledCopies();
+            // Still drop Fighting/Movement if a prior teardown skipped LeaveScene.
+            ForceUnlockControls();
             return;
         }
         // Shared skin bits first, uncull, FaceGen-ON heal live NPC (never FaceGen-off).
@@ -272,6 +274,7 @@ namespace nffa::portrait {
         liveTicksSinceSmp_ = 0;
         expression_ = Expression::Neutral;
         pose_ = Pose::IdleStand;
+        ForceUnlockControls();
     }
 
     void Stage::Abandon() {
@@ -1142,13 +1145,18 @@ namespace nffa::portrait {
         if (!map) {
             return;
         }
+        // Third arg is alterPOV — keep it identical on lock/unlock so the disable count matches.
         if (on && !controlsLocked_) {
             map->ToggleControls(kLockFlags, false, true);
             controlsLocked_ = true;
         } else if (!on && controlsLocked_) {
-            map->ToggleControls(kLockFlags, true, false);
+            map->ToggleControls(kLockFlags, true, true);
             controlsLocked_ = false;
         }
+    }
+
+    void Stage::ForceUnlockControls() {
+        LockControls(false);
     }
 
     void Stage::TrackClone(RE::Actor* copy) {
@@ -1435,9 +1443,11 @@ namespace nffa::portrait {
 
     void Stage::Quit() {
         if (!active_) {
+            ForceUnlockControls();
             return;
         }
         End();
+        OnBoothCancelled();
         Notify("Portrait cancelled");
     }
 }
