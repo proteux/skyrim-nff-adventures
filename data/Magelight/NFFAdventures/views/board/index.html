@@ -1515,6 +1515,30 @@ body::before {
 }
 .card .meta-line strong { color: var(--ink); font-weight: 600; }
 .card .meta-line [data-location] { color: var(--frost); }
+.card .lvl-row {
+  display: flex; align-items: center; gap: 8px;
+  flex: none;
+}
+.card .lvl-meter {
+  flex: 1; min-width: 48px; max-width: 120px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(126,184,212,0.12);
+  overflow: hidden;
+}
+.card .lvl-meter > i {
+  display: block; height: 100%; width: 0%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(224,161,90,0.55), var(--ember));
+}
+.card .lvl-meter.cap > i {
+  width: 100% !important;
+  background: rgba(126,184,212,0.35);
+}
+.card .lvl-cap {
+  font-size: 11px; color: var(--faint);
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
 .card .card-tabs {
   display: flex; gap: 2px;
   margin: 0 -2px;
@@ -4702,7 +4726,28 @@ function rosterCardSig(f) {
     tracked: !!f.tracked,
     filterSkill: state.roster.skill || '',
     focusSkill: f.focusSkill || '',
+    levelProgress: Math.round((f.levelProgress || 0) * 10) / 10,
+    levelProgressMax: f.levelProgressMax || 15,
+    levelCapped: !!f.levelCapped,
   });
+}
+
+function rosterLevelMeterHtml(f) {
+  const max = Math.max(1, Number(f.levelProgressMax) || 15);
+  const into = Math.max(0, Number(f.levelProgress) || 0);
+  if (f.levelCapped) {
+    return `<div class="lvl-row" title="At player level">
+      <span>Lv <strong>${f.level}</strong></span>
+      <div class="lvl-meter cap"><i style="width:100%"></i></div>
+      <span class="lvl-cap">At cap</span>
+    </div>`;
+  }
+  const pct = Math.max(0, Math.min(100, (into / max) * 100));
+  const shown = Math.round(into * 10) / 10;
+  return `<div class="lvl-row" title="Level XP ${shown} / ${max}">
+    <span>Lv <strong>${f.level}</strong></span>
+    <div class="lvl-meter"><i style="width:${pct}%"></i></div>
+  </div>`;
 }
 
 function bindRosterCard(el, f) {
@@ -4803,8 +4848,8 @@ function fillRosterCard(el, f) {
           ${statusBadge(f.status)}
         </div>
       </div>
+      ${rosterLevelMeterHtml(f)}
       <div class="meta-line">
-        <span>Lv <strong>${f.level}</strong></span>
         <span>Gear <strong>${Math.round(f.gearScore || 0)}</strong></span>
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}

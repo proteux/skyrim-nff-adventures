@@ -26,17 +26,33 @@ namespace nffa::mission {
         return sum;
     }
 
-    // Spend at most one level's worth of progress. Returns 1 if spent, else 0.
-    // progress is updated in place (reduced by threshold when spending).
-    inline int TrySpendCharLevelProgress(float& progress) {
-        if (progress + 0.001f < kCharLevelProgressThreshold) {
-            return 0;
+    // deficit = playerLevel - actorLevel (treat negative as 0).
+    // 0 behind → 1×; 10 → 2×; 30+ → 4×.
+    inline float CharLevelCatchupMult(int deficit) {
+        const float d = static_cast<float>(std::max(0, deficit));
+        return std::clamp(1.0f + d / 10.0f, 1.0f, 4.0f);
+    }
+
+    // Max character levels spendable in one mission success.
+    // 0–9 behind → 1; 10–19 → 2; …; 40+ → 5.
+    inline int CharLevelMaxGainsPerMission(int deficit) {
+        const int d = std::max(0, deficit);
+        return std::clamp(1 + d / 10, 1, 5);
+    }
+
+    // Spend up to maxLevels thresholds. Returns how many levels were spent (0..maxLevels).
+    // progress is updated in place.
+    inline int TrySpendCharLevelProgress(float& progress, int maxLevels = 1) {
+        const int cap = std::max(0, maxLevels);
+        int spent = 0;
+        while (spent < cap && progress + 0.001f >= kCharLevelProgressThreshold) {
+            progress -= kCharLevelProgressThreshold;
+            ++spent;
         }
-        progress -= kCharLevelProgressThreshold;
         if (progress < 0.0f) {
             progress = 0.0f;
         }
-        return 1;
+        return spent;
     }
 
     // pillar: 0 Combat, 1 Stealth, 2 Arcane, 3 Dig (SkillPillar).

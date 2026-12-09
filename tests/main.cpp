@@ -281,6 +281,8 @@ int main() {
         CHECK(SkillXpBump(3, 1.0f, 0.35f) > 1.4f && SkillXpBump(3, 1.0f, 0.35f) < 1.5f);
         {
             using nffa::mission::AttributeBumpForPillar;
+            using nffa::mission::CharLevelCatchupMult;
+            using nffa::mission::CharLevelMaxGainsPerMission;
             using nffa::mission::CharLevelProgressFromGains;
             using nffa::mission::TrySpendCharLevelProgress;
             using nffa::mission::kCharLevelProgressThreshold;
@@ -305,10 +307,30 @@ int main() {
             progress = kCharLevelProgressThreshold;
             CHECK(TrySpendCharLevelProgress(progress) == 1);
             CHECK(progress < 0.01f);
-            // Banked multi-threshold still only spends one per call.
+            // Default maxLevels=1: banked multi-threshold still only spends one.
             progress = kCharLevelProgressThreshold * 3.0f;
             CHECK(TrySpendCharLevelProgress(progress) == 1);
             CHECK(progress > kCharLevelProgressThreshold * 1.9f);
+            // Catch-up can spend multiple.
+            progress = kCharLevelProgressThreshold * 3.0f;
+            CHECK(TrySpendCharLevelProgress(progress, 3) == 3);
+            CHECK(progress < 0.01f);
+            progress = kCharLevelProgressThreshold * 4.0f;
+            CHECK(TrySpendCharLevelProgress(progress, 2) == 2);
+            CHECK(progress > kCharLevelProgressThreshold * 1.9f &&
+                  progress < kCharLevelProgressThreshold * 2.1f);
+
+            CHECK(CharLevelCatchupMult(0) == 1.0f);
+            CHECK(CharLevelCatchupMult(-5) == 1.0f);
+            CHECK(CharLevelCatchupMult(10) == 2.0f);
+            CHECK(CharLevelCatchupMult(30) == 4.0f);
+            CHECK(CharLevelCatchupMult(100) == 4.0f);
+            CHECK(CharLevelMaxGainsPerMission(0) == 1);
+            CHECK(CharLevelMaxGainsPerMission(9) == 1);
+            CHECK(CharLevelMaxGainsPerMission(10) == 2);
+            CHECK(CharLevelMaxGainsPerMission(39) == 4);
+            CHECK(CharLevelMaxGainsPerMission(40) == 5);
+            CHECK(CharLevelMaxGainsPerMission(100) == 5);
 
             const auto combat = AttributeBumpForPillar(0);
             CHECK(combat.health == 10.0f && combat.magicka == 2.0f && combat.stamina == 6.0f);

@@ -53,6 +53,8 @@ namespace nffa::mission {
         // If no focus is set, star the highest permanent trainable skill and persist it.
         // Returns the focus key (existing or newly defaulted); empty if actor/key unavailable.
         std::string EnsureSkillFocus(std::uint32_t formId);
+        // Banked skill-gain pool toward next character level (0 if none).
+        float CharLevelProgress(std::uint32_t formId) const;
 
         int OrderRank() const;       // adventure level (from XP)
         int Successes() const;       // vanity win counter

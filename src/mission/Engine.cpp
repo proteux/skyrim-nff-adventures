@@ -1350,17 +1350,22 @@ namespace nffa::mission {
                 auto gains = game::ApplySkillXp(actor, m.family, m.tier, perf, focusAv, xpScale);
                 const auto actorKey = ActorKeyUnlocked(m.memberFormIds[mi]);
                 if (!actorKey.empty()) {
-                    auto& progress = charLevelProgressByKey_[actorKey];
-                    progress += CharLevelProgressFromGains(gains);
                     auto* player = RE::PlayerCharacter::GetSingleton();
-                    const bool underCap = actor && player && actor->GetLevel() < player->GetLevel();
-                    if (underCap && TrySpendCharLevelProgress(progress) > 0) {
-                        const int leveled = game::ApplyCharacterLevel(actor);
-                        if (leveled == 0) {
-                            progress += kCharLevelProgressThreshold;
-                        }
-                        if (mi < report.memberDetails.size()) {
-                            report.memberDetails[mi].levelsGained = leveled;
+                    const int actorLvl = actor ? static_cast<int>(actor->GetLevel()) : 0;
+                    const int playerLvl = player ? static_cast<int>(player->GetLevel()) : 0;
+                    const int deficit = std::max(0, playerLvl - actorLvl);
+                    auto& progress = charLevelProgressByKey_[actorKey];
+                    progress += CharLevelProgressFromGains(gains) * CharLevelCatchupMult(deficit);
+                    if (deficit > 0) {
+                        const int want = TrySpendCharLevelProgress(progress, CharLevelMaxGainsPerMission(deficit));
+                        if (want > 0) {
+                            const int leveled = game::ApplyCharacterLevel(actor, want);
+                            if (leveled < want) {
+                                progress += kCharLevelProgressThreshold * static_cast<float>(want - leveled);
+                            }
+                            if (mi < report.memberDetails.size()) {
+                                report.memberDetails[mi].levelsGained = leveled;
+                            }
                         }
                     }
                 }
@@ -1795,6 +1800,16 @@ namespace nffa::mission {
         }
         const auto it = skillFocusByKey_.find(key);
         return it == skillFocusByKey_.end() ? std::string{} : it->second;
+    }
+
+    float Engine::CharLevelProgress(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return 0.0f;
+        }
+        const auto it = charLevelProgressByKey_.find(key);
+        return it == charLevelProgressByKey_.end() ? 0.0f : it->second;
     }
 
     std::string Engine::SetSkillFocus(std::uint32_t formId, std::string_view skillKey) {

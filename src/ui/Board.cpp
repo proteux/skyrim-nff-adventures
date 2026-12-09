@@ -9,6 +9,7 @@
 #include "game/TutorialNotify.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
+#include "mission/CharacterLevel.h"
 #include "mission/ConsumableFormulas.h"
 #include "mission/Engine.h"
 #include "mission/PhaseDelay.h"
@@ -331,8 +332,14 @@ namespace nffa::ui {
                         }
                     }
                 }
+                const auto actorLevel = actor->GetLevel();
+                std::uint16_t playerLevel = 0;
+                if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+                    playerLevel = player->GetLevel();
+                }
+                const bool levelCapped = playerLevel > 0 && actorLevel >= playerLevel;
                 nlohmann::json row = { { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
-                    { "level", actor->GetLevel() }, { "gearScore", power.gear }, { "skillScore", power.skills },
+                    { "level", actorLevel }, { "gearScore", power.gear }, { "skillScore", power.skills },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
                     { "equipment", EquipmentJson(actor, chest) },
@@ -342,6 +349,9 @@ namespace nffa::ui {
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
                     { "focusSkill", eng.EnsureSkillFocus(id) },
+                    { "levelProgress", eng.CharLevelProgress(id) },
+                    { "levelProgressMax", mission::kCharLevelProgressThreshold },
+                    { "levelCapped", levelCapped },
                     { "portraitRev", portraitRev }, { "location", ActorPlaceName(actor) } };
                 PushVitals(row, actor);
                 arr.push_back(std::move(row));

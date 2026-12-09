@@ -920,46 +920,50 @@ namespace nffa::game {
         return gains;
     }
 
-    int ApplyCharacterLevel(RE::Actor* actor) {
-        if (!actor) {
+    int ApplyCharacterLevel(RE::Actor* actor, int levels) {
+        if (!actor || levels <= 0) {
             return 0;
         }
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return 0;
         }
-        const auto curLevel = static_cast<std::uint16_t>(actor->GetLevel());
-        const auto playerLevel = static_cast<std::uint16_t>(player->GetLevel());
-        if (curLevel == 0 || curLevel >= playerLevel) {
-            return 0;
-        }
         auto* npc = actor->GetActorBase();
         if (!npc) {
             return 0;
         }
-        if (npc->HasPCLevelMult()) {
-            npc->SetFlagBit(RE::ACTOR_BASE_DATA::Flag::kPCLevelMult, false, true);
-        }
-        const auto newLevel = static_cast<std::uint16_t>(curLevel + 1);
-        npc->actorData.level = newLevel;
-        npc->AddChange(RE::TESNPC::ChangeFlags::kBaseData);
+        const auto playerLevel = static_cast<std::uint16_t>(player->GetLevel());
+        int applied = 0;
+        for (int i = 0; i < levels; ++i) {
+            const auto curLevel = static_cast<std::uint16_t>(actor->GetLevel());
+            if (curLevel == 0 || curLevel >= playerLevel) {
+                break;
+            }
+            if (npc->HasPCLevelMult()) {
+                npc->SetFlagBit(RE::ACTOR_BASE_DATA::Flag::kPCLevelMult, false, true);
+            }
+            const auto newLevel = static_cast<std::uint16_t>(curLevel + 1);
+            npc->actorData.level = newLevel;
+            npc->AddChange(RE::TESNPC::ChangeFlags::kBaseData);
 
-        auto* av = actor->AsActorValueOwner();
-        if (av) {
-            const auto bump = mission::AttributeBumpForPillar(mission::SkillPillar(actor));
-            if (bump.health > 0.0f) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kHealth, bump.health);
+            auto* av = actor->AsActorValueOwner();
+            if (av) {
+                const auto bump = mission::AttributeBumpForPillar(mission::SkillPillar(actor));
+                if (bump.health > 0.0f) {
+                    av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kHealth, bump.health);
+                }
+                if (bump.magicka > 0.0f) {
+                    av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kMagicka, bump.magicka);
+                }
+                if (bump.stamina > 0.0f) {
+                    av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kStamina, bump.stamina);
+                }
             }
-            if (bump.magicka > 0.0f) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kMagicka, bump.magicka);
-            }
-            if (bump.stamina > 0.0f) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kStamina, bump.stamina);
-            }
+            ++applied;
+            NFFA_DEBUG("Character level: {:08X} {} -> {} (pillar {})", actor->GetFormID(), curLevel, newLevel,
+                mission::SkillPillar(actor));
         }
-        NFFA_DEBUG("Character level: {:08X} {} -> {} (pillar {})", actor->GetFormID(), curLevel, newLevel,
-            mission::SkillPillar(actor));
-        return 1;
+        return applied;
     }
 
     void SetHaulChest(RE::TESObjectREFR* chest) {
