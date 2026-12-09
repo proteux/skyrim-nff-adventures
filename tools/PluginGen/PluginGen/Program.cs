@@ -686,9 +686,31 @@ mod.Colors.Add(hairTintHag);
 mod.Colors.Add(hairTintAsh);
 mod.Colors.Add(hairTintDaedra);
 mod.Colors.Add(hairTintDark);
+// Depart send-off: Travel to the actor's null-keyword linked ref (runtime points it at a temp marker).
+var travelTemplatePack = skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0FB904)
+    ?? throw new InvalidOperationException("Missing BardSongsBardSpotTravel (0x0FB904) in Skyrim.esm");
+var departTravel = travelTemplatePack.Duplicate(Key(0x880));
+departTravel.EditorID = "nffa_DepartTravel";
+departTravel.Flags = Package.Flag.MustComplete
+    | Package.Flag.PreferredSpeed
+    | Package.Flag.ContinueIfPcNear;
+departTravel.PreferredSpeed = Package.Speed.Walk;
+departTravel.OwnerQuest.Clear();
+if (departTravel.Data.TryGetValue(0, out var departLocData) && departLocData is PackageDataLocation departLoc)
+{
+    departLoc.Name = "Place to Travel";
+    departLoc.Location = new LocationTargetRadius
+    {
+        Radius = 160,
+        Target = new LocationKeyword(), // null keyword = default linked ref
+    };
+}
+Console.WriteLine($"Depart travel package {departTravel.FormKey}");
+
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.Factions.Add(portraitCloneFac);
+mod.Packages.Add(departTravel);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);

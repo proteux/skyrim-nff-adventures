@@ -1,5 +1,6 @@
 #include "Version.h"
 #include "game/ActivateSink.h"
+#include "game/Depart.h"
 #include "game/Nff.h"
 #include "game/Papyrus.h"
 #include "game/Park.h"
@@ -18,6 +19,7 @@
 namespace {
     constexpr RE::FormID kHoldMarkerLocalId = 0x831;
     constexpr RE::FormID kHaulChestLocalId = 0x849;
+    constexpr RE::FormID kDepartTravelLocalId = 0x880;
     constexpr const char* kEsp = "NFFAdventures.esp";
 
     void InitLogging() {
@@ -62,6 +64,16 @@ namespace {
         nffa::game::SetHaulChest(chest);
     }
 
+    void ResolveDepartTravel() {
+        auto* data = RE::TESDataHandler::GetSingleton();
+        auto* pack = data ? data->LookupForm<RE::TESPackage>(kDepartTravelLocalId, kEsp) : nullptr;
+        if (!pack) {
+            logger::warn("Depart travel package {:06X} not found in {}", kDepartTravelLocalId, kEsp);
+            return;
+        }
+        nffa::game::SetDepartTravelPackage(pack);
+    }
+
     void OnDataLoaded() {
         nffa::game::RegisterActivateSink();
         nffa::mutation::RegisterBeastFormSink();
@@ -72,6 +84,7 @@ namespace {
         nffa::mutation::InitAppearanceApis();
         ResolveHoldMarker();
         ResolveHaulChest();
+        ResolveDepartTravel();
         nffa::game::RebuildGearLootPool();
         nffa::game::RebuildSpellLearnPool();
         nffa::mission::Engine::Get().RefreshOffers(true);

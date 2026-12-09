@@ -6,17 +6,22 @@
 
 namespace RE {
     class Actor;
+    class TESPackage;
 }
 
 namespace nffa::game {
-    // True when the actor can PathTo away near the player (same exterior worldspace, or same interior).
+    // Bound at data load from NFFAdventures.esp nffa_DepartTravel (0x880).
+    void SetDepartTravelPackage(RE::TESPackage* pack);
+    RE::TESPackage* DepartTravelPackage();
+
+    // True when the actor can walk away near the player (same exterior worldspace, or same interior).
     bool CanDepartWalk(RE::Actor* actor);
 
-    // Queue send-off jobs (door approach indoors, zone bearing outdoors). PathTo/Park wait until
-    // Magelight unpauses — Call from Dispatch only (not board close/load).
+    // Queue send-off jobs (door approach indoors, zone bearing outdoors). Package apply / park wait
+    // until Magelight unpauses — call from Dispatch only (not board close/load).
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
 
-    // After UI unpauses: at most 2 PathTos at once (queue the rest), repath vs NFF sandbox, park. Engine::Tick.
+    // After UI unpauses: apply Travel package (re-assert vs NFF sandbox), park on arrive/timeout.
     void TickDepart();
 
     // Drop walk jobs without parking (mission complete/recall handles the actor).

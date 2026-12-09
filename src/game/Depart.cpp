@@ -19,26 +19,28 @@ namespace nffa::game {
         constexpr auto kWalkTimeout = std::chrono::seconds(18);
         constexpr auto kDoorTimeout = std::chrono::seconds(30);
         constexpr auto kMinWalkBeforeArrive = std::chrono::seconds(3);
-        constexpr auto kRepathEvery = std::chrono::seconds(2);
-        // PathToReference is latent and fragile under Papyrus load — only a couple stick at once.
-        constexpr int kMaxConcurrentPaths = 2;
+        constexpr auto kReassertEvery = std::chrono::seconds(2);
 
         // Skyrim.esm XMarkerHeading
         constexpr RE::FormID kXMarkerHeading = 0x34;
 
+        RE::TESPackage* g_departTravel = nullptr;
+
         struct DepartJob {
             std::uint32_t actorId = 0;
             RE::ObjectRefHandle dest;
+            RE::ObjectRefHandle savedLinked;  // prior null-keyword linked ref (may be empty)
             bool ownsDest = false;
             bool skipWalk = false;
             bool pathStarted = false;
             bool doorWalk = false;
+            bool linkedApplied = false;
             float startX = 0.0f;
             float startY = 0.0f;
             float startDist = 0.0f;
             std::chrono::steady_clock::time_point deadline{};
             std::chrono::steady_clock::time_point earliestArrive{};
-            std::chrono::steady_clock::time_point nextPathAt{};
+            std::chrono::steady_clock::time_point nextAssertAt{};
         };
 
         std::mutex g_mx;
@@ -49,27 +51,54 @@ namespace nffa::game {
             return !ui || !ui->GameIsPaused();
         }
 
-        void CallPathTo(RE::Actor* actor, RE::TESObjectREFR* dest, float walkRunPercent) {
-            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-            if (!vm || !actor || !dest) {
+        float Dist2D(float ax, float ay, float bx, float by) {
+            return mission::Distance2D(ax, ay, bx, by);
+        }
+
+        void ApplyLinkedRef(RE::Actor* actor, RE::TESObjectREFR* target) {
+            if (!actor) {
                 return;
             }
-            auto* policy = vm->GetObjectHandlePolicy();
-            if (!policy) {
+            // null keyword = CK default linked ref (package LocationKeyword with null link).
+            actor->extraList.SetLinkedRef(target, nullptr);
+        }
+
+        void SaveAndSetLinkedRef(DepartJob& job, RE::Actor* actor, RE::TESObjectREFR* marker) {
+            if (!actor || !marker) {
                 return;
             }
-            const auto handle = policy->GetHandleForObject(actor->GetFormType(), actor);
-            if (!handle || handle == static_cast<RE::VMHandle>(0)) {
-                logger::warn("Depart: no VM handle for {:08X}", actor->GetFormID());
+            if (auto* prior = actor->GetLinkedRef(nullptr)) {
+                job.savedLinked = prior->CreateRefHandle();
+            } else {
+                job.savedLinked.reset();
+            }
+            ApplyLinkedRef(actor, marker);
+            job.linkedApplied = true;
+        }
+
+        void RestoreLinkedRef(DepartJob& job, RE::Actor* actor) {
+            if (!actor || !job.linkedApplied) {
                 return;
+            }
+            auto prior = job.savedLinked.get();
+            ApplyLinkedRef(actor, prior ? prior.get() : nullptr);
+            job.savedLinked.reset();
+            job.linkedApplied = false;
+        }
+
+        bool ApplyDepartPackage(RE::Actor* actor) {
+            if (!actor || !g_departTravel) {
+                return false;
+            }
+            auto* process = actor->GetActorRuntimeData().currentProcess;
+            if (!process) {
+                return false;
             }
             actor->EnableAI(true);
-            auto* args =
-                RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(dest), float{ walkRunPercent });
-            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
-            if (!vm->DispatchMethodCall(handle, "Actor", "PathToReference", args, callback)) {
-                logger::warn("Depart: PathToReference failed for {:08X}", actor->GetFormID());
-            }
+            process->SetRunOncePackage(g_departTravel, actor);
+            // immediate=true, resetAI=false — resetAI=true froze actors in the portrait booth.
+            actor->EvaluatePackage(true, false);
+            return true;
         }
 
         void CleanupDest(DepartJob& job) {
@@ -86,14 +115,11 @@ namespace nffa::game {
 
         void FinishDepartJob(DepartJob& job) {
             if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId)) {
+                RestoreLinkedRef(job, actor);
                 logger::info("Depart park {:08X}", job.actorId);
                 ParkActor(actor);
             }
             CleanupDest(job);
-        }
-
-        float Dist2D(float ax, float ay, float bx, float by) {
-            return mission::Distance2D(ax, ay, bx, by);
         }
 
         bool NearDest(RE::Actor* actor, RE::TESObjectREFR* dest) {
@@ -117,7 +143,6 @@ namespace nffa::game {
             if (job.skipWalk) {
                 return true;
             }
-            // Still waiting for a PathTo slot — never park from the queue.
             if (!job.pathStarted) {
                 return false;
             }
@@ -138,7 +163,6 @@ namespace nffa::game {
             if (now < job.earliestArrive || !NearDest(actor, dest.get())) {
                 return false;
             }
-            // Already standing on the door: allow arrive after min time. Otherwise require a real step.
             if (job.startDist <= kArriveUnits + 32.0f) {
                 return true;
             }
@@ -283,22 +307,12 @@ namespace nffa::game {
             const auto now = std::chrono::steady_clock::now();
             job.deadline = now + (doorWalk ? kDoorTimeout : kWalkTimeout);
             job.earliestArrive = now + kMinWalkBeforeArrive;
-            job.nextPathAt = now;
+            job.nextAssertAt = now;
             return job;
         }
 
-        int CountActivePaths(const std::vector<DepartJob>& jobs) {
-            int n = 0;
-            for (const auto& j : jobs) {
-                if (j.pathStarted && !j.skipWalk) {
-                    ++n;
-                }
-            }
-            return n;
-        }
-
-        void StartOrRepath(DepartJob& job, std::chrono::steady_clock::time_point now) {
-            if (job.skipWalk || now < job.nextPathAt) {
+        void StartOrReassert(DepartJob& job, std::chrono::steady_clock::time_point now) {
+            if (job.skipWalk || now < job.nextAssertAt) {
                 return;
             }
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId);
@@ -306,7 +320,22 @@ namespace nffa::game {
             if (!actor || !actor->Is3DLoaded() || !dest || !CanDepartWalk(actor)) {
                 return;
             }
-            CallPathTo(actor, dest.get(), 1.0f);
+            if (!g_departTravel) {
+                return;
+            }
+
+            if (!job.linkedApplied) {
+                SaveAndSetLinkedRef(job, actor, dest.get());
+            } else {
+                // Marker handle can go stale; keep the link pointed at the live dest.
+                ApplyLinkedRef(actor, dest.get());
+            }
+
+            if (!ApplyDepartPackage(actor)) {
+                logger::warn("Depart: package apply failed for {:08X}", job.actorId);
+                return;
+            }
+
             if (!job.pathStarted) {
                 job.pathStarted = true;
                 const auto p = actor->GetPosition();
@@ -316,10 +345,10 @@ namespace nffa::game {
                 job.startDist = Dist2D(p.x, p.y, d.x, d.y);
                 job.earliestArrive = now + kMinWalkBeforeArrive;
                 job.deadline = now + (job.doorWalk ? kDoorTimeout : kWalkTimeout);
-                logger::info("Depart PathTo {:08X} -> {:08X} (dist={:.0f})", job.actorId, dest->GetFormID(),
+                logger::info("Depart package {:08X} -> {:08X} (dist={:.0f})", job.actorId, dest->GetFormID(),
                     job.startDist);
             }
-            job.nextPathAt = now + kRepathEvery;
+            job.nextAssertAt = now + kReassertEvery;
         }
 
         void ReturnOne(RE::Actor* actor) {
@@ -341,6 +370,15 @@ namespace nffa::game {
         }
     }
 
+    void SetDepartTravelPackage(RE::TESPackage* pack) {
+        g_departTravel = pack;
+        if (pack) {
+            logger::info("Depart travel package {:08X}", pack->GetFormID());
+        }
+    }
+
+    RE::TESPackage* DepartTravelPackage() { return g_departTravel; }
+
     bool CanDepartWalk(RE::Actor* actor) {
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!actor || !player || actor == player || !actor->Is3DLoaded()) {
@@ -358,6 +396,11 @@ namespace nffa::game {
 
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone) {
         const auto dest = mission::ZoneXy(zone);
+        const bool havePack = g_departTravel != nullptr;
+        if (!havePack) {
+            logger::warn("Depart travel package missing — walkers will park after UI");
+        }
+
         std::vector<DepartJob> started;
         for (auto id : memberIds) {
             auto* actor = ActorByFormId(id);
@@ -367,8 +410,9 @@ namespace nffa::game {
             }
             actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
 
-            if (!CanDepartWalk(actor)) {
-                logger::info("Depart {:08X}: not near player — park after UI", id);
+            if (!havePack || !CanDepartWalk(actor)) {
+                logger::info("Depart {:08X}: {} — park after UI", id,
+                    havePack ? "not near player" : "no travel package");
                 started.push_back(MakeJob(id, nullptr, false, true, false, actor));
                 continue;
             }
@@ -399,7 +443,7 @@ namespace nffa::game {
         if (!started.empty()) {
             std::lock_guard lock(g_mx);
             g_jobs.insert(g_jobs.end(), started.begin(), started.end());
-            logger::info("Depart queued {} walker(s); {} concurrent max", started.size(), kMaxConcurrentPaths);
+            logger::info("Depart queued {} walker(s)", started.size());
         }
     }
 
@@ -412,21 +456,9 @@ namespace nffa::game {
         std::vector<DepartJob> done;
         {
             std::lock_guard lock(g_mx);
-            int active = CountActivePaths(g_jobs);
-
-            // Repath anyone already walking; start new walkers only while under the concurrent cap.
             for (auto& job : g_jobs) {
-                if (job.skipWalk) {
-                    continue;
-                }
-                if (job.pathStarted) {
-                    StartOrRepath(job, now);
-                } else if (active < kMaxConcurrentPaths) {
-                    const bool wasStarted = job.pathStarted;
-                    StartOrRepath(job, now);
-                    if (job.pathStarted && !wasStarted) {
-                        ++active;
-                    }
+                if (!job.skipWalk) {
+                    StartOrReassert(job, now);
                 }
             }
 
@@ -459,6 +491,9 @@ namespace nffa::game {
             }
         }
         if (found) {
+            if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorId)) {
+                RestoreLinkedRef(removed, actor);
+            }
             CleanupDest(removed);
         }
     }
