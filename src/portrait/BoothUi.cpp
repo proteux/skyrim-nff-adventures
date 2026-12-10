@@ -78,7 +78,10 @@ namespace nffa::portrait {
         void DiscardReview(bool magelightAlreadyExited) {
             // Accept/Retake/Cancel already closed the view; Magelight still sends UIModeExited.
             if (!g_reviewOpen && !g_reviewHoldsUiMode) {
-                Stage::Get().ForceUnlockControls();
+                // Retake reopens the booth before this fires — do not unlock Jump under it.
+                if (!Stage::Get().Active()) {
+                    Stage::Get().ForceUnlockControls();
+                }
                 return;
             }
             DeletePendingPngs();

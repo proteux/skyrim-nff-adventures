@@ -314,8 +314,9 @@ EndFunction
 
 ; --- Adventure kit (NFF Normal outfit) refresh ---
 ; Blank → rebuild leveled list from Normal chest → custom outfit.
-; When New Day New Duds is present, re-roll Normal then WriteList(pickedOnly)
-; so new kit pieces can be worn without dumping the full chest (enforce flicker).
+; Dismissed followers use Normal (NFF SwitchDismiss), including when parked at home.
+; With NDND: also push the chest into ndnd_normal_pick so enforce keeps this kit.
+; Always blank→SetOutfit (NDND WriteList can return ok via ListMatches without re-dressing).
 
 ndnd_RandomHomeScript Function GetNdnd()
 	return Game.GetFormFromFile(0x800, "NewDayNewDuds.esp") as ndnd_RandomHomeScript
@@ -323,6 +324,11 @@ EndFunction
 
 Bool Function NdndPresent()
 	return GetNdnd() != None
+EndFunction
+
+; Must match New Day New Duds / Outfit Cannon Normal pick key.
+String Function NdndNormalPickKey()
+	Return "ndnd_normal_pick"
 EndFunction
 
 nwsFollowerSetsScript Function GetNffSets()
@@ -360,6 +366,22 @@ Outfit Function NffCustomOutfit(Actor akTarget, nwsFollowerSetsScript sets)
 	Return sets.nwsFFOutfitsCustom.GetAt(slot) as Outfit
 EndFunction
 
+; Sync NDND's Normal "today" pick to the adventure kit so enforce keeps this look.
+Function SyncNdndNormalPick(Actor akTarget, Form[] pieces, Int count)
+	If !akTarget || !NdndPresent() || count < 0
+		Return
+	EndIf
+	String key = NdndNormalPickKey()
+	StorageUtil.FormListClear(akTarget, key)
+	Int i = 0
+	While i < count
+		If pieces[i]
+			StorageUtil.FormListAdd(akTarget, key, pieces[i], false)
+		EndIf
+		i += 1
+	EndWhile
+EndFunction
+
 ; Returns "ok:..." or an error string for the C++ callback.
 String Function RefreshNormalOutfitFromChest(Actor akTarget)
 	If !akTarget
@@ -370,20 +392,6 @@ String Function RefreshNormalOutfitFromChest(Actor akTarget)
 	EndIf
 	If Game.GetDialogueTarget() == akTarget as ObjectReference
 		Return "Finish talking first"
-	EndIf
-
-	; NDND: force-random Normal re-pick from the live chest, then apply that pick.
-	; Do not dump the full chest into the LL (enforce would flicker it back).
-	ndnd_RandomHomeScript ndnd = GetNdnd()
-	If ndnd
-		ndnd.RollOutfit(akTarget, 0, false, true)
-		Int written = ndnd.WriteList(akTarget, 0, true, false, true)
-		If written == 1
-			Return "ok:ndnd-normal-pick"
-		ElseIf written == 0
-			Return "They are busy"
-		EndIf
-		Return "Kit updated — NDND will dress on next roll"
 	EndIf
 
 	nwsFollowerSetsScript sets = GetNffSets()
@@ -425,6 +433,9 @@ String Function RefreshNormalOutfitFromChest(Actor akTarget)
 		i += 1
 	EndWhile
 
+	; Pin NDND pick to this kit before SetOutfit so a later enforce cannot revert.
+	SyncNdndNormalPick(akTarget, pieces, count)
+
 	list.Revert()
 	i = 0
 	While i < count
@@ -434,14 +445,23 @@ String Function RefreshNormalOutfitFromChest(Actor akTarget)
 		i += 1
 	EndWhile
 
+	; Always blank→custom. Matching LL alone does not re-dress (NDND ListMatches trap).
+	; Dismissed followers are already on Normal (NFF SwitchDismiss); do not touch OutTypeFac.
+	; SetOutfit(custom) with no blank does nothing if they already wear that Outfit form —
+	; so when 3D is not loaded we still blank after a short wait once they are, via queue.
 	Bool loaded = akTarget.Is3DLoaded()
 	If loaded
 		akTarget.SetOutfit(sets.nwsFFBlankOutfit, false)
 		Utility.WaitMenuMode(0.3)
-	EndIf
-	akTarget.SetOutfit(custom, false)
-	If loaded
+		akTarget.SetOutfit(custom, false)
 		Utility.WaitMenuMode(0.1)
+	Else
+		; LL is updated; force a blank→custom the next time they are present.
+		akTarget.SetOutfit(sets.nwsFFBlankOutfit, false)
+		akTarget.SetOutfit(custom, false)
+	EndIf
+	If NdndPresent()
+		Return "ok:nff-normal+ndnd"
 	EndIf
 	Return "ok:nff-normal"
 EndFunction

@@ -531,7 +531,30 @@ namespace nffa::portrait {
             return;
         }
         using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+
+        // PlaceAtMe clones spawn in the ActorBase default outfit. EquipObject on an
+        // occupied slot often leaves that piece on — subject's worn kit never shows,
+        // and Strip/unequip later only sees the leftover default. Clear first.
+        {
+            std::unordered_set<RE::FormID> stripSeen;
+            std::uint32_t stripped = 0;
+            for (std::uint32_t bit = 0; bit < 32; ++bit) {
+                const auto slot = static_cast<Slot>(1u << bit);
+                auto* armor = to->GetWornArmor(slot);
+                if (!armor || !stripSeen.insert(armor->GetFormID()).second) {
+                    continue;
+                }
+                mgr->UnequipObject(to, armor, nullptr, 1, nullptr, false, true, false, true);
+                ++stripped;
+            }
+            if (stripped > 0) {
+                logger::info("Portrait stage: stripped {} default outfit piece(s) on clone {:08X}", stripped,
+                    to->GetFormID());
+            }
+        }
+
         std::unordered_set<RE::FormID> seen;
+        std::uint32_t equipped = 0;
         for (std::uint32_t bit = 0; bit < 32; ++bit) {
             const auto slot = static_cast<Slot>(1u << bit);
             auto* armor = from->GetWornArmor(slot);
@@ -543,7 +566,10 @@ namespace nffa::portrait {
                 to->AddObjectToContainer(armor, nullptr, 1, nullptr);
             }
             mgr->EquipObject(to, armor, nullptr, 1, nullptr, false, true, false, true);
+            ++equipped;
         }
+        logger::info("Portrait stage: copied {} worn armor piece(s) {:08X} -> {:08X}", equipped, from->GetFormID(),
+            to->GetFormID());
     }
 
     void Stage::RestoreSkinHeadSlots() {

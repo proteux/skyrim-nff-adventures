@@ -40,12 +40,14 @@ namespace nffa::game {
                 return false;
             }
             if (auto* armor = obj->As<RE::TESObjectARMO>()) {
+                using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
                 const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
                 for (std::uint32_t bit = 0; bit < 32; ++bit) {
                     if ((mask & (1u << bit)) == 0) {
                         continue;
                     }
-                    if (player->GetWornArmor(static_cast<RE::BIPED_OBJECT>(bit)) == armor) {
+                    // GetWornArmor wants a biped bitmask (1<<bit), not a BIPED_OBJECT index.
+                    if (player->GetWornArmor(static_cast<Slot>(1u << bit)) == armor) {
                         return true;
                     }
                 }
