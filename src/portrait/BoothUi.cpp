@@ -148,7 +148,7 @@ namespace nffa::portrait {
             if (!g_hintsOpen) {
                 Notify(std::format(
                     "Portrait ready - look for background, hold Space live, [/] expression, ,/. pose, Enter shoot, "
-                    "Backspace cancel{}",
+                    "Q cancel{}",
                     name.empty() ? "" : std::format(" ({})", name)));
             }
             g_hintsOpen = true;

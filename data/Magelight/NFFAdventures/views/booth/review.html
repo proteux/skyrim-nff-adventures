@@ -31,7 +31,7 @@
   <button id="retake">Retake</button>
   <button class="primary" id="accept">Accept</button>
 </div>
-<p style="color:#a89880;font-size:12px;margin:0">Backspace = discard · Esc also discards · Accept keeps the PNGs</p>
+<p style="color:#a89880;font-size:12px;margin:0">Q = discard · Esc also discards · Accept keeps the PNGs</p>
 <script>
 function send(cmd) {
   if (window.magelight && magelight.send) magelight.send('nffaBooth', JSON.stringify({ cmd }));
@@ -45,9 +45,9 @@ window.__nffaBooth = {
 };
 document.getElementById('retake').onclick = () => send('retake');
 document.getElementById('accept').onclick = () => send('accept');
-// Magelight holds the keyboard in UI mode — Backspace must come from the page.
+// Magelight holds the keyboard in UI mode — Q must come from the page.
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Backspace') {
+  if (e.key === 'q' || e.key === 'Q') {
     e.preventDefault();
     send('cancel');
   }

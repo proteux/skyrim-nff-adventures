@@ -14,14 +14,16 @@ namespace nffa::portrait {
         bool g_loggedConsoleFallback = false;
         bool g_useConsoleOnly = false;
 
-        bool TryDynamicHdtFullReload(RE::Actor* actor) {
+        bool TryDynamicHdtReload(RE::Actor* actor, bool full) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm) {
                 return false;
             }
             // Pack as TESObjectREFR* — Actor* isn't always is_return_convertible for MakeFunctionArguments.
-            // full=true → skeleton.reloadMeshes() (snap/rebuild; soft=false preserved old poses).
-            auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), true);
+            // full=true → skeleton.reloadMeshes() (wipes pose). soft=false preserves bones.
+            // Literals only — MakeFunctionArguments deduces bool& from a named bool.
+            auto* args = full ? RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), true)
+                              : RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), false);
             RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
             return vm->DispatchStaticCall("DynamicHDT", "ResetPhysics", args, callback);
         }
@@ -38,7 +40,7 @@ namespace nffa::portrait {
         }
     }
 
-    void RebindPhysics(RE::Actor* actor) {
+    void RebindPhysics(RE::Actor* actor, bool full) {
         if (!actor) {
             return;
         }
@@ -50,12 +52,19 @@ namespace nffa::portrait {
             return;
         }
 
-        if (!g_useConsoleOnly && TryDynamicHdtFullReload(actor)) {
+        if (!g_useConsoleOnly && TryDynamicHdtReload(actor, full)) {
             if (!g_loggedDynamicOk) {
                 g_loggedDynamicOk = true;
-                logger::info("Portrait: DynamicHDT.ResetPhysics(full) queued for clone {:08X}", actor->GetFormID());
+                logger::info("Portrait: DynamicHDT.ResetPhysics({}) queued for clone {:08X}", full ? "full" : "soft",
+                    actor->GetFormID());
             }
-            NFFA_DEBUG("Portrait: SMP full rebind clone {:08X}", actor->GetFormID());
+            NFFA_DEBUG("Portrait: SMP {} rebind clone {:08X}", full ? "full" : "soft", actor->GetFormID());
+            return;
+        }
+
+        // Console smp reset is always a full rebuild — avoid it after a posed freeze.
+        if (!full) {
+            NFFA_DEBUG("Portrait: skip console smp reset (soft rebind, DynamicHDT unavailable)");
             return;
         }
 

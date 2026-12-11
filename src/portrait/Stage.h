@@ -38,7 +38,7 @@ namespace nffa::portrait {
     // Subject faces the camera; player look picks the background. World time stays
     // running (FaceGen KeyframesUpdate needs dt). Hold Space = live AI + UpdateAnimation
     // settle + reassert expression; DoNothing package (no AI reset) blocks pathing.
-    // Release = AI off. Enter/Photograph = Take, Backspace = Quit. Magelight is review-only.
+    // Release = AI off. Enter/Photograph = Take, Q = Quit. Magelight is review-only.
     class Stage {
     public:
         static Stage& Get();
@@ -107,7 +107,8 @@ namespace nffa::portrait {
         void SweepFactionClones();
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
-        // clones headless. Clear that bit for the booth session / strip helmets, remesh.
+        // clones headless. Clear that bit for the booth session / strip helmets, soft
+        // Update3DModel first; DoReset3D only if FaceGen is still incomplete.
         // Never FaceGen-off remesh — shared ActorBase + INI flip wrecks the live NPC.
         [[nodiscard]] bool EnsureCloneFaceHead(RE::Actor* copy);
         void RestoreSkinHeadSlots();
@@ -143,6 +144,7 @@ namespace nffa::portrait {
         bool faceGenReady_ = false;
         bool cloneAppearanceSettled_ = false;
         bool cloneFaceRepairDone_ = false;
+        bool faceRemeshed_ = false;  // DoReset3D during face repair — needs anim recovery
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
         Pose pose_ = Pose::IdleStand;
@@ -150,6 +152,7 @@ namespace nffa::portrait {
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;
         int cloneAppearanceWaitTicks_ = 0;
+        int poseRecoverTicks_ = 0;  // keep AI on + settle after remesh before freeze
 
         RE::FormID targetId_ = 0;
         RE::FormID lastTargetId_ = 0;

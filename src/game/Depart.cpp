@@ -16,10 +16,11 @@ namespace nffa::game {
         constexpr float kArriveUnits = 200.0f;
         constexpr float kMovedUnits = 96.0f;
         constexpr float kDoorMarkerInset = 96.0f;
+        constexpr float kProgressEps = 48.0f;
         constexpr auto kWalkTimeout = std::chrono::seconds(18);
         constexpr auto kDoorTimeout = std::chrono::seconds(30);
         constexpr auto kMinWalkBeforeArrive = std::chrono::seconds(3);
-        constexpr auto kReassertEvery = std::chrono::seconds(2);
+        constexpr auto kStuckCheckEvery = std::chrono::seconds(3);
 
         // Skyrim.esm XMarkerHeading
         constexpr RE::FormID kXMarkerHeading = 0x34;
@@ -29,18 +30,18 @@ namespace nffa::game {
         struct DepartJob {
             std::uint32_t actorId = 0;
             RE::ObjectRefHandle dest;
-            RE::ObjectRefHandle savedLinked;  // prior null-keyword linked ref (may be empty)
             bool ownsDest = false;
             bool skipWalk = false;
             bool pathStarted = false;
             bool doorWalk = false;
-            bool linkedApplied = false;
+            bool usedPathTo = false;
             float startX = 0.0f;
             float startY = 0.0f;
             float startDist = 0.0f;
+            float lastDist = 0.0f;
             std::chrono::steady_clock::time_point deadline{};
             std::chrono::steady_clock::time_point earliestArrive{};
-            std::chrono::steady_clock::time_point nextAssertAt{};
+            std::chrono::steady_clock::time_point nextStuckCheck{};
         };
 
         std::mutex g_mx;
@@ -55,48 +56,83 @@ namespace nffa::game {
             return mission::Distance2D(ax, ay, bx, by);
         }
 
-        void ApplyLinkedRef(RE::Actor* actor, RE::TESObjectREFR* target) {
-            if (!actor) {
-                return;
+        float DistToDest(RE::Actor* actor, RE::TESObjectREFR* dest) {
+            if (!actor || !dest) {
+                return 0.0f;
             }
-            // null keyword = CK default linked ref (package LocationKeyword with null link).
-            actor->extraList.SetLinkedRef(target, nullptr);
+            const auto a = actor->GetPosition();
+            const auto m = dest->GetPosition();
+            return Dist2D(a.x, a.y, m.x, m.y);
         }
 
-        void SaveAndSetLinkedRef(DepartJob& job, RE::Actor* actor, RE::TESObjectREFR* marker) {
-            if (!actor || !marker) {
+        void CallPathTo(RE::Actor* actor, RE::TESObjectREFR* dest) {
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (!vm || !actor || !dest) {
                 return;
             }
-            if (auto* prior = actor->GetLinkedRef(nullptr)) {
-                job.savedLinked = prior->CreateRefHandle();
+            auto* policy = vm->GetObjectHandlePolicy();
+            if (!policy) {
+                return;
+            }
+            const auto handle = policy->GetHandleForObject(actor->GetFormType(), actor);
+            if (!handle || handle == static_cast<RE::VMHandle>(0)) {
+                logger::warn("Depart: no VM handle for {:08X}", actor->GetFormID());
+                return;
+            }
+            actor->EnableAI(true);
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(dest), float{ 1.0f });
+            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+            if (!vm->DispatchMethodCall(handle, "Actor", "PathToReference", args, callback)) {
+                logger::warn("Depart: PathToReference failed for {:08X}", actor->GetFormID());
+            }
+        }
+
+        // Per-actor created Travel package aimed at the marker (NearReference). Avoids sharing one
+        // ESP pack / linked-ref, and avoids Papyrus PathTo VM congestion for the first attempt.
+        bool ApplyCreatedTravel(RE::Actor* actor, RE::TESObjectREFR* dest) {
+            if (!actor || !dest) {
+                return false;
+            }
+            auto* pack = RE::TESPackage::CreatePackage(RE::PACKAGE_TYPE::kTravel);
+            if (!pack) {
+                return false;
+            }
+            pack->SetPackType(RE::PACKAGE_TYPE::kTravel);
+
+            using GF = RE::PACKAGE_DATA::GeneralFlag;
+            pack->packData.packFlags.set(GF::kMustComplete);
+            pack->packData.packFlags.set(GF::kPreferredSpeed);
+            pack->packData.packFlags.set(GF::kContinueIfPCNear);
+            pack->packData.packType = RE::PACKAGE_TYPE::kTravel;
+            pack->packData.maxSpeed = RE::PACKAGE_DATA::PreferredSpeed::kWalk;
+
+            if (pack->packLoc) {
+                pack->packLoc->locType = RE::PackageLocation::Type::kNearReference;
+                pack->packLoc->rad = 160;
+                pack->packLoc->data.object = dest;
             } else {
-                job.savedLinked.reset();
+                logger::warn("Depart: CreatePackage missing packLoc for {:08X}", actor->GetFormID());
             }
-            ApplyLinkedRef(actor, marker);
-            job.linkedApplied = true;
+
+            actor->EnableAI(true);
+            // temp + created — same shape PathTo uses under the hood.
+            actor->PutCreatedPackage(pack, true, true, false);
+            actor->EvaluatePackage(true, false);
+            return true;
         }
 
-        void RestoreLinkedRef(DepartJob& job, RE::Actor* actor) {
-            if (!actor || !job.linkedApplied) {
-                return;
-            }
-            auto prior = job.savedLinked.get();
-            ApplyLinkedRef(actor, prior ? prior.get() : nullptr);
-            job.savedLinked.reset();
-            job.linkedApplied = false;
-        }
-
-        bool ApplyDepartPackage(RE::Actor* actor) {
-            if (!actor || !g_departTravel) {
+        // ESP Travel pack via linked ref (plan path). Kept as secondary try.
+        bool ApplyEspTravel(RE::Actor* actor, RE::TESObjectREFR* dest) {
+            if (!actor || !dest || !g_departTravel) {
                 return false;
             }
             auto* process = actor->GetActorRuntimeData().currentProcess;
             if (!process) {
                 return false;
             }
+            actor->extraList.SetLinkedRef(dest, nullptr);
             actor->EnableAI(true);
             process->SetRunOncePackage(g_departTravel, actor);
-            // immediate=true, resetAI=false — resetAI=true froze actors in the portrait booth.
             actor->EvaluatePackage(true, false);
             return true;
         }
@@ -115,7 +151,8 @@ namespace nffa::game {
 
         void FinishDepartJob(DepartJob& job) {
             if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId)) {
-                RestoreLinkedRef(job, actor);
+                // Clear any linked ref we may have set for the ESP pack path.
+                actor->extraList.SetLinkedRef(nullptr, nullptr);
                 logger::info("Depart park {:08X}", job.actorId);
                 ParkActor(actor);
             }
@@ -123,12 +160,7 @@ namespace nffa::game {
         }
 
         bool NearDest(RE::Actor* actor, RE::TESObjectREFR* dest) {
-            if (!actor || !dest) {
-                return false;
-            }
-            const auto a = actor->GetPosition();
-            const auto m = dest->GetPosition();
-            return Dist2D(a.x, a.y, m.x, m.y) <= kArriveUnits;
+            return DistToDest(actor, dest) <= kArriveUnits;
         }
 
         bool HasMoved(const DepartJob& job, RE::Actor* actor) {
@@ -302,17 +334,18 @@ namespace nffa::game {
                 if (dest) {
                     const auto d = dest->GetPosition();
                     job.startDist = Dist2D(p.x, p.y, d.x, d.y);
+                    job.lastDist = job.startDist;
                 }
             }
             const auto now = std::chrono::steady_clock::now();
             job.deadline = now + (doorWalk ? kDoorTimeout : kWalkTimeout);
             job.earliestArrive = now + kMinWalkBeforeArrive;
-            job.nextAssertAt = now;
+            job.nextStuckCheck = now;
             return job;
         }
 
-        void StartOrReassert(DepartJob& job, std::chrono::steady_clock::time_point now) {
-            if (job.skipWalk || now < job.nextAssertAt) {
+        void StartOrNudge(DepartJob& job, std::chrono::steady_clock::time_point now) {
+            if (job.skipWalk || now < job.nextStuckCheck) {
                 return;
             }
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(job.actorId);
@@ -320,35 +353,54 @@ namespace nffa::game {
             if (!actor || !actor->Is3DLoaded() || !dest || !CanDepartWalk(actor)) {
                 return;
             }
-            if (!g_departTravel) {
-                return;
-            }
 
-            if (!job.linkedApplied) {
-                SaveAndSetLinkedRef(job, actor, dest.get());
-            } else {
-                // Marker handle can go stale; keep the link pointed at the live dest.
-                ApplyLinkedRef(actor, dest.get());
-            }
-
-            if (!ApplyDepartPackage(actor)) {
-                logger::warn("Depart: package apply failed for {:08X}", job.actorId);
-                return;
-            }
+            const float dist = DistToDest(actor, dest.get());
 
             if (!job.pathStarted) {
+                // Prefer a per-actor created Travel package (NearReference to marker).
+                bool ok = ApplyCreatedTravel(actor, dest.get());
+                if (!ok && g_departTravel) {
+                    ok = ApplyEspTravel(actor, dest.get());
+                }
+                if (!ok) {
+                    CallPathTo(actor, dest.get());
+                    job.usedPathTo = true;
+                    ok = true;
+                }
+                if (!ok) {
+                    return;
+                }
                 job.pathStarted = true;
                 const auto p = actor->GetPosition();
                 job.startX = p.x;
                 job.startY = p.y;
-                const auto d = dest->GetPosition();
-                job.startDist = Dist2D(p.x, p.y, d.x, d.y);
+                job.startDist = dist;
+                job.lastDist = dist;
                 job.earliestArrive = now + kMinWalkBeforeArrive;
                 job.deadline = now + (job.doorWalk ? kDoorTimeout : kWalkTimeout);
-                logger::info("Depart package {:08X} -> {:08X} (dist={:.0f})", job.actorId, dest->GetFormID(),
-                    job.startDist);
+                logger::info("Depart start {:08X} -> {:08X} dist={:.0f} pathTo={}", job.actorId,
+                    dest->GetFormID(), dist, job.usedPathTo);
+                job.nextStuckCheck = now + kStuckCheckEvery;
+                return;
             }
-            job.nextAssertAt = now + kReassertEvery;
+
+            // Already walking: only intervene if stuck (no progress toward dest).
+            const bool progressing = dist + kProgressEps < job.lastDist;
+            job.lastDist = dist;
+            if (progressing) {
+                job.nextStuckCheck = now + kStuckCheckEvery;
+                return;
+            }
+
+            logger::info("Depart stuck {:08X} dist={:.0f} — nudge", job.actorId, dist);
+            if (!job.usedPathTo) {
+                // Created/ESP package failed to move them — PathTo is the known working nudge.
+                CallPathTo(actor, dest.get());
+                job.usedPathTo = true;
+            } else {
+                CallPathTo(actor, dest.get());
+            }
+            job.nextStuckCheck = now + kStuckCheckEvery;
         }
 
         void ReturnOne(RE::Actor* actor) {
@@ -396,11 +448,6 @@ namespace nffa::game {
 
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone) {
         const auto dest = mission::ZoneXy(zone);
-        const bool havePack = g_departTravel != nullptr;
-        if (!havePack) {
-            logger::warn("Depart travel package missing — walkers will park after UI");
-        }
-
         std::vector<DepartJob> started;
         for (auto id : memberIds) {
             auto* actor = ActorByFormId(id);
@@ -410,9 +457,8 @@ namespace nffa::game {
             }
             actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
 
-            if (!havePack || !CanDepartWalk(actor)) {
-                logger::info("Depart {:08X}: {} — park after UI", id,
-                    havePack ? "not near player" : "no travel package");
+            if (!CanDepartWalk(actor)) {
+                logger::info("Depart {:08X}: not near player — park after UI", id);
                 started.push_back(MakeJob(id, nullptr, false, true, false, actor));
                 continue;
             }
@@ -458,7 +504,7 @@ namespace nffa::game {
             std::lock_guard lock(g_mx);
             for (auto& job : g_jobs) {
                 if (!job.skipWalk) {
-                    StartOrReassert(job, now);
+                    StartOrNudge(job, now);
                 }
             }
 
@@ -492,7 +538,7 @@ namespace nffa::game {
         }
         if (found) {
             if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorId)) {
-                RestoreLinkedRef(removed, actor);
+                actor->extraList.SetLinkedRef(nullptr, nullptr);
             }
             CleanupDest(removed);
         }

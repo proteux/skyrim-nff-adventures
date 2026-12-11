@@ -10,7 +10,7 @@ namespace nffa::portrait {
     void HideReview();
     bool ReviewOpen();
     void Retake();         // delete pending PNGs and reopen booth
-    void CancelReview();   // discard pending, leave review, restore controls (Backspace / Magelight Esc)
+    void CancelReview();   // discard pending, leave review, restore controls (Q / Magelight Esc)
     void OnBoothCancelled();  // Quit booth without Accept — drop board-reopen flag
     void ResetBoothUi();   // game load: hide review/hints, clear state
     // Roster Photograph closes the board first; Accept reopens it with fresh portraits.

@@ -21,7 +21,7 @@ namespace nffa::game {
     // until Magelight unpauses — call from Dispatch only (not board close/load).
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
 
-    // After UI unpauses: apply Travel package (re-assert vs NFF sandbox), park on arrive/timeout.
+    // After UI unpauses: created Travel package (NearReference), PathTo nudge if stuck, then park.
     void TickDepart();
 
     // Drop walk jobs without parking (mission complete/recall handles the actor).
