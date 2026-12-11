@@ -3513,7 +3513,7 @@ function renderSupplyModalList() {
   list.innerHTML = items.map(g => {
     const count = g.count > 1 ? ` ×${g.count}` : '';
     const match = g.match ? ` · ${g.match}` : '';
-    return `<button type="button" class="kit-item" data-plugin="${esc(g.plugin || '')}" data-local="${esc(String(g.localId || 0))}">
+    return `<button type="button" class="kit-item" data-plugin="${esc(g.plugin || '')}" data-local="${esc(String(g.localId || 0))}" data-form-id="${esc(String(g.formId || 0))}">
       <span class="nm">${esc(g.name || 'Unknown')}${count}</span>
       <span class="meta">${esc(g.kind || 'Item')}${esc(match)}</span>
       <span class="val">+${Math.round(g.power || 0)}</span>
@@ -3523,11 +3523,15 @@ function renderSupplyModalList() {
     btn.onclick = () => {
       const plugin = btn.dataset.plugin || '';
       const localId = Number(btn.dataset.local || 0);
-      if (!plugin || !localId || !state.supplyModal.memberFormId) return;
+      const formId = Number(btn.dataset.formId || 0);
+      if (!state.supplyModal.memberFormId) return;
+      // Crafted potions have no plugin RefOf — pack by runtime formId instead.
+      if ((!plugin || !localId) && !formId) return;
       call('setConsumable', {
         memberFormId: state.supplyModal.memberFormId,
         plugin,
         localId,
+        formId,
         offerId: state.offerId || '',
         missionId: state.editMissionId || '',
       });

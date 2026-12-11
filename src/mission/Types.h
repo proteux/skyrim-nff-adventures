@@ -87,7 +87,8 @@ namespace nffa::mission {
     struct StagedConsumable {
         std::uint32_t memberFormId = 0;
         std::string plugin;
-        std::uint32_t localId = 0;
+        std::uint32_t localId = 0;      // plugin-local id when RefOf works
+        std::uint32_t formId = 0;       // runtime FormID (needed for crafted / dynamic alchemy)
         std::string name;
         float quality = 0.0f;
         float appropriateness = 0.0f;

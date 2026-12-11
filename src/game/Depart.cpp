@@ -22,11 +22,20 @@ namespace nffa::game {
         constexpr auto kMinWalkBeforeArrive = std::chrono::seconds(4);
         constexpr int kDepartSlots = 9;
 
-        // Skyrim.esm XMarkerHeading
+        // Skyrim.esm XMarkerHeading / LinkCustom01 (matches nffa_DepartTravel location)
         constexpr RE::FormID kXMarkerHeading = 0x34;
+        constexpr RE::FormID kLinkCustom01 = 0x5D5E6;
 
         RE::TESPackage* g_departTravel = nullptr;
         RE::TESQuest* g_departQuest = nullptr;
+        RE::BGSKeyword* g_linkCustom01 = nullptr;
+
+        RE::BGSKeyword* LinkCustom01() {
+            if (!g_linkCustom01) {
+                g_linkCustom01 = RE::TESForm::LookupByID<RE::BGSKeyword>(kLinkCustom01);
+            }
+            return g_linkCustom01;
+        }
 
         struct DepartJob {
             std::uint32_t actorId = 0;
@@ -102,14 +111,20 @@ namespace nffa::game {
             if (!actor) {
                 return;
             }
-            actor->extraList.SetLinkedRef(target, nullptr);
+            // Must match package LocationKeyword (LinkCustom01) — null keyword never drove a walk.
+            actor->extraList.SetLinkedRef(target, LinkCustom01());
         }
 
         void SaveAndSetLinkedRef(DepartJob& job, RE::Actor* actor, RE::TESObjectREFR* marker) {
             if (!actor || !marker) {
                 return;
             }
-            if (auto* prior = actor->GetLinkedRef(nullptr)) {
+            auto* kw = LinkCustom01();
+            if (!kw) {
+                logger::warn("Depart: LinkCustom01 missing");
+                return;
+            }
+            if (auto* prior = actor->GetLinkedRef(kw)) {
                 job.savedLinked = prior->CreateRefHandle();
             } else {
                 job.savedLinked.reset();
@@ -126,6 +141,18 @@ namespace nffa::game {
             ApplyLinkedRef(actor, prior ? prior.get() : nullptr);
             job.savedLinked.reset();
             job.linkedApplied = false;
+        }
+
+        void ApplyDepartPackage(RE::Actor* actor) {
+            if (!actor || !g_departTravel) {
+                return;
+            }
+            actor->EnableAI(true);
+            if (auto* process = actor->GetActorRuntimeData().currentProcess) {
+                // Alias priority keeps NFF off; run-once forces the Travel procedure this frame.
+                process->SetRunOncePackage(g_departTravel, actor);
+            }
+            actor->EvaluatePackage(false, false);
         }
 
         void CleanupDest(DepartJob& job) {
@@ -360,12 +387,12 @@ namespace nffa::game {
             }
 
             SaveAndSetLinkedRef(job, actor, dest);
+            if (!job.linkedApplied) {
+                return false;
+            }
             g_departQuest->ForceRefIntoAlias(static_cast<std::uint32_t>(slot), actor);
             job.aliasSlot = slot;
-
-            actor->EnableAI(true);
-            // Quest priority 100 owns the Travel pack on the alias — no PathTo / reassert spam.
-            actor->EvaluatePackage(false, false);
+            ApplyDepartPackage(actor);
 
             const auto p = actor->GetPosition();
             job.startX = p.x;
@@ -377,8 +404,10 @@ namespace nffa::game {
             job.earliestArrive = now + kMinWalkBeforeArrive;
             job.deadline = now + (job.doorWalk ? kDoorTimeout : kWalkTimeout);
 
-            logger::info("Depart alias{} {:08X} -> {:08X} dist={:.0f}", slot, job.actorId, dest->GetFormID(),
-                job.startDist);
+            const auto* cur = actor->GetCurrentPackage();
+            logger::info("Depart alias{} {:08X} -> {:08X} dist={:.0f} pkg={:08X} link={}", slot, job.actorId,
+                dest->GetFormID(), job.startDist, cur ? cur->GetFormID() : 0,
+                actor->GetLinkedRef(LinkCustom01()) ? "ok" : "missing");
             return true;
         }
 

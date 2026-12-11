@@ -108,7 +108,7 @@ namespace nffa::portrait {
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
         // clones headless. Clear that bit for the booth session / strip helmets, soft
-        // Update3DModel first; DoReset3D only if FaceGen is still incomplete.
+        // Update3DModel only — DoReset3D does not raise headGeoms and kills the anim graph.
         // Never FaceGen-off remesh — shared ActorBase + INI flip wrecks the live NPC.
         [[nodiscard]] bool EnsureCloneFaceHead(RE::Actor* copy);
         void RestoreSkinHeadSlots();
@@ -144,7 +144,6 @@ namespace nffa::portrait {
         bool faceGenReady_ = false;
         bool cloneAppearanceSettled_ = false;
         bool cloneFaceRepairDone_ = false;
-        bool faceRemeshed_ = false;  // DoReset3D during face repair — needs anim recovery
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
         Pose pose_ = Pose::IdleStand;
@@ -152,7 +151,6 @@ namespace nffa::portrait {
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;
         int cloneAppearanceWaitTicks_ = 0;
-        int poseRecoverTicks_ = 0;  // keep AI on + settle after remesh before freeze
 
         RE::FormID targetId_ = 0;
         RE::FormID lastTargetId_ = 0;

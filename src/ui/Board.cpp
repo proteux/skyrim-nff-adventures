@@ -424,7 +424,7 @@ namespace nffa::ui {
                 nlohmann::json cons = nlohmann::json::array();
                 for (const auto& c : m.consumables) {
                     cons.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
-                        { "localId", c.localId }, { "quality", c.quality },
+                        { "localId", c.localId }, { "formId", c.formId }, { "quality", c.quality },
                         { "appropriateness", c.appropriateness }, { "power", c.power },
                         { "match", mission::AppropriatenessHint(c.appropriateness) } });
                 }
@@ -1010,6 +1010,7 @@ namespace nffa::ui {
                 std::uint32_t memberId = 0;
                 std::string plugin;
                 std::uint32_t localId = 0;
+                std::uint32_t formId = 0;
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
                     offerId = j.value("offerId", req.offerId);
@@ -1028,12 +1029,19 @@ namespace nffa::ui {
                             localId = j.value("localId", 0u) & 0xFFFFFFu;
                         }
                     }
+                    if (j.contains("formId")) {
+                        if (j["formId"].is_string()) {
+                            formId = ParseFormId(j["formId"].get<std::string>());
+                        } else {
+                            formId = j.value("formId", 0u);
+                        }
+                    }
                 } catch (...) {
                     Notify(cmd == "setConsumable" ? "Could not pack supply" : "Could not clear supply");
                     return;
                 }
                 const auto err = cmd == "setConsumable"
-                                     ? eng.SetConsumable(offerId, missionId, memberId, plugin, localId)
+                                     ? eng.SetConsumable(offerId, missionId, memberId, plugin, localId, formId)
                                      : eng.ClearConsumable(offerId, missionId, memberId);
                 if (err != "ok") {
                     Notify(err);

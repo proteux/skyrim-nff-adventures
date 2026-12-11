@@ -614,8 +614,9 @@ namespace nffa::mission {
         for (const auto& [id, c] : draftConsumables_) {
             (void)id;
             arr.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
-                { "localId", c.localId }, { "quality", c.quality }, { "appropriateness", c.appropriateness },
-                { "power", c.power }, { "match", AppropriatenessHint(c.appropriateness) } });
+                { "localId", c.localId }, { "formId", c.formId }, { "quality", c.quality },
+                { "appropriateness", c.appropriateness }, { "power", c.power },
+                { "match", AppropriatenessHint(c.appropriateness) } });
         }
         return nlohmann::json{ { "offerId", draftOfferId_ }, { "items", std::move(arr) } };
     }
@@ -648,8 +649,9 @@ namespace nffa::mission {
                 continue;
             }
             consJson.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
-                { "localId", c.localId }, { "quality", c.quality }, { "appropriateness", c.appropriateness },
-                { "power", c.power }, { "match", AppropriatenessHint(c.appropriateness) } });
+                { "localId", c.localId }, { "formId", c.formId }, { "quality", c.quality },
+                { "appropriateness", c.appropriateness }, { "power", c.power },
+                { "match", AppropriatenessHint(c.appropriateness) } });
         }
         auto team = ScoreTeam(powers, offer);
         ApplyMutationScoreUnlocked(team, offer, memberIds);
@@ -889,15 +891,19 @@ namespace nffa::mission {
     }
 
     std::string Engine::SetConsumable(const std::string& offerId, const std::string& missionId,
-        std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId) {
+        std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId,
+        std::uint32_t formId) {
         std::lock_guard lock(mx_);
-        if (memberFormId == 0 || plugin.empty() || localId == 0) {
+        if (memberFormId == 0 || (formId == 0 && (plugin.empty() || localId == 0))) {
             return "Invalid consumable";
         }
-        model::FormRef ref;
-        ref.plugin = plugin;
-        ref.localId = localId & 0xFFFFFFu;
-        auto* form = model::Resolve(ref);
+        RE::TESForm* form = formId ? RE::TESForm::LookupByID(formId) : nullptr;
+        if (!form && !plugin.empty() && localId != 0) {
+            model::FormRef ref;
+            ref.plugin = plugin;
+            ref.localId = localId & 0xFFFFFFu;
+            form = model::Resolve(ref);
+        }
         if (!IsPackableConsumable(form)) {
             return "That item cannot be packed";
         }
@@ -2388,9 +2394,13 @@ namespace nffa::mission {
             }
             nlohmann::json cons = nlohmann::json::array();
             for (const auto& c : m.consumables) {
-                cons.push_back({ { "memberFormId", FormRefOrLegacy(c.memberFormId) }, { "plugin", c.plugin },
+                nlohmann::json row = { { "memberFormId", FormRefOrLegacy(c.memberFormId) }, { "plugin", c.plugin },
                     { "formId", std::format("0x{:06X}", c.localId) }, { "name", c.name }, { "quality", c.quality },
-                    { "appropriateness", c.appropriateness }, { "power", c.power } });
+                    { "appropriateness", c.appropriateness }, { "power", c.power } };
+                if (c.formId != 0) {
+                    row["runtimeFormId"] = c.formId;
+                }
+                cons.push_back(std::move(row));
             }
             j["active"].push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title },
                 { "family", static_cast<int>(m.family) }, { "tier", m.tier }, { "members", members },
@@ -2698,11 +2708,21 @@ namespace nffa::mission {
                         } else {
                             sc.localId = c.value("localId", 0u) & 0xFFFFFFu;
                         }
+                        if (c.contains("runtimeFormId")) {
+                            if (c["runtimeFormId"].is_string()) {
+                                sc.formId = static_cast<std::uint32_t>(
+                                    std::stoul(c["runtimeFormId"].get<std::string>(), nullptr, 0));
+                            } else {
+                                sc.formId = c.value("runtimeFormId", 0u);
+                            }
+                        }
                         sc.name = c.value("name", "");
                         sc.quality = c.value("quality", 0.0f);
                         sc.appropriateness = c.value("appropriateness", 0.0f);
                         sc.power = c.value("power", 0.0f);
-                        if (sc.memberFormId != 0 && !sc.plugin.empty() && sc.localId != 0) {
+                        const bool resolvable =
+                            (!sc.plugin.empty() && sc.localId != 0) || sc.formId != 0;
+                        if (sc.memberFormId != 0 && resolvable) {
                             m.consumables.push_back(std::move(sc));
                         }
                     }

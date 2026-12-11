@@ -687,9 +687,10 @@ mod.Colors.Add(hairTintAsh);
 mod.Colors.Add(hairTintDaedra);
 mod.Colors.Add(hairTintDark);
 // Depart send-off: high-priority quest aliases own a Travel pack so NFF sandbox cannot steal AI.
-// Runtime ForceRef's the walker, points their null-keyword linked ref at a temp door/zone marker.
-var travelTemplatePack = skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0FB904)
-    ?? throw new InvalidOperationException("Missing BardSongsBardSpotTravel (0x0FB904) in Skyrim.esm");
+// Duplicate vanilla defaultTravelToLinkCustom01 (LinkCustom01) — null-keyword Location never walks.
+// Runtime ForceRef's the walker and points LinkCustom01 at a temp door/zone marker.
+var travelTemplatePack = skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0235E0)
+    ?? throw new InvalidOperationException("Missing defaultTravelToLinkCustom01 (0x0235E0) in Skyrim.esm");
 var departTravel = travelTemplatePack.Duplicate(Key(0x880));
 departTravel.EditorID = "nffa_DepartTravel";
 departTravel.Flags = Package.Flag.MustComplete
@@ -699,11 +700,11 @@ departTravel.PreferredSpeed = Package.Speed.Walk;
 if (departTravel.Data.TryGetValue(0, out var departLocData) && departLocData is PackageDataLocation departLoc)
 {
     departLoc.Name = "Place to Travel";
-    departLoc.Location = new LocationTargetRadius
+    if (departLoc.Location is LocationTargetRadius departRadius)
     {
-        Radius = 160,
-        Target = new LocationKeyword(), // null keyword = default linked ref
-    };
+        departRadius.Radius = 160;
+        // Keep LocationKeyword.Link = LinkCustom01 from the vanilla template.
+    }
 }
 
 // Priority 100 — above NFF / DA02-style alias packages (~90–96) so the walk sticks.

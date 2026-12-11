@@ -86,7 +86,8 @@ namespace nffa::mission {
         // Pass offerId for pre-Plan draft escrow, or missionId for a pending outing.
         nlohmann::json ListPlayerConsumables(const std::string& offerId, const std::string& missionId);
         std::string SetConsumable(const std::string& offerId, const std::string& missionId,
-            std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId);
+            std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId,
+            std::uint32_t formId = 0);
         std::string ClearConsumable(const std::string& offerId, const std::string& missionId,
             std::uint32_t memberFormId);
         // Return every draft-escrow item to the player (Clear staging / offer switch).

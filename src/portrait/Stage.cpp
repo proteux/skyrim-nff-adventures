@@ -1,7 +1,6 @@
 #include "portrait/Stage.h"
 
 #include "Debug.h"
-#include "game/Park.h"
 #include "mutation/HairTintApply.h"
 #include "portrait/BodySync.h"
 #include "portrait/BoothUi.h"
@@ -10,9 +9,6 @@
 #include "portrait/Stem.h"
 
 #include <cmath>
-#include <cstdio>
-#include <cstring>
-#include <fstream>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -114,70 +110,10 @@ namespace nffa::portrait {
                 }
             }
         }
-        constexpr int kSettleBurstSteps = 12;    // brief AI-on settle when not holding Space
-        constexpr int kRemeshSettleSteps = 90;   // after DoReset3D the graph needs real settle
-        constexpr int kRemeshRecoverTicks = 180; // ~3s Present ticks with AI on before freeze
-        constexpr int kLiveAnimSteps = 1;        // ~realtime while Space held
+        constexpr int kSettleBurstSteps = 12;  // brief AI-on settle when not holding Space
+        constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
         constexpr float kSettleStep = 1.0F / 60.0F;
         constexpr int kSmpRebindEvery = 12;
-
-        // #region agent log
-        constexpr const char* kAgentLogPath =
-            R"(m:\Repositories\personal (github)\skyrim-outfit-cannon\.cursor\debug-cacf31.log)";
-
-        const char* IdleEditorId(RE::Actor* actor) {
-            if (!actor) {
-                return "null-actor";
-            }
-            auto* process = actor->GetActorRuntimeData().currentProcess;
-            if (!process) {
-                return "no-process";
-            }
-            if (!process->high) {
-                return "no-high";
-            }
-            auto* idle = process->high->currentProcessIdle;
-            if (!idle) {
-                return "null-idle";
-            }
-            const char* edid = idle->GetFormEditorID();
-            return edid && *edid ? edid : "idle-no-edid";
-        }
-
-        bool SampleLeftHand(RE::Actor* actor, float& outLat, float& outDz) {
-            outLat = outDz = 0.0F;
-            if (!actor || !actor->Is3DLoaded()) {
-                return false;
-            }
-            auto* hand = actor->GetNodeByName(RE::BSFixedString("NPC L Hand [LHand]"));
-            if (!hand) {
-                return false;
-            }
-            const auto handPos = hand->world.translate;
-            const auto origin = actor->GetPosition();
-            const float dx = handPos.x - origin.x;
-            const float dy = handPos.y - origin.y;
-            outLat = std::sqrt(dx * dx + dy * dy);
-            outDz = handPos.z - origin.z;
-            return true;
-        }
-
-        void AgentPoseLog(const char* hypothesisId, const char* location, const char* message, const char* dataJson) {
-            try {
-                std::ofstream out(kAgentLogPath, std::ios::app);
-                if (out) {
-                    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                        std::chrono::system_clock::now().time_since_epoch())
-                                        .count();
-                    out << "{\"sessionId\":\"cacf31\",\"runId\":\"nffa-h2\",\"hypothesisId\":\"" << hypothesisId
-                        << "\",\"location\":\"" << location << "\",\"message\":\"" << message << "\",\"data\":"
-                        << dataJson << ",\"timestamp\":" << ms << "}\n";
-                }
-            } catch (...) {
-            }
-            logger::info("pose-debug [{}] {} {}", hypothesisId, message, dataJson);
-        }
-        // #endregion
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
         using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
@@ -293,8 +229,6 @@ namespace nffa::portrait {
         cloneAppearanceSettled_ = false;
         cloneAppearanceWaitTicks_ = 0;
         cloneFaceRepairDone_ = false;
-        faceRemeshed_ = false;
-        poseRecoverTicks_ = 0;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         boothTickPending_ = false;
@@ -340,8 +274,6 @@ namespace nffa::portrait {
         cloneAppearanceSettled_ = false;
         cloneAppearanceWaitTicks_ = 0;
         cloneFaceRepairDone_ = false;
-        faceRemeshed_ = false;
-        poseRecoverTicks_ = 0;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         expression_ = Expression::Neutral;
@@ -422,23 +354,6 @@ namespace nffa::portrait {
             error = "Target has no actor base";
             return false;
         }
-
-        // #region agent log
-        {
-            const auto* st = target->AsActorState();
-            float lat = 0, dz = 0;
-            const bool hand = SampleLeftHand(target, lat, dz);
-            char data[640];
-            std::snprintf(data, sizeof(data),
-                "{\"stage\":\"target-pre-place\",\"formId\":\"%08X\",\"idle\":\"%s\",\"moving\":%s,\"combat\":%s,"
-                "\"drawn\":%s,\"teammate\":%s,\"parked\":%s,\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f}",
-                target->GetFormID(), IdleEditorId(target), target->IsMoving() ? "true" : "false",
-                target->IsInCombat() ? "true" : "false", st && st->IsWeaponDrawn() ? "true" : "false",
-                target->IsPlayerTeammate() ? "true" : "false",
-                game::IsParked(target->GetFormID()) ? "true" : "false", hand ? "true" : "false", lat, dz);
-            AgentPoseLog("A,F", "Stage.cpp:SpawnCopy:pre", "anim-snapshot", data);
-        }
-        // #endregion
 
         const auto placed = target->PlaceObjectAtMe(base, false);
         auto* copy = placed ? placed->As<RE::Actor>() : nullptr;
@@ -566,8 +481,11 @@ namespace nffa::portrait {
             if (!cloneFaceRepairDone_) {
                 static_cast<void>(EnsureCloneFaceHead(copy));
             }
-            // One repair pass only — do not spin FaceGen remeshes (hurts shared ActorBase).
-            if (CloneHeadIncomplete(CountHeadLikeGeoms(copy), subjectGeoms) && !cloneFaceRepairDone_) {
+            // DoReset3D does not raise headGeoms and kills anim. Wait for async FaceGen
+            // after slot clear; give up after ~3s Present ticks.
+            constexpr int kFaceWaitTicks = 180;
+            if (CloneHeadIncomplete(CountHeadLikeGeoms(copy), subjectGeoms) &&
+                cloneAppearanceWaitTicks_ < kFaceWaitTicks) {
                 return;
             }
         }
@@ -767,33 +685,11 @@ namespace nffa::portrait {
             logger::warn(
                 "Portrait stage: incomplete head on clone {:08X} ({} vs subject {}) — leaving FaceGen alone",
                 copy->GetFormID(), headGeomsBefore, subjectGeoms);
-            // #region agent log
-            {
-                char data[256];
-                std::snprintf(data, sizeof(data),
-                    "{\"stage\":\"face-repair-skip\",\"formId\":\"%08X\",\"headGeoms\":%u,\"subjectGeoms\":%u,"
-                    "\"didReset3D\":false}",
-                    copy->GetFormID(), headGeomsBefore, subjectGeoms);
-                AgentPoseLog("C", "Stage.cpp:EnsureCloneFaceHead:skip", "face-repair", data);
-            }
-            // #endregion
             return false;
         }
 
-        // H2: clear blocking slots then soft Update3DModel first. DoReset3D kills the
-        // behavior graph (T-pose); only remesh if the soft path still lacks FaceGen.
-        // #region agent log
-        {
-            float lat = 0, dz = 0;
-            const bool hand = SampleLeftHand(copy, lat, dz);
-            char data[320];
-            std::snprintf(data, sizeof(data),
-                "{\"stage\":\"face-repair-before-soft\",\"formId\":\"%08X\",\"handOk\":%s,\"handLat\":%.2f,"
-                "\"handDz\":%.2f,\"idle\":\"%s\"}",
-                copy->GetFormID(), hand ? "true" : "false", lat, dz, IdleEditorId(copy));
-            AgentPoseLog("H2", "Stage.cpp:EnsureCloneFaceHead:pre-soft", "face-repair", data);
-        }
-        // #endregion
+        // Clear slots + soft refresh only. DoReset3D does not raise headGeoms and kills the
+        // behavior graph; TrySettle waits for async FaceGen after this.
         copy->Update3DModel();
         if (!copy->Is3DLoaded()) {
             copy->Load3D(false);
@@ -802,67 +698,9 @@ namespace nffa::portrait {
 
         const auto softGeoms = CountHeadLikeGeoms(copy);
         const bool softOk = !CloneHeadIncomplete(softGeoms, subjectGeoms);
-        logger::info("Portrait stage: EnsureCloneFaceHead soft {:08X} headGeoms={} ok={}", copy->GetFormID(), softGeoms,
-            softOk);
-        // #region agent log
-        {
-            float lat = 0, dz = 0;
-            const bool hand = SampleLeftHand(copy, lat, dz);
-            char data[360];
-            std::snprintf(data, sizeof(data),
-                "{\"stage\":\"face-repair-after-soft\",\"formId\":\"%08X\",\"headGeoms\":%u,\"ok\":%s,"
-                "\"didReset3D\":false,\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f,\"idle\":\"%s\"}",
-                copy->GetFormID(), softGeoms, softOk ? "true" : "false", hand ? "true" : "false", lat, dz,
-                IdleEditorId(copy));
-            AgentPoseLog("H2", "Stage.cpp:EnsureCloneFaceHead:post-soft", "face-repair", data);
-        }
-        // #endregion
-        if (softOk) {
-            faceRemeshed_ = false;
-            return true;
-        }
-
-        // Soft path left FaceGen incomplete — FaceGen ON remesh loads facegeom nif.
-        // #region agent log
-        {
-            char data[200];
-            std::snprintf(data, sizeof(data),
-                "{\"stage\":\"face-repair-soft-fallback\",\"formId\":\"%08X\",\"softGeoms\":%u,\"subjectGeoms\":%u}",
-                copy->GetFormID(), softGeoms, subjectGeoms);
-            AgentPoseLog("H2", "Stage.cpp:EnsureCloneFaceHead:soft-fallback", "face-repair", data);
-        }
-        // #endregion
-        copy->DoReset3D(false);
-        copy->Update3DModel();
-        if (!copy->Is3DLoaded()) {
-            copy->Load3D(false);
-        }
-        ForceFadeVisible(copy);
-        faceRemeshed_ = true;
-        // Remesh kills the behavior graph mid-bind/T-pose. Re-seed default idle before ApplyPose.
-        copy->EnableAI(true);
-        PinDoNothing();
-        copy->NotifyAnimationGraph("IdleForceDefaultState");
-        SettleAnim(kSettleBurstSteps);
-
-        const auto headGeoms = CountHeadLikeGeoms(copy);
-        const bool ok = !CloneHeadIncomplete(headGeoms, subjectGeoms);
-        logger::info("Portrait stage: EnsureCloneFaceHead remesh {:08X} -> headGeoms={} ok={} (anim reseeded)",
-            copy->GetFormID(), headGeoms, ok);
-        // #region agent log
-        {
-            float lat = 0, dz = 0;
-            const bool hand = SampleLeftHand(copy, lat, dz);
-            char data[360];
-            std::snprintf(data, sizeof(data),
-                "{\"stage\":\"face-repair-after-reset\",\"formId\":\"%08X\",\"headGeoms\":%u,\"ok\":%s,"
-                "\"didReset3D\":true,\"reseeded\":true,\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f,\"idle\":\"%s\"}",
-                copy->GetFormID(), headGeoms, ok ? "true" : "false", hand ? "true" : "false", lat, dz,
-                IdleEditorId(copy));
-            AgentPoseLog("H2,C,D,G", "Stage.cpp:EnsureCloneFaceHead:post-reset", "face-repair", data);
-        }
-        // #endregion
-        return ok;
+        logger::info("Portrait stage: EnsureCloneFaceHead soft-only {:08X} headGeoms={} ok={} (no remesh)",
+            copy->GetFormID(), softGeoms, softOk);
+        return softOk;
     }
 
     const char* Stage::PoseName(Pose pose) {
@@ -1111,26 +949,6 @@ namespace nffa::portrait {
         // Sheathe so idles aren't fighting a combat-ready graph (current followers often drawn).
         copy->DrawWeaponMagicHands(false);
 
-        // #region agent log
-        {
-            const auto* st = copy->AsActorState();
-            auto* target = target_.get();
-            float lat = 0, dz = 0;
-            const bool hand = SampleLeftHand(copy, lat, dz);
-            char data[640];
-            std::snprintf(data, sizeof(data),
-                "{\"stage\":\"apply-pose-before\",\"formId\":\"%08X\",\"pose\":\"%s\",\"editorId\":\"%s\","
-                "\"idle\":\"%s\",\"ai\":%s,\"cloneDrawn\":%s,\"targetTeammate\":%s,\"targetParked\":%s,"
-                "\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f,\"faceRepairDone\":%s}",
-                copy->GetFormID(), PoseName(pose_), editorId ? editorId : "(none)", IdleEditorId(copy),
-                copy->IsAIEnabled() ? "true" : "false", st && st->IsWeaponDrawn() ? "true" : "false",
-                target && target->IsPlayerTeammate() ? "true" : "false",
-                target && game::IsParked(target->GetFormID()) ? "true" : "false", hand ? "true" : "false", lat, dz,
-                cloneFaceRepairDone_ ? "true" : "false");
-            AgentPoseLog("B,C,D,E,F", "Stage.cpp:ApplyPose:before", "apply-pose", data);
-        }
-        // #endregion
-
         WakeCloneAi();
 
         auto* process = copy->GetActorRuntimeData().currentProcess;
@@ -1145,18 +963,6 @@ namespace nffa::portrait {
             } else {
                 copy->StopMoving(0.0F);
             }
-            // #region agent log
-            {
-                float lat = 0, dz = 0;
-                const bool hand = SampleLeftHand(copy, lat, dz);
-                char data[400];
-                std::snprintf(data, sizeof(data),
-                    "{\"stage\":\"apply-pose-after\",\"path\":\"stop-idle\",\"formId\":\"%08X\",\"pose\":\"%s\","
-                    "\"idle\":\"%s\",\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f}",
-                    copy->GetFormID(), PoseName(pose_), IdleEditorId(copy), hand ? "true" : "false", lat, dz);
-                AgentPoseLog("B,D,E", "Stage.cpp:ApplyPose:after-stop", "apply-pose", data);
-            }
-            // #endregion
             return;
         }
 
@@ -1171,68 +977,27 @@ namespace nffa::portrait {
                 FreezeClone();
                 RebindPhysics(copy, false);
             }
-            // #region agent log
-            {
-                char data[256];
-                std::snprintf(data, sizeof(data),
-                    "{\"stage\":\"apply-pose-after\",\"path\":\"missing-idle\",\"formId\":\"%08X\",\"pose\":\"%s\","
-                    "\"editorId\":\"%s\",\"hasProcess\":%s}",
-                    copy->GetFormID(), PoseName(pose_), editorId, process ? "true" : "false");
-                AgentPoseLog("B,E", "Stage.cpp:ApplyPose:missing", "apply-pose", data);
-            }
-            // #endregion
             return;
         }
 
         bool played = process->PlayIdle(copy, idle, nullptr);
-        const char* playPath = "PlayIdle";
         if (!played && !idle->animEventName.empty()) {
             played = copy->NotifyAnimationGraph(idle->animEventName);
-            playPath = "NotifyAnimationGraph";
             logger::warn("Portrait pose {}: PlayIdle failed, NotifyAnimationGraph({}) -> {}", editorId,
                 idle->animEventName.c_str(), played);
         } else if (!played) {
             logger::warn("Portrait pose {}: PlayIdle failed (no anim event)", editorId);
-            playPath = "failed";
         } else {
             NFFA_DEBUG("Portrait pose {}: PlayIdle ok", editorId);
         }
 
-        const int settleSteps = faceRemeshed_ ? kRemeshSettleSteps : kSettleBurstSteps;
-        const char* freezePath = "frozen";
         if (!live_) {
-            SettleAnim(settleSteps);
-            if (faceRemeshed_) {
-                // Keep AI on so Present/BoothTick can drive the graph out of bind/T.
-                poseRecoverTicks_ = kRemeshRecoverTicks;
-                freezePath = "recovering";
-                PinDoNothing();
-                copy->StopMoving(0.0F);
-            } else {
-                poseRecoverTicks_ = 0;
-                FreezeClone();
-                RebindPhysics(copy, false);
-            }
+            SettleAnim(kSettleBurstSteps);
+            FreezeClone();
+            RebindPhysics(copy, false);
         } else {
             copy->StopMoving(0.0F);
-            freezePath = "live";
         }
-        // #region agent log
-        {
-            const auto* st = copy->AsActorState();
-            float lat = 0, dz = 0;
-            const bool hand = SampleLeftHand(copy, lat, dz);
-            char data[640];
-            std::snprintf(data, sizeof(data),
-                "{\"stage\":\"apply-pose-after\",\"path\":\"%s\",\"played\":%s,\"formId\":\"%08X\",\"pose\":\"%s\","
-                "\"editorId\":\"%s\",\"idle\":\"%s\",\"cloneDrawn\":%s,\"faceRemeshed\":%s,\"settle\":%d,"
-                "\"freeze\":\"%s\",\"recoverTicks\":%d,\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f}",
-                playPath, played ? "true" : "false", copy->GetFormID(), PoseName(pose_), editorId, IdleEditorId(copy),
-                st && st->IsWeaponDrawn() ? "true" : "false", faceRemeshed_ ? "true" : "false", settleSteps, freezePath,
-                poseRecoverTicks_, hand ? "true" : "false", lat, dz);
-            AgentPoseLog("B,D,E,F,G", "Stage.cpp:ApplyPose:after-play", "apply-pose", data);
-        }
-        // #endregion
     }
 
     void Stage::SettleAnim(int steps) {
@@ -1280,57 +1045,7 @@ namespace nffa::portrait {
                     cloneAppearanceWaitTicks_);
             }
         }
-        // After face DoReset3D, keep AI briefly so PlayIdle can leave bind/T-pose.
-        // H5: freeze early once a real idle sticks; otherwise log mid-recover samples.
-        if (!live_ && poseRecoverTicks_ > 0) {
-            WakeCloneAi();
-            EnsurePoseHeld();
-            SettleAnim(kLiveAnimSteps);
-            auto* copy = copy_.get();
-            if (copy) {
-                copy->StopMoving(0.0F);
-            }
-            const char* idleId = copy ? IdleEditorId(copy) : "null";
-            const bool idleStuck =
-                !copy || std::strcmp(idleId, "null-idle") == 0 || std::strcmp(idleId, "no-process") == 0 ||
-                std::strcmp(idleId, "no-high") == 0 || std::strcmp(idleId, "null-actor") == 0;
-            --poseRecoverTicks_;
-            const bool timedOut = poseRecoverTicks_ == 0;
-            const bool idleReady = !idleStuck;
-            if (timedOut || idleReady || poseRecoverTicks_ % 30 == 0) {
-                // #region agent log
-                {
-                    float lat = 0, dz = 0;
-                    const bool hand = copy && SampleLeftHand(copy, lat, dz);
-                    char data[400];
-                    std::snprintf(data, sizeof(data),
-                        "{\"stage\":\"pose-recover-tick\",\"formId\":\"%08X\",\"idle\":\"%s\",\"ticksLeft\":%d,"
-                        "\"idleReady\":%s,\"timedOut\":%s,\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f}",
-                        copy ? copy->GetFormID() : 0u, idleId, poseRecoverTicks_, idleReady ? "true" : "false",
-                        timedOut ? "true" : "false", hand ? "true" : "false", lat, dz);
-                    AgentPoseLog("H5,G", "Stage.cpp:BoothTick:recover-tick", "pose-recover", data);
-                }
-                // #endregion
-            }
-            if (timedOut || idleReady) {
-                poseRecoverTicks_ = 0;
-                FreezeClone();
-                RebindPhysics(copy_.get(), false);
-                // #region agent log
-                {
-                    float lat = 0, dz = 0;
-                    const bool hand = copy && SampleLeftHand(copy, lat, dz);
-                    char data[360];
-                    std::snprintf(data, sizeof(data),
-                        "{\"stage\":\"pose-recover-done\",\"formId\":\"%08X\",\"idle\":\"%s\",\"reason\":\"%s\","
-                        "\"handOk\":%s,\"handLat\":%.2f,\"handDz\":%.2f}",
-                        copy ? copy->GetFormID() : 0u, idleId, idleReady ? "idle-ready" : "timeout",
-                        hand ? "true" : "false", lat, dz);
-                    AgentPoseLog("H5,G", "Stage.cpp:BoothTick:recover-done", "pose-recover", data);
-                }
-                // #endregion
-            }
-        } else if (live_) {
+        if (live_) {
             if (auto* copy = copy_.get()) {
                 copy->StopMoving(0.0F);
             }

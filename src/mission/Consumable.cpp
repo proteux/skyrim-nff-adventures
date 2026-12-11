@@ -106,17 +106,17 @@ namespace nffa::mission {
         if (!IsPackableConsumable(form)) {
             return false;
         }
+        // Crafted / temporary alchemy has no owning plugin — keep runtime formId so we can
+        // take/return by LookupByID. Plugin+localId still preferred when RefOf works.
         const auto ref = model::RefOf(form);
-        if (ref.empty()) {
-            return false;
-        }
         const char* name = form->GetName();
         out.memberFormId = memberFormId;
         out.plugin = ref.plugin;
         out.localId = ref.localId;
+        out.formId = form->GetFormID();
         out.name = name && name[0] ? name : ConsumableKindName(form);
         ScoreConsumableForm(form, family, demands, out.quality, out.appropriateness, out.power);
-        return true;
+        return out.formId != 0 || !ref.empty();
     }
 
     nlohmann::json PlayerConsumablesJson(Family family, const std::vector<SkillDemand>& demands) {
@@ -183,9 +183,16 @@ namespace nffa::mission {
     }
 
     bool ReturnConsumableToPlayer(const StagedConsumable& item) {
-        model::FormRef ref;
-        ref.plugin = item.plugin;
-        ref.localId = item.localId;
-        return ReturnConsumableToPlayer(model::Resolve(ref));
+        RE::TESForm* form = nullptr;
+        if (!item.plugin.empty() && item.localId != 0) {
+            model::FormRef ref;
+            ref.plugin = item.plugin;
+            ref.localId = item.localId;
+            form = model::Resolve(ref);
+        }
+        if (!form && item.formId != 0) {
+            form = RE::TESForm::LookupByID(item.formId);
+        }
+        return ReturnConsumableToPlayer(form);
     }
 }
