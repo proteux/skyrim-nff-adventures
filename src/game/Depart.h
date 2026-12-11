@@ -7,29 +7,32 @@
 namespace RE {
     class Actor;
     class TESPackage;
+    class TESQuest;
 }
 
 namespace nffa::game {
-    // Bound at data load from NFFAdventures.esp nffa_DepartTravel (0x880).
+    // Bound at data load from NFFAdventures.esp (nffa_DepartTravel 0x880, nffa_DepartQuest 0x881).
     void SetDepartTravelPackage(RE::TESPackage* pack);
     RE::TESPackage* DepartTravelPackage();
+    void SetDepartQuest(RE::TESQuest* quest);
+    RE::TESQuest* DepartQuest();
 
     // True when the actor can walk away near the player (same exterior worldspace, or same interior).
     bool CanDepartWalk(RE::Actor* actor);
 
-    // Queue send-off jobs (door approach indoors, zone bearing outdoors). Package apply / park wait
-    // until Magelight unpauses — call from Dispatch only (not board close/load).
+    // Queue send-off: ForceRef into high-priority depart aliases + linked-ref Travel pack.
+    // Call from Dispatch only (not board close/load).
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
 
-    // After UI unpauses: created Travel package (NearReference), PathTo nudge if stuck, then park.
+    // After UI unpauses: fill aliases / EvaluatePackage; park on arrive or timeout.
     void TickDepart();
 
     // Drop walk jobs without parking (mission complete/recall handles the actor).
     void CancelDepart(std::uint32_t actorId);
 
-    // Per member: if player is at that follower's NFF home, plop nearby; else teleport home.
+    // Per member: NFF home marker when assigned, else near-player warp.
     void BeginMissionReturn(const std::vector<std::uint32_t>& memberIds);
 
-    // No-op (return is instant). Kept so Engine::Tick can call it symmetrically with TickDepart.
+    // No-op (return is instant).
     void TickReturn();
 }

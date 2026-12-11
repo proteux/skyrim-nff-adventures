@@ -686,7 +686,8 @@ mod.Colors.Add(hairTintHag);
 mod.Colors.Add(hairTintAsh);
 mod.Colors.Add(hairTintDaedra);
 mod.Colors.Add(hairTintDark);
-// Depart send-off: Travel to the actor's null-keyword linked ref (runtime points it at a temp marker).
+// Depart send-off: high-priority quest aliases own a Travel pack so NFF sandbox cannot steal AI.
+// Runtime ForceRef's the walker, points their null-keyword linked ref at a temp door/zone marker.
 var travelTemplatePack = skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0FB904)
     ?? throw new InvalidOperationException("Missing BardSongsBardSpotTravel (0x0FB904) in Skyrim.esm");
 var departTravel = travelTemplatePack.Duplicate(Key(0x880));
@@ -695,7 +696,6 @@ departTravel.Flags = Package.Flag.MustComplete
     | Package.Flag.PreferredSpeed
     | Package.Flag.ContinueIfPcNear;
 departTravel.PreferredSpeed = Package.Speed.Walk;
-departTravel.OwnerQuest.Clear();
 if (departTravel.Data.TryGetValue(0, out var departLocData) && departLocData is PackageDataLocation departLoc)
 {
     departLoc.Name = "Place to Travel";
@@ -705,12 +705,40 @@ if (departTravel.Data.TryGetValue(0, out var departLocData) && departLocData is 
         Target = new LocationKeyword(), // null keyword = default linked ref
     };
 }
+
+// Priority 100 — above NFF / DA02-style alias packages (~90–96) so the walk sticks.
+var departQuest = new Quest(Key(0x881), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_DepartQuest",
+    Name = "NFF Adventures Depart",
+    Flags = Quest.Flag.StartGameEnabled,
+    Priority = 100,
+    NextAliasID = 9,
+};
+departTravel.OwnerQuest.SetTo(departQuest.FormKey);
+for (uint slot = 0; slot < 9; slot++)
+{
+    var walker = new QuestAlias
+    {
+        Name = $"DepartWalker{slot}",
+        ID = slot,
+        Type = QuestAlias.TypeEnum.Reference,
+        Flags = QuestAlias.Flag.Optional
+            | QuestAlias.Flag.AllowReserved
+            | QuestAlias.Flag.AllowDead
+            | QuestAlias.Flag.AllowDisabled,
+    };
+    walker.PackageData.Add(new FormLink<IPackageGetter>(departTravel.FormKey));
+    departQuest.Aliases.Add(walker);
+}
 Console.WriteLine($"Depart travel package {departTravel.FormKey}");
+Console.WriteLine($"Depart quest {departQuest.FormKey} priority {departQuest.Priority} slots {departQuest.Aliases.Count}");
 
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.Factions.Add(portraitCloneFac);
 mod.Packages.Add(departTravel);
+mod.Quests.Add(departQuest);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);
@@ -751,6 +779,7 @@ using (var writer = new BinaryWriter(seq))
     writer.Write(quest.FormKey.ID);
     writer.Write(talkQuest.FormKey.ID);
     writer.Write(rosterTrackQuest.FormKey.ID);
+    writer.Write(departQuest.FormKey.ID);
 }
 Console.WriteLine($"Wrote {seqPath}");
 

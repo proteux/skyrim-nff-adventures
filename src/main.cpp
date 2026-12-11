@@ -20,6 +20,7 @@ namespace {
     constexpr RE::FormID kHoldMarkerLocalId = 0x831;
     constexpr RE::FormID kHaulChestLocalId = 0x849;
     constexpr RE::FormID kDepartTravelLocalId = 0x880;
+    constexpr RE::FormID kDepartQuestLocalId = 0x881;
     constexpr const char* kEsp = "NFFAdventures.esp";
 
     void InitLogging() {
@@ -74,6 +75,19 @@ namespace {
         nffa::game::SetDepartTravelPackage(pack);
     }
 
+    void ResolveDepartQuest() {
+        auto* data = RE::TESDataHandler::GetSingleton();
+        auto* quest = data ? data->LookupForm<RE::TESQuest>(kDepartQuestLocalId, kEsp) : nullptr;
+        if (!quest) {
+            logger::warn("Depart quest {:06X} not found in {}", kDepartQuestLocalId, kEsp);
+            return;
+        }
+        nffa::game::SetDepartQuest(quest);
+        if (!quest->IsRunning()) {
+            quest->Start();
+        }
+    }
+
     void OnDataLoaded() {
         nffa::game::RegisterActivateSink();
         nffa::mutation::RegisterBeastFormSink();
@@ -85,6 +99,7 @@ namespace {
         ResolveHoldMarker();
         ResolveHaulChest();
         ResolveDepartTravel();
+        ResolveDepartQuest();
         nffa::game::RebuildGearLootPool();
         nffa::game::RebuildSpellLearnPool();
         nffa::mission::Engine::Get().RefreshOffers(true);
