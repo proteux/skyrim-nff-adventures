@@ -12,6 +12,9 @@ namespace nffa::game {
     bool HasAdventureKit(RE::Actor* actor);
     bool HasNormalOutfitChest(RE::Actor* actor);
     nlohmann::json AdventureKitJson(RE::Actor* actor);
+    // Set "equipped" on kit rows whose base form the actor is wearing or wielding.
+    // Chest armor is a separate copy from the worn piece, so rows match by form.
+    void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
     nlohmann::json PlayerGearJson();
 
     // Move playable ARMO/WEAP from player inventory into Normal chest (or follower inventory).

@@ -1672,6 +1672,8 @@ body::before {
 .card .equip-row:last-child { border-bottom: 0; }
 .card .equip-row .lbl { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 1 / -1; }
+.card .equip-row.worn .lbl { color: var(--ember); }
+.card .equip-row .meta .worn-tag { color: var(--ember); font-weight: 700; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .equip-row .recall {
   font-size: 10px; padding: 2px 7px; border-radius: 4px;
@@ -1884,7 +1886,7 @@ body::before {
 }
 .empty-illust p { margin: 0; font-size: 13px; letter-spacing: 0.04em; }
 
-.center-pane { display: none; flex-direction: column; min-height: 0; }
+.center-pane { display: none; flex: 1; flex-direction: column; min-height: 0; }
 .center-pane.active { display: flex; }
 
 .settings-block { margin-bottom: 16px; }
@@ -4600,11 +4602,11 @@ function equipmentHtml(f) {
     ? `<div class="equip-list">${items.map(e => {
         const count = e.count > 1 ? ` ×${e.count}` : '';
         const fid = e.formId != null ? String(e.formId) : '';
-        return `<div class="equip-row" data-item="${esc(fid)}">
+        return `<div class="equip-row${e.equipped ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
       <span class="val">${Math.round(e.value || 0)}</span>
       <button type="button" class="recall" data-recall="${esc(fid)}" title="Return to your inventory"${hasKit && fid ? '' : ' disabled'}>Recall</button>
-      <span class="meta">${esc(e.kind || 'Gear')}</span>
+      <span class="meta">${esc(e.kind || 'Gear')}${e.equipped ? ' · <span class="worn-tag">Equipped</span>' : ''}</span>
     </div>`;
       }).join('')}</div>`
     : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No gear on file'}</p>`;
@@ -4703,7 +4705,7 @@ function rosterCardSig(f) {
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
-      formId: e.formId || 0,
+      formId: e.formId || 0, equipped: !!e.equipped,
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,

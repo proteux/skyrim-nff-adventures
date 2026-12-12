@@ -265,6 +265,7 @@ namespace nffa::ui {
                     PushGearItem(arr, form, pair.first);
                 }
             }
+            game::MarkEquipped(arr, actor);
             std::sort(arr.begin(), arr.end(), [](const nlohmann::json& a, const nlohmann::json& b) {
                 const float va = a.value("value", 0.0f);
                 const float vb = b.value("value", 0.0f);

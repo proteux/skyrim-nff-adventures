@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <format>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace nffa::game {
@@ -340,6 +341,21 @@ namespace nffa::game {
         return actor && IsNffFollower(actor);
     }
 
+    void MarkEquipped(nlohmann::json& rows, RE::Actor* actor) {
+        // Inventory worn flags also cover unloaded followers, unlike GetEquippedObject.
+        std::unordered_set<RE::FormID> worn;
+        if (actor) {
+            for (const auto& [form, pair] : actor->GetInventory()) {
+                if (form && pair.first > 0 && pair.second && pair.second->IsWorn()) {
+                    worn.insert(form->GetFormID());
+                }
+            }
+        }
+        for (auto& row : rows) {
+            row["equipped"] = worn.contains(row.value("formId", 0u));
+        }
+    }
+
     nlohmann::json AdventureKitJson(RE::Actor* actor) {
         nlohmann::json arr = nlohmann::json::array();
         if (!actor) {
@@ -361,6 +377,7 @@ namespace nffa::game {
             }
             arr.push_back(GearRow(form, pair.first));
         }
+        MarkEquipped(arr, actor);
         SortGearRows(arr);
         return arr;
     }
