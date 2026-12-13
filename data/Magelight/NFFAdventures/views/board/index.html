@@ -1692,6 +1692,7 @@ body::before {
   margin: 0 0 6px;
 }
 .card .equip-head .title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
+.card .equip-breakdown { font-size: 10px; color: var(--faint); margin: 0 0 6px; line-height: 1.35; }
 .card .equip-footer {
   flex: none;
   padding-top: 8px;
@@ -2713,7 +2714,7 @@ body::before {
             <select id="rosterSort">
               <option value="name">Name</option>
               <option value="level">Level</option>
-              <option value="gear">Gear</option>
+              <option value="power">Power</option>
               <option value="specialty">Specialty</option>
               <option value="skill">Selected skill</option>
             </select>
@@ -4626,6 +4627,11 @@ function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
   const items = f.equipment || [];
+  // Sum the rounded row values so the total adds up to what the rows show.
+  const equippedTotal = items.reduce((sum, e) =>
+    sum + (e.equipped ? Math.round(e.value || 0) * (e.equippedCount || 1) : 0), 0);
+  const gearTotal = Math.round(f.gearScore || 0);
+  const spellTotal = Math.round(f.spellScore || 0);
   const rows = items.length
     ? `<div class="equip-list">${items.map(e => {
         const count = e.count > 1 ? ` ×${e.count}` : '';
@@ -4649,13 +4655,14 @@ function equipmentHtml(f) {
           <button type="button" class="btn ghost keep-best" title="Equip the best piece per slot and return the rest">Keep best</button>
         </div>
         <p class="equip-hint">${hasChest
-          ? 'Armor goes to their NFF Normal chest; weapons always go into their inventory. Keep best equips top gear per slot and returns the rest. Worn look uses base forms — tempering may not show.'
+          ? 'Armor goes to their NFF Normal chest; weapons always go into their inventory. Keep best equips top gear per slot and returns the rest. Chest armor is worn as its base item, so custom enchantments and tempering don’t apply.'
           : 'No NFF Normal outfit yet — armor and weapons go into their inventory. Keep best equips top gear per slot and returns the rest.'}</p>
       </div>`
     : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
   return `<div class="equip-panel">
     <div class="equip-scroll">
-      <div class="equip-head"><span class="title">Adventure kit</span><span class="val">${Math.round(f.gearScore || 0)}</span></div>
+      <div class="equip-head"><span class="title">Adventure kit</span><span class="val">Equipped ${equippedTotal}</span></div>
+      <p class="equip-breakdown">Mission gear score ${gearTotal} = best kit ${gearTotal - spellTotal} + spells ${spellTotal}</p>
       ${rows}
     </div>
     ${footer}
@@ -4686,7 +4693,7 @@ function filteredRoster() {
   const sort = ui.sort || 'name';
   list.sort((a, b) => {
     if (sort === 'level') return (b.level || 0) - (a.level || 0) || (a.name || '').localeCompare(b.name || '');
-    if (sort === 'gear') return (b.gearScore || 0) - (a.gearScore || 0) || (a.name || '').localeCompare(b.name || '');
+    if (sort === 'power') return (b.power || 0) - (a.power || 0) || (a.name || '').localeCompare(b.name || '');
     if (sort === 'specialty') {
       const sa = familyOf(a, a.specialty) || a.skillScore || 0;
       const sb = familyOf(b, b.specialty) || b.skillScore || 0;
@@ -4728,12 +4735,12 @@ function vitalsHtml(f) {
 function rosterCardSig(f) {
   return JSON.stringify({
     formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
-    gearScore: Math.round(f.gearScore || 0), skillScore: Math.round(f.skillScore || 0),
+    power: Math.round(f.power || 0), gearScore: Math.round(f.gearScore || 0), spellScore: Math.round(f.spellScore || 0), skillScore: Math.round(f.skillScore || 0),
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
-      formId: e.formId || 0, equipped: !!e.equipped, slots: e.slots || '',
+      formId: e.formId || 0, equipped: !!e.equipped, equippedCount: e.equippedCount || 0, slots: e.slots || '',
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,
@@ -4870,7 +4877,7 @@ function fillRosterCard(el, f) {
       </div>
       <div class="meta-line">
         <span>Lv <strong>${f.level}</strong></span>
-        <span>Gear <strong>${Math.round(f.gearScore || 0)}</strong></span>
+        <span title="Level, combat skills, equipment and spells combined. Other mission types use their own skills.">Power <strong>${Math.round(f.power || 0)}</strong></span>
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>

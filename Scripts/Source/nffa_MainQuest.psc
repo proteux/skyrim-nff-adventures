@@ -448,7 +448,7 @@ String Function RefreshNormalOutfitFromChest(Actor akTarget)
 	; Always blank→custom. Matching LL alone does not re-dress (NDND ListMatches trap).
 	; Dismissed followers are already on Normal (NFF SwitchDismiss); do not touch OutTypeFac.
 	; SetOutfit(custom) with no blank does nothing if they already wear that Outfit form —
-	; so when 3D is not loaded we still blank after a short wait once they are, via queue.
+	; so unloaded followers get a full blank→custom later, when the DLL queue calls back.
 	Bool loaded = akTarget.Is3DLoaded()
 	If loaded
 		akTarget.SetOutfit(sets.nwsFFBlankOutfit, false)
@@ -456,7 +456,7 @@ String Function RefreshNormalOutfitFromChest(Actor akTarget)
 		akTarget.SetOutfit(custom, false)
 		Utility.WaitMenuMode(0.1)
 	Else
-		; LL is updated; force a blank→custom the next time they are present.
+		; Can't dress without 3D. The DLL queues them and calls this again once they load.
 		akTarget.SetOutfit(sets.nwsFFBlankOutfit, false)
 		akTarget.SetOutfit(custom, false)
 	EndIf

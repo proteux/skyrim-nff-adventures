@@ -95,6 +95,16 @@ int main() {
         CHECK(WeaponPieceScore(0.0f, 200.0f, true) == 30.0f);  // staff: gold×0.05 + 20
         CHECK(WeaponPieceScore(50.0f, 200.0f, true) == 30.0f);  // staff ignores melee damage
 
+        using nffa::mission::EnchantmentBonus;
+        using nffa::mission::UsableCopies;
+        CHECK(EnchantmentBonus(0.0f) == 4.0f);
+        CHECK(EnchantmentBonus(20.0f) == 12.0f);
+        CHECK(EnchantmentBonus(500.0f) == 24.0f);
+        CHECK(UsableCopies(0, true) == 0);
+        CHECK(UsableCopies(1, true) == 1);
+        CHECK(UsableCopies(5, true) == 2);
+        CHECK(UsableCopies(5, false) == 1);
+
         CHECK(SpellTierPoints(0) == 8.0f);
         CHECK(SpellTierPoints(25) == 14.0f);
         CHECK(SpellTierPoints(50) == 22.0f);

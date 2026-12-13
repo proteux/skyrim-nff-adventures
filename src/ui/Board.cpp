@@ -191,25 +191,23 @@ namespace nffa::ui {
             };
         }
 
-        void PushGearItem(nlohmann::json& arr, RE::TESForm* form, std::int32_t count) {
+        void PushGearItem(nlohmann::json& arr, RE::TESForm* form, std::int32_t count,
+                          const RE::InventoryEntryData* entry) {
             if (!form || count <= 0) {
                 return;
             }
             const char* kind = nullptr;
             std::string slots;
-            float value = 0.0f;
             if (auto* armor = form->As<RE::TESObjectARMO>()) {
                 kind = "Armor";
                 slots = model::SlotNames(static_cast<std::uint32_t>(armor->GetSlotMask().get()));
-                value = mission::ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
-                    static_cast<float>(armor->GetGoldValue()));
-            } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
+            } else if (form->As<RE::TESObjectWEAP>()) {
                 kind = "Weapon";
-                value = mission::WeaponPieceScore(weap->GetAttackDamage(),
-                    static_cast<float>(weap->GetGoldValue()), weap->IsStaff());
             } else {
                 return;
             }
+            const auto values = mission::GearCopyValues(form, count, entry);
+            const float value = values.empty() ? 0.0f : values.front();
             const char* name = form->GetName();
             const auto ref = model::RefOf(form);
             arr.push_back({ { "name", name && name[0] ? name : "Unknown" }, { "kind", kind }, { "slots", slots },
@@ -253,19 +251,19 @@ namespace nffa::ui {
             if (normalChest) {
                 for (const auto& [form, pair] : normalChest->GetInventory()) {
                     if (form && form->As<RE::TESObjectARMO>()) {
-                        PushGearItem(arr, form, pair.first);
+                        PushGearItem(arr, form, pair.first, nullptr);
                     }
                 }
             } else {
                 for (const auto& [form, pair] : actor->GetInventory()) {
                     if (form && form->As<RE::TESObjectARMO>()) {
-                        PushGearItem(arr, form, pair.first);
+                        PushGearItem(arr, form, pair.first, pair.second.get());
                     }
                 }
             }
             for (const auto& [form, pair] : actor->GetInventory()) {
                 if (form && form->As<RE::TESObjectWEAP>()) {
-                    PushGearItem(arr, form, pair.first);
+                    PushGearItem(arr, form, pair.first, pair.second.get());
                 }
             }
             game::MarkEquipped(arr, actor);
@@ -343,7 +341,8 @@ namespace nffa::ui {
                 }
                 const bool levelCapped = playerLevel > 0 && actorLevel >= playerLevel;
                 nlohmann::json row = { { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
-                    { "level", actorLevel }, { "gearScore", power.gear }, { "skillScore", power.skills },
+                    { "level", actorLevel }, { "gearScore", power.gear }, { "spellScore", power.spells }, { "power", power.total },
+                    { "skillScore", power.skills },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
                     { "equipment", EquipmentJson(actor, chest) },

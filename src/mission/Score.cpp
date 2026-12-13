@@ -8,6 +8,7 @@
 #include "model/ArmorPick.h"
 
 #include <algorithm>
+#include <cmath>
 #include <unordered_set>
 #include <vector>
 
@@ -33,51 +34,22 @@ namespace nffa::mission {
                    school == AV::kIllusion || school == AV::kRestoration;
         }
 
-        float ArmorValue(RE::TESObjectARMO* armor) {
-            if (!armor) {
+        float EnchantmentValue(const RE::EnchantmentItem* enchantment, bool weapon) {
+            if (!enchantment) {
                 return 0.0f;
             }
-            return ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
-                static_cast<float>(armor->GetGoldValue()));
-        }
-
-        float WeaponValue(RE::TESObjectWEAP* weap) {
-            if (!weap) {
-                return 0.0f;
-            }
-            return WeaponPieceScore(weap->GetAttackDamage(), static_cast<float>(weap->GetGoldValue()),
-                weap->IsStaff());
-        }
-
-        // One worn set: best non-overlapping armor (2 rings ok) + up to two best weapons.
-        float ScoreEquippableKit(const std::vector<RE::TESObjectARMO*>& armors,
-                                 const std::vector<RE::TESObjectWEAP*>& weapons) {
-            std::vector<model::ArmorPiece> pieces;
-            pieces.reserve(armors.size());
-            for (auto* armor : armors) {
-                if (armor) {
-                    pieces.push_back(
-                        { static_cast<std::uint32_t>(armor->GetSlotMask().get()), ArmorValue(armor) });
+            float magnitude = 0.0f;
+            bool useful = false;
+            for (const auto* effect : enchantment->effects) {
+                const auto* base = effect ? effect->baseEffect : nullptr;
+                // Harmful effects help on a weapon but are a curse on worn armor.
+                if (!base || (!weapon && (base->IsHostile() || base->IsDetrimental()))) {
+                    continue;
                 }
+                useful = true;
+                magnitude += std::fabs(effect->effectItem.magnitude);
             }
-
-            float score = 0.0f;
-            for (const auto i : model::PickWearableSet(pieces)) {
-                score += pieces[i].value;
-            }
-
-            std::vector<float> weaponVals;
-            weaponVals.reserve(weapons.size());
-            for (auto* weap : weapons) {
-                if (weap) {
-                    weaponVals.push_back(WeaponValue(weap));
-                }
-            }
-            std::sort(weaponVals.begin(), weaponVals.end(), [](float a, float b) { return a > b; });
-            for (std::size_t i = 0; i < weaponVals.size() && i < 2; ++i) {
-                score += weaponVals[i];
-            }
-            return score;
+            return useful ? EnchantmentBonus(magnitude) : 0.0f;
         }
 
         float SpellPoints(RE::SpellItem* spell) {
@@ -96,39 +68,96 @@ namespace nffa::mission {
         }
     }
 
-    float GearScoreFromChest(RE::TESObjectREFR* chest) {
-        if (!chest) {
-            return 0.0f;
+    std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry) {
+        if (!form || count <= 0) {
+            return {};
         }
-        std::vector<RE::TESObjectARMO*> armors;
-        for (const auto& [form, pair] : chest->GetInventory()) {
-            if (!form || pair.first <= 0) {
-                continue;
-            }
-            if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                armors.push_back(armor);
+        float base = 0.0f;
+        bool pairs = false;
+        const RE::EnchantmentItem* builtIn = nullptr;
+        auto* weap = form->As<RE::TESObjectWEAP>();
+        if (auto* armor = form->As<RE::TESObjectARMO>()) {
+            base = ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
+                static_cast<float>(armor->GetGoldValue()));
+            pairs = (static_cast<std::uint32_t>(armor->GetSlotMask().get()) & model::kRingBit) != 0;
+            builtIn = armor->formEnchanting;
+        } else if (weap) {
+            base = WeaponPieceScore(weap->GetAttackDamage(), static_cast<float>(weap->GetGoldValue()),
+                weap->IsStaff());
+            pairs = weap->IsOneHandedSword() || weap->IsOneHandedDagger() || weap->IsOneHandedAxe() ||
+                    weap->IsOneHandedMace();
+            builtIn = weap->formEnchanting;
+        } else {
+            return {};
+        }
+
+        const bool isWeapon = weap != nullptr;
+        std::vector<float> values(static_cast<std::size_t>(UsableCopies(count, pairs)),
+            base + EnchantmentValue(builtIn, isWeapon));
+        if (entry && entry->extraLists) {
+            for (const auto* list : *entry->extraLists) {
+                const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr;
+                if (!extra || !extra->enchantment) {
+                    continue;
+                }
+                const auto copies = UsableCopies(std::min(count, std::max(1, list->GetCount())), pairs);
+                values.insert(values.end(), static_cast<std::size_t>(copies),
+                    base + EnchantmentValue(extra->enchantment, isWeapon));
             }
         }
-        return ScoreEquippableKit(armors, {});
+        std::sort(values.begin(), values.end(), [](float a, float b) { return a > b; });
+        values.resize(static_cast<std::size_t>(UsableCopies(count, pairs)));
+        return values;
     }
 
-    float GearScoreFromInventory(RE::Actor* actor) {
+    Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
+        Kit kit;
         if (!actor) {
-            return 0.0f;
+            return kit;
         }
-        std::vector<RE::TESObjectARMO*> armors;
-        std::vector<RE::TESObjectWEAP*> weapons;
+        if (normalChest) {
+            for (const auto& [form, pair] : normalChest->GetInventory()) {
+                if (auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr) {
+                    for (const float value : GearCopyValues(armor, pair.first, nullptr)) {
+                        kit.armor.push_back({ armor, value });
+                    }
+                }
+            }
+        }
         for (const auto& [form, pair] : actor->GetInventory()) {
-            if (!form || pair.first <= 0) {
+            auto* armor = form && !normalChest ? form->As<RE::TESObjectARMO>() : nullptr;
+            auto* weap = form ? form->As<RE::TESObjectWEAP>() : nullptr;
+            if (!armor && !weap) {
                 continue;
             }
-            if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                armors.push_back(armor);
-            } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
-                weapons.push_back(weap);
+            for (const float value : GearCopyValues(form, pair.first, pair.second.get())) {
+                if (armor) {
+                    kit.armor.push_back({ armor, value });
+                } else {
+                    kit.weapons.push_back({ weap, value });
+                }
             }
         }
-        return ScoreEquippableKit(armors, weapons);
+        return kit;
+    }
+
+    Kit PickBestKit(const Kit& kit) {
+        Kit best;
+        std::vector<model::ArmorPiece> pieces;
+        pieces.reserve(kit.armor.size());
+        for (const auto& copy : kit.armor) {
+            pieces.push_back({ static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value });
+        }
+        for (const auto i : model::PickWearableSet(pieces)) {
+            best.armor.push_back(kit.armor[i]);
+        }
+        best.weapons = kit.weapons;
+        std::stable_sort(best.weapons.begin(), best.weapons.end(),
+            [](const auto& a, const auto& b) { return a.value > b.value; });
+        if (best.weapons.size() > 2) {
+            best.weapons.resize(2);
+        }
+        return best;
     }
 
     float SpellbookScore(RE::Actor* actor) {
@@ -214,38 +243,15 @@ namespace nffa::mission {
         m.formId = actor->GetFormID();
         m.level = static_cast<float>(actor->GetLevel());
         m.skills = SkillScore(actor, family);
-        // Armor: Normal chest when present, else inventory. Weapons: always inventory.
-        std::vector<RE::TESObjectARMO*> armors;
-        std::vector<RE::TESObjectWEAP*> weapons;
-        if (normalChest) {
-            for (const auto& [form, pair] : normalChest->GetInventory()) {
-                if (!form || pair.first <= 0) {
-                    continue;
-                }
-                if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                    armors.push_back(armor);
-                }
-            }
-        } else {
-            for (const auto& [form, pair] : actor->GetInventory()) {
-                if (!form || pair.first <= 0) {
-                    continue;
-                }
-                if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                    armors.push_back(armor);
-                }
-            }
+        const auto best = PickBestKit(CollectKit(actor, normalChest));
+        for (const auto& copy : best.armor) {
+            m.gear += copy.value;
         }
-        for (const auto& [form, pair] : actor->GetInventory()) {
-            if (!form || pair.first <= 0) {
-                continue;
-            }
-            if (auto* weap = form->As<RE::TESObjectWEAP>()) {
-                weapons.push_back(weap);
-            }
+        for (const auto& copy : best.weapons) {
+            m.gear += copy.value;
         }
-        m.gear = ScoreEquippableKit(armors, weapons);
-        m.gear += SpellbookScore(actor);
+        m.spells = SpellbookScore(actor);
+        m.gear += m.spells;
         m.pillar = SkillPillar(actor);
         // Consumable power is applied by Engine preview after packing lookup.
         m.total = m.level * 2.0f + m.skills * 1.5f + m.gear * 0.5f + m.consumable;

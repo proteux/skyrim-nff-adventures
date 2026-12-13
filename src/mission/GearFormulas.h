@@ -25,6 +25,20 @@ namespace nffa::mission {
         return std::max(0.0f, attackDamage) + g * 0.02f;
     }
 
+    inline constexpr float kEnchantmentBase = 4.0f;
+    inline constexpr float kEnchantmentCap = 24.0f;
+
+    // Flat bonus for having any enchantment (covers magnitude-less ones like waterbreathing)
+    // plus a share of its summed magnitude, capped so one extreme item can't dominate.
+    inline float EnchantmentBonus(float totalMagnitude) {
+        return std::min(kEnchantmentCap, kEnchantmentBase + std::max(0.0f, totalMagnitude) * 0.4f);
+    }
+
+    // How many copies of one item can count at once: rings and one-handed weapons pair up.
+    inline std::int32_t UsableCopies(std::int32_t count, bool pairs) {
+        return std::clamp(count, 0, pairs ? 2 : 1);
+    }
+
     // Points for one teachable school spell. gate = SpellMinSkillForEffectLevel result
     // (0/25/50/75), or −1 for Master (skip → 0).
     inline float SpellTierPoints(std::int32_t skillGate) {

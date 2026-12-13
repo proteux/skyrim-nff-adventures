@@ -3,8 +3,11 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
+
+#include "model/FormRef.h"
 
 namespace nffa::game {
     // Adventure kit: armor in NFF Normal chest (else inventory); weapons always inventory.
@@ -12,8 +15,9 @@ namespace nffa::game {
     bool HasAdventureKit(RE::Actor* actor);
     bool HasNormalOutfitChest(RE::Actor* actor);
     nlohmann::json AdventureKitJson(RE::Actor* actor);
-    // Set "equipped" on kit rows whose base form the actor is wearing or wielding.
-    // Chest armor is a separate copy from the worn piece, so rows match by form.
+    // Set "equipped" / "equippedCount" on kit rows (2 = both hands, or a pair of rings).
+    // Nearby followers: what they wear, matched by base form since chest armor is a separate copy.
+    // Away or queued to change: the best kit, which is what missions score.
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
     nlohmann::json PlayerGearJson();
 
@@ -31,6 +35,12 @@ namespace nffa::game {
                                         bool& outNeedsOutfitRefresh);
 
     // Rebuild NFF Normal leveled list (or NDND pick refresh) and apply wear.
-    // Requires a Normal outfit chest. Callback runs on the game thread after Papyrus returns.
+    // Requires a Normal outfit chest. Checks the pieces really went on and equips any left off.
+    // "ok..." means worn; anything else is a message for the player. Followers who aren't
+    // loaded (or are busy) are queued and dressed by TickOutfits. Callback runs on the game thread.
     void RefreshAdventureOutfit(std::uint32_t followerFormId, std::function<void(std::string result)> done);
+    void TickOutfits();
+    // Queue persistence (cosave). Restoring also drops any rebuild still in flight.
+    std::vector<model::FormRef> WaitingOutfitRefs();
+    void RestoreWaitingOutfits(const std::vector<model::FormRef>& refs);
 }

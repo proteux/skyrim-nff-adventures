@@ -5,6 +5,7 @@
 #include "game/TutorialNotify.h"
 #include "game/Depart.h"
 #include "game/Nff.h"
+#include "game/OutfitKit.h"
 #include "game/Park.h"
 #include "game/Rewards.h"
 #include "game/Travel.h"
@@ -319,6 +320,7 @@ namespace nffa::mission {
     }
 
     void Engine::RevertForLoad() {
+        game::RestoreWaitingOutfits({});
         auto members = WipeState();
         for (auto id : members) {
             game::CancelDepart(id);
@@ -1576,6 +1578,7 @@ namespace nffa::mission {
     void Engine::Tick() {
         game::TickDepart();
         game::TickReturn();
+        game::TickOutfits();
         std::lock_guard lock(mx_);
         mutation::TickAppearanceWrites(mutations_);
         mutation::TickBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
@@ -2490,6 +2493,10 @@ namespace nffa::mission {
         for (const auto& ref : game::ParkedRefs()) {
             j["parked"].push_back(ref);
         }
+        j["waitingOutfits"] = nlohmann::json::array();
+        for (const auto& ref : game::WaitingOutfitRefs()) {
+            j["waitingOutfits"].push_back(ref);
+        }
         j["mutations"] = mutation::LedgerToJson(mutations_);
         return j;
     }
@@ -2853,6 +2860,15 @@ namespace nffa::mission {
                 }
             }
             game::RestoreParkedRefs(parked);
+        }
+        if (j.contains("waitingOutfits") && j["waitingOutfits"].is_array()) {
+            std::vector<model::FormRef> waiting;
+            for (const auto& node : j["waitingOutfits"]) {
+                model::FormRef ref;
+                from_json(node, ref);
+                waiting.push_back(ref);
+            }
+            game::RestoreWaitingOutfits(waiting);
         }
         mutations_.clear();
         if (j.contains("mutations")) {
