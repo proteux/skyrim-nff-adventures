@@ -55,7 +55,7 @@ namespace nffa::mission {
             }
         }
 
-        void OnRevert(SKSE::SerializationInterface*) { Engine::Get().ResetAll(); }
+        void OnRevert(SKSE::SerializationInterface*) { Engine::Get().RevertForLoad(); }
     }
 
     void RegisterSerialization() {

@@ -18,7 +18,8 @@ namespace nffa::mission {
     public:
         static Engine& Get();
 
-        void ResetAll();
+        void ResetAll();       // debug reset: wipe state and send mission members home now
+        void RevertForLoad();  // save load / new game: wipe state, never move anyone
         void Tick();
         void ReconcileAfterLoad();  // return stray parked followers; rebuild offers from seed
 
@@ -157,6 +158,7 @@ namespace nffa::mission {
         nlohmann::json MutationWeightConfigJson() const;
 
     private:
+        std::vector<std::uint32_t> WipeState();  // clears everything; returns members of unfinished missions
         Engine() = default;
         float NowDays() const;
         const MissionOffer* FindOfferUnlocked(const std::string& id) const;
@@ -228,6 +230,7 @@ namespace nffa::mission {
         mutable std::string portraitScope_;  // 16 lowercase hex; empty until Ensure / load
 
         // Pre-Plan pack escrow: items already removed from the player.
+        std::vector<std::uint32_t> revertedMembers_;  // on mission before the last load
         std::string draftOfferId_;
         std::unordered_map<std::uint32_t, StagedConsumable> draftConsumables_;
     };

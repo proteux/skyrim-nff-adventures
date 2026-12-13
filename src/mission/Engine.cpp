@@ -309,6 +309,36 @@ namespace nffa::mission {
     }
 
     void Engine::ResetAll() {
+        for (auto id : WipeState()) {
+            game::CancelDepart(id);
+            game::ReturnActorToNffHome(game::ActorByFormId(id));
+        }
+        game::ClearParked();
+        ApplyTrackSera();
+        SyncRosterTrackUnlocked();
+    }
+
+    void Engine::RevertForLoad() {
+        auto members = WipeState();
+        for (auto id : members) {
+            game::CancelDepart(id);
+            // Parking turned AI off; the incoming save may not have them on a mission.
+            // Do not relocate here: that finishes in a queued task, which runs after the load has
+            // re-parked them and drops on-mission followers beside the player.
+            if (auto* a = game::ActorByFormId(id)) {
+                a->EnableAI(true);
+            }
+        }
+        {
+            std::lock_guard lock(mx_);
+            revertedMembers_ = std::move(members);
+        }
+        game::ClearParked();
+        ApplyTrackSera();
+        SyncRosterTrackUnlocked();
+    }
+
+    std::vector<std::uint32_t> Engine::WipeState() {
         std::vector<std::uint32_t> toReturn;
         {
             std::lock_guard lock(mx_);
@@ -345,13 +375,7 @@ namespace nffa::mission {
             // Keep mutationChancePercent_ — Config preference for testing.
             RefreshOffersUnlocked(true);
         }
-        for (auto id : toReturn) {
-            game::CancelDepart(id);
-            game::ReturnActorToNffHome(game::ActorByFormId(id));
-        }
-        game::ClearParked();
-        ApplyTrackSera();
-        SyncRosterTrackUnlocked();
+        return toReturn;
     }
 
     std::string Engine::PortraitScope() const {
@@ -1612,8 +1636,10 @@ namespace nffa::mission {
 
     void Engine::ReconcileAfterLoad() {
         std::vector<std::uint32_t> onMission;
+        std::vector<std::uint32_t> reverted;
         {
             std::lock_guard lock(mx_);
+            reverted = revertedMembers_;
             // Pending stays staged across save/close until the player hits Dispatch.
             for (const auto& m : active_) {
                 if (!m.completed && !m.pending) {
@@ -1626,6 +1652,14 @@ namespace nffa::mission {
             DepositPendingHaulsUnlocked(game::HaulChest());
         }
         game::ReconcileParked(onMission);
+        // Parked before this load but free in this save: the save normally puts them back itself.
+        for (auto id : reverted) {
+            auto* a = game::ActorByFormId(id);
+            if (a && game::IsInHoldingCell(a) && std::find(onMission.begin(), onMission.end(), id) == onMission.end()) {
+                logger::info("Load: {:08X} left in hold without a mission, returning", id);
+                game::ReturnActorToNffHome(a);
+            }
+        }
         // Cosave restores the parked set, but AI may be on again — re-seat anyone still out.
         for (auto id : onMission) {
             if (auto* a = game::ActorByFormId(id)) {
