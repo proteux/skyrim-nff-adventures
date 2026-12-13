@@ -6,6 +6,7 @@
 #include "game/Travel.h"
 #include "mission/TravelMath.h"
 
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -21,6 +22,7 @@ namespace nffa::game {
         constexpr auto kDoorTimeout = std::chrono::seconds(45);
         constexpr auto kMinWalkBeforeArrive = std::chrono::seconds(4);
         constexpr int kDepartSlots = 9;
+        constexpr int kClearWarnTries = 10;
 
         // Skyrim.esm XMarkerHeading / LinkCustom01 (matches nffa_DepartTravel location)
         constexpr RE::FormID kXMarkerHeading = 0x34;
@@ -66,19 +68,6 @@ namespace nffa::game {
             return mission::Distance2D(ax, ay, bx, by);
         }
 
-        RE::BGSRefAlias* AliasAt(std::uint32_t slot) {
-            if (!g_departQuest) {
-                return nullptr;
-            }
-            for (auto* base : g_departQuest->aliases) {
-                if (!base || base->aliasID != slot) {
-                    continue;
-                }
-                return static_cast<RE::BGSRefAlias*>(base);
-            }
-            return nullptr;
-        }
-
         bool SlotEmpty(std::uint32_t slot) {
             if (!g_departQuest) {
                 return false;
@@ -96,14 +85,48 @@ namespace nffa::game {
             return -1;
         }
 
-        void ClearAliasSlot(int slot) {
-            if (slot < 0 || !g_departQuest) {
+        // Papyrus ReferenceAlias.Clear — CommonLib's ForceRefTo(nullptr) returns without clearing.
+        // Async: the slot stays filled (and unavailable) until the script runs.
+        bool RequestClearSlot(int slot, RE::TESObjectREFR* walker) {
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (!vm || !walker || !g_departQuest) {
+                return false;
+            }
+            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::TESForm*>(g_departQuest), std::int32_t{ slot },
+                static_cast<RE::TESObjectREFR*>(walker));
+            return vm->DispatchStaticCall("nffa_DepartUtil", "ClearSlot", args, callback);
+        }
+
+        // Empty every slot no running walk owns: finished or cancelled walks, and walkers baked into a save.
+        // Anyone left in a slot keeps the priority-100 Travel pack and stands still after returning.
+        void ReleaseIdleSlots() {
+            static std::array<int, kDepartSlots> tries{};
+            if (!g_departQuest) {
                 return;
             }
-            if (auto* alias = AliasAt(static_cast<std::uint32_t>(slot))) {
-                alias->ForceRefTo(nullptr);
-            } else {
-                g_departQuest->ForceRefIntoAlias(static_cast<std::uint32_t>(slot), nullptr);
+            std::array<bool, kDepartSlots> owned{};
+            {
+                std::lock_guard lock(g_mx);
+                for (const auto& job : g_jobs) {
+                    if (job.aliasSlot >= 0 && job.aliasSlot < kDepartSlots) {
+                        owned[job.aliasSlot] = true;
+                    }
+                }
+            }
+            for (int i = 0; i < kDepartSlots; ++i) {
+                const auto walker = g_departQuest->GetAliasedRef(static_cast<std::uint32_t>(i)).get();
+                if (owned[i] || !walker) {
+                    tries[i] = 0;
+                    continue;
+                }
+                const bool sent = RequestClearSlot(i, walker.get());
+                if (++tries[i] == 1) {
+                    logger::info("Depart: releasing alias{} from {:08X}", i, walker->GetFormID());
+                } else if (tries[i] == kClearWarnTries) {
+                    logger::warn("Depart: alias{} still holds {:08X} after {} tries (dispatch {})", i,
+                        walker->GetFormID(), tries[i], sent ? "ok" : "failed");
+                }
             }
         }
 
@@ -168,8 +191,7 @@ namespace nffa::game {
         }
 
         void ReleaseJobBindings(DepartJob& job, RE::Actor* actor) {
-            ClearAliasSlot(job.aliasSlot);
-            job.aliasSlot = -1;
+            job.aliasSlot = -1;  // ReleaseIdleSlots empties it on the next TickDepart
             if (actor) {
                 RestoreLinkedRef(job, actor);
             }
@@ -555,6 +577,7 @@ namespace nffa::game {
         for (auto& job : done) {
             FinishDepartJob(job);
         }
+        ReleaseIdleSlots();
     }
 
     void CancelDepart(std::uint32_t actorId) {

@@ -20,6 +20,8 @@ bool Function IsInCombat() native
 
 bool Function IsDead() native
 
+Function EvaluatePackage() native
+
 bool Function IsPlayerTeammate() native
 
 bool Function IsBleedingOut() native

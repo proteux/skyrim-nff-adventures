@@ -25,6 +25,7 @@ namespace nffa::game {
     void BeginMissionDepart(const std::vector<std::uint32_t>& memberIds, std::string_view zone);
 
     // After UI unpauses: fill aliases / EvaluatePackage; park on arrive or timeout.
+    // Also empties alias slots no walk owns, so returned followers get their own packages back.
     void TickDepart();
 
     // Drop walk jobs without parking (mission complete/recall handles the actor).
