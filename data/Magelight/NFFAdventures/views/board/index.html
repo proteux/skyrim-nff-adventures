@@ -626,6 +626,8 @@ body::before {
   background: #070b10;
   border-style: dashed;
 }
+/* Placeholder images are absolutely positioned, so a row with no missions has no height of its own. */
+#active.all-empty .bay.empty { min-height: min(480px, 50vh); }
 .bay.empty::before { display: none; }
 .bay.empty::after {
   content: "";
@@ -1889,7 +1891,7 @@ body::before {
 }
 .empty-illust p { margin: 0; font-size: 13px; letter-spacing: 0.04em; }
 
-.center-pane { display: none; flex: 1; flex-direction: column; min-height: 0; }
+.center-pane { display: none; flex-direction: column; min-height: 0; }
 .center-pane.active { display: flex; }
 
 .settings-block { margin-bottom: 16px; }
@@ -3185,6 +3187,24 @@ function call(cmd, arg) {
       magelight.send('nffa', JSON.stringify({ cmd, a: arg == null ? '' : arg }));
     }
   } catch (e) { console.error(e); }
+}
+
+// Two-click confirm. Do not use window.confirm: Magelight swallows it and the action never runs.
+// Returns true on the second click within 4s; the first click only swaps the label.
+function confirmClick(btn, label) {
+  if (btn._confirmTimer) {
+    clearTimeout(btn._confirmTimer);
+    btn._confirmTimer = null;
+    btn.textContent = btn._confirmLabel;
+    return true;
+  }
+  btn._confirmLabel = btn.textContent;
+  btn.textContent = label;
+  btn._confirmTimer = setTimeout(() => {
+    btn._confirmTimer = null;
+    btn.textContent = btn._confirmLabel;
+  }, 4000);
+  return false;
 }
 
 function roundMap(obj) {
@@ -5295,15 +5315,11 @@ function fillActiveCard(el, m) {
     b.textContent = unpaidPending ? 'Cancel' : (m.pending ? 'Cancel (50% refund)' : 'Recall (50% refund)');
     b.onclick = (e) => {
       e.stopPropagation();
-      const msg = unpaidPending
-        ? 'Cancel this pending mission? Gold is only charged on Dispatch.'
-        : (m.pending
-          ? 'Cancel this pending mission? 50% of spent gold is refunded.'
-          : 'Recall this team? Rewards are forfeited; 50% of spent gold is refunded.');
-      if (confirm(msg)) {
-        if (state.editMissionId === m.id) clearStaging();
-        call('recall', m.id);
-      }
+      // Nothing is lost by cancelling before gold is charged, so that needs no second click.
+      if (!unpaidPending
+        && !confirmClick(b, m.pending ? 'Click again to cancel' : 'Click again — rewards forfeited')) return;
+      if (state.editMissionId === m.id) clearStaging();
+      call('recall', m.id);
     };
     row.appendChild(b);
     el.appendChild(row);
@@ -5378,6 +5394,7 @@ function renderActive() {
   const list = state.data?.active || [];
   syncDispatchButton();
   root.classList.add('field-bays');
+  root.classList.toggle('all-empty', !list.length);
   while (root.children.length < 3) {
     root.appendChild(document.createElement('article'));
   }
@@ -6575,8 +6592,8 @@ document.getElementById('btnSkip').onclick = () => {
   render();
 };
 document.getElementById('btnClear').onclick = () => { clearStaging(); preview(); render(); };
-document.getElementById('btnReset').onclick = () => {
-  if (confirm('Reset all Adventures state?')) call('resetAll', '');
+document.getElementById('btnReset').onclick = (e) => {
+  if (confirmClick(e.currentTarget, 'Click again to reset everything')) call('resetAll', '');
 };
 bindMutChanceControls();
 document.getElementById('togChance').onclick = () => {
