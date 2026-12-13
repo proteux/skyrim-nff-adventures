@@ -17,6 +17,7 @@
 #include "mission/GearFormulas.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
+#include "model/Slots.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/BoothUi.h"
 #include "portrait/History.h"
@@ -195,9 +196,11 @@ namespace nffa::ui {
                 return;
             }
             const char* kind = nullptr;
+            std::string slots;
             float value = 0.0f;
             if (auto* armor = form->As<RE::TESObjectARMO>()) {
                 kind = "Armor";
+                slots = model::SlotNames(static_cast<std::uint32_t>(armor->GetSlotMask().get()));
                 value = mission::ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
                     static_cast<float>(armor->GetGoldValue()));
             } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
@@ -209,7 +212,7 @@ namespace nffa::ui {
             }
             const char* name = form->GetName();
             const auto ref = model::RefOf(form);
-            arr.push_back({ { "name", name && name[0] ? name : "Unknown" }, { "kind", kind },
+            arr.push_back({ { "name", name && name[0] ? name : "Unknown" }, { "kind", kind }, { "slots", slots },
                 { "count", count }, { "value", value }, { "formId", form->GetFormID() },
                 { "plugin", ref.plugin }, { "localId", ref.localId } });
         }

@@ -1672,6 +1672,9 @@ body::before {
 .card .equip-row:last-child { border-bottom: 0; }
 .card .equip-row .lbl { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 1 / -1; }
+.card .equip-row .meta, #kitModal .kit-item .meta { display: flex; min-width: 0; white-space: pre; }
+.card .equip-row .meta .slots, #kitModal .kit-item .meta .slots { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#kitModal .kit-item .meta { max-width: 180px; }
 .card .equip-row.worn .lbl { color: var(--ember); }
 .card .equip-row .meta .worn-tag { color: var(--ember); font-weight: 700; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -3462,7 +3465,7 @@ function renderKitModalList() {
     const count = g.count > 1 ? ` ×${g.count}` : '';
     return `<button type="button" class="kit-item" data-item="${esc(String(g.formId || 0))}">
       <span class="nm">${esc(g.name || 'Unknown')}${count}</span>
-      <span class="meta">${esc(g.kind || 'Gear')}</span>
+      <span class="meta">${gearKindHtml(g)}</span>
       <span class="val">${Math.round(g.value || 0)}</span>
     </button>`;
   }).join('');
@@ -4594,6 +4597,11 @@ function allSkillsHtml(f, filterSkill) {
   return `<div class="skills-grid">${cells}${resists}</div>`;
 }
 
+function gearKindHtml(g) {
+  const slots = g.slots ? `<span class="slots" title="${esc(g.slots)}"> · ${esc(g.slots)}</span>` : '';
+  return `<span>${esc(g.kind || 'Gear')}</span>${slots}`;
+}
+
 function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
@@ -4606,7 +4614,7 @@ function equipmentHtml(f) {
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
       <span class="val">${Math.round(e.value || 0)}</span>
       <button type="button" class="recall" data-recall="${esc(fid)}" title="Return to your inventory"${hasKit && fid ? '' : ' disabled'}>Recall</button>
-      <span class="meta">${esc(e.kind || 'Gear')}${e.equipped ? ' · <span class="worn-tag">Equipped</span>' : ''}</span>
+      <span class="meta">${gearKindHtml(e)}${e.equipped ? '<span> · </span><span class="worn-tag">Equipped</span>' : ''}</span>
     </div>`;
       }).join('')}</div>`
     : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No gear on file'}</p>`;
@@ -4705,7 +4713,7 @@ function rosterCardSig(f) {
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
-      formId: e.formId || 0, equipped: !!e.equipped,
+      formId: e.formId || 0, equipped: !!e.equipped, slots: e.slots || '',
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,

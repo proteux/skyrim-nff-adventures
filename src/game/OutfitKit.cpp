@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "game/Nff.h"
 #include "mission/GearFormulas.h"
+#include "model/ArmorPick.h"
 #include "model/FormRef.h"
 #include "model/Slots.h"
 
@@ -104,7 +105,10 @@ namespace nffa::game {
         nlohmann::json GearRow(RE::TESForm* form, std::int32_t count) {
             const auto ref = model::RefOf(form);
             const char* name = form->GetName();
+            const auto* armor = form->As<RE::TESObjectARMO>();
             return {
+                { "slots", armor ? model::SlotNames(static_cast<std::uint32_t>(armor->GetSlotMask().get()))
+                                 : std::string{} },
                 { "name", name && name[0] ? name : "Unknown" },
                 { "kind", GearKind(form) },
                 { "count", count },
@@ -239,46 +243,21 @@ namespace nffa::game {
                 static_cast<float>(weap->GetGoldValue()), weap->IsStaff());
         }
 
-        // Best non-overlapping armor on Outfit Cannon managed slots (2 rings ok).
+        // Best non-overlapping armor across every biped slot (2 rings ok).
         std::vector<RE::TESObjectARMO*> PickBestArmor(const std::vector<RE::TESObjectARMO*>& armors) {
-            struct Piece {
-                RE::TESObjectARMO* armor = nullptr;
-                float value = 0.0f;
-                std::uint32_t managed = 0;
-            };
-            const auto managedMask = model::ManagedMask();
-            std::vector<Piece> pieces;
-            pieces.reserve(armors.size());
+            std::vector<RE::TESObjectARMO*> playable;
+            std::vector<model::ArmorPiece> pieces;
             for (auto* armor : armors) {
                 if (!armor || !armor->GetPlayable()) {
                     continue;
                 }
-                const auto full = static_cast<std::uint32_t>(armor->GetSlotMask().get());
-                const auto managed = full & managedMask;
-                if (managed == 0) {
-                    continue;
-                }
-                pieces.push_back({ armor, ArmorScore(armor), managed });
+                playable.push_back(armor);
+                pieces.push_back(
+                    { static_cast<std::uint32_t>(armor->GetSlotMask().get()), ArmorScore(armor) });
             }
-            std::sort(pieces.begin(), pieces.end(),
-                [](const Piece& a, const Piece& b) { return a.value > b.value; });
-
             std::vector<RE::TESObjectARMO*> keep;
-            std::uint32_t taken = 0;
-            int rings = 0;
-            for (const auto& p : pieces) {
-                const std::uint32_t overlap = taken & p.managed;
-                const bool usesRing = (p.managed & model::kRingBit) != 0;
-                const bool blocked =
-                    (overlap != 0 && overlap != model::kRingBit) || (usesRing && rings >= 2);
-                if (blocked) {
-                    continue;
-                }
-                keep.push_back(p.armor);
-                if (usesRing) {
-                    ++rings;
-                }
-                taken |= p.managed;
+            for (const auto i : model::PickWearableSet(pieces)) {
+                keep.push_back(playable[i]);
             }
             return keep;
         }
@@ -518,11 +497,10 @@ namespace nffa::game {
                 continue;
             }
             armorCounts[armor] = pair.first;
-            const auto managed =
-                static_cast<std::uint32_t>(armor->GetSlotMask().get()) & model::ManagedMask();
+            const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
             // Rings may keep two of the same form; other slots only need one candidate.
             const int instances =
-                (managed & model::kRingBit) != 0 ? std::min(pair.first, 2) : 1;
+                (mask & model::kRingBit) != 0 ? std::min(pair.first, 2) : 1;
             for (int i = 0; i < instances; ++i) {
                 armors.push_back(armor);
             }

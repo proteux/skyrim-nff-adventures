@@ -23,7 +23,7 @@ namespace nffa::game {
     // Move one stack from the kit container back to the player.
     std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count = 1);
 
-    // Keep best armor per Outfit-Cannon managed slot (+ best 2 weapons), equip them,
+    // Keep best armor across all biped slots (+ best 2 weapons), equip them,
     // and return every other kit piece to the player. When a Normal chest exists, armor
     // stay/leave in the chest and the caller should refresh the outfit afterward.
     // Returns a status string; outReturned is how many items went back to the player.

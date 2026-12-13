@@ -5,6 +5,7 @@
 #include "mission/GearFormulas.h"
 #include "mission/Progression.h"
 #include "mission/SkillFocus.h"
+#include "model/ArmorPick.h"
 
 #include <algorithm>
 #include <unordered_set>
@@ -13,8 +14,6 @@
 namespace nffa::mission {
     namespace {
         using AV = RE::ActorValue;
-        // Matches NDND: two rings share BIPED ring bit 0x40.
-        constexpr std::uint32_t kRingMask = 0x00000040u;
 
         // Permanent = base + lasting mods (training / our mission XP). Skips temporary
         // fortify from worn gear and spells, which often pushed custom followers to a flat 100.
@@ -53,42 +52,18 @@ namespace nffa::mission {
         // One worn set: best non-overlapping armor (2 rings ok) + up to two best weapons.
         float ScoreEquippableKit(const std::vector<RE::TESObjectARMO*>& armors,
                                  const std::vector<RE::TESObjectWEAP*>& weapons) {
-            struct Piece {
-                RE::TESObjectARMO* armor = nullptr;
-                float value = 0.0f;
-                std::uint32_t mask = 0;
-            };
-            std::vector<Piece> pieces;
+            std::vector<model::ArmorPiece> pieces;
             pieces.reserve(armors.size());
             for (auto* armor : armors) {
-                if (!armor) {
-                    continue;
+                if (armor) {
+                    pieces.push_back(
+                        { static_cast<std::uint32_t>(armor->GetSlotMask().get()), ArmorValue(armor) });
                 }
-                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
-                if (mask == 0) {
-                    continue;
-                }
-                pieces.push_back({ armor, ArmorValue(armor), mask });
             }
-            std::sort(pieces.begin(), pieces.end(),
-                [](const Piece& a, const Piece& b) { return a.value > b.value; });
 
             float score = 0.0f;
-            std::uint32_t taken = 0;
-            int rings = 0;
-            for (const auto& p : pieces) {
-                const std::uint32_t overlap = taken & p.mask;
-                const bool usesRing = (p.mask & kRingMask) != 0;
-                const bool blocked =
-                    (overlap != 0 && overlap != kRingMask) || (usesRing && rings >= 2);
-                if (blocked) {
-                    continue;
-                }
-                score += p.value;
-                if (usesRing) {
-                    ++rings;
-                }
-                taken |= p.mask;
+            for (const auto i : model::PickWearableSet(pieces)) {
+                score += pieces[i].value;
             }
 
             std::vector<float> weaponVals;

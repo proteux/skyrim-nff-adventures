@@ -7,7 +7,9 @@
 #include "mission/SkillFocus.h"
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
+#include "model/ArmorPick.h"
 #include "model/FormRef.h"
+#include "model/Slots.h"
 #include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
@@ -1234,6 +1236,33 @@ int main() {
         // Global file must remain (copy, not move).
         CHECK(std::filesystem::exists(globalRoot / "dossiers" / LatestFileName(stem)));
         std::filesystem::remove_all(scopeRoot, ec);
+    }
+
+    {
+        using nffa::model::ArmorPiece;
+        using nffa::model::PickWearableSet;
+        using nffa::model::SlotNames;
+        using Keep = std::vector<std::size_t>;
+        const auto bit = [](std::uint32_t slot) { return 1u << (slot - 30); };
+
+        CHECK(nffa::model::AllSlots().size() == 32);
+        std::vector<ArmorPiece> everySlot;
+        for (std::uint32_t slot = 30; slot <= 61; ++slot) {
+            CHECK(PickWearableSet({ { bit(slot), 12.0f } }) == Keep{ 0 });
+            CHECK(!SlotNames(bit(slot)).empty());
+            everySlot.push_back({ bit(slot), 12.0f });
+        }
+        CHECK(PickWearableSet(everySlot).size() == 32);
+
+        CHECK((PickWearableSet({ { bit(47), 12.0f }, { bit(32), 40.0f } }) == Keep{ 1, 0 }));
+        CHECK((PickWearableSet({ { bit(57), 12.0f }, { bit(57), 20.0f } }) == Keep{ 1 }));
+        CHECK((PickWearableSet({ { bit(32) | bit(46), 40.0f }, { bit(46), 12.0f } }) == Keep{ 0 }));
+        CHECK((PickWearableSet({ { bit(36), 12.0f }, { bit(36), 14.0f }, { bit(36), 13.0f } }) == Keep{ 1, 2 }));
+        CHECK(PickWearableSet({ { 0u, 50.0f } }).empty());
+
+        CHECK(SlotNames(0).empty());
+        CHECK(SlotNames(bit(47)) == "Back");
+        CHECK(SlotNames(bit(32) | bit(34)) == "Body, Forearms");
     }
 
     if (failures) {
