@@ -72,6 +72,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mutation/SoftDeps.cpp
         src/mutation/Apply.cpp
         src/mutation/BeastForm.cpp
+        src/mutation/ViceApply.cpp
         src/mutation/OverlayApply.cpp
         src/mutation/HairApply.cpp
         src/mutation/HairTintApply.cpp

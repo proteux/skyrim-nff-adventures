@@ -81,6 +81,9 @@ namespace nffa::mutation {
         bool attractionToMen = true;
         bool attractionToWomen = true;
         float withdrawalUntilDays = 0.0f;  // vice rest-like penalty
+        float highUntilDays = 0.0f;        // skooma just taken
+        bool drunkApplied = false;         // we put their animation graph in the drunk state
+        bool sweatApplied = false;         // we forced Wet Function wetness on them
 
         bool Has(MutId id) const {
             return std::find(muts.begin(), muts.end(), id) != muts.end();
@@ -321,7 +324,8 @@ namespace nffa::mutation {
             { "wereBeastCombatLinked", s.wereBeastCombatLinked }, { "wereLastLunarDay", s.wereLastLunarDay },
             { "wereSpeedApplied", s.wereSpeedApplied }, { "needsApply", s.needsApply },
             { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
-            { "withdrawalUntil", s.withdrawalUntilDays } };
+            { "withdrawalUntil", s.withdrawalUntilDays }, { "highUntil", s.highUntilDays },
+            { "drunkApplied", s.drunkApplied }, { "sweatApplied", s.sweatApplied } };
     }
 
     inline void from_json(const nlohmann::json& j, FollowerState& s) {
@@ -434,6 +438,9 @@ namespace nffa::mutation {
         s.attractionToMen = j.value("attractMen", true);
         s.attractionToWomen = j.value("attractWomen", true);
         s.withdrawalUntilDays = j.value("withdrawalUntil", 0.0f);
+        s.highUntilDays = j.value("highUntil", 0.0f);
+        s.drunkApplied = j.value("drunkApplied", false);
+        s.sweatApplied = j.value("sweatApplied", false);
     }
 
     inline void to_json(nlohmann::json& j, const BondEdge& e) {

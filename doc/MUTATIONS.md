@@ -13,7 +13,7 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 | Category | Examples | Soft-dep |
 |---|---|---|
 | Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/TC textures (skip if pack missing); FelTouched / Frostbitten / DaedraTouched / VampireReal skin washes via shipped `overlays/NFFA/wash.dds` + tint/alpha (exclusive); catalog `eyes` picks matching `kEyes` HeadParts when ValidRaces match and soft-applies via `SetEyeTexture` (VampireReal / ZealDivine white / LuckyCharm green / SkillQuirkSocial blue / WereReal yellow); HairShift soft HeadPart style swap; catalog `hairTint` ColorForm swap (BloodThirst / Insomnia / ZealDaedra / ZealDivine / HagravenBargain / VampireReal / WereReal dark) | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; shipped `skee64_custom.ini`); hair style needs any loaded hair HeadParts; hair tint ColorForm + NiOverride/material soft tint (ESP ships the CLFMs; FaceGen styles kept) |
-| Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items) |
+| Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items); Wet Function Redux for sweaty skin |
 | Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
 | Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
@@ -31,6 +31,20 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 4. World apply: morphs, RaceMenu overlays (when Override + texture files exist), HairShift HeadPart swap, hair tint ColorForm, catalog `eyes` HeadPart swap, chest gear, boon abilities (persist shaders), AV tweaks (once), Sacrosanct hemomancy ladder or Sanguinare when safe, Growl Beastblood ladder when present. Nightlife/undead successes can unlock the next hemomancy spell (~28%) with a talk reveal; wilderness successes can unlock the next Beastblood gift the same way. WereReal followers may temporarily SwitchRace to WerewolfBeastRace on night party combat (combat end / 2h cap) or on full Masser nights (sky phase days 1–3) while you share their location (2 game hours, once per night) — always reverts on load/dispatch/strip.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
 6. Talk quest + WantsWord dialogue delivers first-person reveals; activate still handles vice beg/take. On load: re-apply morphs/overlays/hair style/hair tint/gear.
+
+### Vices on the actor
+
+`PlanVice` (`src/mutation/Vice.h`, pure) decides from habit, hour and timers; `TickVices` applies it once a second to loaded followers who are not on a mission.
+
+| State | When | What |
+|---|---|---|
+| Hungover | Alcohol, 06:00-12:00 | Sweaty skin |
+| Drunk | Alcohol, 12:00-17:00 | Vanilla `DrunkStart` / `DrunkStop` graph state; re-sent when `iState` shows it was lost |
+| Bedtime | Alcohol, 17:00-06:00, not in the party, bed nearby | Alias in `nffa_ViceBedQuest` (priority 98) with a copy of vanilla's sleep package |
+| High | Skooma, 2 game hours after being given one | `nffa_SkoomaHighAb` |
+| Withdrawal | Either habit, half a day after being refused | `nffa_WithdrawalAb`, sweaty skin, `IdleNervous` fidgets; hidden while drunk or high |
+
+Sweat is a soft dep on Wet Function Redux (`WetFunction.esp`): `nffa_SweatUtil` sets its per-actor forced wetness and restores any value the player had forced. Without it they just don't look sweaty.
 
 ### RaceMenu overlays
 

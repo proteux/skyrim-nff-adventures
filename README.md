@@ -27,6 +27,7 @@ ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Boa
 | [Better Vampires](https://www.nexusmods.com/skyrimspecialedition/mods/9220) | VampireReal stays cosmetics-only (no vanilla Sanguinare — avoids fighting BV’s turn system) |
 | [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31845) | WereReal Beastblood ladder (starts at Beastblood; wilderness successes can unlock regen / speed / racial gift) + NFFA temp Beast Form |
 | [Moonlight Tales](https://www.nexusmods.com/skyrimspecialedition/mods/3116) | WereReal cosmetics only when Growl is absent (avoids fighting MT’s turn system) |
+| Wet Function Redux (`WetFunction.esp`) | Sweaty skin for followers who are hungover or in withdrawal |
 
 NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) and a small wash DDS under `textures/.../overlays/NFFA/` for complexion muts. Let NFFA win the `skee64_custom.ini` conflict over Magic Tattoos Framework. HairShift / hair tint / eye HeadPart swaps use whatever HeadParts and ColorForms are already loaded — no extra soft-dep pack required beyond RaceMenu/Override when overlays are involved.
 

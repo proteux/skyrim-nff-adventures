@@ -46,6 +46,7 @@ namespace nffa::mutation {
         d.betterVampires = ModPresent("Better Vampires.esp");
         d.growl = ModPresent("Growl - Werebeasts of Skyrim.esp");
         d.moonlightTales = ModPresent("Moonlight Tales Special Edition.esp") || ModPresent("MoonlightTalesEssentials.esp");
+        d.wetFunction = ModPresent("WetFunction.esp");
 
         d.sfoTextures = TextureExists("Actors/Character/overlays/SFO/Face/Face Scar Slashed Cheek.dds") ||
                         TextureExists("Actors/Character/overlays/SFO/Face/Face Scar Eye.dds");
@@ -59,9 +60,9 @@ namespace nffa::mutation {
         const auto& d = Deps();
         logger::info(
             "Soft-deps: NFF={} Magelight={} RaceMenu={} Override={} OBody={} LotD={} "
-            "SFO={} WP={} TC={} Sacrosanct={} BetterVampires={} Growl={} Moonlight={}",
+            "SFO={} WP={} TC={} Sacrosanct={} BetterVampires={} Growl={} Moonlight={} WetFunction={}",
             d.nff, d.magelight, d.raceMenu, d.skeeOverride, d.obody, d.lotd, d.sfoTextures, d.wpTextures, d.tcTextures,
-            d.sacrosanct, d.betterVampires, d.growl, d.moonlightTales);
+            d.sacrosanct, d.betterVampires, d.growl, d.moonlightTales, d.wetFunction);
     }
 
     nlohmann::json ConfigStatusJson() {
@@ -87,6 +88,8 @@ namespace nffa::mutation {
             "WereReal Beastblood ladder (wilderness successes) + temp Beast Form"));
         plugins.push_back(PluginRow("moonlight", "Moonlight Tales", d.moonlightTales, "soft",
             d.growl ? "Growl present — NFFA Beast Form armed" : "WereReal cosmetics only (no transform)"));
+        plugins.push_back(PluginRow("wetFunction", "Wet Function Redux", d.wetFunction, "soft",
+            "Sweaty skin for hangovers and withdrawal"));
 
         nlohmann::json packs = nlohmann::json::array();
         packs.push_back(PluginRow("sfo", "SFO Skin Feature Overlays", d.sfoTextures, "overlay", "Scar textures"));

@@ -18,3 +18,12 @@ int Function GetIntValue(Form ObjKey, string KeyName, int missing = 0) global na
 int Function SetIntValue(Form ObjKey, string KeyName, int value) global native
 
 bool Function UnsetIntValue(Form ObjKey, string KeyName) global native
+
+float Function GetFloatValue(Form ObjKey, string KeyName, float missing = 0.0) global native
+
+; Must match PapyrusUtil — returns the value, like SetIntValue.
+float Function SetFloatValue(Form ObjKey, string KeyName, float value) global native
+
+bool Function UnsetFloatValue(Form ObjKey, string KeyName) global native
+
+bool Function HasFloatValue(Form ObjKey, string KeyName) global native

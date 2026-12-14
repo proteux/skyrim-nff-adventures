@@ -32,6 +32,7 @@
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
 #include "mutation/SoftDeps.h"
+#include "mutation/ViceApply.h"
 
 #include <algorithm>
 #include <chrono>
@@ -1584,6 +1585,13 @@ namespace nffa::mission {
         mutation::TickBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
             return ActorFromKeyUnlocked(key);
         });
+        mutation::TickVices(
+            mutations_, [this](const std::string& key) -> RE::Actor* { return ActorFromKeyUnlocked(key); },
+            [this](std::uint32_t id) {
+                return std::ranges::any_of(active_, [id](const ActiveMission& m) {
+                    return !m.completed && std::ranges::find(m.memberFormIds, id) != m.memberFormIds.end();
+                });
+            });
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
 
@@ -1679,6 +1687,7 @@ namespace nffa::mission {
             });
             // Never touch BodyMorph apply / NiOverride during PostLoad — skee CTDs in
             // SKSETaskInstallOverlay. Appearance flushes after TickAppearanceWrites grace.
+            mutation::ResetViceRuntime();
             mutation::SuspendAppearanceWrites();
             mutation::ReapplyAll(mutations_);
             mutation::SanitizePendingTalks(mutations_);

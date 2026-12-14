@@ -13,6 +13,7 @@
 #include "mutation/Ids.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
+#include "mutation/Vice.h"
 #include "portrait/SKEEBodyMorph.h"
 
 #include <algorithm>
@@ -486,6 +487,7 @@ namespace nffa::mutation {
             state.vampHemomancyRank = 0;
             state.wereBeastbloodRank = 0;
             state.withdrawalUntilDays = 0.0f;
+            state.highUntilDays = 0.0f;  // TickVices takes the visible parts off
             if (state.wereTransformed) {
                 RevertBeastForm(actor, state);
             }
@@ -610,10 +612,16 @@ namespace nffa::mutation {
             return shown;
         }
 
+        if (const auto* as = actor->AsActorState();
+            as && as->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping) {
+            return shown;
+        }
+
+        // True when they got one.
         auto takeOrBeg = [&](RE::FormID id, const char* beg) {
             auto* item = RE::TESForm::LookupByID<RE::TESBoundObject>(id);
             if (!item) {
-                return;
+                return false;
             }
             const auto inv = player->GetInventory();
             std::int32_t have = 0;
@@ -631,14 +639,20 @@ namespace nffa::mutation {
             } else {
                 Notify(beg);
                 if (state->withdrawalUntilDays < nowGameDays) {
-                    state->withdrawalUntilDays = nowGameDays + 0.5f;
+                    state->withdrawalUntilDays = nowGameDays + kWithdrawalDays;
                 }
             }
             shown = true;
+            return have > 0;
         };
 
         if (state->Has(MutId::SkoomaHabit)) {
-            takeOrBeg(kSkooma, "They ask, quietly, if you have any skooma.");
+            if (state->highUntilDays > nowGameDays) {
+                return shown;  // still on the last bottle
+            }
+            if (takeOrBeg(kSkooma, "They ask, quietly, if you have any skooma.")) {
+                state->highUntilDays = nowGameDays + kHighDays;
+            }
         } else if (state->Has(MutId::AlcoholHabit)) {
             takeOrBeg(kAle, "They ask if you've got a spare drink.");
         }

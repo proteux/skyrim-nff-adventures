@@ -56,8 +56,8 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 
 | Done | Id | Expect |
 |---|---|---|
-| [ ] | **SkoomaHabit** | Activate: takes skooma from player or begs; withdrawal debuff if empty. |
-| [ ] | **AlcoholHabit** | Same with ale. |
+| [ ] | **SkoomaHabit** | Activate with skooma on you: takes one, then 2 game hours of +15 speed / +100% stamina regen (won't take another meanwhile). Without: begs, then half a day of withdrawal: -10 speed, -50% stamina regen, sweaty, nervous fidget every 40-90s while standing still. |
+| [ ] | **AlcoholHabit** | Ale: same take/beg and withdrawal, no high. Daily, `set gamehour to`: **8** sweaty (Wet Function), **13** drunk stance/walk (stops for combat, sitting, drawn weapon, then resumes), **17** goes to bed if at home with a bed within reach, up at **6**. In the party they never go to bed. Save/reload while drunk and while asleep; recruit a sleeper. Log: `Vice:`. |
 | [ ] | **GamblingItch** | Mission gold loot skimmed when they return. |
 | [ ] | **Insomnia** | Score hit on Nightlife-tagged offers; ashen hair tint. |
 | [ ] | **BloodThirst** | Combat up / Social down; deep blood-red hair tint. |

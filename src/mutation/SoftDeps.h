@@ -14,6 +14,7 @@ namespace nffa::mutation {
         bool betterVampires = false;
         bool growl = false;
         bool moonlightTales = false;
+        bool wetFunction = false;
         bool sfoTextures = false;
         bool wpTextures = false;
         bool tcTextures = false;

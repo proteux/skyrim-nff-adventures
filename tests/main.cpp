@@ -20,6 +20,7 @@
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
 #include "mutation/State.h"
+#include "mutation/Vice.h"
 #include "portrait/Crop.h"
 #include "portrait/History.h"
 
@@ -1273,6 +1274,49 @@ int main() {
         CHECK(SlotNames(0).empty());
         CHECK(SlotNames(bit(47)) == "Back");
         CHECK(SlotNames(bit(32) | bit(34)) == "Body, Forearms");
+    }
+
+    {
+        using namespace nffa::mutation;
+        FollowerState s;
+        CHECK(!PlanVice(s, 13.0f, 1.0f).drunk);
+        s.withdrawalUntilDays = 9.0f;
+        CHECK(!PlanVice(s, 8.0f, 1.0f).sweaty);  // no vice, no symptoms
+        s.withdrawalUntilDays = 0.0f;
+
+        s.Add(MutId::AlcoholHabit);
+        for (const float h : { 6.0f, 9.0f, 11.9f }) {
+            const auto p = PlanVice(s, h, 1.0f);
+            CHECK(p.sweaty && !p.drunk && !p.bedtime && !p.withdrawal);
+        }
+        for (const float h : { 12.0f, 16.9f }) {
+            const auto p = PlanVice(s, h, 1.0f);
+            CHECK(p.drunk && !p.sweaty && !p.bedtime);
+        }
+        for (const float h : { 17.0f, 23.9f, 0.0f, 5.9f }) {
+            const auto p = PlanVice(s, h, 1.0f);
+            CHECK(p.bedtime && !p.drunk && !p.sweaty);
+        }
+        s.withdrawalUntilDays = 2.0f;
+        CHECK(!PlanVice(s, 13.0f, 1.0f).withdrawal);  // drunk wins
+        CHECK(PlanVice(s, 18.0f, 1.0f).withdrawal && PlanVice(s, 18.0f, 1.0f).sweaty);
+        CHECK(!PlanVice(s, 18.0f, 2.0f).withdrawal);
+
+        FollowerState k;
+        k.Add(MutId::SkoomaHabit);
+        CHECK(!PlanVice(k, 8.0f, 1.0f).sweaty && !PlanVice(k, 13.0f, 1.0f).drunk && !PlanVice(k, 20.0f, 1.0f).bedtime);
+        k.withdrawalUntilDays = 2.0f;
+        CHECK(PlanVice(k, 13.0f, 1.0f).withdrawal && PlanVice(k, 13.0f, 1.0f).sweaty);
+        k.highUntilDays = 1.5f;
+        CHECK(PlanVice(k, 13.0f, 1.0f).high && !PlanVice(k, 13.0f, 1.0f).withdrawal);
+        CHECK(!PlanVice(k, 13.0f, 1.5f).high);
+
+        k.drunkApplied = true;
+        k.sweatApplied = true;
+        const nlohmann::json saved = k;
+        FollowerState back;
+        from_json(saved, back);
+        CHECK(back.highUntilDays == 1.5f && back.drunkApplied && back.sweatApplied);
     }
 
     if (failures) {

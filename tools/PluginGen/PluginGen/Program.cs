@@ -314,6 +314,12 @@ var (shadowSoftFx, shadowSoftAb) = MakePersistShaderAbility(
 var (woodswalkerFx, woodswalkerAb) = MakePersistShaderAbility(
     Key(0x846), Key(0x847), "nffa_Woodswalker", "Woodswalker", 0x0ABF07); // AbsorbGreenFXS
 
+// Vice abilities, synced by ViceApply.cpp. Local IDs fixed there.
+var (withdrawalFxs, withdrawalAb) = MakeStatAbility(Key(0x891), "nffa_Withdrawal", "Withdrawal",
+    (Key(0x890), ActorValue.StaminaRateMult, -50), (Key(0x896), ActorValue.SpeedMult, -10));
+var (highFxs, highAb) = MakeStatAbility(Key(0x893), "nffa_SkoomaHigh", "Skooma High",
+    (Key(0x892), ActorValue.StaminaRateMult, 100), (Key(0x897), ActorValue.SpeedMult, 15));
+
 // Hair tint ColorForms — RGB must match mutations.json hairTint + HairTintApply.cpp table.
 var hairTintBlood = MakeHairTint(Key(0x870), "nffa_HairTintBlood", "NFFA Hair Blood", 0x5A, 0x0C, 0x14);
 var hairTintHag = MakeHairTint(Key(0x871), "nffa_HairTintHag", "NFFA Hair Hag", 0x7A, 0x7A, 0x5A);
@@ -675,6 +681,10 @@ mod.MagicEffects.Add(divineFavorFx);
 mod.MagicEffects.Add(arcaneAttunedFx);
 mod.MagicEffects.Add(shadowSoftFx);
 mod.MagicEffects.Add(woodswalkerFx);
+foreach (var viceFx in withdrawalFxs.Concat(highFxs))
+    mod.MagicEffects.Add(viceFx);
+mod.Spells.Add(withdrawalAb);
+mod.Spells.Add(highAb);
 mod.Spells.Add(openPower);
 mod.Spells.Add(portraitPower);
 mod.Spells.Add(divineFavorAb);
@@ -735,11 +745,52 @@ for (uint slot = 0; slot < 9; slot++)
 Console.WriteLine($"Depart travel package {departTravel.FormKey}");
 Console.WriteLine($"Depart quest {departQuest.FormKey} priority {departQuest.Priority} slots {departQuest.Aliases.Count}");
 
+// Alcohol habit bedtime: aliases own a Sleep pack (filled/cleared by ViceApply.cpp). Priority sits above
+// NFF home sandboxes and below the depart walk. Vanilla pack with no door locks and no trespass warning.
+var bedPack = (skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x10F6A0)
+    ?? throw new InvalidOperationException("Missing DefaultSleepAnytimeNoLockNoWarn (0x10F6A0) in Skyrim.esm"))
+    .Duplicate(Key(0x894));
+bedPack.EditorID = "nffa_ViceSleep";
+if (!bedPack.Data.TryGetValue(0, out var bedLocData) || bedLocData is not PackageDataLocation bedLoc)
+    throw new InvalidOperationException("Sleep package has no location data at index 0");
+// Vanilla searches around the editor location, which followers have long left.
+bedLoc.Location = new LocationTargetRadius
+{
+    Target = new LocationFallback { Type = LocationTargetRadius.LocationType.NearSelf },
+    Radius = 4096,
+};
+var bedQuest = new Quest(Key(0x895), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_ViceBedQuest",
+    Name = "NFF Adventures Bedtime",
+    Flags = Quest.Flag.StartGameEnabled,
+    Priority = 98,
+    NextAliasID = 8,
+};
+bedPack.OwnerQuest.SetTo(bedQuest.FormKey);
+for (uint slot = 0; slot < 8; slot++)
+{
+    var sleeper = new QuestAlias
+    {
+        Name = $"Sleeper{slot}",
+        ID = slot,
+        Type = QuestAlias.TypeEnum.Reference,
+        Flags = QuestAlias.Flag.Optional
+            | QuestAlias.Flag.AllowReserved
+            | QuestAlias.Flag.AllowDead
+            | QuestAlias.Flag.AllowDisabled,
+    };
+    sleeper.PackageData.Add(new FormLink<IPackageGetter>(bedPack.FormKey));
+    bedQuest.Aliases.Add(sleeper);
+}
+
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.Factions.Add(portraitCloneFac);
 mod.Packages.Add(departTravel);
 mod.Quests.Add(departQuest);
+mod.Packages.Add(bedPack);
+mod.Quests.Add(bedQuest);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);
@@ -781,6 +832,7 @@ using (var writer = new BinaryWriter(seq))
     writer.Write(talkQuest.FormKey.ID);
     writer.Write(rosterTrackQuest.FormKey.ID);
     writer.Write(departQuest.FormKey.ID);
+    writer.Write(bedQuest.FormKey.ID);
 }
 Console.WriteLine($"Wrote {seqPath}");
 
@@ -918,6 +970,52 @@ Spell MakePower(FormKey key, string editorId, string name, string description, M
         Data = new EffectData { Magnitude = 0, Area = 0, Duration = 0 },
     });
     return (fx, ab);
+}
+
+// Hidden constant ability that shifts actor values while it is on the actor (negative = detrimental).
+(List<MagicEffect> Fxs, Spell Ab) MakeStatAbility(
+    FormKey abKey, string editorIdStem, string name, params (FormKey Key, ActorValue Value, float Amount)[] stats)
+{
+    var ab = new Spell(abKey, SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorIdStem + "Ab",
+        Name = name,
+        Description = "",
+        Type = SpellType.Ability,
+        CastType = CastType.ConstantEffect,
+        TargetType = TargetType.Self,
+        ChargeTime = 0,
+    };
+    var fxs = new List<MagicEffect>();
+    foreach (var (key, value, amount) in stats)
+    {
+        var flags = MagicEffect.Flag.Recover | MagicEffect.Flag.NoArea | MagicEffect.Flag.HideInUI
+            | MagicEffect.Flag.NoDuration;
+        if (amount < 0)
+            flags |= MagicEffect.Flag.Detrimental;
+        var fx = new MagicEffect(key, SkyrimRelease.SkyrimSE)
+        {
+            EditorID = $"{editorIdStem}{value}Fx",
+            Name = name,
+            Flags = flags,
+            BaseCost = 0,
+            CastType = CastType.ConstantEffect,
+            TargetType = TargetType.Self,
+            CastingSoundLevel = SoundLevel.Silent,
+            Archetype = new MagicEffectArchetype
+            {
+                Type = MagicEffectArchetype.TypeEnum.ValueModifier,
+                ActorValue = value,
+            },
+        };
+        fxs.Add(fx);
+        ab.Effects.Add(new Effect
+        {
+            BaseEffect = fx.ToNullableLink(),
+            Data = new EffectData { Magnitude = Math.Abs(amount), Area = 0, Duration = 0 },
+        });
+    }
+    return (fxs, ab);
 }
 
 DialogTopic MakeTopic(FormKey key, string editorId, string name)
