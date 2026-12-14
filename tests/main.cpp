@@ -96,6 +96,7 @@ int main() {
         CHECK(partial.mission.tiers == Scoring{}.mission.tiers);
         CHECK(partial.mission.perStar == 0.1f);
         CHECK(partial.gear == Scoring{}.gear);
+        CHECK(partial.spells == Scoring{}.spells);
         CHECK(partial.loot == Scoring{}.loot);
         CHECK(!warnings.empty());
         warnings.clear();
@@ -122,29 +123,22 @@ int main() {
     CHECK(RecallRefund(1) == 0);
 
     {
+        using nffa::mission::GearClass;
         const auto ArmorPieceScore = [&](float ar, float gold) {
-            return nffa::mission::ArmorPieceScore(ar, gold, cfg.gear);
+            return nffa::mission::ArmorPieceScore(GearClass::HeavyArmor, ar, gold, 4, 0.0f, cfg.gear);
         };
         const auto WeaponPieceScore = [&](float dmg, float gold, bool staff) {
-            return nffa::mission::WeaponPieceScore(dmg, gold, staff, cfg.gear);
+            return nffa::mission::WeaponPieceScore(
+                staff ? GearClass::Staff : GearClass::OneHanded, dmg, gold, cfg.gear);
         };
         const auto EnchantmentBonus = [&](float mag) { return nffa::mission::EnchantmentBonus(mag, cfg.gear); };
-        const auto SpellTierPoints = [&](std::int32_t gate) {
-            return nffa::mission::SpellTierPoints(gate, cfg.spells);
-        };
-        const auto SpellbookScoreFromRaw = [&](float raw) {
-            return nffa::mission::SpellbookScoreFromRaw(raw, cfg.spells);
-        };
-        using nffa::mission::CombatSkillBlend;
-        using nffa::mission::SpellMinSkillForEffectLevel;
-
         CHECK(ArmorPieceScore(0.0f, 0.0f) == 12.0f);
         CHECK(ArmorPieceScore(12.0f, 0.0f) == 12.0f);
         CHECK(ArmorPieceScore(0.0f, 100.0f) == 14.0f);  // floor 12 + gold×0.02
         CHECK(ArmorPieceScore(20.0f, 100.0f) == 22.0f);  // no clothing floor once AR ≥ 12
         CHECK(WeaponPieceScore(14.0f, 100.0f, false) == 16.0f);
-        CHECK(WeaponPieceScore(0.0f, 200.0f, true) == 30.0f);  // staff: gold×0.05 + 20
-        CHECK(WeaponPieceScore(50.0f, 200.0f, true) == 30.0f);  // staff ignores melee damage
+        CHECK(WeaponPieceScore(0.0f, 200.0f, true) == 20.0f);  // staff: gold×0.05 + 10
+        CHECK(WeaponPieceScore(50.0f, 200.0f, true) == 20.0f);  // staff ignores melee damage
 
         using nffa::mission::UsableCopies;
         CHECK(EnchantmentBonus(0.0f) == 4.0f);
@@ -163,26 +157,119 @@ int main() {
         CHECK(UsableCopies(5, true) == 2);
         CHECK(UsableCopies(5, false) == 1);
 
-        CHECK(SpellTierPoints(0) == 8.0f);
-        CHECK(SpellTierPoints(25) == 14.0f);
-        CHECK(SpellTierPoints(50) == 22.0f);
-        CHECK(SpellTierPoints(75) == 30.0f);
-        CHECK(SpellTierPoints(-1) == 0.0f);
-        CHECK(SpellTierPoints(SpellMinSkillForEffectLevel(100)) == 0.0f);
-        CHECK(SpellbookScoreFromRaw(200.0f) == 120.0f);
-        CHECK(SpellbookScoreFromRaw(86.0f) == 86.0f);
+        using nffa::mission::BestThree;
+        CHECK(BestThree(std::array{ 10.0f, 90.0f, 60.0f, 30.0f }) == 60.0f);
 
-        CHECK(CombatSkillBlend(50.0f, 0.0f, 0.0f, 50.0f, 0.0f, 0.0f, 0.0f) == 25.0f);
-        CHECK(CombatSkillBlend(40.0f, 60.0f, 10.0f, 0.0f, 30.0f, 50.0f, 20.0f) == 35.0f);
+        // Spells: the level decides the value, skill short of it counts in part, and only the best
+        // eight add up.
+        using nffa::mission::SpellPoints;
+        using nffa::mission::SpellbookPoints;
+        CHECK(SpellPoints(0, 0.0f, 1.0f, cfg.spells) == 5.0f);
+        CHECK(SpellPoints(75, 100.0f, 1.0f, cfg.spells) == 25.0f);
+        CHECK(SpellPoints(100, 100.0f, 1.0f, cfg.spells) == 30.0f);
+        CHECK(std::fabs(SpellPoints(75, 15.0f, 1.0f, cfg.spells) - 5.0f) < 0.01f);
+        CHECK(SpellPoints(50, 60.0f, 0.5f, cfg.spells) == 8.5f);
+        std::vector<float> book(8, 25.0f);
+        CHECK(SpellbookPoints(book, cfg.spells) == 200.0f);
+        book.insert(book.end(), 50, 5.0f);
+        CHECK(SpellbookPoints(book, cfg.spells) == 200.0f);
+        CHECK(SpellbookPoints({}, cfg.spells) == 0.0f);
+        // Restoration is fully useful in a fight; Illusion mostly isn't.
+        const auto& combat = cfg.spells.schools[static_cast<std::size_t>(nffa::mission::Family::Combat)];
+        CHECK(combat[2] == 1.0f && combat[4] < 1.0f);
+    }
 
-        // Mage kit (cloth + staff + mid spellbook) in the same ballpark as mid heavy.
-        const float mageKit = 4.0f * ArmorPieceScore(0.0f, 80.0f) + WeaponPieceScore(0.0f, 350.0f, true) +
-                              SpellbookScoreFromRaw(3.0f * 14.0f + 2.0f * 22.0f);
-        const float heavyKit = ArmorPieceScore(40.0f, 60.0f) + ArmorPieceScore(25.0f, 40.0f) +
-                               ArmorPieceScore(20.0f, 30.0f) + ArmorPieceScore(15.0f, 25.0f) +
-                               WeaponPieceScore(12.0f, 80.0f, false) + WeaponPieceScore(10.0f, 50.0f, false);
-        CHECK(mageKit > heavyKit * 0.7f);
-        CHECK(mageKit < heavyKit * 1.5f);
+    // Archetypes: each is about equally strong in its own gear, and mages are better off in robes.
+    {
+        using namespace nffa::mission;
+        struct Item {
+            GearClass cls;
+            float stat;
+            float gold;
+            std::uint32_t mask = 0;
+            float enchant = 0.0f;  // built in
+        };
+        constexpr auto kBody = SlotBit(32);
+        constexpr auto kHands = SlotBit(33);
+        constexpr auto kFeet = SlotBit(37);
+        constexpr auto kHead = SlotBit(31) | SlotBit(42);
+        const auto worth = [&](const std::vector<Item>& items, const Wearer& who, bool upgraded) {
+            float sum = 0.0f;
+            for (const auto& i : items) {
+                const float fit = Suitability(i.cls, who, cfg.gear);
+                sum += fit * (i.mask != 0 ? ArmorPieceScore(i.cls, i.stat, i.gold, i.mask, who.magic, cfg.gear)
+                                          : WeaponPieceScore(i.cls, i.stat, i.gold, cfg.gear));
+                sum += upgraded ? cfg.gear.enchantCap : i.enchant;
+                if (upgraded && i.cls != GearClass::Cloth && i.cls != GearClass::Staff) {
+                    sum += TemperBonus(2.0f, i.mask == kBody, cfg.gear) * fit;
+                }
+            }
+            return sum;
+        };
+        const auto set = [&](GearClass cls, std::array<float, 4> stat, std::array<float, 4> gold) {
+            return std::vector<Item>{ { cls, stat[0], gold[0], kBody }, { cls, stat[1], gold[1], kHead },
+                { cls, stat[2], gold[2], kHands }, { cls, stat[3], gold[3], kFeet } };
+        };
+        const auto with = [](std::vector<Item> items, std::initializer_list<Item> more) {
+            items.insert(items.end(), more);
+            return items;
+        };
+        const auto daedric = set(GearClass::HeavyArmor, { 49, 23, 18, 18 }, { 3200, 1600, 625, 625 });
+        const auto scale = set(GearClass::LightArmor, { 41, 17, 12, 12 }, { 1500, 750, 300, 300 });
+        const Item shield{ GearClass::Shield, 36, 1600, SlotBit(39) };
+        const Item sword{ GearClass::OneHanded, 14, 1250 };
+        const Item greatsword{ GearClass::TwoHanded, 24, 2500 };
+        const Item bow{ GearClass::Bow, 19, 2500 };
+        const Item staff{ GearClass::Staff, 0, 0, 0, 24 };
+        const auto robes = [&](float gold, float hood = 24.0f) {
+            return std::vector<Item>{ { GearClass::Cloth, 0, gold, kBody, 24 }, { GearClass::Cloth, 0, 10, kHead, hood },
+                { GearClass::Cloth, 0, 5, kHands }, { GearClass::Cloth, 0, 5, kFeet }, staff };
+        };
+        const auto warrior = [](float s) { return Wearer{ s, 15, s, s, s, 15, 15 }; };
+        const auto thief = [](float s) { return Wearer{ 15, s, 15, 15, 15, s, 15 }; };
+        const auto mage = [](float s) { return Wearer{ 15, 15, 15, 15, 15, 15, s }; };
+
+        const float expert = 8.0f * cfg.spells.expert;
+        const float base = worth(with(daedric, { shield, sword }), warrior(100), true);
+        CHECK(std::fabs(base - 599.0f) < 3.0f);
+        const auto power = [](float points) { return 250.0f + 0.5f * points; };
+        const float archetypes[] = { base, worth(with(daedric, { greatsword }), warrior(100), true),
+            worth(with(scale, { bow }), thief(100), true), worth(robes(2563), mage(100), true) + expert };
+        for (const float points : archetypes) {
+            CHECK(std::fabs(power(points) / power(base) - 1.0f) < 0.05f);
+        }
+        CHECK(worth(with(daedric, { staff }), mage(100), true) < worth(robes(2563), mage(100), true) - 50.0f);
+        // A mage gets little from a warrior's kit even plain, and a warrior little from robes.
+        CHECK(worth(daedric, mage(85), false) < 0.55f * worth(daedric, warrior(85), false));
+        CHECK(worth(robes(2563), warrior(85), false) < worth(with(daedric, { sword }), warrior(85), false));
+
+        // Wearing only drops, everyone is near the tier's kit.
+        const auto near = [&](float points, int tier, float low, float high) {
+            const float kit = cfg.loot.kits[static_cast<std::size_t>(tier - 1)];
+            CHECK(points >= kit * low && points <= kit * high);
+        };
+        const auto steel = set(GearClass::HeavyArmor, { 31, 17, 12, 12 }, { 275, 125, 55, 55 });
+        const auto leather = set(GearClass::LightArmor, { 26, 12, 7, 7 }, { 125, 60, 25, 25 });
+        const auto glass = set(GearClass::LightArmor, { 38, 16, 11, 11 }, { 900, 450, 190, 190 });
+        const auto ebony = set(GearClass::HeavyArmor, { 43, 21, 16, 16 }, { 1500, 750, 275, 275 });
+        near(worth(with(steel, { { GearClass::Shield, 24, 150, SlotBit(39) }, { GearClass::OneHanded, 8, 45 } }),
+                 warrior(30), false), 1, 0.85f, 1.15f);
+        near(worth(with(leather, { { GearClass::Bow, 8, 50 } }), thief(30), false), 1, 0.85f, 1.15f);
+        // Flat enchantment and staff values give a new mage a head start that fades by Tier 3.
+        near(worth(robes(120, 16), mage(30), false) + 30.0f, 1, 0.85f, 1.45f);
+        near(worth(with(ebony, { { GearClass::Shield, 32, 750, SlotBit(39) }, { GearClass::OneHanded, 13, 720 } }),
+                 warrior(55), false), 3, 0.85f, 1.15f);
+        near(worth(with(glass, { { GearClass::Bow, 15, 820 } }), thief(55), false), 3, 0.85f, 1.25f);
+        near(worth(robes(910), mage(55), false) + 50.0f, 3, 0.85f, 1.15f);
+        near(worth(with(daedric, { shield, sword }), warrior(85), false), 5, 0.85f, 1.15f);
+        near(worth(with(scale, { bow }), thief(85), false), 5, 0.85f, 1.15f);
+        near(worth(robes(2563), mage(85), false) + 75.0f, 5, 0.85f, 1.15f);
+
+        // Suitability is relative: a novice warrior gets full value from plate.
+        CHECK(Suitability(GearClass::HeavyArmor, warrior(20), cfg.gear) == 1.0f);
+        CHECK(Suitability(GearClass::HeavyArmor, Wearer{}, cfg.gear) == 1.0f);
+        CHECK(Suitability(GearClass::HeavyArmor, Wearer{ 0, 50, 0, 0, 0, 0, 0 }, cfg.gear) == cfg.gear.unsuited);
+        CHECK(Suitability(GearClass::Cloth, warrior(100), cfg.gear) == 1.0f);
     }
 
     {
@@ -589,7 +676,7 @@ int main() {
         int smallHauls = 0;
         int manyHauls = 0;
         for (int i = 0; i < 400; ++i) {
-            const auto roll = RollGearHaul(tables, bare, 3, 3, 1.0f, cfg.loot, rng);
+            const auto roll = RollGearHaul(tables, bare, 3, 3, 1.0f, cfg, rng);
             CHECK(!roll.ids.empty() && roll.ids.size() <= 8);
             CHECK(roll.member == 0);
             std::uint32_t taken = 0;
@@ -620,7 +707,7 @@ int main() {
         int ebonyHauls = 0;
         int repeats = 0;
         for (int i = 0; i < 300; ++i) {
-            const auto roll = RollGearHaul(tables, started, 3, 3, 1.0f, cfg.loot, rng);
+            const auto roll = RollGearHaul(tables, started, 3, 3, 1.0f, cfg, rng);
             CHECK(roll.member == 0);
             if (roll.set == "ebony") {
                 ++ebonyHauls;
@@ -635,17 +722,82 @@ int main() {
         float good = 0.0f;
         float poor = 0.0f;
         for (int i = 0; i < 200; ++i) {
-            const auto roll = RollGearHaul(tables, full, 3, 3, 1.0f, cfg.loot, rng);
+            const auto roll = RollGearHaul(tables, full, 3, 3, 1.0f, cfg, rng);
             CHECK(roll.member == -1 && !roll.ids.empty());
             good += roll.points;
-            poor += RollGearHaul(tables, full, 3, 3, 0.2f, cfg.loot, rng).points;
+            poor += RollGearHaul(tables, full, 3, 3, 0.2f, cfg, rng).points;
         }
         CHECK(poor < good * 0.8f);
 
+        // Drops follow each member's own style.
+        {
+            constexpr auto kHands = SlotBit(33);
+            constexpr auto kFeet = SlotBit(37);
+            std::vector<LootPiece> mixed;
+            std::uint32_t next = 1;
+            const auto addStyle = [&](const char* key, GearClass cls) {
+                for (int slot : { 32, 31, 33, 37 }) {
+                    mixed.push_back({ next++, SlotBit(slot), 45.0f, key, cls });
+                }
+                mixed.push_back({ next++, SlotBit(39), 20.0f, key, GearClass::Shield });
+            };
+            addStyle("plate", GearClass::HeavyArmor);
+            addStyle("leather", GearClass::LightArmor);
+            mixed.push_back({ next++, kHands, 12.0f, "gloves", GearClass::Cloth });
+            mixed.push_back({ next++, kFeet, 12.0f, "shoes", GearClass::Cloth });
+            std::vector<LootPiece> robePool;
+            for (int i = 0; i < 10; ++i) {
+                robePool.push_back({ 100u + static_cast<std::uint32_t>(i), SlotBit(32), 36.0f, "",
+                    GearClass::Cloth, 0.0f, static_cast<float>(100 - i) });
+            }
+            const std::vector<LootWeapon> arms{ { 200, 27.0f, GearClass::OneHanded }, { 201, 27.0f, GearClass::Bow },
+                { 202, 44.0f, GearClass::Staff } };
+            const auto pool = BuildGearTables(mixed, arms, robePool);
+            CHECK(pool.robes.front().strength < pool.robes.back().strength);
+
+            OwnedKit thief;
+            thief.wearer = { 15, 60, 15, 20, 15, 60, 15 };
+            OwnedKit mage;
+            mage.wearer = { 15, 15, 15, 15, 15, 15, 60 };
+            CHECK(ArmorStyle(thief.wearer) == GearClass::LightArmor);
+            CHECK(ArmorStyle(mage.wearer) == GearClass::Cloth);
+            CHECK(ArmorStyle({}) == GearClass::HeavyArmor);
+            const auto classOf = [&](std::uint32_t pieceId) {
+                for (const auto& p : mixed) {
+                    if (p.id == pieceId) {
+                        return p.cls;
+                    }
+                }
+                return pieceId >= 200 ? arms[pieceId - 200].cls : GearClass::Cloth;
+            };
+            bool shared = false;
+            for (int i = 0; i < 300; ++i) {
+                const auto light = RollGearHaul(pool, { thief }, 3, 3, 1.0f, cfg, rng);
+                CHECK(!light.ids.empty());
+                for (const auto pieceId : light.ids) {
+                    CHECK(classOf(pieceId) == GearClass::LightArmor || classOf(pieceId) == GearClass::Bow);
+                }
+                const auto cloth = RollGearHaul(pool, { mage }, 5, 5, 1.0f, cfg, rng);
+                CHECK(!cloth.ids.empty());
+                for (const auto pieceId : cloth.ids) {
+                    CHECK(classOf(pieceId) == GearClass::Cloth || classOf(pieceId) == GearClass::Staff);
+                    CHECK(pieceId < 100 || pieceId >= 200 || pieceId <= 101);  // the two strongest robes
+                }
+                // A mage who only lacks a little passes the rest on.
+                auto dressed = mage;
+                dressed.armor = { { 900, SlotBit(32), 150.0f }, { 901, kHands, 25.0f } };
+                const auto both = RollGearHaul(pool, { dressed, thief }, 3, 3, 1.0f, cfg, rng);
+                CHECK(both.ids.size() == both.owners.size());
+                shared = shared || (both.member == 0 &&
+                                       std::find(both.owners.begin(), both.owners.end(), 1) != both.owners.end());
+            }
+            CHECK(shared);
+        }
+
         // Sparse pools still pay out; an empty one doesn't crash.
-        CHECK(RollGearHaul(BuildGearTables({}, weapons), {}, 5, 5, 1.0f, cfg.loot, rng).ids.size() == 1);
-        CHECK(!RollGearHaul(BuildGearTables({ { 1, 4, 500.0f, "x" } }, {}), {}, 1, 1, 1.0f, cfg.loot, rng).ids.empty());
-        CHECK(RollGearHaul({}, bare, 1, 1, 1.0f, cfg.loot, rng).ids.empty());
+        CHECK(RollGearHaul(BuildGearTables({}, weapons), {}, 5, 5, 1.0f, cfg, rng).ids.size() == 1);
+        CHECK(!RollGearHaul(BuildGearTables({ { 1, 4, 500.0f, "x" } }, {}), {}, 1, 1, 1.0f, cfg, rng).ids.empty());
+        CHECK(RollGearHaul({}, bare, 1, 1, 1.0f, cfg, rng).ids.empty());
     }
 
     using nffa::mission::Distance2D;

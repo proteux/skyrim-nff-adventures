@@ -21,7 +21,11 @@ namespace nffa::game {
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
     // Sent gear is waiting for them to be nearby (or free) to put it on.
     bool IsOutfitPending(RE::Actor* actor);
-    nlohmann::json PlayerGearJson();
+    // Sendable gear in the player's inventory, valued for this follower: "value" is its Power on
+    // them, "suits" how well it matches their skills (%), "change" the gain over what they wear.
+    nlohmann::json PlayerGearJson(RE::Actor* follower);
+    // Their best armor style, and how well heavy and light armor suit them (%).
+    nlohmann::json SuitsJson(RE::Actor* actor);
 
     // Move playable ARMO/WEAP from player inventory into Normal chest (or follower inventory).
     // Inventory pieces are equipped if better than what they wear, or once the follower is loaded.

@@ -36,23 +36,28 @@ namespace nffa::mission {
             }
 
             template <std::size_t N>
-            void Read(const char* key, std::array<float, N>& out) {
+            void Read(const char* key, std::array<float, N>& out, bool positive = true) {
                 if (!node_) {
                     return;
                 }
                 const auto it = node_->find(key);
                 bool ok = it != node_->end() && it->is_array() && it->size() == N;
                 for (std::size_t i = 0; ok && i < N; ++i) {
-                    ok = Valid((*it)[i], true);
+                    ok = Valid((*it)[i], positive);
                 }
                 if (!ok) {
                     warnings_.push_back(name_ + "." + key + ": needs " + std::to_string(N) +
-                                        " positive numbers, using default");
+                                        (positive ? " positive numbers" : " numbers of 0 or more") + ", using default");
                     return;
                 }
                 for (std::size_t i = 0; i < N; ++i) {
                     out[i] = (*it)[i].template get<float>();
                 }
+            }
+
+            const nlohmann::json& Node() const {
+                static const nlohmann::json kEmpty = nlohmann::json::object();
+                return node_ ? *node_ : kEmpty;
             }
 
         private:
@@ -93,13 +98,27 @@ namespace nffa::mission {
         gear.Read("enchantCap", s.gear.enchantCap);
         gear.Read("temperPerStep", s.gear.temperPerStep);
         gear.Read("temperMaxSteps", s.gear.temperMaxSteps);
+        gear.Read("unsuited", s.gear.unsuited);
+        gear.Read("lightArmor", s.gear.lightArmor, true);
+        gear.Read("twoHanded", s.gear.twoHanded, true);
+        gear.Read("clothPerMagicSkill", s.gear.clothPerMagicSkill);
+        if (s.gear.unsuited > 1.0f) {
+            warnings.emplace_back("gear.unsuited: must be at most 1, using default");
+            s.gear.unsuited = GearScoring{}.unsuited;
+        }
 
         Section spells(root, "spells", warnings);
         spells.Read("novice", s.spells.novice);
         spells.Read("apprentice", s.spells.apprentice);
         spells.Read("adept", s.spells.adept);
         spells.Read("expert", s.spells.expert);
-        spells.Read("cap", s.spells.cap);
+        spells.Read("master", s.spells.master);
+        spells.Read("slots", s.spells.slots, true);
+        Section schools(spells.Node(), "schools", warnings);
+        constexpr std::array kFamilies{ "Combat", "Stealth", "Arcane", "Excavation", "Social" };
+        for (std::size_t i = 0; i < kFamilies.size(); ++i) {
+            schools.Read(kFamilies[i], s.spells.schools[i], false);
+        }
 
         Section team(root, "team", warnings);
         team.Read("mixedSpecialties", s.team.mixedSpecialties);

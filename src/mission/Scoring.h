@@ -21,22 +21,36 @@ namespace nffa::mission {
     struct GearScoring {
         float perGold = 0.02f;
         float clothingFloor = 12.0f;  // cloth with ~0 armor still counts for this much
-        float staffBase = 20.0f;
+        float staffBase = 10.0f;
         float staffPerGold = 0.05f;
         float enchantBase = 4.0f;
         float enchantPerMagnitude = 0.4f;
         float enchantCap = 24.0f;
         float temperPerStep = 1.7f;  // one step = 0.1 item health; legendary is 6
         float temperMaxSteps = 10.0f;
+        float unsuited = 0.4f;            // share left for gear the wearer has no skill in
+        float lightArmor = 1.8f;          // makes up for low armor rating and price; not shields
+        float twoHanded = 1.5f;           // and bows; makes up for having no shield
+        float clothPerMagicSkill = 1.8f;  // full cloth outfit, per point of their best school
         bool operator==(const GearScoring&) const = default;
     };
     // Spellbook points, before PowerWeights::spells.
     struct SpellScoring {
-        float novice = 8.0f;
-        float apprentice = 14.0f;
-        float adept = 22.0f;
-        float expert = 30.0f;
-        float cap = 120.0f;
+        float novice = 5.0f;
+        float apprentice = 10.0f;
+        float adept = 17.0f;
+        float expert = 25.0f;
+        float master = 30.0f;
+        float slots = 8.0f;  // only their best spells count
+        // How useful each school is, by Family, then Destruction, Conjuration, Restoration,
+        // Alteration, Illusion.
+        std::array<std::array<float, 5>, 5> schools{ {
+            { 1.0f, 1.0f, 1.0f, 0.5f, 0.25f },     // Combat
+            { 0.25f, 0.25f, 0.25f, 0.5f, 1.0f },   // Stealth
+            { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },      // Arcane
+            { 0.25f, 0.25f, 0.25f, 0.5f, 0.25f },  // Excavation
+            { 0.25f, 0.25f, 0.5f, 0.25f, 1.0f },   // Social
+        } };
         bool operator==(const SpellScoring&) const = default;
     };
     struct TeamScoring {

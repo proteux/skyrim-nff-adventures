@@ -255,7 +255,29 @@ namespace nffa::game {
             return (weap->formEnchanting != nullptr) == weap->IsStaff() && !IsUnique(weap, weap);
         }
 
-        bool IsLootableArmor(RE::TESObjectARMO* armor) {
+        // Summed strength of helpful magic effects: Magicka, its regeneration and the five schools.
+        float MagicStrength(const RE::EnchantmentItem* enchantment) {
+            using AV = RE::ActorValue;
+            const auto magical = [](AV v) {
+                return v == AV::kMagicka || v == AV::kMagickaRate || v == AV::kMagickaRateMult ||
+                       (v >= AV::kAlteration && v <= AV::kRestoration) ||
+                       (v >= AV::kAlterationModifier && v <= AV::kRestorationModifier) ||
+                       (v >= AV::kAlterationPowerModifier && v <= AV::kRestorationPowerModifier);
+            };
+            float total = 0.0f;
+            if (enchantment) {
+                for (const auto* effect : enchantment->effects) {
+                    const auto* base = effect ? effect->baseEffect : nullptr;
+                    if (base && magical(base->data.primaryAV) && !base->IsHostile() && !base->IsDetrimental()) {
+                        total += std::fabs(effect->effectItem.magnitude);
+                    }
+                }
+            }
+            return total;
+        }
+
+        // Anything the player could be handed as gear, enchanted or not.
+        bool IsWearableArmor(RE::TESObjectARMO* armor) {
             if (!armor || !HasUsableName(armor) || armor->GetGoldValue() < 1) {
                 return false;
             }
@@ -263,8 +285,7 @@ namespace nffa::game {
                 return false;
             }
             // Jewelry goes to collectables, not gear.
-            return !IsJewelryArmor(armor) && !armor->formEnchanting && !IsUnique(armor, armor) &&
-                   FitsAdults(armor);
+            return !IsJewelryArmor(armor) && !IsUnique(armor, armor) && FitsAdults(armor);
         }
 
         bool IsLootableJewelry(RE::TESObjectARMO* armor) {
@@ -294,14 +315,28 @@ namespace nffa::game {
             g_gearScoring = mission::CurrentScoring();
             const auto& loot = g_gearScoring->loot;
             std::vector<mission::LootPiece> armor;
+            std::vector<mission::LootPiece> robes;
             std::vector<mission::LootWeapon> weapons;
             for (auto* form : data->GetFormArray<RE::TESObjectARMO>()) {
-                if (!IsLootableArmor(form)) {
+                if (!IsWearableArmor(form)) {
                     continue;
                 }
                 const auto mask = static_cast<std::uint32_t>(form->GetSlotMask().get());
                 const auto ref = model::RefOf(form);
                 if (mask == 0 || ref.empty()) {
+                    continue;
+                }
+                mission::LootPiece piece{ form->GetFormID(), mask, mission::GearPoints(form), {},
+                    mission::GearClassOf(form), static_cast<float>(form->GetArmorRating()) };
+                if (form->formEnchanting) {
+                    // Plain items leave the player something to enchant. Mages are the exception:
+                    // a robe is its enchantment.
+                    const float magic = MagicStrength(form->formEnchanting);
+                    const auto body = mission::SlotBit(32) | mission::kHeadSlots;
+                    if (piece.cls == mission::GearClass::Cloth && magic > 0.0f && (mask & body) != 0) {
+                        piece.strength = magic + 0.05f * static_cast<float>(form->GetGoldValue());
+                        robes.push_back(std::move(piece));
+                    }
                     continue;
                 }
                 std::vector<std::string> keywords;
@@ -310,25 +345,30 @@ namespace nffa::game {
                         keywords.emplace_back(id);
                     }
                 }
-                armor.push_back({ form->GetFormID(), mask, mission::GearPoints(form),
-                    mission::GearSetKey(ref.plugin, keywords, form->GetName()) });
+                piece.key = mission::GearSetKey(ref.plugin, keywords, form->GetName());
+                armor.push_back(std::move(piece));
             }
             for (auto* form : data->GetFormArray<RE::TESObjectWEAP>()) {
                 if (IsLootableWeapon(form) && !model::RefOf(form).empty()) {
-                    weapons.push_back({ form->GetFormID(), mission::GearPoints(form) });
+                    const auto cls = mission::GearClassOf(form);
+                    weapons.push_back({ form->GetFormID(),
+                        mission::GearPoints(form) / mission::WeaponBoost(cls, g_gearScoring->gear), cls });
                 }
             }
             const auto armorCount = armor.size();
-            g_gear = mission::BuildGearTables(std::move(armor), std::move(weapons));
-            logger::info("Gear loot: {} armor pieces in {} sets ({} loose), {} weapons", armorCount, g_gear.sets.size(),
-                g_gear.loose.size(), g_gear.weapons.size());
+            g_gear = mission::BuildGearTables(std::move(armor), std::move(weapons), std::move(robes));
+            logger::info("Gear loot: {} armor pieces in {} sets ({} loose), {} weapons, {} enchanted robes and hoods",
+                armorCount, g_gear.sets.size(), g_gear.loose.size(), g_gear.weapons.size(), g_gear.robes.size());
             for (int t = 1; t <= 5; ++t) {
-                std::string names;
-                for (const auto i : mission::SetsForKit(g_gear, mission::KitTarget(t, t, loot), loot)) {
-                    const auto& set = g_gear.sets[i];
-                    names += std::format("{}{} ({:.0f})", names.empty() ? "" : ", ", set.key, set.value);
+                for (const auto style : { mission::GearClass::HeavyArmor, mission::GearClass::LightArmor }) {
+                    std::string names;
+                    for (const auto i : mission::SetsForKit(g_gear, mission::KitTarget(t, t, loot), loot, style)) {
+                        const auto& set = g_gear.sets[i];
+                        names += std::format("{}{} ({:.0f})", names.empty() ? "" : ", ", set.key, set.value);
+                    }
+                    logger::info("Gear sets, tier {} {}: {}", t,
+                        style == mission::GearClass::HeavyArmor ? "heavy" : "light", names);
                 }
-                logger::info("Gear sets, tier {}: {}", t, names);
             }
         }
 
@@ -439,20 +479,25 @@ namespace nffa::game {
                         static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value / scoring.power.gear });
                 }
                 kit.weapon = best.weapons.empty() ? 0.0f : best.weapons.front().value / scoring.power.gear;
+                kit.wearer = mission::WearerOf(actor);
+                kit.spells = scoring.power.spells > 0.0f
+                                 ? mission::SpellbookScore(actor, mission::Family::Arcane) / scoring.power.spells
+                                 : 0.0f;
                 team.push_back(std::move(kit));
                 names.emplace_back(actor->GetName());
             }
-            const auto roll = mission::RollGearHaul(g_gear, team, tier, rarity, performance, scoring.loot, rng);
+            const auto roll = mission::RollGearHaul(g_gear, team, tier, rarity, performance, scoring, rng);
             std::string items;
-            for (const auto id : roll.ids) {
-                auto* form = RE::TESForm::LookupByID(id);
+            for (std::size_t i = 0; i < roll.ids.size(); ++i) {
+                auto* form = RE::TESForm::LookupByID(roll.ids[i]);
                 const auto ref = model::RefOf(form);
                 if (ref.empty()) {
                     continue;
                 }
                 Add(out, ref.plugin, ref.localId, 1, "Gear");
-                items += std::format("{}{} ({:.0f})", items.empty() ? "" : ", ", form->GetName(),
-                    mission::GearPoints(form));
+                const auto owner = roll.owners[i];
+                items += std::format("{}{} ({:.0f}, {})", items.empty() ? "" : ", ", form->GetName(),
+                    mission::GearPoints(form), owner < 0 ? "anyone" : names[static_cast<std::size_t>(owner)]);
             }
             logger::info("Gear haul: tier {} rarity {} performance {:.2f}, for {}, set {}, {:.0f} points: {}", tier,
                 rarity, performance, roll.member < 0 ? "anyone" : names[static_cast<std::size_t>(roll.member)],

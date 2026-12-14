@@ -3,12 +3,15 @@
 #include "Debug.h"
 #include "game/Nff.h"
 #include "game/Task.h"
+#include "mission/GearLoot.h"
 #include "mission/Score.h"
+#include "mission/Scoring.h"
 #include "model/FormRef.h"
 #include "model/Slots.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <mutex>
 #include <unordered_map>
@@ -92,22 +95,126 @@ namespace nffa::game {
             return "Gear";
         }
 
-        nlohmann::json GearRow(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry) {
-            const auto values = mission::GearCopyValues(form, count, entry);
+        const char* GearTypeName(const RE::TESForm* form) {
+            if (const auto* armor = form->As<RE::TESObjectARMO>()) {
+                constexpr auto kJewelry = mission::SlotBit(35) | mission::SlotBit(36);
+                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                if (mask != 0 && (mask & ~kJewelry) == 0) {
+                    return "Jewelry";
+                }
+            }
+            switch (mission::GearClassOf(form)) {
+            case mission::GearClass::HeavyArmor:
+                return "Heavy armor";
+            case mission::GearClass::LightArmor:
+                return "Light armor";
+            case mission::GearClass::Shield:
+                return "Shield";
+            case mission::GearClass::OneHanded:
+                return "One-handed";
+            case mission::GearClass::TwoHanded:
+                return "Two-handed";
+            case mission::GearClass::Bow:
+                return "Bow";
+            case mission::GearClass::Staff:
+                return "Staff";
+            default:
+                return "Clothing";
+            }
+        }
+
+        bool TakesBothHands(const RE::TESForm* form) {
+            const auto cls = mission::GearClassOf(form);
+            return cls == mission::GearClass::TwoHanded || cls == mission::GearClass::Bow;
+        }
+
+        // Power of everything they would take off to use this.
+        float ReplacedValue(const mission::Kit& worn, const RE::TESForm* form) {
+            float replaced = 0.0f;
+            const auto* armor = form->As<RE::TESObjectARMO>();
+            const bool shield = armor && armor->IsShield();
+            if (armor) {
+                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                for (const auto& copy : worn.armor) {
+                    if ((static_cast<std::uint32_t>(copy.form->GetSlotMask().get()) & mask) != 0) {
+                        replaced += copy.value;
+                    }
+                }
+                if (!shield) {
+                    return replaced;
+                }
+            }
+            if (!armor && TakesBothHands(form)) {
+                for (const auto& copy : worn.weapons) {
+                    replaced += copy.value;
+                }
+                for (const auto& copy : worn.armor) {
+                    replaced += copy.form->IsShield() ? copy.value : 0.0f;
+                }
+                return replaced;
+            }
+            float hand = 0.0f;
+            for (const auto& copy : worn.weapons) {
+                // A shield only pushes out a weapon that needs both hands.
+                if (!shield || TakesBothHands(copy.form)) {
+                    hand = std::max(hand, copy.value);
+                }
+            }
+            return replaced + hand;
+        }
+
+        // Whoever the rows are valued for.
+        struct RowContext {
+            mission::Wearer who;
+            mission::Kit worn;
+            bool hasActor = false;
+            mission::GearScoring cfg = mission::CurrentScoring()->gear;
+
+            explicit RowContext(RE::Actor* actor) {
+                if (actor) {
+                    hasActor = true;
+                    who = mission::WearerOf(actor);
+                    worn = mission::CollectWornKit(actor, NormalOutfitChest(actor));
+                }
+            }
+        };
+
+        nlohmann::json GearRow(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
+            const RowContext& ctx) {
+            const auto values = mission::GearCopyValues(form, count, entry, ctx.who);
+            const float value = values.empty() ? 0.0f : values.front();
             const auto ref = model::RefOf(form);
             const char* name = form->GetName();
             const auto* armor = form->As<RE::TESObjectARMO>();
-            return {
+            nlohmann::json row = {
                 { "slots", armor ? model::SlotNames(static_cast<std::uint32_t>(armor->GetSlotMask().get()))
                                  : std::string{} },
                 { "name", name && name[0] ? name : "Unknown" },
                 { "kind", GearKind(form) },
+                { "type", GearTypeName(form) },
                 { "count", count },
-                { "value", values.empty() ? 0.0f : values.front() },
+                { "value", value },
                 { "formId", form->GetFormID() },
                 { "plugin", ref.plugin },
                 { "localId", ref.localId },
             };
+            if (ctx.hasActor) {
+                row["suits"] = std::lround(mission::Suitability(mission::GearClassOf(form), ctx.who, ctx.cfg) * 100.0f);
+                row["change"] = value - ReplacedValue(ctx.worn, form);
+            }
+            return row;
+        }
+
+        // Custom enchantments and tempering live on the copy, not the item.
+        bool HasImprovedCopy(const RE::InventoryEntryData* entry) {
+            if (entry && entry->extraLists) {
+                for (const auto* list : *entry->extraLists) {
+                    if (list && (list->HasType<RE::ExtraEnchantment>() || list->HasType<RE::ExtraHealth>())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         void SortGearRows(nlohmann::json& arr) {
@@ -298,25 +405,13 @@ namespace nffa::game {
             if (it == inv.end()) {
                 return false;
             }
-            const auto values = mission::GearCopyValues(obj, it->second.first, it->second.second.get());
+            const auto values = mission::GearCopyValues(obj, it->second.first, it->second.second.get(),
+                mission::WearerOf(actor));
             if (values.empty()) {
                 return false;
             }
-            const auto worn = mission::CollectWornKit(actor, nullptr);
-            float replaced = 0.0f;
-            if (const auto* armor = obj->As<RE::TESObjectARMO>()) {
-                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
-                for (const auto& copy : worn.armor) {
-                    if ((static_cast<std::uint32_t>(copy.form->GetSlotMask().get()) & mask) != 0) {
-                        replaced += copy.value;
-                    }
-                }
-            } else {
-                for (const auto& copy : worn.weapons) {
-                    replaced = std::max(replaced, copy.value);
-                }
-            }
-            return values.front() > replaced;
+            const auto worn = mission::CollectWornKit(actor, NormalOutfitChest(actor));
+            return values.front() > ReplacedValue(worn, obj);
         }
 
         bool CanEquipNow(RE::Actor* actor) {
@@ -511,6 +606,7 @@ namespace nffa::game {
             row["equippedCount"] = on ? it->second.count : 0;
             if (on) {
                 row["value"] = it->second.value;  // the copy they wear, not their best spare
+                row.erase("change");
             }
         }
     }
@@ -529,29 +625,52 @@ namespace nffa::game {
         if (!actor) {
             return arr;
         }
+        const RowContext ctx(actor);
         auto* armorContainer = ArmorKitContainer(actor);
         if (armorContainer) {
             for (const auto& [form, pair] : armorContainer->GetInventory()) {
-                if (!form || pair.first <= 0 || !form->As<RE::TESObjectARMO>() || !IsSendableGear(form)) {
+                if (!form || pair.first <= 0 || !form->As<RE::TESObjectARMO>()) {
                     continue;
                 }
                 // Chest pieces are worn as base forms, so custom enchantments don't count.
-                arr.push_back(GearRow(form, pair.first, armorContainer == actor ? pair.second.get() : nullptr));
+                arr.push_back(GearRow(form, pair.first, armorContainer == actor ? pair.second.get() : nullptr, ctx));
             }
         }
         // Weapons always from inventory (even when a Normal chest exists).
         for (const auto& [form, pair] : actor->GetInventory()) {
-            if (!form || pair.first <= 0 || !form->As<RE::TESObjectWEAP>() || !IsSendableGear(form)) {
+            if (!form || pair.first <= 0 || !form->As<RE::TESObjectWEAP>()) {
                 continue;
             }
-            arr.push_back(GearRow(form, pair.first, pair.second.get()));
+            arr.push_back(GearRow(form, pair.first, pair.second.get(), ctx));
         }
         MarkEquipped(arr, actor);
+        // Items the board can't move are listed only while they add Power.
+        arr.erase(std::remove_if(arr.begin(), arr.end(),
+                      [](const nlohmann::json& row) {
+                          return !row.value("equipped", false) &&
+                                 !IsSendableGear(RE::TESForm::LookupByID(row.value("formId", 0u)));
+                      }),
+            arr.end());
         SortGearRows(arr);
         return arr;
     }
 
-    nlohmann::json PlayerGearJson() {
+    nlohmann::json SuitsJson(RE::Actor* actor) {
+        const auto who = mission::WearerOf(actor);
+        const auto cfg = mission::CurrentScoring()->gear;
+        const auto pct = [&](mission::GearClass cls) {
+            return std::lround(mission::Suitability(cls, who, cfg) * 100.0f);
+        };
+        const auto style = mission::ArmorStyle(who);
+        return { { "best", style == mission::GearClass::Cloth        ? "robes and staves"
+                           : style == mission::GearClass::LightArmor ? "light armor"
+                                                                     : "heavy armor" },
+            { "heavy", pct(mission::GearClass::HeavyArmor) }, { "light", pct(mission::GearClass::LightArmor) } };
+    }
+
+    nlohmann::json PlayerGearJson(RE::Actor* follower) {
+        const RowContext ctx(follower);
+        const bool viaChest = follower && NormalOutfitChest(follower);
         nlohmann::json arr = nlohmann::json::array();
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
@@ -574,7 +693,11 @@ namespace nffa::game {
             }
             // Keep one spare if the form is also worn as a different instance is rare;
             // IsEquipped on base form already blocked worn stacks.
-            arr.push_back(GearRow(bound, entry->countDelta, entry));
+            // Chest armor is worn as its base item, so show what they will really get.
+            const bool plain = viaChest && bound->As<RE::TESObjectARMO>();
+            auto row = GearRow(bound, entry->countDelta, plain ? nullptr : entry, ctx);
+            row["plainOnly"] = plain && HasImprovedCopy(entry);
+            arr.push_back(std::move(row));
         }
         SortGearRows(arr);
         return arr;

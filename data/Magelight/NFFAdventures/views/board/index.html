@@ -1676,7 +1676,12 @@ body::before {
 .card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 1 / -1; }
 .card .equip-row .meta, #kitModal .kit-item .meta { display: flex; min-width: 0; white-space: pre; }
 .card .equip-row .meta .slots, #kitModal .kit-item .meta .slots { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#kitModal .kit-item .meta { max-width: 180px; }
+#kitModal .kit-item .meta { grid-column: 1 / -1; grid-row: 2; }
+#kitModal .kit-item .change { grid-column: 3; min-width: 34px; text-align: right; }
+.change { color: var(--faint); font-weight: 700; font-variant-numeric: tabular-nums; }
+.change.up { color: #8fc79a; }
+.change.down { color: #d98a7a; }
+.unsuited { color: #d98a7a; }
 .card .equip-row.worn .lbl { color: var(--ember); }
 .card .equip-row .meta .worn-tag { color: var(--ember); font-weight: 700; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -3403,8 +3408,11 @@ window.__nffa = {
   setPortraits(list) {
     onPortraitList(Array.isArray(list) ? list : []);
   },
-  setPlayerGear(list) {
-    state.kitModal.gear = Array.isArray(list) ? list : [];
+  setPlayerGear(payload) {
+    // Values are for one follower; ignore a late answer meant for another.
+    if (!payload || Number(payload.formId || 0) !== Number(state.kitModal.formId || 0)) return;
+    state.kitModal.gear = (Array.isArray(payload.items) ? payload.items : [])
+      .sort((a, b) => Math.round(b.change || 0) - Math.round(a.change || 0) || (b.value || 0) - (a.value || 0));
     renderKitModalList();
   },
   setPlayerConsumables(list) {
@@ -3429,12 +3437,12 @@ function openKitModal(f) {
   const modal = document.getElementById('kitModal');
   const sub = document.getElementById('kitModalSub');
   const search = document.getElementById('kitSearch');
-  if (sub) sub.textContent = 'Choose gear from your inventory for ' + (f.name || 'them') + '.';
+  if (sub) sub.textContent = `Power each piece gives ${f.name || 'them'}, and the change from what they wear now. ${suitsText(f)}`;
   if (search) search.value = '';
   if (modal) modal.classList.add('on');
   syncKitModalTabs();
   renderKitModalList();
-  call('getPlayerGear', '');
+  call('getPlayerGear', String(f.formId || 0));
 }
 
 function closeKitModal() {
@@ -3491,8 +3499,9 @@ function renderKitModalList() {
     const count = g.count > 1 ? ` ×${g.count}` : '';
     return `<button type="button" class="kit-item" data-item="${esc(String(g.formId || 0))}">
       <span class="nm">${esc(g.name || 'Unknown')}${count}</span>
-      <span class="meta">${gearKindHtml(g)}</span>
-      <span class="val">${Math.round(g.value || 0)}</span>
+      <span class="val" title="Power if they wear it">${Math.round(g.value || 0)}</span>
+      ${changeHtml(g)}
+      <span class="meta">${gearKindHtml(g)}${g.plainOnly ? '<span title="Armor from their Normal outfit is worn as its base item"> · without its enchantment or tempering</span>' : ''}</span>
     </button>`;
   }).join('');
   list.querySelectorAll('.kit-item').forEach(btn => {
@@ -4600,7 +4609,7 @@ function powerOf(f) {
 // Rounded parts that always add up to powerOf(f); skills absorb the rounding.
 function powerPartsOf(f) {
   const p = f.powerParts || {};
-  const level = Math.round(p.level || 0), gear = Math.round(p.gear || 0), spells = Math.round(p.spells || 0);
+  const level = Math.round(p.level || 0), gear = Math.round(p.gear || 0), spells = Math.round(p.spells?.[powerFamily()] || 0);
   return { level, gear, spells, skills: powerOf(f) - level - gear - spells };
 }
 
@@ -4642,7 +4651,26 @@ function allSkillsHtml(f, filterSkill) {
 
 function gearKindHtml(g) {
   const slots = g.slots ? `<span class="slots" title="${esc(g.slots)}"> · ${esc(g.slots)}</span>` : '';
-  return `<span>${esc(g.kind || 'Gear')}</span>${slots}`;
+  const poor = g.suits != null && g.suits < 90
+    ? `<span class="unsuited" title="Their skill with this is low next to their best, so it gives less Power"> · suits them ${g.suits}%</span>`
+    : '';
+  return `<span>${esc(g.type || g.kind || 'Gear')}</span>${slots}${poor}`;
+}
+
+// Gain or loss over what they wear in the same slots. Worn pieces have none.
+function changeHtml(g) {
+  if (g.change == null) return '<span class="change"></span>';
+  const n = Math.round(g.change);
+  const cls = n > 0 ? ' up' : n < 0 ? ' down' : '';
+  return `<span class="change${cls}" title="Change from what they wear now">${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)}</span>`;
+}
+
+function suitsText(f) {
+  const s = f.suits;
+  if (!s) return '';
+  const others = [['heavy', 'heavy armor'], ['light', 'light armor']]
+    .filter(([, label]) => label !== s.best).map(([k, label]) => `${label} ${s[k]}%`).join(', ');
+  return `Best in ${s.best} (${others}).`;
 }
 
 function equipmentHtml(f) {
@@ -4658,7 +4686,7 @@ function equipmentHtml(f) {
         const fid = e.formId != null ? String(e.formId) : '';
         return `<div class="equip-row${e.equipped ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
-      <span class="val" title="${e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}</span>
+      <span class="val" title="${e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
       <button type="button" class="recall" data-recall="${esc(fid)}"${lockAttr || ` title="Return to your inventory"${hasKit && fid ? '' : ' disabled'}`}>Recall</button>
       <span class="meta">${gearKindHtml(e)}${e.equipped ? `<span> · </span><span class="worn-tag">Equipped${e.equippedCount > 1 ? ` ×${e.equippedCount}` : ''}</span>` : ''}</span>
     </div>`;
@@ -4675,14 +4703,14 @@ function equipmentHtml(f) {
           <button type="button" class="btn ghost keep-best"${lockAttr || ' title="Equip the best piece per slot and return the rest"'}>Keep best</button>
         </div>
         <p class="equip-hint">${hasChest
-          ? 'Armor goes to their NFF Normal chest; weapons always go into their inventory. Keep best equips top gear per slot and returns the rest. Chest armor is worn as its base item, so custom enchantments and tempering don’t apply.'
-          : 'No NFF Normal outfit yet — armor and weapons go into their inventory, and they put on anything better than what they wear. Keep best equips top gear per slot and returns the rest.'}</p>
+          ? 'Armor goes to their NFF Normal chest and is worn without custom enchantments or tempering.'
+          : 'No NFF Normal outfit. They put on anything better than what they wear.'}</p>
       </div>`
     : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
   return `<div class="equip-panel">
     <div class="equip-scroll">
       <div class="equip-head"><span class="title">Adventure kit</span><span class="val">Power ${powerOf(f)}</span></div>
-      <p class="equip-breakdown">${parts.level} level + ${parts.skills} ${esc(powerFamily())} skills + ${parts.gear} gear + ${parts.spells} spells<br/>Only equipped gear counts.${f.outfitPending ? ' <span class="pending">They will change into new gear when you’re nearby.</span>' : ''}</p>
+      <p class="equip-breakdown">${parts.level} level + ${parts.skills} ${esc(powerFamily())} skills + ${parts.gear} gear + ${parts.spells} spells<br/>${esc(suitsText(f))} Only equipped gear counts.${f.outfitPending ? ' <span class="pending">They will change into new gear when you’re nearby.</span>' : ''}</p>
       ${rows}
     </div>
     ${footer}
@@ -4755,12 +4783,13 @@ function vitalsHtml(f) {
 function rosterCardSig(f) {
   return JSON.stringify({
     formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
-    powerFamily: powerFamily(), power: powerOf(f), powerParts: powerPartsOf(f), outfitPending: !!f.outfitPending,
+    powerFamily: powerFamily(), power: powerOf(f), powerParts: powerPartsOf(f), outfitPending: !!f.outfitPending, suits: f.suits,
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
       formId: e.formId || 0, equipped: !!e.equipped, equippedCount: e.equippedCount || 0, slots: e.slots || '',
+      type: e.type || '', suits: e.suits ?? null, change: e.change == null ? null : Math.round(e.change),
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,

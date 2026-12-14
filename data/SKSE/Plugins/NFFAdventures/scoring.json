@@ -8,20 +8,33 @@
   "gear": {
     "perGold": 0.02,
     "clothingFloor": 12.0,
-    "staffBase": 20.0,
+    "staffBase": 10.0,
     "staffPerGold": 0.05,
     "enchantBase": 4.0,
     "enchantPerMagnitude": 0.4,
     "enchantCap": 24.0,
     "temperPerStep": 1.7,
-    "temperMaxSteps": 10.0
+    "temperMaxSteps": 10.0,
+    "unsuited": 0.4,
+    "lightArmor": 1.8,
+    "twoHanded": 1.5,
+    "clothPerMagicSkill": 1.8
   },
   "spells": {
-    "novice": 8.0,
-    "apprentice": 14.0,
-    "adept": 22.0,
-    "expert": 30.0,
-    "cap": 120.0
+    "novice": 5.0,
+    "apprentice": 10.0,
+    "adept": 17.0,
+    "expert": 25.0,
+    "master": 30.0,
+    "slots": 8,
+    "schools": {
+      "//": "Destruction, Conjuration, Restoration, Alteration, Illusion",
+      "Combat": [1.0, 1.0, 1.0, 0.5, 0.25],
+      "Stealth": [0.25, 0.25, 0.25, 0.5, 1.0],
+      "Arcane": [1.0, 1.0, 1.0, 1.0, 1.0],
+      "Excavation": [0.25, 0.25, 0.25, 0.5, 0.25],
+      "Social": [0.25, 0.25, 0.5, 0.25, 1.0]
+    }
   },
   "team": {
     "mixedSpecialties": 1.08,

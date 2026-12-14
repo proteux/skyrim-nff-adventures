@@ -3,24 +3,100 @@
 #include "mission/Scoring.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <vector>
 
 namespace nffa::mission {
     // These return points; multiply by PowerWeights::gear / spells for Power.
 
-    // Armor: AR + gold share, topped up to the clothing floor so cloth kits aren't near-zero vs plate.
-    inline float ArmorPieceScore(float armorRating, float gold, const GearScoring& cfg) {
-        const float ar = std::max(0.0f, armorRating);
-        return std::max(ar, cfg.clothingFloor) + std::max(0.0f, gold) * cfg.perGold;
+    enum class GearClass : std::uint8_t { Cloth, LightArmor, HeavyArmor, Shield, OneHanded, TwoHanded, Bow, Staff };
+
+    // The wearer's skills that decide what gear is worth to them.
+    struct Wearer {
+        float heavyArmor = 0.0f;
+        float lightArmor = 0.0f;
+        float block = 0.0f;
+        float oneHanded = 0.0f;
+        float twoHanded = 0.0f;
+        float archery = 0.0f;
+        float magic = 0.0f;  // their best school
+    };
+
+    // How well an item suits them, from cfg.unsuited to 1. Compares the skill it uses with their
+    // own best, so a novice gets full value from their natural style.
+    inline float Suitability(GearClass cls, const Wearer& who, const GearScoring& cfg) {
+        if (cls == GearClass::Cloth) {
+            return 1.0f;
+        }
+        const bool armor = cls == GearClass::LightArmor || cls == GearClass::HeavyArmor || cls == GearClass::Shield;
+        const float best = armor ? std::max({ who.heavyArmor, who.lightArmor, who.magic })
+                                 : std::max({ who.oneHanded, who.twoHanded, who.archery, who.magic });
+        if (best <= 0.0f) {
+            return 1.0f;
+        }
+        float skill = 0.0f;
+        switch (cls) {
+        case GearClass::LightArmor:
+            skill = who.lightArmor;
+            break;
+        case GearClass::HeavyArmor:
+            skill = who.heavyArmor;
+            break;
+        case GearClass::Shield:
+            skill = who.block;
+            break;
+        case GearClass::OneHanded:
+            skill = who.oneHanded;
+            break;
+        case GearClass::TwoHanded:
+            skill = who.twoHanded;
+            break;
+        case GearClass::Bow:
+            skill = who.archery;
+            break;
+        default:
+            skill = who.magic;
+            break;
+        }
+        return cfg.unsuited + (1.0f - cfg.unsuited) * std::clamp(skill / best, 0.0f, 1.0f);
     }
 
-    // Staves ignore melee damage (usually ~0).
-    inline float WeaponPieceScore(float attackDamage, float gold, bool staff, const GearScoring& cfg) {
+    constexpr std::uint32_t SlotBit(int ckIndex) { return 1u << (ckIndex - 30); }
+    inline constexpr std::uint32_t kHeadSlots = SlotBit(30) | SlotBit(31) | SlotBit(41) | SlotBit(42);
+
+    // Part of a full cloth outfit's value carried by these slots. Other slots add none.
+    inline float ClothShare(std::uint32_t mask) {
+        return ((mask & SlotBit(32)) != 0 ? 0.5f : 0.0f) + ((mask & kHeadSlots) != 0 ? 0.2f : 0.0f) +
+               ((mask & SlotBit(33)) != 0 ? 0.15f : 0.0f) + ((mask & SlotBit(37)) != 0 ? 0.15f : 0.0f);
+    }
+
+    // What armor is worth before suitability: rating + gold share, never below the clothing floor.
+    // Cloth also grows with magicSkill, like the Mage Armor perks.
+    inline float ArmorPieceScore(GearClass cls, float armorRating, float gold, std::uint32_t mask, float magicSkill,
+        const GearScoring& cfg) {
+        const float boost = cls == GearClass::LightArmor ? cfg.lightArmor : 1.0f;
+        float base = std::max(armorRating * boost, cfg.clothingFloor);
+        if (cls == GearClass::Cloth) {
+            base = std::max(base, magicSkill * cfg.clothPerMagicSkill * ClothShare(mask));
+        }
+        return base + std::max(0.0f, gold) * cfg.perGold * boost;
+    }
+
+    // Two-handed weapons and bows leave no hand for a shield.
+    inline float WeaponBoost(GearClass cls, const GearScoring& cfg) {
+        return cls == GearClass::TwoHanded || cls == GearClass::Bow ? cfg.twoHanded : 1.0f;
+    }
+
+    // Before suitability. Staves ignore melee damage (usually ~0).
+    inline float WeaponPieceScore(GearClass cls, float attackDamage, float gold, const GearScoring& cfg) {
         const float g = std::max(0.0f, gold);
-        if (staff) {
+        if (cls == GearClass::Staff) {
             return g * cfg.staffPerGold + cfg.staffBase;
         }
-        return std::max(0.0f, attackDamage) + g * cfg.perGold;
+        return (std::max(0.0f, attackDamage) + g * cfg.perGold) * WeaponBoost(cls, cfg);
     }
 
     // Flat bonus for having any enchantment (covers magnitude-less ones like waterbreathing)
@@ -41,33 +117,36 @@ namespace nffa::mission {
         return std::clamp(count, 0, pairs ? 2 : 1);
     }
 
-    // Points for one teachable school spell. gate = SpellMinSkillForEffectLevel result
-    // (0/25/50/75), or −1 for Master (skip → 0).
-    inline float SpellTierPoints(std::int32_t skillGate, const SpellScoring& cfg) {
-        if (skillGate < 0) {
-            return 0.0f;
-        }
-        if (skillGate >= 75) {
-            return cfg.expert;
-        }
-        if (skillGate >= 50) {
-            return cfg.adept;
-        }
-        if (skillGate >= 25) {
-            return cfg.apprentice;
-        }
-        return cfg.novice;
+    // Points for one spell. requiredSkill is the level of the spell (0/25/50/75/100); a caster short
+    // of it gets part of the value.
+    inline float SpellPoints(std::int32_t requiredSkill, float casterSkill, float schoolWeight,
+        const SpellScoring& cfg) {
+        const float points = requiredSkill >= 100 ? cfg.master
+                             : requiredSkill >= 75 ? cfg.expert
+                             : requiredSkill >= 50 ? cfg.adept
+                             : requiredSkill >= 25 ? cfg.apprentice
+                                                   : cfg.novice;
+        const float ready =
+            requiredSkill > 0 ? std::clamp(casterSkill / static_cast<float>(requiredSkill), 0.0f, 1.0f) : 1.0f;
+        return points * ready * schoolWeight;
     }
 
-    inline float SpellbookScoreFromRaw(float rawPoints, const SpellScoring& cfg) {
-        return std::clamp(rawPoints, 0.0f, cfg.cap);
+    // Only the best few spells count, so a long list of weak ones doesn't add up.
+    inline float SpellbookPoints(std::vector<float> spells, const SpellScoring& cfg) {
+        std::sort(spells.begin(), spells.end(), std::greater<>{});
+        const auto count = std::min(spells.size(), static_cast<std::size_t>(cfg.slots));
+        float sum = 0.0f;
+        for (std::size_t i = 0; i < count; ++i) {
+            sum += spells[i];
+        }
+        return sum;
     }
 
-    // Focused combat blend — Destruction counts; specialists aren't diluted by unused skills.
-    inline float CombatSkillBlend(float oneHanded, float twoHanded, float archery, float destruction,
-        float block, float heavyArmor, float lightArmor) {
-        const float weapon = std::max({ oneHanded, twoHanded, archery });
-        const float armor = std::max(heavyArmor, lightArmor);
-        return (weapon + destruction + block + armor) / 4.0f;
+    // Average of the best three, so specialists aren't diluted by skills they don't use.
+    template <std::size_t N>
+    float BestThree(std::array<float, N> skills) {
+        static_assert(N >= 3);
+        std::sort(skills.begin(), skills.end(), std::greater<>{});
+        return (skills[0] + skills[1] + skills[2]) / 3.0f;
     }
 }

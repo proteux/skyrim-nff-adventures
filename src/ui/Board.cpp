@@ -180,48 +180,30 @@ namespace nffa::ui {
             };
         }
 
+        constexpr std::array<std::pair<const char*, mission::Family>, 5> kFamilies{ {
+            { "Combat", mission::Family::Combat },
+            { "Stealth", mission::Family::Stealth },
+            { "Arcane", mission::Family::Arcane },
+            { "Excavation", mission::Family::Dig },
+            { "Social", mission::Family::Social },
+        } };
+
         nlohmann::json FamilyJson(RE::Actor* actor) {
-            using F = mission::Family;
-            return {
-                { "Combat", mission::SkillScore(actor, F::Combat) },
-                { "Stealth", mission::SkillScore(actor, F::Stealth) },
-                { "Arcane", mission::SkillScore(actor, F::Arcane) },
-                { "Excavation", mission::SkillScore(actor, F::Dig) },
-                { "Social", mission::SkillScore(actor, F::Social) },
-            };
+            nlohmann::json out = nlohmann::json::object();
+            for (const auto& [name, family] : kFamilies) {
+                out[name] = mission::SkillScore(actor, family);
+            }
+            return out;
         }
 
-        void PushGearItem(nlohmann::json& arr, RE::TESForm* form, std::int32_t count,
-                          const RE::InventoryEntryData* entry) {
-            if (!form || count <= 0) {
-                return;
-            }
-            const char* kind = nullptr;
-            std::string slots;
-            if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                kind = "Armor";
-                slots = model::SlotNames(static_cast<std::uint32_t>(armor->GetSlotMask().get()));
-            } else if (form->As<RE::TESObjectWEAP>()) {
-                kind = "Weapon";
-            } else {
-                return;
-            }
-            const auto values = mission::GearCopyValues(form, count, entry);
-            const float value = values.empty() ? 0.0f : values.front();
-            const char* name = form->GetName();
-            const auto ref = model::RefOf(form);
-            arr.push_back({ { "name", name && name[0] ? name : "Unknown" }, { "kind", kind }, { "slots", slots },
-                { "count", count }, { "value", value }, { "formId", form->GetFormID() },
-                { "plugin", ref.plugin }, { "localId", ref.localId } });
-        }
-
-        void PushPlayerGearJson() {
+        void PushPlayerGearJson(std::uint32_t followerId) {
             if (!g_view || !g_mod.v4()) {
                 return;
             }
             const auto script = std::format(
                 "window.__nffa && window.__nffa.setPlayerGear && window.__nffa.setPlayerGear({})",
-                DumpJson(game::PlayerGearJson()));
+                DumpJson({ { "formId", followerId },
+                    { "items", game::PlayerGearJson(followerId ? game::ActorByFormId(followerId) : nullptr) } }));
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
@@ -240,42 +222,6 @@ namespace nffa::ui {
                 "window.__nffa && window.__nffa.setOutfitKit && window.__nffa.setOutfitKit({})",
                 DumpJson(payload));
             g_mod.v4()->InvokeJS(g_view, script.c_str());
-        }
-
-        // Kit contents: armor from Normal chest (else inv); weapons always inv.
-        nlohmann::json EquipmentJson(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
-            nlohmann::json arr = nlohmann::json::array();
-            if (!actor) {
-                return arr;
-            }
-            if (normalChest) {
-                for (const auto& [form, pair] : normalChest->GetInventory()) {
-                    if (form && form->As<RE::TESObjectARMO>()) {
-                        PushGearItem(arr, form, pair.first, nullptr);
-                    }
-                }
-            } else {
-                for (const auto& [form, pair] : actor->GetInventory()) {
-                    if (form && form->As<RE::TESObjectARMO>()) {
-                        PushGearItem(arr, form, pair.first, pair.second.get());
-                    }
-                }
-            }
-            for (const auto& [form, pair] : actor->GetInventory()) {
-                if (form && form->As<RE::TESObjectWEAP>()) {
-                    PushGearItem(arr, form, pair.first, pair.second.get());
-                }
-            }
-            game::MarkEquipped(arr, actor);
-            std::sort(arr.begin(), arr.end(), [](const nlohmann::json& a, const nlohmann::json& b) {
-                const float va = a.value("value", 0.0f);
-                const float vb = b.value("value", 0.0f);
-                if (va != vb) {
-                    return va > vb;
-                }
-                return a.value("name", "") < b.value("name", "");
-            });
-            return arr;
         }
 
         std::string FollowerStatus(RE::Actor* actor, const std::vector<mission::ActiveMission>& active) {
@@ -317,11 +263,14 @@ namespace nffa::ui {
                 auto* chest = game::NormalOutfitChest(actor);
                 const auto power = mission::ScoreMember(actor, mission::Family::Combat, chest);
                 const auto families = FamilyJson(actor);
-                // Only the skills part depends on the mission type.
+                // Skills and spells depend on the mission type; level and gear don't.
                 const float perSkill = mission::CurrentScoring()->power.perSkillPoint;
                 nlohmann::json powerByFamily = nlohmann::json::object();
-                for (const auto& [name, skill] : families.items()) {
-                    powerByFamily[name] = power.total - power.skills + skill.get<float>() * perSkill;
+                nlohmann::json spellsByFamily = nlohmann::json::object();
+                for (const auto& [name, family] : kFamilies) {
+                    const float spells = mission::SpellbookScore(actor, family);
+                    spellsByFamily[name] = spells;
+                    powerByFamily[name] = power.level + power.gear + spells + families[name].get<float>() * perSkill;
                 }
                 const char* name = actor->GetDisplayFullName();
                 // Portrait file stem (model::FormRef stem); migrate/import into this save's scope.
@@ -349,11 +298,12 @@ namespace nffa::ui {
                 const bool levelCapped = playerLevel > 0 && actorLevel >= playerLevel;
                 nlohmann::json row = { { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
                     { "level", actorLevel }, { "powerByFamily", powerByFamily },
-                    { "powerParts", { { "level", power.level }, { "gear", power.gear }, { "spells", power.spells } } },
+                    { "powerParts", { { "level", power.level }, { "gear", power.gear }, { "spells", spellsByFamily } } },
+                    { "suits", game::SuitsJson(actor) },
                     { "outfitPending", game::IsOutfitPending(actor) },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", families }, { "skills", SkillJson(actor) },
-                    { "equipment", EquipmentJson(actor, chest) },
+                    { "equipment", game::AdventureKitJson(actor) },
                     { "hasAdventureKit", game::HasAdventureKit(actor) },
                     { "hasNormalChest", chest != nullptr },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
@@ -1084,7 +1034,7 @@ namespace nffa::ui {
                 return;
             }
             if (cmd == "getPlayerGear") {
-                PushPlayerGearJson();
+                PushPlayerGearJson(ParseFormId(req.text));
                 return;
             }
             if (cmd == "getOutfitKit") {
@@ -1132,7 +1082,7 @@ namespace nffa::ui {
                 const bool moved = result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
                 Notify(result.c_str());
                 if (cmd == "sendKit") {
-                    PushPlayerGearJson();
+                    PushPlayerGearJson(followerId);
                 }
                 if (!moved) {
                     SendState();
@@ -1154,6 +1104,7 @@ namespace nffa::ui {
                             }
                             SendState();
                             PushOutfitKitJson(followerId);
+                            PushPlayerGearJson(followerId);
                         });
                     });
                 } else {
@@ -1184,7 +1135,7 @@ namespace nffa::ui {
                 bool needsRefresh = false;
                 const auto result = game::KeepBestAndReturnUnused(id, returned, needsRefresh);
                 Notify(result.c_str());
-                PushPlayerGearJson();
+                PushPlayerGearJson(id);
                 if (needsRefresh) {
                     game::RefreshAdventureOutfit(id, [id](std::string refresh) {
                         game::RunOnGame([id, refresh = std::move(refresh)] {

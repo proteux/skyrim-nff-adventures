@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mission/GearFormulas.h"
 #include "mission/Types.h"
 
 namespace nffa::mission {
@@ -33,10 +34,14 @@ namespace nffa::mission {
         std::vector<GearCopy<RE::TESObjectWEAP>> weapons;
     };
 
-    // Power of the copies that can be used at once, best first. Custom enchantments and tempering
-    // are read from entry; pass nullptr to score the base form only.
-    std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry);
-    // Gear points of a plain copy, before PowerWeights::gear. 0 for anything but armor and weapons.
+    GearClass GearClassOf(const RE::TESForm* form);
+    Wearer WearerOf(RE::Actor* actor);
+    // What the copies that can be used at once are worth in Power to this wearer, best first.
+    // Custom enchantments and tempering are read from entry; pass nullptr to score the base form only.
+    std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
+        const Wearer& who);
+    // Gear points of a plain copy for someone it suits (cloth: without magic skill), before
+    // PowerWeights::gear. 0 for anything but armor and weapons.
     float GearPoints(RE::TESForm* form);
     // Armor from normalChest (base forms: NFF dresses them from a leveled list, so custom
     // enchantments never reach the worn copy), else inventory. Weapons always from inventory.
@@ -46,7 +51,7 @@ namespace nffa::mission {
     // What they have on right now. Worn flags also cover followers who are away. With a Normal
     // chest, armor counts only while the chest still holds it: recalling a piece leaves a worn copy.
     Kit CollectWornKit(RE::Actor* actor, RE::TESObjectREFR* normalChest);
-    float SpellbookScore(RE::Actor* actor);
+    float SpellbookScore(RE::Actor* actor, Family family);
     float SkillScore(RE::Actor* actor, Family family);
     int SkillPillar(RE::Actor* actor);
     // Scores equipped gear only. normalChest: see CollectWornKit.

@@ -9,6 +9,7 @@
 #include "model/ArmorPick.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <unordered_set>
 #include <vector>
@@ -30,10 +31,9 @@ namespace nffa::mission {
             return owner->GetPermanentActorValue(v);
         }
 
-        bool IsTeachableSchool(AV school) {
-            return school == AV::kAlteration || school == AV::kConjuration || school == AV::kDestruction ||
-                   school == AV::kIllusion || school == AV::kRestoration;
-        }
+        // Same order as SpellScoring::schools.
+        constexpr std::array kSchools{ AV::kDestruction, AV::kConjuration, AV::kRestoration, AV::kAlteration,
+            AV::kIllusion };
 
         float EnchantmentValue(const RE::EnchantmentItem* enchantment, bool weapon, const GearScoring& cfg) {
             if (!enchantment) {
@@ -53,24 +53,10 @@ namespace nffa::mission {
             return useful ? EnchantmentBonus(magnitude, cfg) : 0.0f;
         }
 
-        float SpellPoints(RE::SpellItem* spell, const SpellScoring& cfg) {
-            if (!spell || spell->GetSpellType() != RE::MagicSystem::SpellType::kSpell) {
-                return 0.0f;
-            }
-            if (!IsTeachableSchool(spell->GetAssociatedSkill())) {
-                return 0.0f;
-            }
-            std::int32_t minSkill = 0;
-            if (auto* effect = spell->GetCostliestEffectItem(); effect && effect->baseEffect) {
-                minSkill = effect->baseEffect->GetMinimumSkillLevel();
-            }
-            const auto gate = SpellMinSkillForEffectLevel(minSkill);
-            return SpellTierPoints(gate, cfg);
-        }
-
         // One item form, ready to value any of its copies in Power.
         struct GearValuer {
-            float base = 0.0f;
+            float base = 0.0f;  // own stats, scaled by how well it suits the wearer
+            float fit = 1.0f;
             float enchant = 0.0f;  // the form's own enchantment
             float weight = 0.0f;
             bool weapon = false;
@@ -79,24 +65,28 @@ namespace nffa::mission {
             bool valid = false;
             GearScoring cfg;
 
-            explicit GearValuer(RE::TESForm* form) {
+            explicit GearValuer(RE::TESForm* form, const Wearer& who) {
                 if (!form) {
                     return;
                 }
                 const auto scoring = CurrentScoring();
                 cfg = scoring->gear;
                 weight = scoring->power.gear;
+                const auto cls = GearClassOf(form);
+                fit = Suitability(cls, who, cfg);
                 if (auto* armor = form->As<RE::TESObjectARMO>()) {
-                    base = ArmorPieceScore(static_cast<float>(armor->GetArmorRating()),
-                        static_cast<float>(armor->GetGoldValue()), cfg);
                     const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                    base = ArmorPieceScore(cls, static_cast<float>(armor->GetArmorRating()),
+                               static_cast<float>(armor->GetGoldValue()), mask, who.magic, cfg) *
+                           fit;
                     pairs = (mask & model::kRingBit) != 0;
                     body = (mask & static_cast<std::uint32_t>(RE::BGSBipedObjectForm::BipedObjectSlot::kBody)) != 0;
                     enchant = EnchantmentValue(armor->formEnchanting, false, cfg);
                 } else if (auto* weap = form->As<RE::TESObjectWEAP>()) {
                     weapon = true;
-                    base = WeaponPieceScore(weap->GetAttackDamage(), static_cast<float>(weap->GetGoldValue()),
-                        weap->IsStaff(), cfg);
+                    base = WeaponPieceScore(cls, weap->GetAttackDamage(),
+                               static_cast<float>(weap->GetGoldValue()), cfg) *
+                           fit;
                     pairs = weap->IsOneHandedSword() || weap->IsOneHandedDagger() || weap->IsOneHandedAxe() ||
                             weap->IsOneHandedMace();
                     enchant = EnchantmentValue(weap->formEnchanting, true, cfg);
@@ -112,15 +102,46 @@ namespace nffa::mission {
                 const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr;
                 points += extra && extra->enchantment ? EnchantmentValue(extra->enchantment, weapon, cfg) : enchant;
                 if (const auto* health = list ? list->GetByType<RE::ExtraHealth>() : nullptr) {
-                    points += TemperBonus(health->health, body, cfg);
+                    points += TemperBonus(health->health, body, cfg) * fit;
                 }
                 return points * weight;
             }
         };
     }
 
-    std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry) {
-        const GearValuer valuer(form);
+    GearClass GearClassOf(const RE::TESForm* form) {
+        if (const auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr) {
+            return armor->IsShield()     ? GearClass::Shield
+                   : armor->IsHeavyArmor() ? GearClass::HeavyArmor
+                   : armor->IsLightArmor() ? GearClass::LightArmor
+                                           : GearClass::Cloth;
+        }
+        if (const auto* weap = form ? form->As<RE::TESObjectWEAP>() : nullptr) {
+            return weap->IsStaff()                               ? GearClass::Staff
+                   : weap->IsBow() || weap->IsCrossbow()           ? GearClass::Bow
+                   : weap->IsTwoHandedSword() || weap->IsTwoHandedAxe() ? GearClass::TwoHanded
+                                                                        : GearClass::OneHanded;
+        }
+        return GearClass::Cloth;
+    }
+
+    Wearer WearerOf(RE::Actor* actor) {
+        Wearer who;
+        who.heavyArmor = Av(actor, AV::kHeavyArmor);
+        who.lightArmor = Av(actor, AV::kLightArmor);
+        who.block = Av(actor, AV::kBlock);
+        who.oneHanded = Av(actor, AV::kOneHanded);
+        who.twoHanded = Av(actor, AV::kTwoHanded);
+        who.archery = Av(actor, AV::kArchery);
+        for (const auto school : kSchools) {
+            who.magic = std::max(who.magic, Av(actor, school));
+        }
+        return who;
+    }
+
+    std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
+        const Wearer& who) {
+        const GearValuer valuer(form, who);
         if (!valuer.valid || count <= 0) {
             return {};
         }
@@ -141,7 +162,7 @@ namespace nffa::mission {
     }
 
     float GearPoints(RE::TESForm* form) {
-        const GearValuer valuer(form);
+        const GearValuer valuer(form, {});
         return valuer.valid ? valuer.base + valuer.enchant : 0.0f;
     }
 
@@ -150,6 +171,7 @@ namespace nffa::mission {
         if (!actor) {
             return kit;
         }
+        const auto who = WearerOf(actor);
         std::unordered_set<RE::FormID> inChest;
         if (normalChest) {
             for (const auto& [form, pair] : normalChest->GetInventory()) {
@@ -168,7 +190,7 @@ namespace nffa::mission {
             if (armor && normalChest && !inChest.contains(form->GetFormID())) {
                 continue;
             }
-            const GearValuer valuer(form);
+            const GearValuer valuer(form, who);
             auto left = UsableCopies(pair.first, valuer.pairs);
             for (const auto* list : *entry->extraLists) {
                 if (!list) {
@@ -194,10 +216,11 @@ namespace nffa::mission {
         if (!actor) {
             return kit;
         }
+        const auto who = WearerOf(actor);
         if (normalChest) {
             for (const auto& [form, pair] : normalChest->GetInventory()) {
                 if (auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr) {
-                    for (const float value : GearCopyValues(armor, pair.first, nullptr)) {
+                    for (const float value : GearCopyValues(armor, pair.first, nullptr, who)) {
                         kit.armor.push_back({ armor, value });
                     }
                 }
@@ -209,7 +232,7 @@ namespace nffa::mission {
             if (!armor && !weap) {
                 continue;
             }
-            for (const float value : GearCopyValues(form, pair.first, pair.second.get())) {
+            for (const float value : GearCopyValues(form, pair.first, pair.second.get(), who)) {
                 if (armor) {
                     kit.armor.push_back({ armor, value });
                 } else {
@@ -239,19 +262,33 @@ namespace nffa::mission {
         return best;
     }
 
-    float SpellbookScore(RE::Actor* actor) {
+    float SpellbookScore(RE::Actor* actor, Family family) {
         if (!actor) {
             return 0.0f;
         }
         const auto cfg = CurrentScoring();
-        float raw = 0.0f;
+        const auto& weights = cfg->spells.schools[static_cast<std::size_t>(family)];
+        std::vector<float> points;
         std::unordered_set<RE::FormID> seen;
 
         const auto consider = [&](RE::SpellItem* spell) {
             if (!spell || !seen.insert(spell->GetFormID()).second) {
                 return;
             }
-            raw += SpellPoints(spell, cfg->spells);
+            if (spell->GetSpellType() != RE::MagicSystem::SpellType::kSpell) {
+                return;
+            }
+            const auto school = spell->GetAssociatedSkill();
+            const auto it = std::find(kSchools.begin(), kSchools.end(), school);
+            if (it == kSchools.end()) {
+                return;
+            }
+            std::int32_t required = 0;
+            if (auto* effect = spell->GetCostliestEffectItem(); effect && effect->baseEffect) {
+                required = effect->baseEffect->GetMinimumSkillLevel();
+            }
+            points.push_back(SpellPoints(required, Av(actor, school),
+                weights[static_cast<std::size_t>(it - kSchools.begin())], cfg->spells));
         };
 
         if (auto* base = actor->GetActorBase()) {
@@ -264,30 +301,31 @@ namespace nffa::mission {
         for (auto* spell : actor->GetActorRuntimeData().addedSpells) {
             consider(spell);
         }
-        return SpellbookScoreFromRaw(raw, cfg->spells) * cfg->power.spells;
+        return SpellbookPoints(std::move(points), cfg->spells) * cfg->power.spells;
     }
 
     float SkillScore(RE::Actor* actor, Family family) {
         if (!actor) {
             return 0.0f;
         }
+        const auto best = [&]<std::size_t N>(const std::array<AV, N>& skills) {
+            std::array<float, N> values{};
+            std::transform(skills.begin(), skills.end(), values.begin(), [&](AV v) { return Av(actor, v); });
+            return BestThree(values);
+        };
         switch (family) {
         case Family::Stealth:
-            return (Av(actor, AV::kSneak) + Av(actor, AV::kLockpicking) + Av(actor, AV::kPickpocket)) / 3.0f;
+            return best(std::array{ AV::kSneak, AV::kLockpicking, AV::kPickpocket, AV::kArchery, AV::kLightArmor });
         case Family::Arcane:
-            return (Av(actor, AV::kDestruction) + Av(actor, AV::kConjuration) + Av(actor, AV::kRestoration) +
-                       Av(actor, AV::kAlteration) + Av(actor, AV::kIllusion)) /
-                   5.0f;
+            return best(kSchools);
         case Family::Dig:
-            return (Av(actor, AV::kSmithing) + Av(actor, AV::kAlchemy) + Av(actor, AV::kEnchanting) + Av(actor, AV::kSpeech)) /
-                   4.0f;
+            return best(std::array{ AV::kSmithing, AV::kAlchemy, AV::kEnchanting, AV::kSpeech });
         case Family::Social:
             return Av(actor, AV::kSpeech);
         case Family::Combat:
         default:
-            return CombatSkillBlend(Av(actor, AV::kOneHanded), Av(actor, AV::kTwoHanded), Av(actor, AV::kArchery),
-                Av(actor, AV::kDestruction), Av(actor, AV::kBlock), Av(actor, AV::kHeavyArmor),
-                Av(actor, AV::kLightArmor));
+            return best(std::array{ AV::kOneHanded, AV::kTwoHanded, AV::kArchery, AV::kBlock, AV::kHeavyArmor,
+                AV::kLightArmor, AV::kDestruction });
         }
     }
 
@@ -331,7 +369,7 @@ namespace nffa::mission {
         for (const auto& copy : worn.weapons) {
             m.gear += copy.value;
         }
-        m.spells = SpellbookScore(actor);
+        m.spells = SpellbookScore(actor, family);
         m.pillar = SkillPillar(actor);
         // Supplies and traits are applied by Engine preview.
         m.total = m.level + m.skills + m.gear + m.spells;
