@@ -3,3 +3,8 @@
 - adventurers are limited to those who have home bases or have outfits, not everyone you've ever met... maybe that's ok?
 - full body scale (shrink / giant)
 - appearance / booth cleanup backlog → see [APPEARANCE-CLEANUP.md](APPEARANCE-CLEANUP.md)
+- try to make gear other than plate meaningful?
+    - cloth gear acts as a multiplier for spells
+    - leather gear acts as a multiplier for stealth
+    - "equip" takes the highest score with these factors in mind
+- rivals and infighting

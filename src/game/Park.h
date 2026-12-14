@@ -12,13 +12,15 @@ namespace nffa::game {
 
     bool ParkActor(RE::Actor* actor);
     bool ReturnActorToNffHome(RE::Actor* actor);
-    // NFF-style leave hold: Enable-if-disabled + EnableAI + plain MoveTo + EvaluatePackage.
+    // NFF-style leave hold: Enable-if-disabled + EnableAI + plain MoveTo + full AI reset.
     // No Disable/Enable storm (that leaves fade/3D stale). plopNearPlayer offsets like NFF warp.
     void RelocateActor(RE::Actor* actor, RE::TESObjectREFR* dest, bool plopNearPlayer = false);
     // Cached nwsHomeMarkers[HomeFac rank] — NFF sandbox destination, not outfit chests.
     RE::TESObjectREFR* NffHomeAnchor(RE::Actor* actor);
     // Drop parked tracking without moving (return walks).
     void UnmarkParked(RE::Actor* actor);
+    // Logs which package each returned follower settled on, a few seconds after they arrive.
+    void LogReturnedPackages();
     bool IsParked(std::uint32_t formId);
     bool IsInHoldingCell(RE::Actor* actor);
     // True when parked in the hold cell, or Disable()-fallback park.

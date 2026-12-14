@@ -34,6 +34,6 @@ namespace nffa::game {
     // Per member: NFF home marker when assigned, else near-player warp.
     void BeginMissionReturn(const std::vector<std::uint32_t>& memberIds);
 
-    // No-op (return is instant).
+    // Return is instant; this only logs the package returned followers ended up on.
     void TickReturn();
 }

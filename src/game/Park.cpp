@@ -5,6 +5,7 @@
 #include "game/TutorialNotify.h"
 #include "mission/TravelMath.h"
 
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <numbers>
@@ -18,6 +19,18 @@ namespace nffa::game {
         // NFF warp-style offset so a party doesn't stack on the player.
         constexpr float kReturnPlopInterior = 128.0f;
         constexpr float kReturnPlopExterior = 256.0f;
+
+        // Returned followers whose package gets logged once their AI has had time to pick one.
+        constexpr auto kReturnCheckDelay = std::chrono::seconds(5);
+        std::unordered_map<std::uint32_t, std::chrono::steady_clock::time_point> g_returnChecks;  // g_parkMx
+
+        // Forced full reset. A plain (false, false) only queues a re-check, which leaves the AI state from
+        // the mission in place: they stood still at home until the console's resetai.
+        void RestartAI(RE::Actor* actor) {
+            actor->EvaluatePackage(true, true);
+            std::lock_guard lock(g_parkMx);
+            g_returnChecks[actor->GetFormID()] = std::chrono::steady_clock::now() + kReturnCheckDelay;
+        }
 
         bool StillStranded(RE::Actor* actor) {
             return actor && (actor->IsDisabled() || IsInHoldingCell(actor));
@@ -60,7 +73,7 @@ namespace nffa::game {
                 logger::warn("Return {:08X} still stranded after player fallback", id);
             }
             UnmarkParked(actor);
-            actor->EvaluatePackage(false, false);
+            RestartAI(actor);
             NFFA_DEBUG("Return settled {:08X} plop={} cell={:08X}", id, plopNearPlayer,
                 actor->GetParentCell() ? actor->GetParentCell()->GetFormID() : 0);
         }
@@ -100,6 +113,10 @@ namespace nffa::game {
             return false;
         }
         actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
+        // Parking usually interrupts the depart walk; drop its forced package or it is still there on return.
+        if (auto* process = actor->GetActorRuntimeData().currentProcess) {
+            process->SetRunOncePackage(nullptr, actor);
+        }
         // NFF home packages will otherwise walk them out of the hold and trip false recalls.
         actor->EnableAI(false);
         if (g_holdMarker) {
@@ -111,6 +128,7 @@ namespace nffa::game {
         {
             std::lock_guard lock(g_parkMx);
             g_parked.insert(actor->GetFormID());
+            g_returnChecks.erase(actor->GetFormID());
         }
         NFFA_DEBUG("Parked {:08X}", actor->GetFormID());
         return true;
@@ -165,10 +183,35 @@ namespace nffa::game {
             }
             actor->EnableAI(true);
             UnmarkParked(actor);
-            actor->EvaluatePackage(false, false);
+            RestartAI(actor);
             logger::warn("No NFF home and no player for {:08X} — package eval only", actor->GetFormID());
         }
         return true;
+    }
+
+    void LogReturnedPackages() {
+        const auto now = std::chrono::steady_clock::now();
+        std::vector<std::uint32_t> due;
+        {
+            std::lock_guard lock(g_parkMx);
+            std::erase_if(g_returnChecks, [&](const auto& check) {
+                if (now < check.second) {
+                    return false;
+                }
+                due.push_back(check.first);
+                return true;
+            });
+        }
+        for (auto id : due) {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+            if (!actor) {
+                continue;
+            }
+            const auto* pack = actor->GetCurrentPackage();
+            const auto* cell = actor->GetParentCell();
+            logger::info("Returned {:08X}: package {:08X} cell {:08X} loaded={}", id, pack ? pack->GetFormID() : 0,
+                cell ? cell->GetFormID() : 0, actor->Is3DLoaded());
+        }
     }
 
     bool IsParked(std::uint32_t formId) {
@@ -206,6 +249,7 @@ namespace nffa::game {
     void ClearParked() {
         std::lock_guard lock(g_parkMx);
         g_parked.clear();
+        g_returnChecks.clear();
     }
 
     void ReconcileParked(const std::vector<std::uint32_t>& stillOnMission) {

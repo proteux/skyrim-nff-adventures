@@ -1697,8 +1697,7 @@ body::before {
   margin: 0 0 6px;
 }
 .card .equip-head .title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
-.card .equip-breakdown { font-size: 10px; color: var(--faint); margin: 0 0 6px; line-height: 1.35; }
-.card .equip-breakdown .pending { color: var(--ember); }
+.card .equip-pending { font-size: 10px; color: var(--ember); margin: 0 0 6px; line-height: 1.35; }
 .card .equip-row:not(.worn) .lbl, .card .equip-row:not(.worn) .val { opacity: 0.6; }
 .card .equip-row .recall:disabled { opacity: 0.45; cursor: default; }
 .card .equip-footer {
@@ -4665,6 +4664,11 @@ function changeHtml(g) {
   return `<span class="change${cls}" title="Change from what they wear now">${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n)}</span>`;
 }
 
+function powerBreakdown(f) {
+  const p = powerPartsOf(f);
+  return `${p.level} level + ${p.skills} ${powerFamily()} skills + ${p.gear} gear + ${p.spells} spells`;
+}
+
 function suitsText(f) {
   const s = f.suits;
   if (!s) return '';
@@ -4677,7 +4681,6 @@ function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
   const items = f.equipment || [];
-  const parts = powerPartsOf(f);
   const locked = f.status === 'OnMission';
   const lockAttr = locked ? ' disabled title="On a mission — change their gear when they return"' : '';
   const rows = items.length
@@ -4709,8 +4712,8 @@ function equipmentHtml(f) {
     : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
   return `<div class="equip-panel">
     <div class="equip-scroll">
-      <div class="equip-head"><span class="title">Adventure kit</span><span class="val">Power ${powerOf(f)}</span></div>
-      <p class="equip-breakdown">${parts.level} level + ${parts.skills} ${esc(powerFamily())} skills + ${parts.gear} gear + ${parts.spells} spells<br/>${esc(suitsText(f))} Only equipped gear counts.${f.outfitPending ? ' <span class="pending">They will change into new gear when you’re nearby.</span>' : ''}</p>
+      <div class="equip-head"><span class="title">Adventure kit</span><span class="val" title="Power from equipped gear only">Power ${powerPartsOf(f).gear}</span></div>
+      ${f.outfitPending ? '<p class="equip-pending">They will change into new gear when you’re nearby.</p>' : ''}
       ${rows}
     </div>
     ${footer}
@@ -4926,7 +4929,7 @@ function fillRosterCard(el, f) {
       </div>
       <div class="meta-line">
         <span>Lv <strong>${f.level}</strong></span>
-        <span title="Level, skills, equipped gear and spells combined. Follows the type of the selected contract.">${esc(powerFamily())} power <strong>${powerOf(f)}</strong></span>
+        <span title="${esc(powerBreakdown(f))}">${esc(powerFamily())} power <strong>${powerOf(f)}</strong></span>
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>

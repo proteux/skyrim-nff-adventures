@@ -609,6 +609,7 @@ namespace nffa::game {
     }
 
     void TickReturn() {
-        // Return finishes on the SKSE task queue (RelocateActor → FinishRelocate).
+        // Return finishes on the SKSE task queue (RelocateActor → FinishRelocate); only the check is left.
+        LogReturnedPackages();
     }
 }
