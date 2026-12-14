@@ -9,7 +9,10 @@ namespace nffa::game {
     // Scan load-order WEAP/ARMO (+ ENCH) once after data load.
     void RebuildGearLootPool();
 
-    // Performance 0.2–1.0 scales gear gold budget (and collectables/crafting table rolls).
+    // Regroup droppable gear into sets if scoring.json changed since the last scan.
+    void RefreshGearSets();
+
+    // Performance 0.2–1.0 scales every reward. Gear is picked for out.memberFormIds.
     // seed diversifies rolls; 0 falls back to a time-based seed.
     void BuildHaul(int tier, int rarity, const std::vector<mission::RewardType>& types, float performance,
         mission::Family family, mission::ActiveMission& out, std::uint32_t seed = 0);

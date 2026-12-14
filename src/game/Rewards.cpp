@@ -2,9 +2,12 @@
 
 #include "Debug.h"
 #include "game/CritLootName.h"
+#include "game/Nff.h"
 #include "mission/Chance.h"
 #include "mission/CharacterLevel.h"
+#include "mission/GearLoot.h"
 #include "mission/Score.h"
+#include "mission/Scoring.h"
 #include "mission/SkillFocus.h"
 #include "model/FormRef.h"
 
@@ -12,6 +15,8 @@
 #include <chrono>
 #include <cmath>
 #include <cctype>
+#include <format>
+#include <memory>
 #include <random>
 #include <string_view>
 #include <vector>
@@ -44,7 +49,8 @@ namespace nffa::game {
             std::int32_t minSkill = 0;
         };
 
-        std::vector<ValuedPoolEntry> g_gearPool;
+        mission::GearTables g_gear;  // ids are runtime FormIDs
+        std::shared_ptr<const mission::Scoring> g_gearScoring;  // settings g_gear was built with
         std::vector<ValuedPoolEntry> g_smithingPool;
         std::vector<ValuedPoolEntry> g_alchemyPool;
         std::vector<ValuedPoolEntry> g_arcanePool;
@@ -209,6 +215,35 @@ namespace nffa::game {
             return true;
         }
 
+        // Daedric artifacts, items no vendor buys, and LotD's museum replicas.
+        bool IsUnique(RE::TESForm* form, const RE::BGSKeywordForm* keywords) {
+            return keywords->HasKeywordString("DaedricArtifact") || keywords->HasKeywordString("VendorNoSale") ||
+                   ContainsCi(model::RefOf(form).plugin, kLotd);
+        }
+
+        // Child clothing only has models for child races.
+        bool FitsAdults(const RE::TESObjectARMO* armor) {
+            constexpr RE::FormID kDefaultRace = 0x19;
+            constexpr RE::FormID kNordRace = 0x13746;
+            const auto adult = [](const RE::TESRace* race) {
+                return race && (race->GetFormID() == kDefaultRace || race->GetFormID() == kNordRace);
+            };
+            for (const auto* addon : armor->armorAddons) {
+                if (!addon) {
+                    continue;
+                }
+                if (adult(addon->race)) {
+                    return true;
+                }
+                for (const auto* race : addon->additionalRaces) {
+                    if (adult(race)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         bool IsLootableWeapon(RE::TESObjectWEAP* weap) {
             if (!weap || !HasUsableName(weap) || weap->GetGoldValue() < 1) {
                 return false;
@@ -216,7 +251,8 @@ namespace nffa::game {
             if (!weap->GetPlayable() || weap->IsBound()) {
                 return false;
             }
-            return true;
+            // Plain weapons only, so the player has something to enchant. A blank staff does nothing.
+            return (weap->formEnchanting != nullptr) == weap->IsStaff() && !IsUnique(weap, weap);
         }
 
         bool IsLootableArmor(RE::TESObjectARMO* armor) {
@@ -227,10 +263,8 @@ namespace nffa::game {
                 return false;
             }
             // Jewelry goes to collectables, not gear.
-            if (IsJewelryArmor(armor)) {
-                return false;
-            }
-            return true;
+            return !IsJewelryArmor(armor) && !armor->formEnchanting && !IsUnique(armor, armor) &&
+                   FitsAdults(armor);
         }
 
         bool IsLootableJewelry(RE::TESObjectARMO* armor) {
@@ -253,8 +287,53 @@ namespace nffa::game {
             return true;
         }
 
+        void BuildGearSets(RE::TESDataHandler* data) {
+            if (!data) {
+                return;
+            }
+            g_gearScoring = mission::CurrentScoring();
+            const auto& loot = g_gearScoring->loot;
+            std::vector<mission::LootPiece> armor;
+            std::vector<mission::LootWeapon> weapons;
+            for (auto* form : data->GetFormArray<RE::TESObjectARMO>()) {
+                if (!IsLootableArmor(form)) {
+                    continue;
+                }
+                const auto mask = static_cast<std::uint32_t>(form->GetSlotMask().get());
+                const auto ref = model::RefOf(form);
+                if (mask == 0 || ref.empty()) {
+                    continue;
+                }
+                std::vector<std::string> keywords;
+                for (const auto* kw : form->GetKeywords()) {
+                    if (const char* id = kw ? kw->GetFormEditorID() : nullptr) {
+                        keywords.emplace_back(id);
+                    }
+                }
+                armor.push_back({ form->GetFormID(), mask, mission::GearPoints(form),
+                    mission::GearSetKey(ref.plugin, keywords, form->GetName()) });
+            }
+            for (auto* form : data->GetFormArray<RE::TESObjectWEAP>()) {
+                if (IsLootableWeapon(form) && !model::RefOf(form).empty()) {
+                    weapons.push_back({ form->GetFormID(), mission::GearPoints(form) });
+                }
+            }
+            const auto armorCount = armor.size();
+            g_gear = mission::BuildGearTables(std::move(armor), std::move(weapons));
+            logger::info("Gear loot: {} armor pieces in {} sets ({} loose), {} weapons", armorCount, g_gear.sets.size(),
+                g_gear.loose.size(), g_gear.weapons.size());
+            for (int t = 1; t <= 5; ++t) {
+                std::string names;
+                for (const auto i : mission::SetsForKit(g_gear, mission::KitTarget(t, t, loot), loot)) {
+                    const auto& set = g_gear.sets[i];
+                    names += std::format("{}{} ({:.0f})", names.empty() ? "" : ", ", set.key, set.value);
+                }
+                logger::info("Gear sets, tier {}: {}", t, names);
+            }
+        }
+
         void EnsurePools() {
-            if (g_gearPool.empty() && g_smithingPool.empty() && g_alchemyPool.empty() && g_arcanePool.empty() &&
+            if (!g_gearScoring && g_smithingPool.empty() && g_alchemyPool.empty() && g_arcanePool.empty() &&
                 g_collectablesPool.empty()) {
                 RebuildGearLootPool();
             }
@@ -341,6 +420,43 @@ namespace nffa::game {
                 remaining -= e.goldValue * count;
                 ++placed;
             }
+        }
+
+        void RollGear(mission::ActiveMission& out, int tier, int rarity, float performance,
+            const mission::Scoring& scoring, std::mt19937& rng) {
+            EnsurePools();
+            std::vector<mission::OwnedKit> team;
+            std::vector<std::string> names;
+            for (const auto id : out.memberFormIds) {
+                auto* actor = ActorByFormId(id);
+                if (!actor || scoring.power.gear <= 0.0f) {
+                    continue;
+                }
+                const auto best = mission::PickBestKit(mission::CollectKit(actor, NormalOutfitChest(actor)));
+                mission::OwnedKit kit;
+                for (const auto& copy : best.armor) {
+                    kit.armor.push_back({ copy.form->GetFormID(),
+                        static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value / scoring.power.gear });
+                }
+                kit.weapon = best.weapons.empty() ? 0.0f : best.weapons.front().value / scoring.power.gear;
+                team.push_back(std::move(kit));
+                names.emplace_back(actor->GetName());
+            }
+            const auto roll = mission::RollGearHaul(g_gear, team, tier, rarity, performance, scoring.loot, rng);
+            std::string items;
+            for (const auto id : roll.ids) {
+                auto* form = RE::TESForm::LookupByID(id);
+                const auto ref = model::RefOf(form);
+                if (ref.empty()) {
+                    continue;
+                }
+                Add(out, ref.plugin, ref.localId, 1, "Gear");
+                items += std::format("{}{} ({:.0f})", items.empty() ? "" : ", ", form->GetName(),
+                    mission::GearPoints(form));
+            }
+            logger::info("Gear haul: tier {} rarity {} performance {:.2f}, for {}, set {}, {:.0f} points: {}", tier,
+                rarity, performance, roll.member < 0 ? "anyone" : names[static_cast<std::size_t>(roll.member)],
+                roll.set.empty() ? "none" : roll.set, roll.points, items);
         }
 
         std::uint16_t EnchCharge(RE::EnchantmentItem* ench, bool weaponLike) {
@@ -682,8 +798,14 @@ namespace nffa::game {
         return name && name[0] ? std::string(name) : std::string{};
     }
 
+    void RefreshGearSets() {
+        // Before the first scan there is nothing to refresh.
+        if (g_gearScoring && *g_gearScoring != *mission::CurrentScoring()) {
+            BuildGearSets(RE::TESDataHandler::GetSingleton());
+        }
+    }
+
     void RebuildGearLootPool() {
-        g_gearPool.clear();
         g_smithingPool.clear();
         g_alchemyPool.clear();
         g_arcanePool.clear();
@@ -694,16 +816,7 @@ namespace nffa::game {
             return;
         }
 
-        for (auto* weap : data->GetFormArray<RE::TESObjectWEAP>()) {
-            if (!IsLootableWeapon(weap)) {
-                continue;
-            }
-            const auto ref = model::RefOf(weap);
-            if (ref.empty()) {
-                continue;
-            }
-            PushSorted(g_gearPool, { ref.plugin, ref.localId, weap->GetGoldValue() });
-        }
+        BuildGearSets(data);
         for (auto* armor : data->GetFormArray<RE::TESObjectARMO>()) {
             const auto ref = model::RefOf(armor);
             if (ref.empty()) {
@@ -711,10 +824,6 @@ namespace nffa::game {
             }
             if (IsLootableJewelry(armor)) {
                 PushSorted(g_collectablesPool, { ref.plugin, ref.localId, armor->GetGoldValue() });
-                continue;
-            }
-            if (IsLootableArmor(armor)) {
-                PushSorted(g_gearPool, { ref.plugin, ref.localId, armor->GetGoldValue() });
             }
         }
 
@@ -769,7 +878,6 @@ namespace nffa::game {
             }
         }
 
-        SortPool(g_gearPool);
         SortPool(g_smithingPool);
         SortPool(g_alchemyPool);
         SortPool(g_arcanePool);
@@ -798,7 +906,7 @@ namespace nffa::game {
             }
         }
 
-        logger::info("Gear loot pool: {} items, {} enchantments", g_gearPool.size(), g_enchPool.size());
+        logger::info("Critical Success pool: {} enchantments", g_enchPool.size());
         logger::info("Material loot pools: smithing={} alchemy={} arcane={} collectables={}", g_smithingPool.size(),
             g_alchemyPool.size(), g_arcanePool.size(), g_collectablesPool.size());
     }
@@ -821,7 +929,8 @@ namespace nffa::game {
 
         bool goldBonus = false;
         bool rolledGear = false;
-        const int matBudget = mission::MaterialBudgetAmount(t, rar, perf);
+        const auto scoring = mission::CurrentScoring();
+        const int matBudget = mission::MaterialBudgetAmount(t, rar, perf, scoring->loot);
         for (auto rt : types) {
             switch (rt) {
             case mission::RewardType::Gold:
@@ -830,7 +939,7 @@ namespace nffa::game {
             case mission::RewardType::Experience:
                 break;
             case mission::RewardType::Gear:
-                SpendBudget(out, g_gearPool, mission::GearBudgetAmount(t, rar, perf), "Gear", rng, false);
+                RollGear(out, t, rar, perf, *scoring, rng);
                 rolledGear = true;
                 break;
             case mission::RewardType::Collectables:
@@ -853,7 +962,7 @@ namespace nffa::game {
         if (rolledGear) {
             TryCriticalEnchant(out, rar, perf, rng);
         }
-        out.goldLoot = mission::GoldHaulAmount(t, rar, perf, goldBonus, LotdPresent());
+        out.goldLoot = mission::GoldHaulAmount(t, rar, perf, goldBonus, LotdPresent(), scoring->loot);
         (void)family;
     }
 

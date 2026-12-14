@@ -14,7 +14,7 @@ Give NFF-stored followers something meaningful to do off-screen. Level in specif
 
 - The player plans on a Magelight board.
 - Followers leave, work, and return on a timer shaped by travel and on-site hours.
-- Success hinges on **level, skills, the gear in their NFF Normal outfit chest, and packed consumables** (potion / scroll / edible, one per follower, scored by quality × mission fit) — not pure RNG.
+- Success hinges on **level, skills, the gear they have equipped, and packed consumables** (potion / scroll / edible, one per follower, scored by quality × mission fit) — not pure RNG.
 - Rewards are claimed **in the world** by trading the haul with the guild master (then selling the rest), so the Order still feels present in Tamriel.
 
 Sera Halden at the Bannered Mare is the face of that system: she keeps the books, unlocks the Adventures Board power, and is the only contact for turn-ins. She is recruitable so you can move her (via NFF) if you want the Order's desk somewhere else. Magelight History can put a quest marker on her.
@@ -29,7 +29,7 @@ Tone stays practical and Nordic — frost-blue, ember-gold, charcoal — muted w
 
 1. **Roster investment pays off** — leveling, skilling, and outfitting NFF followers changes mission odds.
 2. **Parallel play** — up to three missions of 1–3 followers each, so the company works while the Dragonborn does main-story beats.
-3. **Fair, readable stakes** — estimated success before dispatch; undersize and unmet skill demands hurt; fail can injure; recall forfeits rewards for a partial gold refund.
+3. **Fair, readable stakes** — estimated success before dispatch; too little combined Power and unmet skill demands hurt; fail can injure; recall forfeits rewards for a partial gold refund.
 4. **World-facing payoff** — planning in Magelight, claiming by activation, not a clipboard Collect button.
 5. **Identity on the roster** — optional mugshot + dossier portraits so the board feels like *your* people.
 6. **Soft, polite integration** — ESP masters Skyrim only; NFF and LotD are soft deps. LotD, when present, sweetens gold on success; it is not required and does not replace digs.

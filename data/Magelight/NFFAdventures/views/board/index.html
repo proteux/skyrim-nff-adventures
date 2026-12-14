@@ -1693,6 +1693,9 @@ body::before {
 }
 .card .equip-head .title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
 .card .equip-breakdown { font-size: 10px; color: var(--faint); margin: 0 0 6px; line-height: 1.35; }
+.card .equip-breakdown .pending { color: var(--ember); }
+.card .equip-row:not(.worn) .lbl, .card .equip-row:not(.worn) .val { opacity: 0.6; }
+.card .equip-row .recall:disabled { opacity: 0.45; cursor: default; }
 .card .equip-footer {
   flex: none;
   padding-top: 8px;
@@ -3343,6 +3346,8 @@ window.__nffa = {
     state.data = s;
     nudgeTutorialTab();
     render();
+    // Gear or settings may have changed under a staged team.
+    if (state.members.length) preview();
   },
   // Slim while-open channel: timers, canCapture, injury hours, status mirrors.
   setTick(t) {
@@ -4004,7 +4009,7 @@ function renderChance() {
   const dem = demandChipsHtml(p.demands || []);
   const consPower = Number(p.consumablePower || 0);
   const detail = state.data?.showChanceDetails
-    ? `<br/><strong>Power</strong> ${Math.round(p.teamPower)} · undersize ×${p.undersizeFactor} · gates ×${Number(p.gateFactor).toFixed(2)}${consPower > 0 ? ` · supplies +${Math.round(consPower)}` : ''}`
+    ? `<br/><strong>Power</strong> ${Math.round(p.teamPower)} · gates ×${Number(p.gateFactor).toFixed(2)}${consPower > 0 ? ` · supplies +${Math.round(consPower)}` : ''}`
     : '';
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${detail}`;
   bindStagingDemandClicks(facts);
@@ -4022,7 +4027,8 @@ function nextTierUnlockLevel() {
 }
 
 function performanceFromChance(chance) {
-  return Math.max(0.2, Math.min(1, ((chance ?? 15) - 15) / 80));
+  const { min = 15, max = 95 } = state.data?.odds || {};
+  return Math.max(0.2, Math.min(1, ((chance ?? min) - min) / (max - min)));
 }
 
 function adventureXpFor(tier, difficulty, performance) {
@@ -4582,6 +4588,22 @@ function familyOf(f, key) {
   return typeof v === 'number' ? v : 0;
 }
 
+// Power depends on the mission type: follow the selected contract, else show Combat.
+function powerFamily() {
+  return selectedOffer()?.family || 'Combat';
+}
+
+function powerOf(f) {
+  return Math.round(Number(f.powerByFamily?.[powerFamily()]) || 0);
+}
+
+// Rounded parts that always add up to powerOf(f); skills absorb the rounding.
+function powerPartsOf(f) {
+  const p = f.powerParts || {};
+  const level = Math.round(p.level || 0), gear = Math.round(p.gear || 0), spells = Math.round(p.spells || 0);
+  return { level, gear, spells, skills: powerOf(f) - level - gear - spells };
+}
+
 const SKILL_TRAIN_CAP = 90;
 
 function skillRowHtml(k, v, filterSkill, starredSkill, formId) {
@@ -4627,42 +4649,40 @@ function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
   const items = f.equipment || [];
-  // Sum the rounded row values so the total adds up to what the rows show.
-  const equippedTotal = items.reduce((sum, e) =>
-    sum + (e.equipped ? Math.round(e.value || 0) * (e.equippedCount || 1) : 0), 0);
-  const gearTotal = Math.round(f.gearScore || 0);
-  const spellTotal = Math.round(f.spellScore || 0);
+  const parts = powerPartsOf(f);
+  const locked = f.status === 'OnMission';
+  const lockAttr = locked ? ' disabled title="On a mission — change their gear when they return"' : '';
   const rows = items.length
     ? `<div class="equip-list">${items.map(e => {
         const count = e.count > 1 ? ` ×${e.count}` : '';
         const fid = e.formId != null ? String(e.formId) : '';
         return `<div class="equip-row${e.equipped ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
-      <span class="val">${Math.round(e.value || 0)}</span>
-      <button type="button" class="recall" data-recall="${esc(fid)}" title="Return to your inventory"${hasKit && fid ? '' : ' disabled'}>Recall</button>
-      <span class="meta">${gearKindHtml(e)}${e.equipped ? '<span> · </span><span class="worn-tag">Equipped</span>' : ''}</span>
+      <span class="val" title="${e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}</span>
+      <button type="button" class="recall" data-recall="${esc(fid)}"${lockAttr || ` title="Return to your inventory"${hasKit && fid ? '' : ' disabled'}`}>Recall</button>
+      <span class="meta">${gearKindHtml(e)}${e.equipped ? `<span> · </span><span class="worn-tag">Equipped${e.equippedCount > 1 ? ` ×${e.equippedCount}` : ''}</span>` : ''}</span>
     </div>`;
       }).join('')}</div>`
     : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No gear on file'}</p>`;
   const applyBtn = hasChest
-    ? `<button type="button" class="btn ghost apply-kit">Apply outfit</button>`
+    ? `<button type="button" class="btn ghost apply-kit"${lockAttr}>Apply outfit</button>`
     : '';
   const footer = hasKit
     ? `<div class="equip-footer">
         <div class="equip-actions">
-          <button type="button" class="btn send-kit">Send kit…</button>
+          <button type="button" class="btn send-kit"${lockAttr}>Send kit…</button>
           ${applyBtn}
-          <button type="button" class="btn ghost keep-best" title="Equip the best piece per slot and return the rest">Keep best</button>
+          <button type="button" class="btn ghost keep-best"${lockAttr || ' title="Equip the best piece per slot and return the rest"'}>Keep best</button>
         </div>
         <p class="equip-hint">${hasChest
           ? 'Armor goes to their NFF Normal chest; weapons always go into their inventory. Keep best equips top gear per slot and returns the rest. Chest armor is worn as its base item, so custom enchantments and tempering don’t apply.'
-          : 'No NFF Normal outfit yet — armor and weapons go into their inventory. Keep best equips top gear per slot and returns the rest.'}</p>
+          : 'No NFF Normal outfit yet — armor and weapons go into their inventory, and they put on anything better than what they wear. Keep best equips top gear per slot and returns the rest.'}</p>
       </div>`
     : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
   return `<div class="equip-panel">
     <div class="equip-scroll">
-      <div class="equip-head"><span class="title">Adventure kit</span><span class="val">Equipped ${equippedTotal}</span></div>
-      <p class="equip-breakdown">Mission gear score ${gearTotal} = best kit ${gearTotal - spellTotal} + spells ${spellTotal}</p>
+      <div class="equip-head"><span class="title">Adventure kit</span><span class="val">Power ${powerOf(f)}</span></div>
+      <p class="equip-breakdown">${parts.level} level + ${parts.skills} ${esc(powerFamily())} skills + ${parts.gear} gear + ${parts.spells} spells<br/>Only equipped gear counts.${f.outfitPending ? ' <span class="pending">They will change into new gear when you’re nearby.</span>' : ''}</p>
       ${rows}
     </div>
     ${footer}
@@ -4693,10 +4713,10 @@ function filteredRoster() {
   const sort = ui.sort || 'name';
   list.sort((a, b) => {
     if (sort === 'level') return (b.level || 0) - (a.level || 0) || (a.name || '').localeCompare(b.name || '');
-    if (sort === 'power') return (b.power || 0) - (a.power || 0) || (a.name || '').localeCompare(b.name || '');
+    if (sort === 'power') return powerOf(b) - powerOf(a) || (a.name || '').localeCompare(b.name || '');
     if (sort === 'specialty') {
-      const sa = familyOf(a, a.specialty) || a.skillScore || 0;
-      const sb = familyOf(b, b.specialty) || b.skillScore || 0;
+      const sa = familyOf(a, a.specialty);
+      const sb = familyOf(b, b.specialty);
       return sb - sa || (a.name || '').localeCompare(b.name || '');
     }
     if (sort === 'skill' && ui.skill) {
@@ -4735,7 +4755,7 @@ function vitalsHtml(f) {
 function rosterCardSig(f) {
   return JSON.stringify({
     formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
-    power: Math.round(f.power || 0), gearScore: Math.round(f.gearScore || 0), spellScore: Math.round(f.spellScore || 0), skillScore: Math.round(f.skillScore || 0),
+    powerFamily: powerFamily(), power: powerOf(f), powerParts: powerPartsOf(f), outfitPending: !!f.outfitPending,
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
@@ -4877,7 +4897,7 @@ function fillRosterCard(el, f) {
       </div>
       <div class="meta-line">
         <span>Lv <strong>${f.level}</strong></span>
-        <span title="Level, combat skills, equipment and spells combined. Other mission types use their own skills.">Power <strong>${Math.round(f.power || 0)}</strong></span>
+        <span title="Level, skills, equipped gear and spells combined. Follows the type of the selected contract.">${esc(powerFamily())} power <strong>${powerOf(f)}</strong></span>
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>

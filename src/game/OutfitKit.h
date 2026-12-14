@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -16,12 +17,14 @@ namespace nffa::game {
     bool HasNormalOutfitChest(RE::Actor* actor);
     nlohmann::json AdventureKitJson(RE::Actor* actor);
     // Set "equipped" / "equippedCount" on kit rows (2 = both hands, or a pair of rings).
-    // Nearby followers: what they wear, matched by base form since chest armor is a separate copy.
-    // Away or queued to change: the best kit, which is what missions score.
+    // Uses mission::CollectWornKit, so it marks exactly what missions score.
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
+    // Sent gear is waiting for them to be nearby (or free) to put it on.
+    bool IsOutfitPending(RE::Actor* actor);
     nlohmann::json PlayerGearJson();
 
     // Move playable ARMO/WEAP from player inventory into Normal chest (or follower inventory).
+    // Inventory pieces are equipped if better than what they wear, or once the follower is loaded.
     std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count = 1);
 
     // Move one stack from the kit container back to the player.
@@ -43,4 +46,7 @@ namespace nffa::game {
     // Queue persistence (cosave). Restoring also drops any rebuild still in flight.
     std::vector<model::FormRef> WaitingOutfitRefs();
     void RestoreWaitingOutfits(const std::vector<model::FormRef>& refs);
+    // Same for queued inventory pieces, as follower / item pairs.
+    std::vector<std::pair<model::FormRef, model::FormRef>> WaitingEquipRefs();
+    void RestoreWaitingEquips(const std::vector<std::pair<model::FormRef, model::FormRef>>& refs);
 }

@@ -16,7 +16,6 @@ namespace nffa::mutation {
     MemberMod MemberScoreMod(const FollowerState* state, mission::Family family, const std::vector<std::string>& offerTags,
         float nowGameDays);
 
-    // Combine member mods + bond chemistry into a team power multiplier.
-    float TeamPowerMultiplier(const Ledger& L, const std::vector<std::string>& memberKeys,
-        const std::vector<MemberMod>& mods);
+    // What the mod does to that member's own Power. Bonds are separate: BondTeamMultiplier.
+    float MemberPowerFactor(const MemberMod& mod);
 }

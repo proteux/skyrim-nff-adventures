@@ -242,7 +242,7 @@ namespace nffa::ui {
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
-        // Same sources as gearScore: armor from Normal chest (else inv); weapons always inv.
+        // Kit contents: armor from Normal chest (else inv); weapons always inv.
         nlohmann::json EquipmentJson(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
             nlohmann::json arr = nlohmann::json::array();
             if (!actor) {
@@ -316,6 +316,13 @@ namespace nffa::ui {
                 const auto id = actor->GetFormID();
                 auto* chest = game::NormalOutfitChest(actor);
                 const auto power = mission::ScoreMember(actor, mission::Family::Combat, chest);
+                const auto families = FamilyJson(actor);
+                // Only the skills part depends on the mission type.
+                const float perSkill = mission::CurrentScoring()->power.perSkillPoint;
+                nlohmann::json powerByFamily = nlohmann::json::object();
+                for (const auto& [name, skill] : families.items()) {
+                    powerByFamily[name] = power.total - power.skills + skill.get<float>() * perSkill;
+                }
                 const char* name = actor->GetDisplayFullName();
                 // Portrait file stem (model::FormRef stem); migrate/import into this save's scope.
                 const auto stem = portrait::StemFor(actor);
@@ -341,10 +348,11 @@ namespace nffa::ui {
                 }
                 const bool levelCapped = playerLevel > 0 && actorLevel >= playerLevel;
                 nlohmann::json row = { { "formId", id }, { "formIdHex", stem }, { "name", name ? name : "" },
-                    { "level", actorLevel }, { "gearScore", power.gear }, { "spellScore", power.spells }, { "power", power.total },
-                    { "skillScore", power.skills },
+                    { "level", actorLevel }, { "powerByFamily", powerByFamily },
+                    { "powerParts", { { "level", power.level }, { "gear", power.gear }, { "spells", power.spells } } },
+                    { "outfitPending", game::IsOutfitPending(actor) },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
-                    { "families", FamilyJson(actor) }, { "skills", SkillJson(actor) },
+                    { "families", families }, { "skills", SkillJson(actor) },
                     { "equipment", EquipmentJson(actor, chest) },
                     { "hasAdventureKit", game::HasAdventureKit(actor) },
                     { "hasNormalChest", chest != nullptr },
@@ -526,6 +534,10 @@ namespace nffa::ui {
                     j["guildMasterName"] = n;
                 }
             }
+            {
+                const auto cfg = mission::CurrentScoring();
+                j["odds"] = { { "min", cfg->odds.min }, { "max", cfg->odds.max } };
+            }
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
             j["mutationChancePercent"] = eng.MutationChancePercent();
@@ -556,7 +568,8 @@ namespace nffa::ui {
                 }
                 std::int32_t haulLo = 0;
                 std::int32_t haulHi = 0;
-                mission::EstGoldHaulRange(o.tier, o.rarity, o.rewardTypes, false, haulLo, haulHi);
+                mission::EstGoldHaulRange(o.tier, o.rarity, o.rewardTypes, false, haulLo, haulHi,
+                    mission::CurrentScoring()->loot);
                 const bool hasGear = mission::HasRewardType(o.rewardTypes, mission::RewardType::Gear);
                 const float relicChance =
                     hasGear ? mission::CritEnchantChance(o.rarity, 1.0f) : 0.0f;
@@ -624,9 +637,22 @@ namespace nffa::ui {
             if (!g_view || !g_mod.v4()) {
                 return;
             }
+            mission::Engine::Get().RefreshPendingOdds();
             const auto dump = DumpJson(FullState());
             const auto script = std::format("window.__nffa && window.__nffa.setState && window.__nffa.setState({})", dump);
             g_mod.v4()->InvokeJS(g_view, script.c_str());
+        }
+
+        // Gear is fixed while they are out: their odds were set at Dispatch, so moving a kit to
+        // another team mid-mission would count it twice.
+        bool KitLocked(std::uint32_t followerId) {
+            for (const auto& m : mission::Engine::Get().Active()) {
+                if (!m.completed && !m.pending && std::ranges::find(m.memberFormIds, followerId) != m.memberFormIds.end()) {
+                    Notify("They are on a mission - change their gear when they return");
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Cheap while-open updates. If Engine::Tick changes board structure, escalate to SendState.
@@ -1097,6 +1123,9 @@ namespace nffa::ui {
                     Notify(cmd == "sendKit" ? "Could not send kit piece" : "Could not recall kit piece");
                     return;
                 }
+                if (KitLocked(followerId)) {
+                    return;
+                }
                 const auto result = cmd == "sendKit"
                                         ? game::SendToAdventureKit(followerId, itemId, count)
                                         : game::RecallFromAdventureKit(followerId, itemId, count);
@@ -1148,6 +1177,9 @@ namespace nffa::ui {
                     Notify("Could not trim adventure kit");
                     return;
                 }
+                if (KitLocked(id)) {
+                    return;
+                }
                 std::int32_t returned = 0;
                 bool needsRefresh = false;
                 const auto result = game::KeepBestAndReturnUnused(id, returned, needsRefresh);
@@ -1190,6 +1222,9 @@ namespace nffa::ui {
                 }
                 if (id == 0) {
                     Notify("Could not refresh adventure outfit");
+                    return;
+                }
+                if (KitLocked(id)) {
                     return;
                 }
                 game::RefreshAdventureOutfit(id, [id](std::string result) {
@@ -1301,6 +1336,7 @@ namespace nffa::ui {
             eng.SetTutorialStep(20);
             game::NotifyMainQuest("OnBoardOpened");
         }
+        eng.ReloadScoring();
         SendState();
     }
 

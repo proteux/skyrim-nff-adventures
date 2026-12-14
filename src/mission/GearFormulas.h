@@ -1,37 +1,39 @@
 #pragma once
 
+#include "mission/Scoring.h"
+
 #include <algorithm>
 #include <cstdint>
 
 namespace nffa::mission {
-    // Clothing / robe pieces with ~0 AR still contribute via this floor.
-    inline constexpr float kClothingArmorFloor = 12.0f;
-    inline constexpr float kStaffBaseScore = 20.0f;
-    inline constexpr float kSpellbookCap = 120.0f;
+    // These return points; multiply by PowerWeights::gear / spells for Power.
 
-    // Armor: AR + gold×0.02 + max(0, 12 − AR) so cloth kits aren't near-zero vs plate.
-    inline float ArmorPieceScore(float armorRating, float gold) {
+    // Armor: AR + gold share, topped up to the clothing floor so cloth kits aren't near-zero vs plate.
+    inline float ArmorPieceScore(float armorRating, float gold, const GearScoring& cfg) {
         const float ar = std::max(0.0f, armorRating);
-        const float g = std::max(0.0f, gold);
-        return ar + g * 0.02f + std::max(0.0f, kClothingArmorFloor - ar);
+        return std::max(ar, cfg.clothingFloor) + std::max(0.0f, gold) * cfg.perGold;
     }
 
-    // Staves ignore melee damage (usually ~0); score gold×0.05 + 20.
-    inline float WeaponPieceScore(float attackDamage, float gold, bool staff) {
+    // Staves ignore melee damage (usually ~0).
+    inline float WeaponPieceScore(float attackDamage, float gold, bool staff, const GearScoring& cfg) {
         const float g = std::max(0.0f, gold);
         if (staff) {
-            return g * 0.05f + kStaffBaseScore;
+            return g * cfg.staffPerGold + cfg.staffBase;
         }
-        return std::max(0.0f, attackDamage) + g * 0.02f;
+        return std::max(0.0f, attackDamage) + g * cfg.perGold;
     }
-
-    inline constexpr float kEnchantmentBase = 4.0f;
-    inline constexpr float kEnchantmentCap = 24.0f;
 
     // Flat bonus for having any enchantment (covers magnitude-less ones like waterbreathing)
     // plus a share of its summed magnitude, capped so one extreme item can't dominate.
-    inline float EnchantmentBonus(float totalMagnitude) {
-        return std::min(kEnchantmentCap, kEnchantmentBase + std::max(0.0f, totalMagnitude) * 0.4f);
+    inline float EnchantmentBonus(float totalMagnitude, const GearScoring& cfg) {
+        return std::min(cfg.enchantCap,
+            cfg.enchantBase + std::max(0.0f, totalMagnitude) * cfg.enchantPerMagnitude);
+    }
+
+    // Item health: 1.0 untempered, 1.6 legendary. Body armor gains twice as much, as in game.
+    inline float TemperBonus(float health, bool bodyArmor, const GearScoring& cfg) {
+        const float steps = std::clamp((health - 1.0f) * 10.0f, 0.0f, cfg.temperMaxSteps);
+        return steps * cfg.temperPerStep * (bodyArmor ? 2.0f : 1.0f);
     }
 
     // How many copies of one item can count at once: rings and one-handed weapons pair up.
@@ -41,24 +43,24 @@ namespace nffa::mission {
 
     // Points for one teachable school spell. gate = SpellMinSkillForEffectLevel result
     // (0/25/50/75), or −1 for Master (skip → 0).
-    inline float SpellTierPoints(std::int32_t skillGate) {
+    inline float SpellTierPoints(std::int32_t skillGate, const SpellScoring& cfg) {
         if (skillGate < 0) {
             return 0.0f;
         }
         if (skillGate >= 75) {
-            return 30.0f;
+            return cfg.expert;
         }
         if (skillGate >= 50) {
-            return 22.0f;
+            return cfg.adept;
         }
         if (skillGate >= 25) {
-            return 14.0f;
+            return cfg.apprentice;
         }
-        return 8.0f;
+        return cfg.novice;
     }
 
-    inline float SpellbookScoreFromRaw(float rawPoints) {
-        return std::clamp(rawPoints, 0.0f, kSpellbookCap);
+    inline float SpellbookScoreFromRaw(float rawPoints, const SpellScoring& cfg) {
+        return std::clamp(rawPoints, 0.0f, cfg.cap);
     }
 
     // Focused combat blend — Destruction counts; specialists aren't diluted by unused skills.

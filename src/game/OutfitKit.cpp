@@ -12,6 +12,7 @@
 #include <format>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace nffa::game {
@@ -263,20 +264,63 @@ namespace nffa::game {
             return moved;
         }
 
-        void EquipArmor(RE::Actor* actor, RE::TESObjectARMO* armor) {
+        // Equip the most improved copy. Not locked on, so NFF and other mods can still change it.
+        void EquipGear(RE::Actor* actor, RE::TESBoundObject* obj) {
             auto* mgr = RE::ActorEquipManager::GetSingleton();
-            if (!mgr || !actor || !armor) {
+            if (!mgr || !actor || !obj) {
                 return;
             }
-            mgr->EquipObject(actor, armor, nullptr, 1, nullptr, false, true, false, true);
+            const auto inv = actor->GetInventory([&](RE::TESBoundObject& o) { return &o == obj; });
+            const auto it = inv.find(obj);
+            if (it == inv.end() || it->second.first <= 0) {
+                return;
+            }
+            RE::ExtraDataList* pick = nullptr;
+            int pickRank = 0;
+            if (const auto& entry = it->second.second; entry && entry->extraLists) {
+                for (auto* list : *entry->extraLists) {
+                    const int rank = list ? (list->HasType<RE::ExtraEnchantment>() ? 2 : 0) +
+                                                (list->HasType<RE::ExtraHealth>() ? 1 : 0)
+                                          : 0;
+                    if (rank > pickRank) {
+                        pick = list;
+                        pickRank = rank;
+                    }
+                }
+            }
+            mgr->EquipObject(actor, obj, pick, 1, nullptr, false, false, false, true);
         }
 
-        void EquipWeapon(RE::Actor* actor, RE::TESObjectWEAP* weap) {
-            auto* mgr = RE::ActorEquipManager::GetSingleton();
-            if (!mgr || !actor || !weap) {
-                return;
+        // Is this piece worth more than whatever they would take off for it?
+        bool IsUpgrade(RE::Actor* actor, RE::TESBoundObject* obj) {
+            const auto inv = actor->GetInventory([&](RE::TESBoundObject& o) { return &o == obj; });
+            const auto it = inv.find(obj);
+            if (it == inv.end()) {
+                return false;
             }
-            mgr->EquipObject(actor, weap, nullptr, 1, nullptr, false, true, false, true);
+            const auto values = mission::GearCopyValues(obj, it->second.first, it->second.second.get());
+            if (values.empty()) {
+                return false;
+            }
+            const auto worn = mission::CollectWornKit(actor, nullptr);
+            float replaced = 0.0f;
+            if (const auto* armor = obj->As<RE::TESObjectARMO>()) {
+                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                for (const auto& copy : worn.armor) {
+                    if ((static_cast<std::uint32_t>(copy.form->GetSlotMask().get()) & mask) != 0) {
+                        replaced += copy.value;
+                    }
+                }
+            } else {
+                for (const auto& copy : worn.weapons) {
+                    replaced = std::max(replaced, copy.value);
+                }
+            }
+            return values.front() > replaced;
+        }
+
+        bool CanEquipNow(RE::Actor* actor) {
+            return actor && actor->Is3DLoaded() && !actor->IsDead() && !actor->IsInCombat();
         }
 
         // --- Dressing from the Normal chest ---
@@ -296,15 +340,17 @@ namespace nffa::game {
         std::uint64_t g_dressToken = 0;
         std::unordered_map<RE::FormID, DressJob> g_dressing;
         std::unordered_map<RE::FormID, int> g_waiting;  // formId -> attempts so far
+        // Inventory pieces to put on once the follower is loaded: follower -> items.
+        std::unordered_map<RE::FormID, std::unordered_set<RE::FormID>> g_equipWaiting;
 
-        // Waiting for a first attempt. After a failed one, show what they really wear.
-        bool IsDressQueued(RE::FormID id) {
-            std::lock_guard lock(g_dressMx);
-            if (const auto it = g_waiting.find(id); it != g_waiting.end()) {
-                return it->second == 0;
+        // Only equipped gear counts for missions, so sent pieces go on if they are an upgrade.
+        void EquipOrQueue(RE::Actor* actor, RE::TESBoundObject* obj) {
+            if (!CanEquipNow(actor)) {
+                std::lock_guard lock(g_dressMx);
+                g_equipWaiting[actor->GetFormID()].insert(obj->GetFormID());
+            } else if (IsUpgrade(actor, obj)) {
+                EquipGear(actor, obj);
             }
-            const auto it = g_dressing.find(id);
-            return it != g_dressing.end() && it->second.attempts == 0;
         }
 
         bool IsWearing(RE::Actor* actor, RE::TESBoundObject* obj) {
@@ -442,38 +488,40 @@ namespace nffa::game {
     }
 
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor) {
-        // Inventory worn flags also cover unloaded followers, unlike GetEquippedObject.
-        std::unordered_map<RE::FormID, int> worn;
-        if (actor) {
-            for (const auto& [form, pair] : actor->GetInventory()) {
-                if (form && pair.first > 0 && pair.second && pair.second->IsWorn()) {
-                    const bool bothHands = form->As<RE::TESObjectWEAP>() && pair.first > 1 &&
-                                           pair.second->IsWorn(false) && pair.second->IsWorn(true);
-                    worn[form->GetFormID()] = bothHands ? 2 : 1;
-                }
+        // Same source as mission scoring, so the tags and the total always agree.
+        struct Worn {
+            int count = 0;
+            float value = 0.0f;
+        };
+        std::unordered_map<RE::FormID, Worn> worn;
+        const auto add = [&](const auto& copies) {
+            for (const auto& copy : copies) {
+                auto& w = worn[copy.form->GetFormID()];
+                ++w.count;
+                w.value = std::max(w.value, copy.value);
             }
-        }
-
-        // Nobody can change clothes while away, but missions already score their best kit:
-        // show that as equipped. Nearby followers show what is really on them.
-        const bool planned = actor && (!actor->Is3DLoaded() || IsDressQueued(actor->GetFormID()));
-        std::unordered_map<RE::FormID, int> plan;
-        if (planned) {
-            const auto best = mission::PickBestKit(mission::CollectKit(actor, NormalOutfitChest(actor)));
-            for (const auto& copy : best.armor) {
-                ++plan[copy.form->GetFormID()];
-            }
-            for (const auto& copy : best.weapons) {
-                ++plan[copy.form->GetFormID()];
-            }
-        }
-
-        const auto& shown = planned ? plan : worn;
+        };
+        const auto kit = mission::CollectWornKit(actor, NormalOutfitChest(actor));
+        add(kit.armor);
+        add(kit.weapons);
         for (auto& row : rows) {
-            const auto it = shown.find(row.value("formId", 0u));
-            row["equipped"] = it != shown.end();
-            row["equippedCount"] = it != shown.end() ? it->second : 0;
+            const auto it = worn.find(row.value("formId", 0u));
+            const bool on = it != worn.end();
+            row["equipped"] = on;
+            row["equippedCount"] = on ? it->second.count : 0;
+            if (on) {
+                row["value"] = it->second.value;  // the copy they wear, not their best spare
+            }
         }
+    }
+
+    bool IsOutfitPending(RE::Actor* actor) {
+        if (!actor) {
+            return false;
+        }
+        const auto id = actor->GetFormID();
+        std::lock_guard lock(g_dressMx);
+        return g_waiting.contains(id) || g_dressing.contains(id) || g_equipWaiting.contains(id);
     }
 
     nlohmann::json AdventureKitJson(RE::Actor* actor) {
@@ -565,6 +613,9 @@ namespace nffa::game {
             return "You do not have that many";
         }
         MoveCopies(player, container, bound, count, true);
+        if (!viaChest) {
+            EquipOrQueue(actor, bound);
+        }
         const char* name = actor->GetDisplayFullName();
         const char* dest = bound->As<RE::TESObjectWEAP>() ? "inventory"
                                                           : (viaChest ? "Normal chest" : "inventory");
@@ -689,13 +740,21 @@ namespace nffa::game {
         }
 
         // Equip keepers that live on the actor (inventory armor + weapons).
+        const bool now = CanEquipNow(actor);
+        const auto wear = [&](RE::TESBoundObject* obj) {
+            if (!now) {
+                EquipOrQueue(actor, obj);
+            } else if (!IsWearing(actor, obj)) {
+                EquipGear(actor, obj);
+            }
+        };
         if (!viaChest) {
             for (const auto& [armor, need] : armorKeepNeed) {
-                EquipArmor(actor, armor);
+                wear(armor);
             }
         }
         for (const auto& [weap, need] : weaponKeepNeed) {
-            EquipWeapon(actor, weap);
+            wear(weap);
         }
 
         outNeedsOutfitRefresh = viaChest && (armorReturned > 0 || !keepArmor.empty());
@@ -754,6 +813,58 @@ namespace nffa::game {
                 g_waiting.erase(id);
             }
             StartDress(id, attempts, {});
+        }
+
+        std::vector<RE::FormID> equips;
+        {
+            std::lock_guard lock(g_dressMx);
+            for (const auto& [id, items] : g_equipWaiting) {
+                equips.push_back(id);
+            }
+        }
+        for (const auto id : equips) {
+            auto* actor = ActorByFormId(id);
+            if (!CanEquipNow(actor)) {
+                continue;
+            }
+            std::unordered_set<RE::FormID> items;
+            {
+                std::lock_guard lock(g_dressMx);
+                if (auto node = g_equipWaiting.extract(id)) {
+                    items = std::move(node.mapped());
+                }
+            }
+            for (const auto itemId : items) {
+                auto* form = RE::TESForm::LookupByID(itemId);
+                auto* obj = form ? form->As<RE::TESBoundObject>() : nullptr;
+                // Armor is the chest's job once they have a Normal outfit.
+                if (obj && !(obj->As<RE::TESObjectARMO>() && NormalOutfitChest(actor))) {
+                    EquipOrQueue(actor, obj);
+                }
+            }
+        }
+    }
+
+    std::vector<std::pair<model::FormRef, model::FormRef>> WaitingEquipRefs() {
+        std::lock_guard lock(g_dressMx);
+        std::vector<std::pair<model::FormRef, model::FormRef>> out;
+        for (const auto& [id, items] : g_equipWaiting) {
+            for (const auto item : items) {
+                out.emplace_back(model::RefOfRuntimeId(id), model::RefOfRuntimeId(item));
+            }
+        }
+        return out;
+    }
+
+    void RestoreWaitingEquips(const std::vector<std::pair<model::FormRef, model::FormRef>>& refs) {
+        std::lock_guard lock(g_dressMx);
+        g_equipWaiting.clear();
+        for (const auto& [actor, item] : refs) {
+            const auto id = model::ResolveRuntimeId(actor);
+            const auto itemId = model::ResolveRuntimeId(item);
+            if (id && itemId) {
+                g_equipWaiting[id].insert(itemId);
+            }
         }
     }
 

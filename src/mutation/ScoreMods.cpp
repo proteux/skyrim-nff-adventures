@@ -1,6 +1,5 @@
 #include "mutation/ScoreMods.h"
 
-#include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
 
 namespace nffa::mutation {
@@ -196,23 +195,7 @@ namespace nffa::mutation {
         return m;
     }
 
-    float TeamPowerMultiplier(const Ledger& L, const std::vector<std::string>& memberKeys,
-        const std::vector<MemberMod>& mods) {
-        float mult = BondTeamMultiplier(L, memberKeys);
-        for (const auto& m : mods) {
-            if (m.refuse) {
-                mult *= 0.55f;  // hard undersize-like hit instead of hard block at score layer
-            } else {
-                mult *= m.powerMult;
-            }
-        }
-        // Geometric mean-ish already multiplied; clamp.
-        if (mult < 0.45f) {
-            mult = 0.45f;
-        }
-        if (mult > 1.6f) {
-            mult = 1.6f;
-        }
-        return mult;
+    float MemberPowerFactor(const MemberMod& mod) {
+        return mod.refuse ? 0.55f : mod.powerMult;  // a phobia is a hard hit, not a block
     }
 }

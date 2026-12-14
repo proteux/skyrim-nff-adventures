@@ -160,6 +160,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
                 nffa::mutation::MutationCatalog().size());
         }
     }
+    nffa::mission::Engine::Get().ReloadScoring();
     nffa::mission::RegisterSerialization();
     if (!SKSE::GetPapyrusInterface()->Register(nffa::game::RegisterPapyrus)) {
         logger::error("Papyrus Register failed");

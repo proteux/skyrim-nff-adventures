@@ -1,0 +1,48 @@
+{
+  "power": {
+    "perLevel": 2.0,
+    "perSkillPoint": 1.5,
+    "gear": 0.5,
+    "spells": 0.5
+  },
+  "gear": {
+    "perGold": 0.02,
+    "clothingFloor": 12.0,
+    "staffBase": 20.0,
+    "staffPerGold": 0.05,
+    "enchantBase": 4.0,
+    "enchantPerMagnitude": 0.4,
+    "enchantCap": 24.0,
+    "temperPerStep": 1.7,
+    "temperMaxSteps": 10.0
+  },
+  "spells": {
+    "novice": 8.0,
+    "apprentice": 14.0,
+    "adept": 22.0,
+    "expert": 30.0,
+    "cap": 120.0
+  },
+  "team": {
+    "mixedSpecialties": 1.08,
+    "unmetRequirement": 0.35
+  },
+  "odds": {
+    "evenMatch": 40.0,
+    "sureMatch": 1.43,
+    "min": 15.0,
+    "max": 95.0
+  },
+  "mission": {
+    "tiers": [260.0, 345.0, 455.0, 550.0, 725.0],
+    "perStar": 0.08
+  },
+  "loot": {
+    "kits": [120.0, 165.0, 225.0, 280.0, 335.0],
+    "haulShare": 0.45,
+    "maxPieces": 8,
+    "spread": 0.15,
+    "gold": [200.0, 450.0, 700.0, 1000.0, 1400.0],
+    "materialShare": 0.8
+  }
+}

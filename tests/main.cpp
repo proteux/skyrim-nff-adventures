@@ -1,6 +1,7 @@
 #include "mission/Chance.h"
 #include "mission/ConsumableFormulas.h"
 #include "mission/GearFormulas.h"
+#include "mission/GearLoot.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/CharacterLevel.h"
@@ -59,34 +60,83 @@ namespace {
 
 int main() {
     using nffa::mission::RecallRefund;
-    using nffa::mission::SuccessChance;
-    using nffa::mission::UndersizeFactor;
+    const nffa::mission::Scoring cfg;
+    const auto SuccessChance = [&](float power, float gate, float need) {
+        return nffa::mission::SuccessChance(power, gate, need, cfg.odds);
+    };
+    const auto PerformanceFromChance = [&](float chance) {
+        return nffa::mission::PerformanceFromChance(chance, cfg.odds);
+    };
     using nffa::model::FormRef;
     using nffa::model::SanitizePlugin;
     using nffa::portrait::DossierRect;
     using nffa::portrait::MugshotRect;
 
-    CHECK(UndersizeFactor(0) == 0.0f);
-    CHECK(UndersizeFactor(1) == 0.45f);
-    CHECK(UndersizeFactor(2) == 0.72f);
-    CHECK(UndersizeFactor(3) == 1.0f);
-    CHECK(UndersizeFactor(4) == 1.0f);
+    {
+        using nffa::mission::ParseScoring;
+        using nffa::mission::Scoring;
+        std::ifstream in(NFFA_SCORING_JSON, std::ios::binary);
+        const std::string shipped((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::vector<std::string> warnings;
+        CHECK(ParseScoring(shipped, warnings) == Scoring{});
+        for (const auto& w : warnings) {
+            std::printf("scoring.json: %s\n", w.c_str());
+        }
+        CHECK(warnings.empty());
+
+        // One changed value sticks; bad ones keep their default and are reported.
+        const auto partial = ParseScoring(R"({ "power": { "perLevel": 3, "perSkillPoint": "x", "gear": -1, "spells": 1 },
+            "odds": { "evenMatch": 40, "sureMatch": 1, "min": 90, "max": 20 },
+            "mission": { "tiers": [1, 2, 3], "perStar": 0.1 } })", warnings);
+        CHECK(partial.power.perLevel == 3.0f);
+        CHECK(partial.power.perSkillPoint == 1.5f);
+        CHECK(partial.power.gear == 0.5f);
+        CHECK(partial.power.spells == 1.0f);
+        CHECK(partial.odds == Scoring{}.odds);
+        CHECK(partial.mission.tiers == Scoring{}.mission.tiers);
+        CHECK(partial.mission.perStar == 0.1f);
+        CHECK(partial.gear == Scoring{}.gear);
+        CHECK(partial.loot == Scoring{}.loot);
+        CHECK(!warnings.empty());
+        warnings.clear();
+        CHECK(ParseScoring("{ nope", warnings) == Scoring{});
+        CHECK(warnings.size() == 1);
+    }
+
+    // Level 20, combat skill 50, 440 points of gear and spells.
+    {
+        const auto& w = cfg.power;
+        CHECK(20.0f * w.perLevel + 50.0f * w.perSkillPoint + 440.0f * w.gear == 335.0f);
+    }
 
     CHECK(SuccessChance(100.0f, 1.0f, 100.0f) == 40.0f);
     CHECK(SuccessChance(0.0f, 1.0f, 1000.0f) == 15.0f);
     CHECK(SuccessChance(10000.0f, 1.0f, 0.0f) == 95.0f);
     CHECK(SuccessChance(100.0f, 0.35f, 100.0f) < 40.0f);
+    CHECK(std::fabs(SuccessChance(143.0f, 1.0f, 100.0f) - 95.0f) < 0.01f);
+    CHECK(SuccessChance(150.0f, 1.0f, 100.0f) == 95.0f);
+    // Odds depend on the ratio alone.
+    CHECK(std::fabs(SuccessChance(120.0f, 1.0f, 100.0f) - SuccessChance(1200.0f, 1.0f, 1000.0f)) < 0.01f);
 
     CHECK(RecallRefund(100) == 50);
     CHECK(RecallRefund(1) == 0);
 
     {
-        using nffa::mission::ArmorPieceScore;
+        const auto ArmorPieceScore = [&](float ar, float gold) {
+            return nffa::mission::ArmorPieceScore(ar, gold, cfg.gear);
+        };
+        const auto WeaponPieceScore = [&](float dmg, float gold, bool staff) {
+            return nffa::mission::WeaponPieceScore(dmg, gold, staff, cfg.gear);
+        };
+        const auto EnchantmentBonus = [&](float mag) { return nffa::mission::EnchantmentBonus(mag, cfg.gear); };
+        const auto SpellTierPoints = [&](std::int32_t gate) {
+            return nffa::mission::SpellTierPoints(gate, cfg.spells);
+        };
+        const auto SpellbookScoreFromRaw = [&](float raw) {
+            return nffa::mission::SpellbookScoreFromRaw(raw, cfg.spells);
+        };
         using nffa::mission::CombatSkillBlend;
         using nffa::mission::SpellMinSkillForEffectLevel;
-        using nffa::mission::SpellTierPoints;
-        using nffa::mission::SpellbookScoreFromRaw;
-        using nffa::mission::WeaponPieceScore;
 
         CHECK(ArmorPieceScore(0.0f, 0.0f) == 12.0f);
         CHECK(ArmorPieceScore(12.0f, 0.0f) == 12.0f);
@@ -96,11 +146,18 @@ int main() {
         CHECK(WeaponPieceScore(0.0f, 200.0f, true) == 30.0f);  // staff: gold×0.05 + 20
         CHECK(WeaponPieceScore(50.0f, 200.0f, true) == 30.0f);  // staff ignores melee damage
 
-        using nffa::mission::EnchantmentBonus;
         using nffa::mission::UsableCopies;
         CHECK(EnchantmentBonus(0.0f) == 4.0f);
         CHECK(EnchantmentBonus(20.0f) == 12.0f);
         CHECK(EnchantmentBonus(500.0f) == 24.0f);
+        const auto TemperBonus = [&](float health, bool body) {
+            return nffa::mission::TemperBonus(health, body, cfg.gear);
+        };
+        CHECK(TemperBonus(1.0f, false) == 0.0f);
+        CHECK(TemperBonus(0.5f, true) == 0.0f);
+        CHECK(std::fabs(TemperBonus(1.6f, false) - 10.2f) < 0.01f);  // legendary
+        CHECK(std::fabs(TemperBonus(1.6f, true) - 20.4f) < 0.01f);
+        CHECK(std::fabs(TemperBonus(9.0f, false) - 17.0f) < 0.01f);  // step limit
         CHECK(UsableCopies(0, true) == 0);
         CHECK(UsableCopies(1, true) == 1);
         CHECK(UsableCopies(5, true) == 2);
@@ -136,7 +193,6 @@ int main() {
         using nffa::mission::EffectAppropriateness;
         using nffa::mission::Family;
         using nffa::mission::SkillDemand;
-        using nffa::mission::SuccessChance;
         using nffa::mission::kAvDestruction;
         using nffa::mission::kAvHealth;
         using nffa::mission::kAvOneHanded;
@@ -161,18 +217,21 @@ int main() {
         const float matchQ = ConsumableQuality(50.0f, 60.0f, 200.0f);
         const float matchP = ConsumablePower(matchQ, 1.0f);
         CHECK(matchP >= 20.0f && matchP <= 24.0f);
-        // ~+3% success from one excellent matching supply at equal power/requirement.
-        CHECK(SuccessChance(100.0f + matchP, 1.0f, 100.0f) - SuccessChance(100.0f, 1.0f, 100.0f) >= 2.5f);
-        CHECK(SuccessChance(100.0f + matchP, 1.0f, 100.0f) - SuccessChance(100.0f, 1.0f, 100.0f) <= 3.5f);
+        // One excellent matching supply is a real push at Tier 1 and a nudge at Tier 5.
+        const auto supplyGain = [&](float need) {
+            return SuccessChance(need + matchP, 1.0f, need) - SuccessChance(need, 1.0f, need);
+        };
+        CHECK(supplyGain(260.0f) >= 8.0f && supplyGain(260.0f) <= 13.0f);
+        CHECK(supplyGain(1015.0f) >= 2.0f && supplyGain(1015.0f) <= 4.0f);
 
         const float missP = ConsumablePower(matchQ, BestAppropriateness({ fortifySmith }, Family::Arcane, arcaneDemands));
         CHECK(missP < 3.0f);
         CHECK(ConsumablePower(matchQ, 0.85f) > ConsumablePower(9.0f, 0.08f));
     }
 
-    CHECK(nffa::mission::PerformanceFromChance(15.0f) == 0.2f);
-    CHECK(nffa::mission::PerformanceFromChance(95.0f) == 1.0f);
-    CHECK(nffa::mission::PerformanceFromChance(55.0f) > 0.4f);
+    CHECK(PerformanceFromChance(15.0f) == 0.2f);
+    CHECK(PerformanceFromChance(95.0f) == 1.0f);
+    CHECK(PerformanceFromChance(55.0f) > 0.4f);
     CHECK(nffa::mission::RarityCostFactor(1) == 1.0f);
     CHECK(nffa::mission::RarityCostFactor(3) > 1.0f);
     CHECK(nffa::mission::RarityCostFactor(3) < 1.5f);
@@ -193,7 +252,9 @@ int main() {
         using nffa::mission::LevelFromXp;
         using nffa::mission::MaxTier;
         using nffa::mission::MissionAdventureXp;
-        using nffa::mission::RequirementFor;
+        const auto RequirementFor = [&](int tier, int stars) {
+            return nffa::mission::RequirementFor(tier, stars, cfg.mission);
+        };
         using nffa::mission::IsResistanceAv;
         using nffa::mission::ResistDemandForTag;
         using nffa::mission::ResistMinForTier;
@@ -236,9 +297,31 @@ int main() {
 
         CHECK(RequirementFor(1, 1) < RequirementFor(1, 5));
         CHECK(RequirementFor(1, 5) < RequirementFor(5, 5));
-        CHECK(RequirementFor(1, 1) == 98.0f);   // tier 1 unscaled
-        CHECK(RequirementFor(2, 1) == 173.0f);  // 138 * 1.25, rounded up
-        CHECK(RequirementFor(5, 5) == 413.0f);  // 330 * 1.25, rounded up
+        CHECK(RequirementFor(1, 1) == 260.0f);
+        CHECK(RequirementFor(5, 5) > RequirementFor(5, 1));
+        // Balance anchors: three followers wearing a tier's kit, at the level they reach by then,
+        // are near certain there and need enchanting, tempering or levels for the next tier.
+        // Tier 5 has no next tier, so its drops alone fall short.
+        {
+            constexpr std::array<float, 5> level{ 10.0f, 18.0f, 28.0f, 40.0f, 50.0f };
+            constexpr std::array<float, 5> skill{ 30.0f, 40.0f, 55.0f, 70.0f, 85.0f };
+            for (int t = 1; t <= 5; ++t) {
+                const auto i = static_cast<std::size_t>(t - 1);
+                const float team = 3.0f * (level[i] * cfg.power.perLevel + skill[i] * cfg.power.perSkillPoint +
+                                              cfg.loot.kits[i] * cfg.power.gear);
+                const float home = SuccessChance(team, 1.0f, RequirementFor(t, t));
+                if (t == 5) {
+                    CHECK(home >= 67.0f && home <= 73.0f);
+                } else {
+                    CHECK(home >= 93.0f);
+                    const float next = SuccessChance(team, 1.0f, RequirementFor(t + 1, t + 1));
+                    CHECK(next >= 38.0f && next <= 55.0f);
+                }
+            }
+        }
+        // Fully upgraded followers (568 each) can do anything together, and Tier 1 alone.
+        CHECK(SuccessChance(3.0f * 568.0f, 1.0f, RequirementFor(5, 5)) == 95.0f);
+        CHECK(SuccessChance(568.0f, 1.0f, RequirementFor(1, 1)) == 95.0f);
         CHECK(SkillMinForTier(1) == 32.0f);
         CHECK(SkillMinForTier(5) == 80.0f);
         CHECK(ResistMinForTier(2) == 20.0f);
@@ -410,30 +493,29 @@ int main() {
         }
 
         // Haul economy: high success chance → modest positive liquidate EV for Gold+Gear.
-        using nffa::mission::GearBudgetAmount;
-        using nffa::mission::GoldHaulAmount;
-        using nffa::mission::MaterialBudgetAmount;
-        using nffa::mission::PerformanceFromChance;
+        const auto GoldHaulAmount = [&](int tier, int rarity, float perf, bool goldType, bool lotd) {
+            return nffa::mission::GoldHaulAmount(tier, rarity, perf, goldType, lotd, cfg.loot);
+        };
+        const auto MaterialBudgetAmount = [&](int tier, int rarity, float perf) {
+            return nffa::mission::MaterialBudgetAmount(tier, rarity, perf, cfg.loot);
+        };
         using nffa::mission::RarityCostFactor;
         CHECK(MaterialBudgetAmount(1, 1, 1.0f) > 0);
-        CHECK(MaterialBudgetAmount(1, 1, 1.0f) < GearBudgetAmount(1, 1, 1.0f));
-        CHECK(MaterialBudgetAmount(5, 5, 1.0f) > MaterialBudgetAmount(1, 1, 1.0f));
+        CHECK(GoldHaulAmount(1, 1, 1.0f, true, false) == 200);
+        CHECK(GoldHaulAmount(2, 2, 1.0f, true, false) == 450);
+        CHECK(GoldHaulAmount(2, 3, 1.0f, true, false) == 495);
+        for (int t = 1; t < 5; ++t) {
+            CHECK(GoldHaulAmount(t + 1, t + 1, 1.0f, true, false) > GoldHaulAmount(t, t, 1.0f, true, false));
+            CHECK(MaterialBudgetAmount(t + 1, t + 1, 1.0f) > MaterialBudgetAmount(t, t, 1.0f));
+        }
         CHECK(MaterialBudgetAmount(3, 3, 1.0f) > MaterialBudgetAmount(3, 3, 0.5f));
-        auto dispatchCost = [](int tier, int difficulty, int rarity) {
+        auto dispatchCost = [&](int tier, int difficulty, int rarity) {
             return static_cast<float>(GoldBaseline(tier, difficulty)) * RarityCostFactor(rarity);
-        };
-        auto goldGearHaul = [](int tier, int rarity, float chance) {
-            const float perf = PerformanceFromChance(chance);
-            return static_cast<float>(GoldHaulAmount(tier, rarity, perf, true, false) +
-                                     GearBudgetAmount(tier, rarity, perf));
         };
         for (const auto& row : { std::array{ 1, 1 }, std::array{ 3, 3 }, std::array{ 5, 5 } }) {
             const int t = row[0];
             const int r = row[1];
             const float cost = dispatchCost(t, t, r);
-            const float haul80 = goldGearHaul(t, r, 80.0f);
-            CHECK(haul80 > cost);
-            CHECK(haul80 / cost >= 1.15f);
             const float goldOnly80 =
                 static_cast<float>(GoldHaulAmount(t, r, PerformanceFromChance(80.0f), true, false));
             CHECK(goldOnly80 + 1.0f >= cost * 0.95f);  // Gold-primary breaks even-ish on a win
@@ -445,9 +527,125 @@ int main() {
         std::int32_t lo = 0;
         std::int32_t hi = 0;
         nffa::mission::EstGoldHaulRange(3, 3, { nffa::mission::RewardType::Gold, nffa::mission::RewardType::Gear },
-            false, lo, hi);
+            false, lo, hi, cfg.loot);
         CHECK(lo > 0);
         CHECK(hi >= lo);
+    }
+
+    // Gear rewards: matching sets worth a tier's kit.
+    {
+        using namespace nffa::mission;
+        CHECK(GearSetKey("Skyrim.esm", { "ArmorCuirass", "ArmorMaterialSteel" }, "Steel Armor") == "skyrim.esm:steel");
+        CHECK(GearSetKey("A.esp", { "ArmorMaterialClothing" }, "[Cloth] (new) Raven's Hood") == "a.esp:raven's");
+        CHECK(GearSetKey("A.esp", { "ArmorMaterialIron", "ArmorMaterialEbony" }, "X") ==
+              GearSetKey("a.esp", { "ArmorMaterialEbony", "ArmorMaterialIron" }, "Y"));
+        CHECK(GearSetKey("A.esp", {}, "[only tag]").empty());
+
+        std::vector<LootPiece> armor;
+        std::uint32_t id = 1;
+        const auto addSet = [&](const char* key, std::uint32_t slots, float total, int variants) {
+            for (std::uint32_t s = 0; s < slots; ++s) {
+                for (int v = 0; v < variants; ++v) {
+                    armor.push_back({ id++, 1u << s, total / static_cast<float>(slots), key });
+                }
+            }
+        };
+        constexpr float kArmor = 0.88f;
+        addSet("iron", 5, 120.0f * kArmor, 1);
+        addSet("small", 5, 225.0f * kArmor, 1);
+        addSet("many", 12, 225.0f * kArmor, 2);  // same value over more slots
+        addSet("ebony", 5, 240.0f * kArmor, 1);
+        addSet("daedric", 5, 335.0f * kArmor, 1);
+        addSet("pair", 3, 225.0f * kArmor, 1);  // too few slots for a set
+        const std::vector<LootWeapon> weapons{ { 1001, 14.0f }, { 1002, 27.0f }, { 1003, 40.0f }, { 1004, 28.0f } };
+        const auto tables = BuildGearTables(armor, weapons);
+        CHECK(tables.sets.size() == 5);
+        CHECK(tables.loose.size() == 3);
+
+        const auto keys = [&](int tier) {
+            std::vector<std::string> out;
+            for (const auto i : SetsForKit(tables, KitTarget(tier, tier, cfg.loot), cfg.loot)) {
+                out.push_back(tables.sets[i].key);
+            }
+            return out;
+        };
+        const auto has = [](const std::vector<std::string>& v, const char* k) {
+            return std::find(v.begin(), v.end(), k) != v.end();
+        };
+        const auto tier3 = keys(3);
+        CHECK(tier3.size() == 3);
+        CHECK(has(tier3, "small") && has(tier3, "many") && has(tier3, "ebony"));
+        CHECK(keys(1).size() == 3 && keys(1).front() == "iron");  // widened
+        CHECK(KitTarget(3, 5, cfg.loot) > KitTarget(3, 3, cfg.loot));
+        CHECK(std::fabs(KitTarget(5, 1, cfg.loot) - 335.0f * 0.9f) < 0.01f);
+
+        const auto pieceOf = [&](std::uint32_t pieceId) {
+            return std::find_if(armor.begin(), armor.end(), [&](const auto& p) { return p.id == pieceId; });
+        };
+        std::mt19937 rng(7);
+        const std::vector<OwnedKit> bare(1);
+        float smallPoints = 0.0f;
+        float manyPoints = 0.0f;
+        int smallHauls = 0;
+        int manyHauls = 0;
+        for (int i = 0; i < 400; ++i) {
+            const auto roll = RollGearHaul(tables, bare, 3, 3, 1.0f, cfg.loot, rng);
+            CHECK(!roll.ids.empty() && roll.ids.size() <= 8);
+            CHECK(roll.member == 0);
+            std::uint32_t taken = 0;
+            for (const auto pieceId : roll.ids) {
+                if (const auto p = pieceOf(pieceId); p != armor.end()) {
+                    CHECK((taken & p->mask) == 0);
+                    CHECK(roll.set.empty() || p->key == roll.set);
+                    taken |= p->mask;
+                }
+            }
+            if (roll.set == "small") {
+                smallPoints += roll.points;
+                ++smallHauls;
+            } else if (roll.set == "many") {
+                manyPoints += roll.points;
+                ++manyHauls;
+            }
+        }
+        CHECK(smallHauls > 50 && manyHauls > 50);
+        const float ratio = (smallPoints / static_cast<float>(smallHauls)) / (manyPoints / static_cast<float>(manyHauls));
+        CHECK(ratio > 0.75f && ratio < 1.33f);
+
+        // Started outfits get finished, and the weakest member is helped most.
+        const auto ebony = std::find_if(armor.begin(), armor.end(), [](const auto& p) { return p.key == "ebony"; });
+        std::vector<OwnedKit> started(2);
+        started[0].armor = { { ebony->id, ebony->mask, ebony->points }, { ebony[1].id, ebony[1].mask, ebony[1].points } };
+        started[1].armor = { { 9999, 1u << 20, 500.0f } };  // already past the kit
+        int ebonyHauls = 0;
+        int repeats = 0;
+        for (int i = 0; i < 300; ++i) {
+            const auto roll = RollGearHaul(tables, started, 3, 3, 1.0f, cfg.loot, rng);
+            CHECK(roll.member == 0);
+            if (roll.set == "ebony") {
+                ++ebonyHauls;
+                repeats += static_cast<int>(std::count(roll.ids.begin(), roll.ids.end(), ebony->id));
+            }
+        }
+        CHECK(ebonyHauls > 180);
+        CHECK(repeats < ebonyHauls / 10);
+
+        // A poor performance brings less; a full team still gets something.
+        const std::vector<OwnedKit> full{ started[1] };
+        float good = 0.0f;
+        float poor = 0.0f;
+        for (int i = 0; i < 200; ++i) {
+            const auto roll = RollGearHaul(tables, full, 3, 3, 1.0f, cfg.loot, rng);
+            CHECK(roll.member == -1 && !roll.ids.empty());
+            good += roll.points;
+            poor += RollGearHaul(tables, full, 3, 3, 0.2f, cfg.loot, rng).points;
+        }
+        CHECK(poor < good * 0.8f);
+
+        // Sparse pools still pay out; an empty one doesn't crash.
+        CHECK(RollGearHaul(BuildGearTables({}, weapons), {}, 5, 5, 1.0f, cfg.loot, rng).ids.size() == 1);
+        CHECK(!RollGearHaul(BuildGearTables({ { 1, 4, 500.0f, "x" } }, {}), {}, 1, 1, 1.0f, cfg.loot, rng).ids.empty());
+        CHECK(RollGearHaul({}, bare, 1, 1, 1.0f, cfg.loot, rng).ids.empty());
     }
 
     using nffa::mission::Distance2D;
@@ -613,7 +811,7 @@ int main() {
         using nffa::mutation::RollForFollower;
         using nffa::mutation::SanitizePendingTalks;
         using nffa::mutation::TalkKind;
-        using nffa::mutation::TeamPowerMultiplier;
+        using nffa::mutation::MemberPowerFactor;
 
         CHECK(std::string(MutIdName(MutId::ScarFace)) == "ScarFace");
         CHECK(MutIdFromName("VampireCosmetic") == MutId::VampireCosmetic);
@@ -925,8 +1123,15 @@ int main() {
         auto mod2 = MemberScoreMod(&st, nffa::mission::Family::Combat, { "wilderness" }, 0.0f);
         CHECK(!mod2.refuse);
 
-        float team = TeamPowerMultiplier(L, { "a", "b" }, { mod2, mod2 });
-        CHECK(team >= 0.45f && team <= 1.6f);
+        CHECK(MemberPowerFactor(mod) == 0.55f);
+        CHECK(MemberPowerFactor(mod2) == mod2.powerMult);
+        {
+            // Withdrawal weakens only its owner, so bringing them still helps.
+            FollowerState sick;
+            sick.withdrawalUntilDays = 5.0f;
+            const auto sickMod = MemberScoreMod(&sick, nffa::mission::Family::Combat, {}, 1.0f);
+            CHECK(335.0f + 335.0f + 200.0f * MemberPowerFactor(sickMod) == 820.0f);
+        }
 
         auto j = LedgerToJson(L);
         Ledger L2;

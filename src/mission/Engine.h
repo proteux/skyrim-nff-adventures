@@ -141,6 +141,11 @@ namespace nffa::mission {
         std::string PortraitScope() const;
         std::string EnsurePortraitScope();
 
+        // Staged teams follow their members' current gear and supplies until Dispatch.
+        void RefreshPendingOdds();
+        // Re-read scoring.json and re-rate the open contracts.
+        void ReloadScoring();
+
         bool ShowChanceDetails() const;
         void SetShowChanceDetails(bool v);
 
@@ -190,8 +195,9 @@ namespace nffa::mission {
         std::string ActorKeyUnlocked(std::uint32_t formId) const;
         // Caller holds mx_. Stars highest permanent skill when focus is empty.
         std::string EnsureSkillFocusUnlocked(std::uint32_t formId);
-        void ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
-            const std::vector<std::uint32_t>& memberIds);
+        // Traits and withdrawal scale only their owner's Power.
+        float TraitFactorUnlocked(std::uint32_t formId, const MissionOffer& offer) const;
+        void RefreshPendingOddsUnlocked();
         void ApplyTrackSera();
         void SyncTalkTrackUnlocked();
         void SyncRosterTrackUnlocked();

@@ -18,6 +18,7 @@
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
 #include "mission/Score.h"
+#include "mission/Scoring.h"
 #include "mission/SkillFocus.h"
 #include "model/FormRef.h"
 #include "mutation/Apply.h"
@@ -33,6 +34,7 @@
 #include "mutation/ScoreMods.h"
 #include "mutation/SoftDeps.h"
 #include "mutation/ViceApply.h"
+#include "portrait/Settings.h"
 
 #include <algorithm>
 #include <chrono>
@@ -322,6 +324,7 @@ namespace nffa::mission {
 
     void Engine::RevertForLoad() {
         game::RestoreWaitingOutfits({});
+        game::RestoreWaitingEquips({});
         auto members = WipeState();
         for (auto id : members) {
             game::CancelDepart(id);
@@ -538,25 +541,11 @@ namespace nffa::mission {
         return ref.empty() ? std::string{} : ref.key();
     }
 
-    void Engine::ApplyMutationScoreUnlocked(TeamScore& team, const MissionOffer& offer,
-        const std::vector<std::uint32_t>& memberIds) {
-        std::vector<std::string> keys;
-        std::vector<mutation::MemberMod> mods;
-        const float now = NowDays();
-        for (auto id : memberIds) {
-            const auto key = ActorKeyUnlocked(id);
-            keys.push_back(key);
-            const mutation::FollowerState* st = nullptr;
-            if (!key.empty()) {
-                auto it = mutations_.followers.find(key);
-                if (it != mutations_.followers.end()) {
-                    st = &it->second;
-                }
-            }
-            mods.push_back(mutation::MemberScoreMod(st, offer.family, offer.tags, now));
-        }
-        const float mult = mutation::TeamPowerMultiplier(mutations_, keys, mods);
-        team.teamPower *= mult;
+    float Engine::TraitFactorUnlocked(std::uint32_t formId, const MissionOffer& offer) const {
+        const auto key = ActorKeyUnlocked(formId);
+        const auto it = key.empty() ? mutations_.followers.end() : mutations_.followers.find(key);
+        const auto* st = it != mutations_.followers.end() ? &it->second : nullptr;
+        return mutation::MemberPowerFactor(mutation::MemberScoreMod(st, offer.family, offer.tags, NowDays()));
     }
 
     MissionOffer Engine::OfferSnapshotFromActive(const ActiveMission& m) const {
@@ -660,7 +649,7 @@ namespace nffa::mission {
             actors.push_back(a);
             auto mp = ScoreMember(a, offer.family, game::NormalOutfitChest(a));
             mp.consumable = ConsumablePowerForMember(consumables, id);
-            mp.total += mp.consumable;
+            mp.total = (mp.total + mp.consumable) * TraitFactorUnlocked(id, offer);
             consumablePower += mp.consumable;
             powers.push_back(mp);
         }
@@ -681,25 +670,29 @@ namespace nffa::mission {
                 { "match", AppropriatenessHint(c.appropriateness) } });
         }
         auto team = ScoreTeam(powers, offer);
-        ApplyMutationScoreUnlocked(team, offer, memberIds);
+        std::vector<std::string> keys;
+        for (auto id : memberIds) {
+            keys.push_back(ActorKeyUnlocked(id));
+        }
+        team.teamPower *= mutation::BondTeamMultiplier(mutations_, keys);
+        const auto cfg = CurrentScoring();
         team.demandsMet.clear();
         team.gateFactor = 1.0f;
         for (const auto& d : offer.demands) {
             const bool met = DemandMet(actors, d);
             team.demandsMet.push_back(met);
             if (!met) {
-                team.gateFactor *= 0.35f;
+                team.gateFactor *= cfg->team.unmetRequirement;
             }
         }
         // Empty roster is 0% — do not apply the SuccessChance floor (that is for underpowered teams).
         team.successChance =
-            powers.empty() ? 0.0f : SuccessChance(team.teamPower, team.gateFactor, offer.requirement);
+            powers.empty() ? 0.0f : SuccessChance(team.teamPower, team.gateFactor, offer.requirement, cfg->odds);
         const float workHours = offer.durationHours;
         const float travelHours = game::RoundTripTravelHours(memberIds, offer.zone);
         const float totalHours = game::MissionHours(workHours, memberIds, offer.zone);
         j["teamPower"] = team.teamPower;
         j["successChance"] = team.successChance;
-        j["undersizeFactor"] = team.undersizeFactor;
         j["gateFactor"] = team.gateFactor;
         j["consumablePower"] = consumablePower;
         j["consumables"] = std::move(consJson);
@@ -839,6 +832,38 @@ namespace nffa::mission {
             }
         }
         return "ok";
+    }
+
+    void Engine::RefreshPendingOddsUnlocked() {
+        for (auto& m : active_) {
+            if (!m.pending || m.completed || m.memberFormIds.empty() ||
+                std::ranges::any_of(m.memberFormIds, [](auto id) { return !game::ActorByFormId(id); })) {
+                continue;
+            }
+            const auto preview =
+                PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(m), m.memberFormIds, m.consumables);
+            m.successChance = preview.value("successChance", m.successChance);
+        }
+    }
+
+    void Engine::RefreshPendingOdds() {
+        std::lock_guard lock(mx_);
+        RefreshPendingOddsUnlocked();
+    }
+
+    void Engine::ReloadScoring() {
+        std::vector<std::string> warnings;
+        LoadScoringFile(portrait::GameDir() / "Data" / "SKSE" / "Plugins" / "NFFAdventures" / "scoring.json",
+            warnings);
+        for (const auto& w : warnings) {
+            logger::warn("scoring.json: {}", w);
+        }
+        const auto cfg = CurrentScoring();
+        std::lock_guard lock(mx_);
+        for (auto& offer : offers_) {
+            offer.requirement = RequirementFor(offer.tier, offer.difficulty, cfg->mission);
+        }
+        game::RefreshGearSets();
     }
 
     std::string Engine::UpdatePendingMissionUnlocked(const std::string& missionId,
@@ -1032,6 +1057,8 @@ namespace nffa::mission {
 
     void Engine::ActivatePendingMissionsUnlocked(
         std::vector<std::pair<std::vector<std::uint32_t>, std::string>>* outDeparts) {
+        // Gear may have changed since they were staged; the odds are fixed from here on.
+        RefreshPendingOddsUnlocked();
         const float now = NowDays();
         for (auto& m : active_) {
             if (!m.pending || m.completed) {
@@ -1353,7 +1380,7 @@ namespace nffa::mission {
         }
 
         if (success) {
-            const float perf = PerformanceFromChance(m.successChance);
+            const float perf = PerformanceFromChance(m.successChance, CurrentScoring()->odds);
             auto types = m.rewardTypes;
             if (types.empty()) {
                 types = { RewardType::Gold, RewardType::Collectables, RewardType::Smithing };
@@ -2506,6 +2533,10 @@ namespace nffa::mission {
         for (const auto& ref : game::WaitingOutfitRefs()) {
             j["waitingOutfits"].push_back(ref);
         }
+        j["waitingEquips"] = nlohmann::json::array();
+        for (const auto& [actor, item] : game::WaitingEquipRefs()) {
+            j["waitingEquips"].push_back({ { "actor", actor }, { "item", item } });
+        }
         j["mutations"] = mutation::LedgerToJson(mutations_);
         return j;
     }
@@ -2878,6 +2909,18 @@ namespace nffa::mission {
                 waiting.push_back(ref);
             }
             game::RestoreWaitingOutfits(waiting);
+        }
+        if (const auto it = j.find("waitingEquips"); it != j.end() && it->is_array()) {
+            std::vector<std::pair<model::FormRef, model::FormRef>> equips;
+            for (const auto& node : *it) {
+                if (!node.is_object() || !node.contains("actor") || !node.contains("item")) {
+                    continue;
+                }
+                auto& [actor, item] = equips.emplace_back();
+                from_json(node["actor"], actor);
+                from_json(node["item"], item);
+            }
+            game::RestoreWaitingEquips(equips);
         }
         mutations_.clear();
         if (j.contains("mutations")) {

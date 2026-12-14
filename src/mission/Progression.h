@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mission/Scoring.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -117,12 +119,12 @@ namespace nffa::mission {
         return false;
     }
 
-    // Success-gate requirement (team power); difficulty stars affect odds. Tier 2+ needs 25% more.
-    inline float RequirementFor(int tier, int difficulty) {
+    // Power the team is measured against. Each tier has its own base; stars add a share of it.
+    inline float RequirementFor(int tier, int difficulty, const MissionScoring& cfg) {
         const int t = std::clamp(tier, 1, 5);
         const int d = std::clamp(difficulty, 1, 5);
-        const float base = 40.0f + 40.0f * static_cast<float>(t) + 18.0f * static_cast<float>(d);
-        return t >= 2 ? std::ceil(base * 1.25f) : base;
+        return std::round(cfg.tiers[static_cast<std::size_t>(t - 1)] *
+                          (1.0f + cfg.perStar * static_cast<float>(d - 1)));
     }
 
     // Dispatch gold baseline before rarity cost factor. Tier weighs slightly harder than difficulty.

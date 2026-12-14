@@ -297,7 +297,7 @@ namespace nffa::mission {
             o.difficulty = difficulty;
             o.rarity = rarity;
             o.durationHours = WorkHours(tier, difficulty);
-            o.requirement = RequirementFor(tier, difficulty);
+            o.requirement = RequirementFor(tier, difficulty, CurrentScoring()->mission);
 
             const int skillsToUse = SkillDemandCount(tier, rarity, arch.skillCount);
             const float skillMin = SkillMinForTier(tier);

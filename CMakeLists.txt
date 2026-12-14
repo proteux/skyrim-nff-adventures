@@ -29,6 +29,8 @@ add_library(nffa_core STATIC
     src/portrait/Crop.cpp
     src/portrait/History.cpp
     src/mission/Catalog.cpp
+    src/mission/Scoring.cpp
+    src/mission/GearLoot.cpp
     src/model/Slots.cpp
     src/mutation/Bonds.cpp
     src/mutation/Catalog.cpp
@@ -106,5 +108,6 @@ if(BUILD_TESTING)
     add_executable(nffa_tests tests/main.cpp)
     target_include_directories(nffa_tests PRIVATE src)
     target_link_libraries(nffa_tests PRIVATE nffa_core nlohmann_json::nlohmann_json)
+    target_compile_definitions(nffa_tests PRIVATE NFFA_SCORING_JSON="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/scoring.json")
     add_test(NAME nffa_tests COMMAND nffa_tests)
 endif()
