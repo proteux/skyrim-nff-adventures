@@ -41,13 +41,11 @@
     "unmetRequirement": 0.35
   },
   "odds": {
-    "evenMatch": 40.0,
-    "sureMatch": 1.43,
     "min": 15.0,
     "max": 95.0
   },
   "mission": {
-    "tiers": [260.0, 345.0, 455.0, 550.0, 725.0],
+    "tiers": [370.0, 495.0, 650.0, 785.0, 1035.0],
     "perStar": 0.08
   },
   "loot": {

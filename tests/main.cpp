@@ -86,7 +86,7 @@ int main() {
 
         // One changed value sticks; bad ones keep their default and are reported.
         const auto partial = ParseScoring(R"({ "power": { "perLevel": 3, "perSkillPoint": "x", "gear": -1, "spells": 1 },
-            "odds": { "evenMatch": 40, "sureMatch": 1, "min": 90, "max": 20 },
+            "odds": { "min": 90, "max": 20 },
             "mission": { "tiers": [1, 2, 3], "perStar": 0.1 } })", warnings);
         CHECK(partial.power.perLevel == 3.0f);
         CHECK(partial.power.perSkillPoint == 1.5f);
@@ -110,14 +110,13 @@ int main() {
         CHECK(20.0f * w.perLevel + 50.0f * w.perSkillPoint + 440.0f * w.gear == 335.0f);
     }
 
-    CHECK(SuccessChance(100.0f, 1.0f, 100.0f) == 40.0f);
+    CHECK(SuccessChance(50.0f, 1.0f, 100.0f) == 50.0f);
+    CHECK(SuccessChance(100.0f, 1.0f, 100.0f) == 95.0f);
     CHECK(SuccessChance(0.0f, 1.0f, 1000.0f) == 15.0f);
     CHECK(SuccessChance(10000.0f, 1.0f, 0.0f) == 95.0f);
-    CHECK(SuccessChance(100.0f, 0.35f, 100.0f) < 40.0f);
-    CHECK(std::fabs(SuccessChance(143.0f, 1.0f, 100.0f) - 95.0f) < 0.01f);
-    CHECK(SuccessChance(150.0f, 1.0f, 100.0f) == 95.0f);
+    CHECK(std::fabs(SuccessChance(100.0f, 0.35f, 100.0f) - 35.0f) < 0.01f);
     // Odds depend on the ratio alone.
-    CHECK(std::fabs(SuccessChance(120.0f, 1.0f, 100.0f) - SuccessChance(1200.0f, 1.0f, 1000.0f)) < 0.01f);
+    CHECK(std::fabs(SuccessChance(60.0f, 1.0f, 100.0f) - SuccessChance(600.0f, 1.0f, 1000.0f)) < 0.01f);
 
     CHECK(RecallRefund(100) == 50);
     CHECK(RecallRefund(1) == 0);
@@ -304,12 +303,12 @@ int main() {
         const float matchQ = ConsumableQuality(50.0f, 60.0f, 200.0f);
         const float matchP = ConsumablePower(matchQ, 1.0f);
         CHECK(matchP >= 20.0f && matchP <= 24.0f);
-        // One excellent matching supply is a real push at Tier 1 and a nudge at Tier 5.
+        // One excellent matching supply helps at Tier 1 and is a nudge at Tier 5.
         const auto supplyGain = [&](float need) {
-            return SuccessChance(need + matchP, 1.0f, need) - SuccessChance(need, 1.0f, need);
+            return SuccessChance(need * 0.5f + matchP, 1.0f, need) - SuccessChance(need * 0.5f, 1.0f, need);
         };
-        CHECK(supplyGain(260.0f) >= 8.0f && supplyGain(260.0f) <= 13.0f);
-        CHECK(supplyGain(1015.0f) >= 2.0f && supplyGain(1015.0f) <= 4.0f);
+        CHECK(supplyGain(370.0f) >= 5.0f && supplyGain(370.0f) <= 7.0f);
+        CHECK(supplyGain(1366.0f) >= 1.0f && supplyGain(1366.0f) <= 2.0f);
 
         const float missP = ConsumablePower(matchQ, BestAppropriateness({ fortifySmith }, Family::Arcane, arcaneDemands));
         CHECK(missP < 3.0f);
@@ -384,7 +383,7 @@ int main() {
 
         CHECK(RequirementFor(1, 1) < RequirementFor(1, 5));
         CHECK(RequirementFor(1, 5) < RequirementFor(5, 5));
-        CHECK(RequirementFor(1, 1) == 260.0f);
+        CHECK(RequirementFor(1, 1) == 370.0f);
         CHECK(RequirementFor(5, 5) > RequirementFor(5, 1));
         // Balance anchors: three followers wearing a tier's kit, at the level they reach by then,
         // are near certain there and need enchanting, tempering or levels for the next tier.
@@ -398,11 +397,11 @@ int main() {
                                               cfg.loot.kits[i] * cfg.power.gear);
                 const float home = SuccessChance(team, 1.0f, RequirementFor(t, t));
                 if (t == 5) {
-                    CHECK(home >= 67.0f && home <= 73.0f);
+                    CHECK(home >= 83.0f && home <= 89.0f);
                 } else {
                     CHECK(home >= 93.0f);
                     const float next = SuccessChance(team, 1.0f, RequirementFor(t + 1, t + 1));
-                    CHECK(next >= 38.0f && next <= 55.0f);
+                    CHECK(next >= 68.0f && next <= 80.0f);
                 }
             }
         }

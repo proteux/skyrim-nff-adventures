@@ -125,18 +125,12 @@ namespace nffa::mission {
         team.Read("unmetRequirement", s.team.unmetRequirement);
 
         Section odds(root, "odds", warnings);
-        odds.Read("evenMatch", s.odds.evenMatch);
-        odds.Read("sureMatch", s.odds.sureMatch, true);
         odds.Read("min", s.odds.min);
         odds.Read("max", s.odds.max);
         if (s.odds.min >= s.odds.max || s.odds.max > 100.0f) {
             warnings.emplace_back("odds: min must be below max, and max at most 100; using defaults for both");
             s.odds.min = OddsScoring{}.min;
             s.odds.max = OddsScoring{}.max;
-        }
-        if (s.odds.sureMatch <= 1.0f || s.odds.evenMatch >= s.odds.max) {
-            warnings.emplace_back("odds: sureMatch must be above 1 and evenMatch below max; using default odds");
-            s.odds = OddsScoring{};
         }
 
         Section mission(root, "mission", warnings);

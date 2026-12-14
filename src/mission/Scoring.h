@@ -59,14 +59,12 @@ namespace nffa::mission {
         bool operator==(const TeamScoring&) const = default;
     };
     struct OddsScoring {
-        float evenMatch = 40.0f;  // % when team Power equals the requirement
-        float sureMatch = 1.43f;  // team Power / requirement that reaches max
         float min = 15.0f;
         float max = 95.0f;
         bool operator==(const OddsScoring&) const = default;
     };
     struct MissionScoring {
-        std::array<float, 5> tiers{ 260.0f, 345.0f, 455.0f, 550.0f, 725.0f };  // at 1 star
+        std::array<float, 5> tiers{ 370.0f, 495.0f, 650.0f, 785.0f, 1035.0f };  // Power for a sure thing at 1 star
         float perStar = 0.08f;
         bool operator==(const MissionScoring&) const = default;
     };

@@ -692,6 +692,7 @@ namespace nffa::mission {
         const float travelHours = game::RoundTripTravelHours(memberIds, offer.zone);
         const float totalHours = game::MissionHours(workHours, memberIds, offer.zone);
         j["teamPower"] = team.teamPower;
+        j["requirement"] = offer.requirement;
         j["successChance"] = team.successChance;
         j["gateFactor"] = team.gateFactor;
         j["consumablePower"] = consumablePower;
@@ -862,6 +863,12 @@ namespace nffa::mission {
         std::lock_guard lock(mx_);
         for (auto& offer : offers_) {
             offer.requirement = RequirementFor(offer.tier, offer.difficulty, cfg->mission);
+        }
+        // Staged missions too; dispatched ones keep the odds they left with.
+        for (auto& m : active_) {
+            if (m.pending && !m.completed) {
+                m.requirement = RequirementFor(m.tier, m.difficulty, cfg->mission);
+            }
         }
         game::RefreshGearSets();
     }

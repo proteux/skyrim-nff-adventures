@@ -3951,6 +3951,16 @@ function renderWells() {
   });
 }
 
+// Team Power against what the contract needs; their ratio is the success chance.
+function powerLineHtml(offer, p) {
+  const need = Math.round(p?.requirement ?? offer?.requirement ?? 0);
+  if (!need) return '';
+  if (!p || !state.members.length) return `<br/><strong>Power needed</strong> ${need}`;
+  const gate = Number(p.gateFactor ?? 1);
+  const cut = gate < 1 ? ` · counts as ${Math.round(p.teamPower * gate)} until the gates are met` : '';
+  return `<br/><strong>Power</strong> ${Math.round(p.teamPower)} / ${need} needed${cut}`;
+}
+
 function renderChance() {
   const p = state.preview;
   const pctEl = document.getElementById('chancePct');
@@ -4001,7 +4011,7 @@ function renderChance() {
     const pending = offer && (offer.demands || []).length
       ? demandChipsHtml(offer.demands)
       : (offer ? 'No skill gates on this contract.' : 'Select a contract and fill the wells.');
-    facts.innerHTML = pending;
+    facts.innerHTML = pending + powerLineHtml(offer, null);
     bindStagingDemandClicks(facts);
     return;
   }
@@ -4017,9 +4027,9 @@ function renderChance() {
   const dem = demandChipsHtml(p.demands || []);
   const consPower = Number(p.consumablePower || 0);
   const detail = state.data?.showChanceDetails
-    ? `<br/><strong>Power</strong> ${Math.round(p.teamPower)} · gates ×${Number(p.gateFactor).toFixed(2)}${consPower > 0 ? ` · supplies +${Math.round(consPower)}` : ''}`
+    ? `<br/>Gates ×${Number(p.gateFactor).toFixed(2)}${consPower > 0 ? ` · supplies +${Math.round(consPower)}` : ''}`
     : '';
-  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${detail}`;
+  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${detail}`;
   bindStagingDemandClicks(facts);
 }
 

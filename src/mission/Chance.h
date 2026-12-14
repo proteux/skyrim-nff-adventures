@@ -10,13 +10,12 @@
 
 namespace nffa::mission {
     // Pure formulas shared by Engine, Preview, and offline tests.
+    // Share of the required Power the team brings, as a percentage.
     inline float SuccessChance(float teamPower, float gateFactor, float requirement, const OddsScoring& cfg) {
         if (requirement <= 0.0f) {
             return cfg.max;
         }
-        const float ratio = teamPower * gateFactor / requirement;
-        const float raw = cfg.evenMatch + (ratio - 1.0f) * (cfg.max - cfg.evenMatch) / (cfg.sureMatch - 1.0f);
-        return std::clamp(raw, cfg.min, cfg.max);
+        return std::clamp(100.0f * teamPower * gateFactor / requirement, cfg.min, cfg.max);
     }
 
     inline std::int32_t RecallRefund(std::int32_t goldSpent) { return goldSpent / 2; }
