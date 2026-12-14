@@ -77,10 +77,13 @@ namespace nffa::portrait {
         ResetBoothUi();
     }
 
-    bool CanCaptureNearPlayer(RE::Actor* target) {
+    bool IsNearPlayer(RE::Actor* target) {
         const auto* player = RE::PlayerCharacter::GetSingleton();
-        return target && player && target != player && !player->IsOnMount() && target->Is3DLoaded() &&
-               IsInPlayersSpace(target, player);
+        return target && player && target != player && target->Is3DLoaded() && IsInPlayersSpace(target, player);
+    }
+
+    bool CanCaptureNearPlayer(RE::Actor* target) {
+        return IsNearPlayer(target) && !RE::PlayerCharacter::GetSingleton()->IsOnMount();
     }
 
     RE::Actor* FindLiveTarget() {

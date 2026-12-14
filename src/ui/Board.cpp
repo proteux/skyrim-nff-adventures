@@ -308,6 +308,7 @@ namespace nffa::ui {
                     { "hasNormalChest", chest != nullptr },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
+                    { "nearby", portrait::IsNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
                     { "focusSkill", eng.EnsureSkillFocus(id) },
                     { "levelProgress", eng.CharLevelProgress(id) },
@@ -333,6 +334,7 @@ namespace nffa::ui {
                 arr.push_back({ { "formId", id }, { "status", FollowerStatus(actor, active) },
                     { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
+                    { "nearby", portrait::IsNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
                     { "location", ActorPlaceName(actor) } });
             }
@@ -594,13 +596,17 @@ namespace nffa::ui {
         }
 
         // Gear is fixed while they are out: their odds were set at Dispatch, so moving a kit to
-        // another team mid-mission would count it twice.
+        // another team mid-mission would count it twice. Otherwise gear is handed over in person.
         bool KitLocked(std::uint32_t followerId) {
             for (const auto& m : mission::Engine::Get().Active()) {
                 if (!m.completed && !m.pending && std::ranges::find(m.memberFormIds, followerId) != m.memberFormIds.end()) {
                     Notify("They are on a mission - change their gear when they return");
                     return true;
                 }
+            }
+            if (!portrait::IsNearPlayer(game::ActorByFormId(followerId))) {
+                Notify("Travel to them to change their gear");
+                return true;
             }
             return false;
         }

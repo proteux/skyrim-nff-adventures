@@ -3287,6 +3287,7 @@ function patchRosterLive() {
       if (f.canCapture) btn.removeAttribute('title');
       else btn.title = 'Must be in the same cell or worldspace (and loaded)';
     }
+    patchKitLock(card, f);
     const trackBtn = card.querySelector('.track');
     if (trackBtn) {
       trackBtn.classList.toggle('on', !!f.tracked);
@@ -3385,6 +3386,7 @@ window.__nffa = {
       f.status = u.status;
       f.injuryHours = u.injuryHours;
       f.canCapture = u.canCapture;
+      f.nearby = u.nearby;
       if ('location' in u) f.location = u.location;
     });
     patchActiveTimers();
@@ -4687,12 +4689,33 @@ function suitsText(f) {
   return `Best in ${s.best} (${others}).`;
 }
 
+// Why their gear can't be changed right now, or ''.
+function kitLockReason(f) {
+  if (f.status === 'OnMission') return 'On a mission — change their gear when they return';
+  return f.nearby ? '' : 'Travel to them to change their gear';
+}
+
+function kitHint(f) {
+  return kitLockReason(f) || (f.hasNormalChest
+    ? 'Armor goes to their NFF Normal chest and is worn without custom enchantments or tempering.'
+    : 'No NFF Normal outfit. They put on anything better than what they wear.');
+}
+
+// Runs on every tick, so the buttons unlock as the player reaches them.
+function patchKitLock(card, f) {
+  const reason = kitLockReason(f);
+  card.querySelectorAll('.send-kit, .apply-kit, .keep-best, .recall').forEach(btn => {
+    btn.disabled = !!reason || (btn.classList.contains('recall') && !(f.hasAdventureKit && btn.dataset.recall));
+    btn.title = reason || btn.dataset.tip || '';
+  });
+  const hint = card.querySelector('.kit-hint');
+  if (hint) hint.textContent = kitHint(f);
+}
+
 function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
   const items = f.equipment || [];
-  const locked = f.status === 'OnMission';
-  const lockAttr = locked ? ' disabled title="On a mission — change their gear when they return"' : '';
   const rows = items.length
     ? `<div class="equip-list">${items.map(e => {
         const count = e.count > 1 ? ` ×${e.count}` : '';
@@ -4700,24 +4723,22 @@ function equipmentHtml(f) {
         return `<div class="equip-row${e.equipped ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
       <span class="val" title="${e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
-      <button type="button" class="recall" data-recall="${esc(fid)}"${lockAttr || ` title="Return to your inventory"${hasKit && fid ? '' : ' disabled'}`}>Recall</button>
+      <button type="button" class="recall" data-recall="${esc(fid)}" data-tip="Return to your inventory">Recall</button>
       <span class="meta">${gearKindHtml(e)}${e.equipped ? `<span> · </span><span class="worn-tag">Equipped${e.equippedCount > 1 ? ` ×${e.equippedCount}` : ''}</span>` : ''}</span>
     </div>`;
       }).join('')}</div>`
     : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No gear on file'}</p>`;
   const applyBtn = hasChest
-    ? `<button type="button" class="btn ghost apply-kit"${lockAttr}>Apply outfit</button>`
+    ? `<button type="button" class="btn ghost apply-kit">Apply outfit</button>`
     : '';
   const footer = hasKit
     ? `<div class="equip-footer">
         <div class="equip-actions">
-          <button type="button" class="btn send-kit"${lockAttr}>Send kit…</button>
+          <button type="button" class="btn send-kit">Send kit…</button>
           ${applyBtn}
-          <button type="button" class="btn ghost keep-best"${lockAttr || ' title="Equip the best piece per slot and return the rest"'}>Keep best</button>
+          <button type="button" class="btn ghost keep-best" data-tip="Equip the best piece per slot and return the rest">Keep best</button>
         </div>
-        <p class="equip-hint">${hasChest
-          ? 'Armor goes to their NFF Normal chest and is worn without custom enchantments or tempering.'
-          : 'No NFF Normal outfit. They put on anything better than what they wear.'}</p>
+        <p class="equip-hint kit-hint">${kitHint(f)}</p>
       </div>`
     : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
   return `<div class="equip-panel">
@@ -4973,6 +4994,7 @@ function fillRosterCard(el, f) {
       </div>
     </div>`;
   el.dataset.sig = rosterCardSig(f);
+  patchKitLock(el, f);
   bindRosterCard(el, f);
 }
 
@@ -4988,6 +5010,7 @@ function updateRosterCard(el, f) {
     return;
   }
   // Soft live fields without rebuilding the portrait.
+  patchKitLock(el, f);
   const btn = el.querySelector('.capture');
   if (btn) {
     btn.disabled = !f.canCapture;
