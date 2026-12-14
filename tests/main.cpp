@@ -236,6 +236,9 @@ int main() {
 
         CHECK(RequirementFor(1, 1) < RequirementFor(1, 5));
         CHECK(RequirementFor(1, 5) < RequirementFor(5, 5));
+        CHECK(RequirementFor(1, 1) == 98.0f);   // tier 1 unscaled
+        CHECK(RequirementFor(2, 1) == 173.0f);  // 138 * 1.25, rounded up
+        CHECK(RequirementFor(5, 5) == 413.0f);  // 330 * 1.25, rounded up
         CHECK(SkillMinForTier(1) == 32.0f);
         CHECK(SkillMinForTier(5) == 80.0f);
         CHECK(ResistMinForTier(2) == 20.0f);

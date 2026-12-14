@@ -117,11 +117,12 @@ namespace nffa::mission {
         return false;
     }
 
-    // Success-gate requirement; difficulty stars affect odds.
+    // Success-gate requirement (team power); difficulty stars affect odds. Tier 2+ needs 25% more.
     inline float RequirementFor(int tier, int difficulty) {
         const int t = std::clamp(tier, 1, 5);
         const int d = std::clamp(difficulty, 1, 5);
-        return 40.0f + 40.0f * static_cast<float>(t) + 18.0f * static_cast<float>(d);
+        const float base = 40.0f + 40.0f * static_cast<float>(t) + 18.0f * static_cast<float>(d);
+        return t >= 2 ? std::ceil(base * 1.25f) : base;
     }
 
     // Dispatch gold baseline before rarity cost factor. Tier weighs slightly harder than difficulty.
