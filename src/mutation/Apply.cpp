@@ -170,14 +170,19 @@ namespace nffa::mutation {
 
         // Single appearance pipeline for live followers and portrait clones.
         // Add new *visual* mut effects here (or in a helper this calls) — never live-only.
-        void ApplyAppearanceVisualsImpl(RE::Actor* actor, FollowerState& state, AppearanceKind kind) {
+        // allowRebuild only matters for the booth: see ApplyBoothAppearance.
+        void ApplyAppearanceVisualsImpl(RE::Actor* actor, FollowerState& state, AppearanceKind kind,
+            bool allowRebuild = true) {
             CoalesceVampMut(state);
             CoalesceWereMut(state);
 
             const bool booth = kind == AppearanceKind::Booth;
+            const bool canRebuild = !booth || (allowRebuild && actor->Is3DLoaded());
             ApplyBody(actor, state);
             ApplyOverlays(actor, state, /*rebuildAssignments=*/!booth);
-            ApplyHair(actor, state);
+            if (canRebuild) {
+                ApplyHair(actor, state);  // resets 3D when the hair part changes
+            }
             ApplyHairTint(actor, state, /*bypassGrace=*/booth);
             ApplyEyes(actor, state,
                 EyesApplyOpts{
@@ -191,14 +196,15 @@ namespace nffa::mutation {
             if (booth) {
                 const bool hairShift =
                     !state.hairChosen.empty() || state.Has(MutId::HairShift);
-                if (hairShift) {
+                if (hairShift && canRebuild) {
                     RefreshFaceGenAppearance(actor);
                     actor->DoReset3D(false);
                     actor->Update3DModel();
                 }
                 logger::info(
-                    "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={} haunted={}",
+                    "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={} rebuild={} haunted={}",
                     actor->GetFormID(), state.key, state.hairTintRgb, !state.eyesChosen.empty(), hairShift,
+                    hairShift && canRebuild,
                     state.Has(MutId::Haunted));
             }
         }
@@ -547,8 +553,11 @@ namespace nffa::mutation {
         ApplyAppearanceVisualsImpl(actor, state, kind);
     }
 
-    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state) {
-        ApplyAppearanceVisuals(clone, state, AppearanceKind::Booth);
+    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state, bool allowRebuild) {
+        if (!clone) {
+            return;
+        }
+        ApplyAppearanceVisualsImpl(clone, state, AppearanceKind::Booth, allowRebuild);
     }
 
     void ApplyFollower(RE::Actor* actor, FollowerState& state) {

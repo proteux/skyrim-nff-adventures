@@ -371,7 +371,8 @@ namespace nffa::portrait {
         copy->EnableAI(false);
         copy->SetCollision(false);
         copy->SetScale(static_cast<float>(target->GetReferenceRuntimeData().refScale) / 100.0F);
-        SyncCloneBody(target, copy);
+        // 3D is still loading on a worker thread: no rebuilds until TrySettleCloneAppearance.
+        SyncCloneBody(target, copy, /*mirrorOBody=*/true, /*allowRebuild=*/false);
         CopyWornArmor(target, copy);
         MarkCloneFaction(copy);
         TrackClone(copy);
@@ -414,7 +415,7 @@ namespace nffa::portrait {
             return;
         }
         ForceFadeVisible(copy);
-        SyncCloneBody(target, copy);
+        SyncCloneBody(target, copy, /*mirrorOBody=*/true, /*allowRebuild=*/false);
         CopyWornArmor(target, copy);
         // Some follower skins claim the head biped slot with no head ARMA (MinMin SkinNaked).
         // Equip then kills FaceGen on PlaceAtMe clones — repair before settle/tint.
@@ -490,7 +491,7 @@ namespace nffa::portrait {
             }
         }
         // Morphs/MTF mirror + ApplyBoothAppearance even if clone head stayed incomplete.
-        SyncCloneBody(target, copy, /*mirrorOBody=*/false);
+        SyncCloneBody(target, copy, /*mirrorOBody=*/false, /*allowRebuild=*/true);
         cloneAppearanceSettled_ = true;
         logger::info("Portrait stage: FaceGen head ready — muts reapplied on {:08X} headGeoms={}", copyId_,
             CountHeadLikeGeoms(copy));

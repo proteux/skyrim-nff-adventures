@@ -19,7 +19,9 @@ namespace nffa::mutation {
 
     // Portrait booth: ApplyAppearanceVisuals(..., Booth). Foreign layers (MTF/OBody/alpha)
     // stay in BodySync mirrors.
-    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state);
+    // allowRebuild: hair rebuilds reset the clone's 3D. Pass true only once its head has loaded;
+    // resetting while the engine is still loading it on a worker thread crashes the game.
+    void ApplyBoothAppearance(RE::Actor* clone, FollowerState& state, bool allowRebuild);
 
     // Debug: wipe muts/gear/talks and restore appearance immediately (overlays/hair/eyes/morphs/boons).
     void StripFollowerMutations(RE::Actor* actor, FollowerState& state);

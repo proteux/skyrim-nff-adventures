@@ -1745,7 +1745,7 @@ namespace nffa::mission {
         mutation::OnFollowerActivated(actor, &it->second, NowDays());
     }
 
-    void Engine::SyncCloneOverlays(RE::Actor* subject, RE::Actor* clone) {
+    void Engine::SyncCloneOverlays(RE::Actor* subject, RE::Actor* clone, bool allowRebuild) {
         if (!subject || !clone) {
             return;
         }
@@ -1762,7 +1762,7 @@ namespace nffa::mission {
         }
         // Reapply NFFA mut appearance (live soft paths). Foreign MTF overlays stay in BodySync
         // CopySubjectOverlaysToClone — PlaceAtMe does not inherit per-actor NiOverride.
-        mutation::ApplyBoothAppearance(clone, it->second);
+        mutation::ApplyBoothAppearance(clone, it->second, allowRebuild);
     }
 
     std::vector<std::string> Engine::PendingTalkKeysUnlocked() const {

@@ -166,7 +166,7 @@ namespace nffa::portrait {
         g_obody->SetOwner("NFFAdventures");
     }
 
-    void SyncCloneBody(RE::Actor* target, RE::Actor* clone, bool mirrorOBody) {
+    void SyncCloneBody(RE::Actor* target, RE::Actor* clone, bool mirrorOBody, bool allowRebuild) {
         if (!target || !clone || target == clone) {
             return;
         }
@@ -196,7 +196,7 @@ namespace nffa::portrait {
         }
 
         // Adventure overlay scars/paints — same soft-map assignments as the subject.
-        mission::Engine::Get().SyncCloneOverlays(target, clone);
+        mission::Engine::Get().SyncCloneOverlays(target, clone, allowRebuild);
         // MTF tattoos (+ any other RaceMenu overlay textures on the subject) — PlaceAtMe
         // clones start with an empty NiOverride store, so scars alone aren't enough.
         mutation::CopySubjectOverlaysToClone(target, clone);

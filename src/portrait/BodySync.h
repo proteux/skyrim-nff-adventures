@@ -9,5 +9,6 @@ namespace nffa::portrait {
 
     // Copy body morphs (and OBody preset when available) from target onto the preview clone.
     // Call at spawn, when 3D is ready, and once more shortly after (OBody may assign late on temp FormIDs).
-    void SyncCloneBody(RE::Actor* target, RE::Actor* clone, bool mirrorOBody = true);
+    // allowRebuild: let hair changes reset the clone's 3D. Only once its head has loaded.
+    void SyncCloneBody(RE::Actor* target, RE::Actor* clone, bool mirrorOBody, bool allowRebuild);
 }
