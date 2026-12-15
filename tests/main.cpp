@@ -947,6 +947,9 @@ int main() {
     // Mutation: conflicts, rolls, bonds, score mods, ledger JSON.
     {
         using nffa::mutation::BondPointsForMission;
+        using nffa::mutation::BondEdge;
+        using nffa::mutation::BondMultiplier;
+        using nffa::mutation::BondPairBonus;
         using nffa::mutation::BondTeamMultiplier;
         using nffa::mutation::BumpBond;
         using nffa::mutation::Conflicts;
@@ -1288,6 +1291,37 @@ int main() {
 
         CHECK(MemberPowerFactor(mod) == 0.55f);
         CHECK(MemberPowerFactor(mod2) == mod2.powerMult);
+        // The reasons shown on the roster account for the whole factor.
+        CHECK(mod.reasons.size() == 1 && mod.reasons[0].id == MutId::PhobiaUndead);
+        CHECK(mod.reasons[0].mult == MemberPowerFactor(mod));
+        {
+            FollowerState ranger;
+            ranger.Add(MutId::Woodswalker);
+            ranger.Add(MutId::Limp);
+            ranger.withdrawalUntilDays = 5.0f;
+            const auto wild = MemberScoreMod(&ranger, nffa::mission::Family::Dig, { "wilderness" }, 1.0f);
+            CHECK(wild.reasons.size() == 3 && wild.reasons[0].id == MutId::None);
+            float product = 1.0f;
+            for (const auto& r : wild.reasons) {
+                product *= r.mult;
+            }
+            CHECK(std::abs(product - MemberPowerFactor(wild)) < 0.0001f);
+            // A trait that doesn't apply to the contract is not a reason.
+            const auto city = MemberScoreMod(&ranger, nffa::mission::Family::Dig, {}, 9.0f);
+            CHECK(city.reasons.size() == 1 && city.reasons[0].id == MutId::Limp);
+
+            Ledger pair;
+            auto& lovers = pair.EnsureBond("p", "q");
+            lovers.kind = RelKind::Lover;
+            lovers.level = 2;
+            CHECK(std::abs(BondPairBonus(lovers) - 0.07f) < 0.0001f);
+            CHECK(BondTeamMultiplier(pair, { "p", "q" }) == BondMultiplier(BondPairBonus(lovers)));
+            CHECK(BondTeamMultiplier(pair, { "p", "r" }) == 1.0f);
+            BondEdge rivals;
+            rivals.kind = RelKind::Rival;
+            CHECK(BondPairBonus(rivals) < 0.0f);
+            CHECK(BondMultiplier(5.0f) == 1.35f && BondMultiplier(-5.0f) == 0.7f);
+        }
         {
             // Withdrawal weakens only its owner, so bringing them still helps.
             FollowerState sick;

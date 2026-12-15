@@ -33,6 +33,12 @@ namespace nffa::mutation {
 
     bool HasRomance(const Ledger& L, const std::string& key);
 
+    // One pair's share of the multiplier, e.g. 0.035 for level 1 lovers. Rivals are negative.
+    float BondPairBonus(const BondEdge& e);
+
+    // 1 + summed pair bonuses, kept within the allowed range.
+    float BondMultiplier(float pairBonuses);
+
     // Team power multiplier from bonds among members (keys). Silent chemistry.
     float BondTeamMultiplier(const Ledger& L, const std::vector<std::string>& memberKeys);
 }

@@ -1194,13 +1194,14 @@ body::before {
   margin: 8px 0 0;
   font-size: 11px; color: var(--muted); line-height: 1.35;
 }
-.chance .xp-line {
+.chance .fact-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   margin-top: 8px;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  font-size: 12px; color: var(--muted);
 }
-.chance .xp-line strong { color: var(--ember); font-weight: 700; }
-.chance .xp-line[hidden] { display: none; }
+.chance .fact-row .num { color: var(--muted); white-space: nowrap; }
+.chance .fact-row .num strong { font-size: 14px; font-weight: 700; }
+.chance .fact-row .num.short strong { color: var(--bad); }
+.chance .fact-row .num.enough strong { color: var(--ok); }
 .zone-thumb {
   width: 100%; height: 96px; object-fit: cover; border-radius: 8px;
   border: 1px solid var(--line); margin-bottom: 10px;
@@ -1516,6 +1517,8 @@ body::before {
   flex: none;
 }
 .card .meta-line strong { color: var(--ink); font-weight: 600; }
+.card .meta-line .power.up strong { color: var(--ok); }
+.card .meta-line .power.down strong { color: var(--bad); }
 .card .meta-line [data-location] { color: var(--frost); }
 .card .vital.level .bar span {
   background: linear-gradient(90deg, rgba(224,161,90,0.55), var(--ember));
@@ -1841,7 +1844,6 @@ body::before {
 
 /* Pack under chance — avoid a hollow gap above the buttons in the tall staging column. */
 .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; flex: none; }
-#staging > .hint { margin-top: 10px; }
 .btn {
   appearance: none; cursor: pointer;
   font: 600 13px/1 var(--font-body);
@@ -2271,13 +2273,6 @@ body::before {
   color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase;
   font-size: 12px; animation: pulseSoft 1.6s ease-in-out infinite;
 }
-.cost-line {
-  font-size: 12px; color: var(--ember); margin-top: 6px;
-  display: flex; align-items: center; gap: 6px;
-}
-.cost-line.unaffordable { color: var(--bad); }
-.cost-line img { width: 14px; height: 14px; border-radius: 2px; }
-
 .card .shot:has(img) { cursor: zoom-in; }
 .card .shot:has(img):hover {
   border-color: rgba(224,161,90,0.45);
@@ -3027,11 +3022,6 @@ body::before {
         </div>
         <div class="bar"><span id="chanceBar" style="width:0%"></span></div>
         <div class="facts" id="chanceFacts">Select a contract and fill the wells.</div>
-        <div class="xp-line" id="xpLine" hidden>
-          <span>Adventure XP on success</span>
-          <strong id="xpLineVal">—</strong>
-        </div>
-        <div class="cost-line" id="costLine" hidden><img src="../../assets/icon-gold.jpg" alt=""/> <span id="costText"></span></div>
       </div>
       <div class="actions">
         <button class="btn primary" id="btnStart" disabled>Plan Mission</button>
@@ -3040,7 +3030,6 @@ body::before {
           <button class="btn ghost" id="btnClear" style="flex:1" disabled>Clear</button>
         </div>
       </div>
-      <p class="hint" id="offerHint">No contract selected.</p>
     </aside>
   </div>
 </div>
@@ -3352,7 +3341,7 @@ window.__nffa = {
     nudgeTutorialTab();
     render();
     // Gear or settings may have changed under a staged team.
-    if (state.members.length) preview();
+    if (state.offerId || state.editMissionId) preview();
   },
   // Slim while-open channel: timers, canCapture, injury hours, status mirrors.
   setTick(t) {
@@ -3400,6 +3389,7 @@ window.__nffa = {
     state.preview = p;
     renderChance();
     updateStagedMeta();
+    renderRoster();
     const offer = selectedOffer();
     if (offer && state.offerId) {
       const el = document.querySelector(`.offer.selected`);
@@ -3958,11 +3948,20 @@ function powerLineHtml(offer, p) {
   const base = Number(p?.requirement ?? offer?.requirement ?? 0);
   if (!base) return '';
   // Without a preview nobody is picked, so every requirement is unmet.
-  const need = p?.requiredPower ?? base + unmetPowerCost(base) * (offer?.demands || []).length;
-  const extra = Math.round(need) - Math.round(base);
-  const split = extra > 0 ? ` (${Math.round(base)} + ${extra} for unmet requirements)` : '';
-  if (!p || !state.members.length) return `<br/><strong>Power needed</strong> ${Math.round(need)}${split}`;
-  return `<br/><strong>Power</strong> ${Math.round(p.teamPower)} / ${Math.round(need)} needed${split}`;
+  const need = Math.round(p?.requiredPower ?? base + unmetPowerCost(base) * (offer?.demands || []).length);
+  const extra = need - Math.round(base);
+  const tip = extra > 0
+    ? `This mission needs ${Math.round(base)} Power, plus ${extra} for unmet requirements`
+    : `This mission needs ${need} Power`;
+  if (!p || !state.members.length) {
+    return factRowHtml('Power needed', `<strong>${need}</strong>`, tip);
+  }
+  const team = Math.round(p.teamPower);
+  return factRowHtml('Team Power', `<strong>${team}</strong> / ${need}`, tip, team >= need ? 'enough' : 'short');
+}
+
+function factRowHtml(label, valueHtml, tip = '', cls = '') {
+  return `<div class="fact-row"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(label)}</span><span class="num ${cls}">${valueHtml}</span></div>`;
 }
 
 // Extra Power a contract needs for each requirement the team doesn't meet.
@@ -3977,37 +3976,13 @@ function renderChance() {
   const bar = document.getElementById('chanceBar');
   const facts = document.getElementById('chanceFacts');
   const offer = selectedOffer();
-  const costLine = document.getElementById('costLine');
-  const costText = document.getElementById('costText');
-  const xpLine = document.getElementById('xpLine');
-  const xpLineVal = document.getElementById('xpLineVal');
   const thumb = document.getElementById('zoneThumb');
 
   if (offer) {
     thumb.src = zoneAsset(offer.zone);
     thumb.classList.add('show');
-    costLine.hidden = false;
-    {
-      const cost = offer.estGold ?? offer.baseGold ?? 0;
-      const pending = editingPending();
-      const alreadyCharged = !!(pending && (pending.goldSpent > 0));
-      const broke = !alreadyCharged && !canAffordCost(cost);
-      costLine.classList.toggle('unaffordable', broke);
-      costText.textContent = alreadyCharged
-        ? `Paid ${cost} gold (dispatch already charged)`
-        : `Cost ${cost} gold`;
-    }
-    if (xpLine && xpLineVal) {
-      xpLine.hidden = false;
-      const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
-      const xp = offerXpEstimate(offer, chance);
-      xpLineVal.textContent = chance == null ? xp.label : `${xp.label} (max ${xp.max})`;
-    }
   } else {
     thumb.classList.remove('show');
-    costLine.hidden = true;
-    costLine.classList.remove('unaffordable');
-    if (xpLine) xpLine.hidden = true;
   }
 
   if (!p || p.error) {
@@ -4037,7 +4012,7 @@ function renderChance() {
   const dem = demandChipsHtml(p.demands || [], p.requirement);
   const consPower = Number(p.consumablePower || 0);
   const detail = state.data?.showChanceDetails && consPower > 0
-    ? `<br/>Supplies +${Math.round(consPower)}`
+    ? factRowHtml('Supplies', `+${Math.round(consPower)}`)
     : '';
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${detail}`;
   bindStagingDemandClicks(facts);
@@ -4407,7 +4382,7 @@ function updateStagedMeta() {
   chips.innerHTML = `
     <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
     <span class="chip${longCls}" title="${esc(dur.note)}"><img src="${ASSET}icon-clock.jpg" alt=""/>${esc(dur.chip)}</span>
-    <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${costBroke ? 'Not enough gold' : 'Dispatch cost'}"><img src="${ASSET}icon-gold.jpg" alt=""/>${cost}g cost</span>
+    <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${alreadyCharged ? 'Already paid on dispatch' : costBroke ? 'Not enough gold' : 'Dispatch cost'}"><img src="${ASSET}icon-gold.jpg" alt=""/>${cost}g ${alreadyCharged ? 'paid' : 'cost'}</span>
     ${estHaulChip(offer)}
     <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
 
@@ -4632,6 +4607,75 @@ function powerPartsOf(f) {
   return { level, gear, spells, skills: powerOf(f) - level - gear - spells };
 }
 
+// Why a trait changes Power on this contract. Keys are MutId names plus Withdrawal and Untold.
+const TRAIT_REASON = {
+  Withdrawal: 'Withdrawal', Untold: 'Something they haven\'t told you about',
+  ScarFace: 'Facial scar', ScarBurn: 'Burn scar', ScarClaw: 'Claw scars',
+  BodyMuscle: 'Muscular build', BodyGaunt: 'Gaunt', BodyHeavy: 'Heavy build', Limp: 'Limp',
+  MissingEye: 'Missing eye', FalmerScarred: 'Falmer scars', Insomnia: 'Insomnia on a night job',
+  BloodThirst: 'Bloodthirst', PhobiaCaves: 'Fear of caves', PhobiaFire: 'Fear of fire',
+  PhobiaFalmer: 'Fear of Falmer', PhobiaUndead: 'Fear of the undead',
+  ZealDivine: 'Zeal for the Divines', ZealDaedra: 'Zeal for the Daedra', CursedTrophy: 'Cursed trophy',
+  SkillQuirkCombat: 'Knack for combat', SkillQuirkStealth: 'Knack for stealth',
+  SkillQuirkArcane: 'Knack for the arcane', SkillQuirkDig: 'Knack for digs', SkillQuirkSocial: 'Knack for people',
+  VampireReal: 'Vampire among night or undead', VampireCosmetic: 'Vampire among night or undead',
+  WereReal: 'Beast blood', WereCosmetic: 'Beast blood', DraugrTouched: 'Draugr-touched, facing undead',
+  Haunted: 'Haunted, facing undead', DwemerScrap: 'Dwemer scrap', HagravenBargain: 'Hagraven bargain',
+  Frostbitten: 'Frostbitten, at home in the cold', FelTouched: 'Fel-touched, at home in fire',
+  DaedraTouched: 'Daedra-touched, facing Daedra', SprigganMark: 'Spriggan mark in the wilds',
+  DivineFavor: 'Divine favor', ArcaneAttuned: 'Arcane attunement', BattleHardened: 'Battle-hardened',
+  ShadowSoft: 'Shadow-soft', LuckyCharm: 'Lucky charm', Woodswalker: 'Woodswalker in the wilds',
+};
+const BOND_LABEL = { Friend: 'Friends', Lover: 'Lovers', Married: 'Married', Rival: 'Rivals', Mentor: 'Mentor' };
+
+// Traits, bonds with the staged team and packed supplies, for the contract the preview was made for.
+function powerAdjustOf(f) {
+  const p = state.preview;
+  const offer = selectedOffer();
+  if (!offer || !p || p.error || p.offerId !== offer.id) return null;
+  return (p.roster || []).find(a => a.formId === f.formId) || null;
+}
+
+function suppliesPowerOf(f) {
+  if (!state.members.includes(f.formId)) return 0;
+  const c = (state.preview?.consumables || []).find(x => Number(x.memberFormId) === f.formId);
+  return Number(c?.power) || 0;
+}
+
+// What they bring to the selected contract; plain Power when none is selected.
+function finalPowerOf(f) {
+  const a = powerAdjustOf(f);
+  if (!a) return powerOf(f);
+  const base = Number(f.powerByFamily?.[powerFamily()]) || 0;
+  return Math.round((base + suppliesPowerOf(f)) * a.traitMult * a.bondMult);
+}
+
+function signedPct(fraction) {
+  const v = Math.round(fraction * 1000) / 10;
+  return `${v < 0 ? '−' : '+'}${Math.abs(v)}%`;
+}
+
+function powerTooltip(f) {
+  const base = `${powerOf(f)} base: ${powerBreakdown(f)}`;
+  const a = powerAdjustOf(f);
+  if (!a) return base;
+  const lines = [base];
+  const supplies = Math.round(suppliesPowerOf(f));
+  if (supplies) lines.push(`+${supplies} packed supplies`);
+  a.traits.forEach(t => lines.push(`${signedPct(t.mult - 1)} ${TRAIT_REASON[t.id] || t.id}`));
+  if (a.traitsCapped) lines.push(`Traits limited to ${signedPct(a.traitMult - 1)} in total`);
+  a.bonds.forEach(b => lines.push(`${signedPct(b.bonus)} ${BOND_LABEL[b.kind] || b.kind} with ${b.name} (level ${b.level})`));
+  if (lines.length === 1) lines.push('No trait or bond changes it on this contract');
+  else lines.push(`= ${finalPowerOf(f)} on this contract`);
+  return lines.join('\n');
+}
+
+function powerHtml(f) {
+  const final = finalPowerOf(f), base = powerOf(f);
+  const cls = final > base ? ' up' : final < base ? ' down' : '';
+  return `<span class="power${cls}" title="${esc(powerTooltip(f))}">${esc(powerFamily())} power <strong>${final}</strong></span>`;
+}
+
 const SKILL_TRAIN_CAP = 90;
 
 function skillRowHtml(k, v, filterSkill, starredSkill, formId) {
@@ -4783,7 +4827,7 @@ function filteredRoster() {
   const sort = ui.sort || 'name';
   list.sort((a, b) => {
     if (sort === 'level') return (b.level || 0) - (a.level || 0) || (a.name || '').localeCompare(b.name || '');
-    if (sort === 'power') return powerOf(b) - powerOf(a) || (a.name || '').localeCompare(b.name || '');
+    if (sort === 'power') return finalPowerOf(b) - finalPowerOf(a) || (a.name || '').localeCompare(b.name || '');
     if (sort === 'specialty') {
       const sa = familyOf(a, a.specialty);
       const sb = familyOf(b, b.specialty);
@@ -4825,7 +4869,7 @@ function vitalsHtml(f) {
 function rosterCardSig(f) {
   return JSON.stringify({
     formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
-    powerFamily: powerFamily(), power: powerOf(f), powerParts: powerPartsOf(f), outfitPending: !!f.outfitPending, suits: f.suits,
+    powerFamily: powerFamily(), power: powerHtml(f), powerParts: powerPartsOf(f), outfitPending: !!f.outfitPending, suits: f.suits,
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
@@ -4968,7 +5012,7 @@ function fillRosterCard(el, f) {
       </div>
       <div class="meta-line">
         <span>Lv <strong>${f.level}</strong></span>
-        <span title="${esc(powerBreakdown(f))}">${esc(powerFamily())} power <strong>${powerOf(f)}</strong></span>
+        ${powerHtml(f)}
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>
@@ -6339,14 +6383,9 @@ function render() {
     stagingSub.textContent = editing
       ? `Editing pending · ${state.members.length}/3`
       : `${state.members.length}/3 companions`;
-    document.getElementById('offerHint').textContent = editing
-      ? 'Swap companions, then Update Team. Hit Dispatch when you are ready to send.'
-      : 'Higher difficulty = longer missions and more Adventure XP. Fill 1–3 wells, Plan Mission, then Dispatch.';
   } else {
     staged.hidden = true;
     stagingSub.textContent = '1–3 companions';
-    document.getElementById('offerHint').textContent =
-      'Select a contract — you can only run 3 at once, so prioritize.';
   }
   syncStagingActions();
   syncStagingVisibility();
@@ -6458,15 +6497,19 @@ function skillKeyFromLabel(label) {
 
 function demandChipsHtml(demands, requirement) {
   const extra = Math.round(unmetPowerCost(requirement));
-  return (demands || []).map(d => {
+  const chips = (demands || []).map(d => {
     const key = skillKeyFromLabel(d.label);
     const met = d.met === true ? ' met' : (d.met === false ? ' unmet' : '');
-    const cost = d.met !== true && extra > 0 ? ` · +${extra} Power` : '';
-    const attrs = key
-      ? ` data-skill="${esc(key)}" title="Filter roster by ${esc(d.label)}" role="button" tabindex="0"`
-      : '';
-    return `<span class="demand${met}"${attrs}>${esc(d.label)} ≥ ${d.minimum}${cost}</span>`;
-  }).join(' ');
+    const tips = [];
+    if (d.met !== true && extra > 0) {
+      tips.push(d.met === false ? `Not met: the mission needs ${extra} more Power` : `If not met, the mission needs ${extra} more Power`);
+    }
+    if (key) tips.push(`Click to filter roster by ${d.label}`);
+    const title = tips.length ? ` title="${esc(tips.join('\n'))}"` : '';
+    const attrs = key ? ` data-skill="${esc(key)}" role="button" tabindex="0"` : '';
+    return `<span class="demand${met}"${attrs}${title}>${esc(d.label)} ≥ ${d.minimum}</span>`;
+  }).join('');
+  return chips && `<div class="demands">${chips}</div>`;
 }
 
 function applyRosterSkillFilter(skillKey) {

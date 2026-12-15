@@ -1,6 +1,6 @@
 # Wildermyth-style follower mutations
 
-Discovery-first permanent changes for NFF Adventures. Followers can come back from missions *different*, and those changes stick. The Magelight board does **not** list traits, scars, or relationships — the player finds out by looking, talking, and sending them out again.
+Discovery-first permanent changes for NFF Adventures. Followers can come back from missions *different*, and those changes stick. The Magelight board does **not** list traits, scars, or relationships — the player finds out by looking, talking, and sending them out again. The one exception is the Power tooltip on a roster card: with a contract selected it names the traits and team bonds that change that follower's Power there. A trait whose reveal talk is still pending shows only as "Something they haven't told you about".
 
 ## Intent
 

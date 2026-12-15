@@ -325,6 +325,7 @@ namespace nffa::mission {
     void Engine::RevertForLoad() {
         game::RestoreWaitingOutfits({});
         game::RestoreWaitingEquips({});
+        game::RestoreWornGearRefs({});
         auto members = WipeState();
         for (auto id : members) {
             game::CancelDepart(id);
@@ -548,6 +549,58 @@ namespace nffa::mission {
         return mutation::MemberPowerFactor(mutation::MemberScoreMod(st, offer.family, offer.tags, NowDays()));
     }
 
+    nlohmann::json Engine::RosterAdjustmentsUnlocked(const MissionOffer& offer,
+        const std::vector<std::uint32_t>& memberIds) const {
+        constexpr std::size_t kTeamMax = 3;
+        auto arr = nlohmann::json::array();
+        const auto now = NowDays();
+        for (auto* actor : game::EnumerateStoredFollowers()) {
+            if (!actor) {
+                continue;
+            }
+            const auto id = actor->GetFormID();
+            const auto key = ActorKeyUnlocked(id);
+            const auto it = key.empty() ? mutations_.followers.end() : mutations_.followers.find(key);
+            const auto* st = it != mutations_.followers.end() ? &it->second : nullptr;
+            const auto mod = mutation::MemberScoreMod(st, offer.family, offer.tags, now);
+
+            auto traits = nlohmann::json::array();
+            for (const auto& r : mod.reasons) {
+                // Traits are discovered by talking: don't name one they haven't told the player about.
+                const bool untold = st && r.id != mutation::MutId::None &&
+                                    std::any_of(st->pendingTalks.begin(), st->pendingTalks.end(), [&](const auto& t) {
+                                        return t.kind == mutation::TalkKind::Mutation && t.mutId == r.id;
+                                    });
+                const char* name = r.id == mutation::MutId::None ? "Withdrawal" : mutation::MutIdName(r.id);
+                traits.push_back({ { "id", untold ? "Untold" : name }, { "mult", r.mult } });
+            }
+
+            // Once the team is full nobody else can join, so only its members have bonds that count.
+            const bool onTeam = std::find(memberIds.begin(), memberIds.end(), id) != memberIds.end();
+            auto bonds = nlohmann::json::array();
+            float bondBonus = 0.0f;
+            if (!key.empty() && (onTeam || memberIds.size() < kTeamMax)) {
+                for (auto other : memberIds) {
+                    const auto otherKey = other == id ? std::string{} : ActorKeyUnlocked(other);
+                    const auto* edge = otherKey.empty() ? nullptr : mutations_.FindBond(key, otherKey);
+                    const float bonus = edge ? mutation::BondPairBonus(*edge) : 0.0f;
+                    if (bonus == 0.0f) {
+                        continue;
+                    }
+                    bondBonus += bonus;
+                    auto* otherActor = game::ActorByFormId(other);
+                    const char* name = otherActor ? otherActor->GetDisplayFullName() : nullptr;
+                    bonds.push_back({ { "name", name ? name : "" }, { "kind", mutation::RelKindName(edge->kind) },
+                        { "level", std::max(1, edge->level) }, { "bonus", bonus } });
+                }
+            }
+            arr.push_back({ { "formId", id }, { "traitMult", mutation::MemberPowerFactor(mod) },
+                { "traits", std::move(traits) }, { "traitsCapped", mod.capped },
+                { "bondMult", mutation::BondMultiplier(bondBonus) }, { "bonds", std::move(bonds) } });
+        }
+        return arr;
+    }
+
     MissionOffer Engine::OfferSnapshotFromActive(const ActiveMission& m) const {
         MissionOffer o;
         o.id = m.offerId;
@@ -689,6 +742,7 @@ namespace nffa::mission {
         const float workHours = offer.durationHours;
         const float travelHours = game::RoundTripTravelHours(memberIds, offer.zone);
         const float totalHours = game::MissionHours(workHours, memberIds, offer.zone);
+        j["offerId"] = offer.id;
         j["teamPower"] = teamPower;
         j["requirement"] = offer.requirement;
         j["requiredPower"] = requiredPower;
@@ -714,7 +768,9 @@ namespace nffa::mission {
             ReleaseDraftConsumablesUnlocked();
         }
         draftOfferId_ = offerId;
-        return PreviewAgainstOfferUnlocked(*offer, memberIds, DraftConsumablesForMembers(memberIds));
+        j = PreviewAgainstOfferUnlocked(*offer, memberIds, DraftConsumablesForMembers(memberIds));
+        j["roster"] = RosterAdjustmentsUnlocked(*offer, memberIds);
+        return j;
     }
 
     nlohmann::json Engine::PreviewPendingUnlocked(const std::string& missionId,
@@ -725,7 +781,10 @@ namespace nffa::mission {
             j["error"] = "not a pending mission";
             return j;
         }
-        return PreviewAgainstOfferUnlocked(OfferSnapshotFromActive(*m), memberIds, m->consumables);
+        const auto offer = OfferSnapshotFromActive(*m);
+        j = PreviewAgainstOfferUnlocked(offer, memberIds, m->consumables);
+        j["roster"] = RosterAdjustmentsUnlocked(offer, memberIds);
+        return j;
     }
 
     nlohmann::json Engine::PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
@@ -2538,6 +2597,10 @@ namespace nffa::mission {
         for (const auto& [actor, item] : game::WaitingEquipRefs()) {
             j["waitingEquips"].push_back({ { "actor", actor }, { "item", item } });
         }
+        j["wornGear"] = nlohmann::json::array();
+        for (const auto& w : game::WornGearRefs()) {
+            j["wornGear"].push_back({ { "actor", w.actor }, { "items", w.items }, { "due", w.due } });
+        }
         j["mutations"] = mutation::LedgerToJson(mutations_);
         return j;
     }
@@ -2922,6 +2985,25 @@ namespace nffa::mission {
                 from_json(node["item"], item);
             }
             game::RestoreWaitingEquips(equips);
+        }
+        {
+            std::vector<game::WornGearRef> worn;
+            if (const auto it = j.find("wornGear"); it != j.end() && it->is_array()) {
+                for (const auto& node : *it) {
+                    if (!node.is_object() || !node.contains("actor")) {
+                        continue;
+                    }
+                    auto& w = worn.emplace_back();
+                    from_json(node["actor"], w.actor);
+                    w.due = node.value("due", false);
+                    if (const auto items = node.find("items"); items != node.end() && items->is_array()) {
+                        for (const auto& item : *items) {
+                            from_json(item, w.items.emplace_back());
+                        }
+                    }
+                }
+            }
+            game::RestoreWornGearRefs(worn);
         }
         mutations_.clear();
         if (j.contains("mutations")) {

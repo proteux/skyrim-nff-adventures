@@ -112,43 +112,36 @@ namespace nffa::mutation {
         return out;
     }
 
-    float BondTeamMultiplier(const Ledger& L, const std::vector<std::string>& memberKeys) {
-        if (memberKeys.size() < 2) {
-            return 1.0f;
+    float BondPairBonus(const BondEdge& e) {
+        const float lvl = static_cast<float>(std::max(1, e.level));
+        switch (e.kind) {
+        case RelKind::Friend:
+            return 0.02f * lvl;
+        case RelKind::Lover:
+        case RelKind::Married:
+            return 0.035f * lvl;
+        case RelKind::Rival:
+            return -0.015f * lvl;  // friction when forced together
+        case RelKind::Mentor:
+            return 0.025f * lvl;
+        default:
+            return 0.0f;
         }
-        float mult = 1.0f;
+    }
+
+    float BondMultiplier(float pairBonuses) {
+        return std::clamp(1.0f + pairBonuses, 0.7f, 1.35f);
+    }
+
+    float BondTeamMultiplier(const Ledger& L, const std::vector<std::string>& memberKeys) {
+        float bonuses = 0.0f;
         for (std::size_t i = 0; i < memberKeys.size(); ++i) {
             for (std::size_t j = i + 1; j < memberKeys.size(); ++j) {
-                const auto* e = L.FindBond(memberKeys[i], memberKeys[j]);
-                if (!e || e->kind == RelKind::None) {
-                    continue;
-                }
-                const float lvl = static_cast<float>(std::max(1, e->level));
-                switch (e->kind) {
-                case RelKind::Friend:
-                    mult += 0.02f * lvl;
-                    break;
-                case RelKind::Lover:
-                case RelKind::Married:
-                    mult += 0.035f * lvl;
-                    break;
-                case RelKind::Rival:
-                    mult -= 0.015f * lvl;  // friction when forced together
-                    break;
-                case RelKind::Mentor:
-                    mult += 0.025f * lvl;
-                    break;
-                default:
-                    break;
+                if (const auto* e = L.FindBond(memberKeys[i], memberKeys[j])) {
+                    bonuses += BondPairBonus(*e);
                 }
             }
         }
-        if (mult < 0.7f) {
-            mult = 0.7f;
-        }
-        if (mult > 1.35f) {
-            mult = 1.35f;
-        }
-        return mult;
+        return BondMultiplier(bonuses);
     }
 }

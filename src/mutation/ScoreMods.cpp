@@ -4,6 +4,8 @@
 
 namespace nffa::mutation {
     namespace {
+        constexpr float kPhobiaFactor = 0.55f;  // a hard hit, not a block
+
         bool HasTag(const std::vector<std::string>& tags, const char* name) {
             for (const auto& t : tags) {
                 if (TagFromString(t) == TagFromString(name)) {
@@ -22,6 +24,7 @@ namespace nffa::mutation {
         }
         if (state->withdrawalUntilDays > nowGameDays) {
             m.powerMult *= 0.75f;
+            m.reasons.push_back({ MutId::None, 0.75f });
         }
 
         auto bumpFam = [&](mission::Family f, float up, float downOther) {
@@ -32,7 +35,10 @@ namespace nffa::mutation {
             }
         };
 
+        MutId phobia = MutId::None;
         for (auto id : state->muts) {
+            const float before = m.powerMult;
+            const bool refusedBefore = m.refuse;
             switch (id) {
             case MutId::ScarFace:
             case MutId::ScarBurn:
@@ -185,17 +191,30 @@ namespace nffa::mutation {
             default:
                 break;
             }
+            if (m.refuse && !refusedBefore) {
+                phobia = id;
+            }
+            if (m.powerMult != before) {
+                m.reasons.push_back({ id, m.powerMult / before });
+            }
         }
         if (m.powerMult < 0.5f) {
             m.powerMult = 0.5f;
+            m.capped = true;
         }
         if (m.powerMult > 1.5f) {
             m.powerMult = 1.5f;
+            m.capped = true;
+        }
+        if (m.refuse) {
+            // The phobia replaces every other factor: MemberPowerFactor.
+            m.reasons = { { phobia, kPhobiaFactor } };
+            m.capped = false;
         }
         return m;
     }
 
     float MemberPowerFactor(const MemberMod& mod) {
-        return mod.refuse ? 0.55f : mod.powerMult;  // a phobia is a hard hit, not a block
+        return mod.refuse ? kPhobiaFactor : mod.powerMult;
     }
 }

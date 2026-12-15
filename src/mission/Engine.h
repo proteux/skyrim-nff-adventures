@@ -197,6 +197,9 @@ namespace nffa::mission {
         std::string EnsureSkillFocusUnlocked(std::uint32_t formId);
         // Traits and withdrawal scale only their owner's Power.
         float TraitFactorUnlocked(std::uint32_t formId, const MissionOffer& offer) const;
+        // Per stored follower: what their traits, and their bonds with this team, do to their Power on the offer.
+        nlohmann::json RosterAdjustmentsUnlocked(const MissionOffer& offer,
+            const std::vector<std::uint32_t>& memberIds) const;
         void RefreshPendingOddsUnlocked();
         void ApplyTrackSera();
         void SyncTalkTrackUnlocked();

@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "game/Nff.h"
+#include "game/OutfitKit.h"
 #include "game/TutorialNotify.h"
 #include "mission/TravelMath.h"
 
@@ -74,6 +75,7 @@ namespace nffa::game {
             }
             UnmarkParked(actor);
             RestartAI(actor);
+            RestoreWornGear(actor);
             NFFA_DEBUG("Return settled {:08X} plop={} cell={:08X}", id, plopNearPlayer,
                 actor->GetParentCell() ? actor->GetParentCell()->GetFormID() : 0);
         }
@@ -117,6 +119,7 @@ namespace nffa::game {
         if (auto* process = actor->GetActorRuntimeData().currentProcess) {
             process->SetRunOncePackage(nullptr, actor);
         }
+        RememberWornGear(actor);
         // NFF home packages will otherwise walk them out of the hold and trip false recalls.
         actor->EnableAI(false);
         if (g_holdMarker) {
@@ -184,6 +187,7 @@ namespace nffa::game {
             actor->EnableAI(true);
             UnmarkParked(actor);
             RestartAI(actor);
+            RestoreWornGear(actor);
             logger::warn("No NFF home and no player for {:08X} — package eval only", actor->GetFormID());
         }
         return true;

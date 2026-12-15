@@ -53,4 +53,18 @@ namespace nffa::game {
     // Same for queued inventory pieces, as follower / item pairs.
     std::vector<std::pair<model::FormRef, model::FormRef>> WaitingEquipRefs();
     void RestoreWaitingEquips(const std::vector<std::pair<model::FormRef, model::FormRef>>& refs);
+
+    // Mission return resets their AI, which re-applies the base outfit and drops anything equipped
+    // from inventory. Remember what they wore when parked; put it back on once they are home and loaded.
+    void RememberWornGear(RE::Actor* actor);
+    void RestoreWornGear(RE::Actor* actor);
+    // Called by TickOutfits.
+    void TickRedress();
+    struct WornGearRef {
+        model::FormRef actor;
+        std::vector<model::FormRef> items;
+        bool due = false;
+    };
+    std::vector<WornGearRef> WornGearRefs();
+    void RestoreWornGearRefs(const std::vector<WornGearRef>& refs);
 }
