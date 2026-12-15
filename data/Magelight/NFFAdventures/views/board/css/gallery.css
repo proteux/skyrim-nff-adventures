@@ -1,0 +1,202 @@
+/* Portrait gallery lightbox. */
+
+.dossier-lb {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: clamp(14px, 3vh, 28px) clamp(16px, 3vw, 36px);
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(224,161,90,0.08), transparent 55%),
+    radial-gradient(ellipse at center, rgba(10,16,24,0.55) 0%, rgba(4,8,12,0.92) 70%),
+    rgba(4, 8, 12, 0.88);
+  backdrop-filter: blur(6px);
+  animation: fadeIn 0.22s ease-out;
+}
+.dossier-lb[hidden] { display: none !important; }
+.dossier-lb-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex: none; margin-bottom: 10px;
+}
+.dossier-lb-title {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  font: 600 16px/1.2 var(--font-display);
+  letter-spacing: 0.06em; color: var(--ember);
+}
+.dossier-lb-title .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dossier-lb-pill {
+  flex: none;
+  font: 700 10px/1 var(--font-body);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 4px 8px; border-radius: 999px;
+  border: 1px solid rgba(224,161,90,0.45);
+  background: rgba(224,161,90,0.12); color: var(--ember);
+}
+.dossier-lb-pill[hidden] { display: none !important; }
+.dossier-lb-count {
+  font: 600 12px/1 var(--font-body);
+  letter-spacing: 0.08em; color: var(--muted); white-space: nowrap;
+}
+.dossier-lb-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.dossier-lb-del {
+  appearance: none; cursor: pointer;
+  padding: 7px 12px; border-radius: 8px;
+  border: 1px solid rgba(126,184,212,0.18);
+  background: rgba(14,20,28,0.55);
+  color: var(--faint); font: 600 11px/1 var(--font-body);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.dossier-lb-del:hover:not(:disabled) {
+  color: var(--bad); border-color: rgba(208,112,96,0.45);
+  background: rgba(208,112,96,0.1);
+}
+.dossier-lb-del:disabled { opacity: 0.35; cursor: default; }
+.dossier-lb-close {
+  width: 36px; height: 36px; border-radius: 8px;
+  border: 1px solid rgba(126,184,212,0.28);
+  background: rgba(14,20,28,0.9);
+  color: var(--ink); font-size: 16px; line-height: 1;
+  cursor: pointer;
+}
+.dossier-lb-close:hover {
+  border-color: rgba(224,161,90,0.55);
+  color: var(--ember);
+}
+.dossier-lb-stage {
+  position: relative;
+  flex: 1; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px;
+}
+.dossier-lb-nav {
+  flex: none;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(126,184,212,0.3);
+  background: rgba(14,20,28,0.75);
+  color: var(--frost); font-size: 22px; line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.dossier-lb-nav:hover:not(:disabled) {
+  color: var(--ember); border-color: rgba(224,161,90,0.55);
+  transform: scale(1.05);
+}
+.dossier-lb-nav:disabled { opacity: 0.25; cursor: default; }
+.dossier-lb-frame {
+  position: relative;
+  margin: 0;
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+  max-width: min(720px, 70vw);
+  height: 100%;
+}
+.dossier-lb-frame::before {
+  content: "";
+  position: absolute; inset: -10px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(224,161,90,0.18), transparent 65%);
+  pointer-events: none; z-index: 0;
+}
+.dossier-lb-shot {
+  position: relative; z-index: 1;
+  display: block;
+  width: auto; height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 220px);
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(126,184,212,0.32);
+  box-shadow:
+    0 0 0 1px rgba(224,161,90,0.18),
+    0 22px 56px rgba(0,0,0,0.58);
+  background: #070b10;
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+.dossier-lb-shot.fade { opacity: 0; }
+.dossier-lb-empty {
+  position: relative; z-index: 1;
+  padding: 48px 36px;
+  border-radius: 10px;
+  border: 1px dashed rgba(126,184,212,0.28);
+  background: rgba(7,11,16,0.85);
+  color: var(--muted);
+  font: 600 12px/1.4 var(--font-body);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  text-align: center;
+}
+.dossier-lb-empty[hidden],
+.dossier-lb-shot[hidden] { display: none !important; }
+.dossier-lb-cap {
+  flex: none;
+  margin-top: 8px;
+  text-align: center;
+  font: 500 12px/1.3 var(--font-body);
+  letter-spacing: 0.06em; color: var(--muted);
+  min-height: 1.3em;
+}
+.dossier-lb-strip-wrap {
+  flex: none;
+  margin-top: 12px;
+  display: flex; justify-content: center;
+  max-width: 100%;
+}
+.dossier-lb-strip {
+  display: flex; gap: 10px; align-items: center;
+  overflow-x: auto; overflow-y: hidden;
+  padding: 6px 4px 10px;
+  max-width: min(920px, 100%);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(126,184,212,0.35) transparent;
+}
+.dossier-lb-strip::-webkit-scrollbar { height: 6px; }
+.dossier-lb-strip::-webkit-scrollbar-thumb {
+  background: rgba(126,184,212,0.35); border-radius: 999px;
+}
+.dossier-lb-thumb {
+  flex: none;
+  width: 52px; height: 52px; padding: 0; margin: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(126,184,212,0.22);
+  background: #070b10;
+  overflow: hidden; cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.dossier-lb-thumb img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.dossier-lb-thumb:hover {
+  border-color: rgba(126,184,212,0.55);
+  transform: translateY(-2px);
+}
+.dossier-lb-thumb.on {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 2px rgba(224,161,90,0.28), 0 8px 18px rgba(0,0,0,0.35);
+}
+.dossier-lb-confirm {
+  position: absolute; inset: 0; z-index: 5;
+  display: grid; place-items: center;
+  background: rgba(4, 8, 12, 0.55);
+  padding: 20px;
+}
+.dossier-lb-confirm[hidden] { display: none !important; }
+.dossier-lb-confirm-card {
+  width: min(360px, 92vw);
+  padding: 18px 18px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(126,184,212,0.28);
+  background: rgba(14, 20, 28, 0.96);
+  box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+}
+.dossier-lb-confirm-card h3 {
+  margin: 0 0 8px;
+  font: 600 14px/1.2 var(--font-display);
+  letter-spacing: 0.08em; color: var(--ember);
+}
+.dossier-lb-confirm-card p {
+  margin: 0 0 14px;
+  color: var(--muted); font-size: 13px; line-height: 1.45;
+}
+.dossier-lb-confirm-actions {
+  display: flex; justify-content: flex-end; gap: 8px;
+}

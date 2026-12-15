@@ -1,0 +1,289 @@
+// Right column: staged mission, team wells, chance, and the actions behind them.
+
+// Load a planned mission back into the staging panel so its team can be changed.
+function beginEditPending(m) {
+  if (!m || !m.pending) return;
+  state.editMissionId = m.id;
+  state.offerId = null;
+  state.members = (m.members || []).slice();
+  state.activeId = m.id;
+  state.preview = null;
+  state.chancePct = null;
+  preview();
+  setTab('roster');
+  render();
+}
+
+// Packed supplies live in three places: the live preview, a pending mission, or the unsent draft.
+function consumableForMember(memberId) {
+  const mid = Number(memberId);
+  const fromPreview = (state.preview?.consumables || []).find(c => Number(c.memberFormId) === mid);
+  if (fromPreview) return fromPreview;
+  if (state.editMissionId) {
+    const m = editingPending();
+    return (m?.consumables || []).find(c => Number(c.memberFormId) === mid) || null;
+  }
+  const draft = state.data?.draftConsumables;
+  if (draft && draft.offerId === state.offerId) {
+    return (draft.items || []).find(c => Number(c.memberFormId) === mid) || null;
+  }
+  return null;
+}
+
+function renderWells() {
+  const roster = state.data?.roster || [];
+  document.querySelectorAll('.well-col').forEach((col, i) => {
+    const well = col.querySelector('.well');
+    const chip = col.querySelector('.supply-chip');
+    const id = state.members[i];
+    const f = roster.find(x => x.formId === id);
+    if (!well) return;
+    if (!f) {
+      well.className = 'well';
+      well.innerHTML = '<span class="empty-hint">+</span>';
+      well.onclick = () => setTab('roster');
+      if (chip) {
+        chip.disabled = true;
+        chip.className = 'supply-chip';
+        chip.innerHTML = '+ supply';
+        chip.onclick = null;
+      }
+      return;
+    }
+    well.className = 'well filled';
+    well.innerHTML = `<img src="${portrait(f.formIdHex, f.portraitRev)}" onerror="this.outerHTML='<div class=ph>NPC</div>'"/><div class="label">${esc(f.name)}</div>`;
+    well.onclick = () => toggleMember(f.formId);
+    if (chip) {
+      const packed = consumableForMember(f.formId);
+      chip.disabled = false;
+      if (packed) {
+        chip.className = 'supply-chip filled';
+        chip.innerHTML = `${esc(packed.name || 'Supply')}<span class="match">${esc(packed.match || '')}</span>`;
+      } else {
+        chip.className = 'supply-chip';
+        chip.innerHTML = '+ supply';
+      }
+      chip.onclick = (ev) => { ev.stopPropagation(); openSupplyModal(f); };
+    }
+  });
+}
+
+// Team Power against what the contract needs; their ratio is the success chance.
+function powerLineHtml(offer, p) {
+  const base = Number(p?.requirement ?? offer?.requirement ?? 0);
+  if (!base) return '';
+  // Without a preview nobody is picked, so every requirement is unmet.
+  const need = Math.round(p?.requiredPower ?? base + unmetPowerCost(base) * (offer?.demands || []).length);
+  const extra = need - Math.round(base);
+  const tip = extra > 0
+    ? `This mission needs ${Math.round(base)} Power, plus ${extra} for unmet requirements`
+    : `This mission needs ${need} Power`;
+  if (!p || !state.members.length) {
+    return factRowHtml('Power needed', `<strong>${need}</strong>`, tip);
+  }
+  const team = Math.round(p.teamPower);
+  return factRowHtml('Team Power', `<strong>${team}</strong> / ${need}`, tip, team >= need ? 'enough' : 'short');
+}
+
+function factRowHtml(label, valueHtml, tip = '', cls = '') {
+  return `<div class="fact-row"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(label)}</span><span class="num ${cls}">${valueHtml}</span></div>`;
+}
+
+function renderChance() {
+  const p = state.preview;
+  const pctEl = document.getElementById('chancePct');
+  const bar = document.getElementById('chanceBar');
+  const facts = document.getElementById('chanceFacts');
+  const offer = selectedOffer();
+  const thumb = document.getElementById('zoneThumb');
+
+  if (offer) {
+    thumb.src = zoneAsset(offer.zone);
+    thumb.classList.add('show');
+  } else {
+    thumb.classList.remove('show');
+  }
+
+  if (!p || p.error) {
+    pctEl.textContent = '—';
+    bar.style.width = '0%';
+    if (p && p.error) {
+      facts.textContent = p.error;
+      return;
+    }
+    // Offer selected but preview not back yet — still show clickable gates from the contract.
+    const pending = offer && (offer.demands || []).length
+      ? demandChipsHtml(offer.demands, offer.requirement)
+      : (offer ? 'No skill gates on this contract.' : 'Select a contract and fill the wells.');
+    facts.innerHTML = pending + powerLineHtml(offer, null);
+    bindStagingDemandClicks(facts);
+    return;
+  }
+  const pct = Math.round(p.successChance);
+  pctEl.textContent = pct + '%';
+  bar.style.width = pct + '%';
+  if (state.chancePct !== pct) {
+    state.chancePct = pct;
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = 'barFill 0.55s ease-out';
+  }
+  const dem = demandChipsHtml(p.demands || [], p.requirement);
+  const consPower = Number(p.consumablePower || 0);
+  const detail = state.data?.showChanceDetails && consPower > 0
+    ? factRowHtml('Supplies', `+${Math.round(consPower)}`)
+    : '';
+  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${detail}`;
+  bindStagingDemandClicks(facts);
+}
+
+// Travel depends on the team, so the total waits for a preview.
+function stagedDurationParts(offer) {
+  const p = state.preview;
+  if (p && !p.error && state.members.length > 0 && p.durationHours != null) {
+    const total = Math.round(p.durationHours);
+    const travel = Math.round(p.travelHours || 0);
+    const work = Math.round(p.workHours != null ? p.workHours : offer.durationHours || 0);
+    return {
+      chip: `${formatHours(total)} total`,
+      note: travel > 0
+        ? `${formatHours(work)} on site · ${formatHours(travel)} travel round-trip`
+        : `${formatHours(work)} on site`,
+    };
+  }
+  const work = Math.round(offer.workHours != null ? offer.workHours : offer.durationHours || 0);
+  return {
+    chip: `${formatHours(work)} work`,
+    note: 'Travel added once a team is staged',
+  };
+}
+
+function updateStagedMeta() {
+  const offer = selectedOffer();
+  const root = document.getElementById('stagedMission');
+  if (!offer || !root || root.hidden) return;
+
+  const parts = offerTitleParts(offer);
+  const kicker = document.getElementById('stagedKicker');
+  const title = document.getElementById('stagedTitle');
+  const shape = document.getElementById('stagedShape');
+  const chips = document.getElementById('stagedChips');
+  const note = document.getElementById('stagedNote');
+
+  kicker.textContent = `${offer.family || 'Contract'} · Tier ${offer.tier}`;
+  title.textContent = parts.stem || offer.title;
+
+  shape.innerHTML = contractShapeHtml(offer);
+
+  const dur = stagedDurationParts(offer);
+  const p = state.preview;
+  const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
+  const xp = offerXpEstimate(offer, chance);
+  const longCls = offerDurationLong(offer) || (p && p.durationHours >= 18) ? ' long' : '';
+
+  const cost = offerCost(offer);
+  const pending = editingPending();
+  const alreadyCharged = !!(pending && (pending.goldSpent > 0));
+  const costBroke = !alreadyCharged && !canAffordCost(cost);
+  chips.innerHTML = `
+    <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
+    <span class="chip${longCls}" title="${esc(dur.note)}"><img src="${ASSET}icon-clock.jpg" alt=""/>${esc(dur.chip)}</span>
+    <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${alreadyCharged ? 'Already paid on dispatch' : costBroke ? 'Not enough gold' : 'Dispatch cost'}"><img src="${ASSET}icon-gold.jpg" alt=""/>${cost}g ${alreadyCharged ? 'paid' : 'cost'}</span>
+    ${estHaulChip(offer)}
+    <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
+
+  note.hidden = false;
+  const haulNote = (offer.estHaulGoldMin != null && offer.estHaulGoldMax != null)
+    ? ` · haul gold ~${offer.estHaulGoldMin}–${offer.estHaulGoldMax}g`
+    : '';
+  note.textContent = dur.note + (chance == null
+    ? ' · XP scales with success odds'
+    : ` · up to ${xp.max ?? xp.value} XP at peak odds`) + haulNote;
+}
+
+function syncStagingActions() {
+  const editing = !!editingPending();
+  const staged = !!selectedOffer();
+  const canSend = staged && state.members.length >= 1;
+  const btn = document.getElementById('btnStart');
+  btn.disabled = !canSend;
+  btn.textContent = editing ? 'Update Team' : 'Plan Mission';
+  document.getElementById('btnSkip').disabled = !staged || editing;
+  document.getElementById('btnClear').disabled = !staged;
+}
+
+function toggleMember(id) {
+  const i = state.members.indexOf(id);
+  if (i >= 0) {
+    state.members.splice(i, 1);
+    clearMemberConsumable(id);
+  } else if (state.members.length < 3) {
+    state.members.push(id);
+  }
+  preview();
+  render();
+}
+
+// Ask the engine to score the staged team. The answer arrives through __nffa.setPreview.
+function preview() {
+  if (state.editMissionId) {
+    call('previewPending', { missionId: state.editMissionId, members: state.members });
+  } else if (state.offerId) {
+    call('preview', { offerId: state.offerId, members: state.members });
+  }
+}
+
+function clearMemberConsumable(memberFormId) {
+  const payload = {
+    memberFormId,
+    offerId: state.offerId || '',
+    missionId: state.editMissionId || '',
+  };
+  call('clearConsumable', payload);
+}
+
+// Draft supplies go back to the player. A pending mission keeps its own.
+function clearStaging() {
+  if (!state.editMissionId) {
+    call('releaseDraftConsumables');
+  }
+  state.editMissionId = null;
+  state.offerId = null;
+  state.members = [];
+  state.preview = null;
+  state.chancePct = null;
+}
+
+function syncStagingVisibility() {
+  const shell = document.querySelector('.shell');
+  if (!shell) return;
+  // Keep the staged contract + wells visible while picking on Roster.
+  const show = state.tab === 'board' || state.tab === 'roster';
+  shell.classList.toggle('no-staging', !show);
+}
+
+// Go through the real select so the filter state and its .combo label stay in sync.
+function applyRosterSkillFilter(skillKey) {
+  if (!skillKey) return;
+  const skillSel = document.getElementById('rosterSkill');
+  if (!skillSel) return;
+  if (!Array.from(skillSel.options).some(o => o.value === skillKey)) return;
+  setTab('roster');
+  skillSel.value = skillKey;
+  skillSel.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function bindStagingDemandClicks(root) {
+  if (!root) return;
+  root.querySelectorAll('.demand[data-skill]').forEach(el => {
+    const go = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      applyRosterSkillFilter(el.dataset.skill);
+    };
+    el.onclick = go;
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') go(e);
+    };
+  });
+}

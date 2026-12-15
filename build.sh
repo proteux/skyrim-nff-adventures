@@ -111,7 +111,7 @@ cp -f "$ROOT/data/SKSE/Plugins/skee64_custom.ini" "$DIST/SKSE/Plugins/"
 mkdir -p "$DIST/SKSE/Plugins/NFFAdventures"
 cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures/mutations.json" "$DIST/SKSE/Plugins/NFFAdventures/"
 cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures/scoring.json" "$DIST/SKSE/Plugins/NFFAdventures/"
-cp -f "$ROOT/data/Magelight/NFFAdventures/views/board/index.html" "$DIST/Magelight/NFFAdventures/views/board/"
+cp -a "$ROOT/data/Magelight/NFFAdventures/views/board/." "$DIST/Magelight/NFFAdventures/views/board/"
 cp -f "$ROOT/data/Magelight/NFFAdventures/views/booth/"*.html "$DIST/Magelight/NFFAdventures/views/booth/"
 # Magelight art pack + prompt archive + local fonts
 if [[ -d "$ROOT/data/Magelight/NFFAdventures/assets" ]]; then
@@ -228,7 +228,9 @@ deploy_tree() {
   cp -f "$DIST/Seq/NFFAdventures.seq" "$dest/Seq/"
   cp -f "$DIST/Scripts/"*.pex "$dest/Scripts/"
   cp -f "$DIST/Scripts/Source/"*.psc "$dest/Scripts/Source/"
-  cp -f "$DIST/Magelight/NFFAdventures/views/board/index.html" "$dest/Magelight/NFFAdventures/views/board/"
+  # Clear css/js first so files renamed or removed here do not linger in the game folder.
+  rm -rf "$dest/Magelight/NFFAdventures/views/board/css" "$dest/Magelight/NFFAdventures/views/board/js"
+  cp -a "$DIST/Magelight/NFFAdventures/views/board/." "$dest/Magelight/NFFAdventures/views/board/"
   cp -f "$DIST/Magelight/NFFAdventures/views/booth/"*.html "$dest/Magelight/NFFAdventures/views/booth/"
   rm -f "$dest/Magelight/NFFAdventures/views/booth/guides.html"  # obsolete free-cam overlay
   if [[ -d "$DIST/Magelight/NFFAdventures/assets" ]]; then
