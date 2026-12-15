@@ -38,7 +38,7 @@
   },
   "team": {
     "mixedSpecialties": 1.08,
-    "unmetRequirement": 0.35
+    "unmetRequirementCost": 0.35
   },
   "odds": {
     "min": 15.0,

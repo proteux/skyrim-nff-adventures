@@ -61,8 +61,8 @@ namespace {
 int main() {
     using nffa::mission::RecallRefund;
     const nffa::mission::Scoring cfg;
-    const auto SuccessChance = [&](float power, float gate, float need) {
-        return nffa::mission::SuccessChance(power, gate, need, cfg.odds);
+    const auto SuccessChance = [&](float power, float need) {
+        return nffa::mission::SuccessChance(power, need, cfg.odds);
     };
     const auto PerformanceFromChance = [&](float chance) {
         return nffa::mission::PerformanceFromChance(chance, cfg.odds);
@@ -110,13 +110,25 @@ int main() {
         CHECK(20.0f * w.perLevel + 50.0f * w.perSkillPoint + 440.0f * w.gear == 335.0f);
     }
 
-    CHECK(SuccessChance(50.0f, 1.0f, 100.0f) == 50.0f);
-    CHECK(SuccessChance(100.0f, 1.0f, 100.0f) == 95.0f);
-    CHECK(SuccessChance(0.0f, 1.0f, 1000.0f) == 15.0f);
-    CHECK(SuccessChance(10000.0f, 1.0f, 0.0f) == 95.0f);
-    CHECK(std::fabs(SuccessChance(100.0f, 0.35f, 100.0f) - 35.0f) < 0.01f);
+    CHECK(SuccessChance(50.0f, 100.0f) == 50.0f);
+    CHECK(SuccessChance(100.0f, 100.0f) == 95.0f);
+    CHECK(SuccessChance(0.0f, 1000.0f) == 15.0f);
+    CHECK(SuccessChance(10000.0f, 0.0f) == 95.0f);
+    {
+        // Each unmet demand raises the Power needed; enough Power still makes up for it.
+        using nffa::mission::RequiredPower;
+        nffa::mission::TeamScoring team;
+        team.unmetRequirementCost = 0.35f;
+        CHECK(RequiredPower(1000.0f, 0, team) == 1000.0f);
+        CHECK(std::fabs(RequiredPower(1000.0f, 1, team) - 1350.0f) < 0.01f);
+        CHECK(std::fabs(RequiredPower(1000.0f, 2, team) - 1700.0f) < 0.01f);
+        CHECK(SuccessChance(1000.0f, RequiredPower(1000.0f, 1, team)) < 75.0f);
+        CHECK(SuccessChance(1350.0f, RequiredPower(1000.0f, 1, team)) == 95.0f);
+        team.unmetRequirementCost = 1.0f;
+        CHECK(RequiredPower(1000.0f, 1, team) == 2000.0f);
+    }
     // Odds depend on the ratio alone.
-    CHECK(std::fabs(SuccessChance(60.0f, 1.0f, 100.0f) - SuccessChance(600.0f, 1.0f, 1000.0f)) < 0.01f);
+    CHECK(std::fabs(SuccessChance(60.0f, 100.0f) - SuccessChance(600.0f, 1000.0f)) < 0.01f);
 
     CHECK(RecallRefund(100) == 50);
     CHECK(RecallRefund(1) == 0);
@@ -305,7 +317,7 @@ int main() {
         CHECK(matchP >= 20.0f && matchP <= 24.0f);
         // One excellent matching supply helps at Tier 1 and is a nudge at Tier 5.
         const auto supplyGain = [&](float need) {
-            return SuccessChance(need * 0.5f + matchP, 1.0f, need) - SuccessChance(need * 0.5f, 1.0f, need);
+            return SuccessChance(need * 0.5f + matchP, need) - SuccessChance(need * 0.5f, need);
         };
         CHECK(supplyGain(370.0f) >= 5.0f && supplyGain(370.0f) <= 7.0f);
         CHECK(supplyGain(1366.0f) >= 1.0f && supplyGain(1366.0f) <= 2.0f);
@@ -395,19 +407,19 @@ int main() {
                 const auto i = static_cast<std::size_t>(t - 1);
                 const float team = 3.0f * (level[i] * cfg.power.perLevel + skill[i] * cfg.power.perSkillPoint +
                                               cfg.loot.kits[i] * cfg.power.gear);
-                const float home = SuccessChance(team, 1.0f, RequirementFor(t, t));
+                const float home = SuccessChance(team, RequirementFor(t, t));
                 if (t == 5) {
                     CHECK(home >= 83.0f && home <= 89.0f);
                 } else {
                     CHECK(home >= 93.0f);
-                    const float next = SuccessChance(team, 1.0f, RequirementFor(t + 1, t + 1));
+                    const float next = SuccessChance(team, RequirementFor(t + 1, t + 1));
                     CHECK(next >= 68.0f && next <= 80.0f);
                 }
             }
         }
         // Fully upgraded followers (568 each) can do anything together, and Tier 1 alone.
-        CHECK(SuccessChance(3.0f * 568.0f, 1.0f, RequirementFor(5, 5)) == 95.0f);
-        CHECK(SuccessChance(568.0f, 1.0f, RequirementFor(1, 1)) == 95.0f);
+        CHECK(SuccessChance(3.0f * 568.0f, RequirementFor(5, 5)) == 95.0f);
+        CHECK(SuccessChance(568.0f, RequirementFor(1, 1)) == 95.0f);
         CHECK(SkillMinForTier(1) == 32.0f);
         CHECK(SkillMinForTier(5) == 80.0f);
         CHECK(ResistMinForTier(2) == 20.0f);

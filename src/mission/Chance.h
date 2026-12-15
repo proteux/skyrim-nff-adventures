@@ -10,12 +10,17 @@
 
 namespace nffa::mission {
     // Pure formulas shared by Engine, Preview, and offline tests.
+    // Power needed once unmet skill and resistance demands are added to the mission's own requirement.
+    inline float RequiredPower(float requirement, int unmetDemands, const TeamScoring& cfg) {
+        return requirement * (1.0f + cfg.unmetRequirementCost * static_cast<float>(unmetDemands));
+    }
+
     // Share of the required Power the team brings, as a percentage.
-    inline float SuccessChance(float teamPower, float gateFactor, float requirement, const OddsScoring& cfg) {
+    inline float SuccessChance(float teamPower, float requirement, const OddsScoring& cfg) {
         if (requirement <= 0.0f) {
             return cfg.max;
         }
-        return std::clamp(100.0f * teamPower * gateFactor / requirement, cfg.min, cfg.max);
+        return std::clamp(100.0f * teamPower / requirement, cfg.min, cfg.max);
     }
 
     inline std::int32_t RecallRefund(std::int32_t goldSpent) { return goldSpent / 2; }

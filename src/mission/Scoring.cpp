@@ -122,7 +122,7 @@ namespace nffa::mission {
 
         Section team(root, "team", warnings);
         team.Read("mixedSpecialties", s.team.mixedSpecialties);
-        team.Read("unmetRequirement", s.team.unmetRequirement);
+        team.Read("unmetRequirementCost", s.team.unmetRequirementCost);
 
         Section odds(root, "odds", warnings);
         odds.Read("min", s.odds.min);

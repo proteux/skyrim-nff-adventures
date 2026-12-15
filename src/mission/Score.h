@@ -16,13 +16,6 @@ namespace nffa::mission {
         int pillar = 0;  // rough specialty bucket for diversity
     };
 
-    struct TeamScore {
-        float teamPower = 0;
-        float successChance = 0.0f;
-        std::vector<bool> demandsMet;
-        float gateFactor = 1.0f;
-    };
-
     // One wearable copy of an item and the Power it is worth.
     template <class T>
     struct GearCopy {
@@ -56,6 +49,7 @@ namespace nffa::mission {
     int SkillPillar(RE::Actor* actor);
     // Scores equipped gear only. normalChest: see CollectWornKit.
     MemberPower ScoreMember(RE::Actor* actor, Family family, RE::TESObjectREFR* normalChest);
-    TeamScore ScoreTeam(const std::vector<MemberPower>& members, const MissionOffer& offer);
+    // Summed Power with the mixed-specialty bonus; bonds are applied by Engine preview.
+    float TeamPower(const std::vector<MemberPower>& members);
     bool DemandMet(const std::vector<RE::Actor*>& actors, const SkillDemand& demand);
 }

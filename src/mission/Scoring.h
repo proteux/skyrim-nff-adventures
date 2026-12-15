@@ -55,7 +55,7 @@ namespace nffa::mission {
     };
     struct TeamScoring {
         float mixedSpecialties = 1.08f;
-        float unmetRequirement = 0.35f;  // per unmet skill or resistance demand
+        float unmetRequirementCost = 0.35f;  // extra Power needed per unmet demand, as a share of the requirement
         bool operator==(const TeamScoring&) const = default;
     };
     struct OddsScoring {

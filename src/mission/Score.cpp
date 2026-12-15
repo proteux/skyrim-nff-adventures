@@ -403,28 +403,13 @@ namespace nffa::mission {
         return !resist && skillSum >= demand.minimum;
     }
 
-    TeamScore ScoreTeam(const std::vector<MemberPower>& members, const MissionOffer& offer) {
-        TeamScore out;
-        const std::size_t n = members.size();
-        if (n == 0) {
-            out.successChance = 0.0f;
-            out.demandsMet.assign(offer.demands.size(), false);
-            return out;
-        }
-
+    float TeamPower(const std::vector<MemberPower>& members) {
         float sum = 0.0f;
         std::unordered_set<int> pillars;
         for (const auto& m : members) {
             sum += m.total;
             pillars.insert(m.pillar);
         }
-        const auto cfg = CurrentScoring();
-        const float diversity = pillars.size() > 1 ? cfg->team.mixedSpecialties : 1.0f;
-        out.teamPower = sum * diversity;
-
-        out.gateFactor = 1.0f;
-        out.demandsMet.assign(offer.demands.size(), false);  // Engine/Preview fill from DemandMet
-        out.successChance = SuccessChance(out.teamPower, out.gateFactor, offer.requirement, cfg->odds);
-        return out;
+        return pillars.size() > 1 ? sum * CurrentScoring()->team.mixedSpecialties : sum;
     }
 }

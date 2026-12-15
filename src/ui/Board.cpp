@@ -488,7 +488,8 @@ namespace nffa::ui {
             }
             {
                 const auto cfg = mission::CurrentScoring();
-                j["odds"] = { { "min", cfg->odds.min }, { "max", cfg->odds.max } };
+                j["odds"] = { { "min", cfg->odds.min }, { "max", cfg->odds.max },
+                    { "unmetRequirementCost", cfg->team.unmetRequirementCost } };
             }
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();

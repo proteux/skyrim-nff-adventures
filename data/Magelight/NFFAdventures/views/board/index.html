@@ -3955,12 +3955,20 @@ function renderWells() {
 
 // Team Power against what the contract needs; their ratio is the success chance.
 function powerLineHtml(offer, p) {
-  const need = Math.round(p?.requirement ?? offer?.requirement ?? 0);
-  if (!need) return '';
-  if (!p || !state.members.length) return `<br/><strong>Power needed</strong> ${need}`;
-  const gate = Number(p.gateFactor ?? 1);
-  const cut = gate < 1 ? ` · counts as ${Math.round(p.teamPower * gate)} until the gates are met` : '';
-  return `<br/><strong>Power</strong> ${Math.round(p.teamPower)} / ${need} needed${cut}`;
+  const base = Number(p?.requirement ?? offer?.requirement ?? 0);
+  if (!base) return '';
+  // Without a preview nobody is picked, so every requirement is unmet.
+  const need = p?.requiredPower ?? base + unmetPowerCost(base) * (offer?.demands || []).length;
+  const extra = Math.round(need) - Math.round(base);
+  const split = extra > 0 ? ` (${Math.round(base)} + ${extra} for unmet requirements)` : '';
+  if (!p || !state.members.length) return `<br/><strong>Power needed</strong> ${Math.round(need)}${split}`;
+  return `<br/><strong>Power</strong> ${Math.round(p.teamPower)} / ${Math.round(need)} needed${split}`;
+}
+
+// Extra Power a contract needs for each requirement the team doesn't meet.
+function unmetPowerCost(requirement) {
+  // Single precision like the engine, so both round the same way.
+  return Math.fround(Number(requirement || 0) * Number(state.data?.odds?.unmetRequirementCost || 0));
 }
 
 function renderChance() {
@@ -4011,7 +4019,7 @@ function renderChance() {
     }
     // Offer selected but preview not back yet — still show clickable gates from the contract.
     const pending = offer && (offer.demands || []).length
-      ? demandChipsHtml(offer.demands)
+      ? demandChipsHtml(offer.demands, offer.requirement)
       : (offer ? 'No skill gates on this contract.' : 'Select a contract and fill the wells.');
     facts.innerHTML = pending + powerLineHtml(offer, null);
     bindStagingDemandClicks(facts);
@@ -4026,10 +4034,10 @@ function renderChance() {
     void bar.offsetWidth;
     bar.style.animation = 'barFill 0.55s ease-out';
   }
-  const dem = demandChipsHtml(p.demands || []);
+  const dem = demandChipsHtml(p.demands || [], p.requirement);
   const consPower = Number(p.consumablePower || 0);
-  const detail = state.data?.showChanceDetails
-    ? `<br/>Gates ×${Number(p.gateFactor).toFixed(2)}${consPower > 0 ? ` · supplies +${Math.round(consPower)}` : ''}`
+  const detail = state.data?.showChanceDetails && consPower > 0
+    ? `<br/>Supplies +${Math.round(consPower)}`
     : '';
   facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${detail}`;
   bindStagingDemandClicks(facts);
@@ -6448,14 +6456,16 @@ function skillKeyFromLabel(label) {
   return SKILL_KEY_BY_LABEL[label] || '';
 }
 
-function demandChipsHtml(demands) {
+function demandChipsHtml(demands, requirement) {
+  const extra = Math.round(unmetPowerCost(requirement));
   return (demands || []).map(d => {
     const key = skillKeyFromLabel(d.label);
     const met = d.met === true ? ' met' : (d.met === false ? ' unmet' : '');
+    const cost = d.met !== true && extra > 0 ? ` · +${extra} Power` : '';
     const attrs = key
       ? ` data-skill="${esc(key)}" title="Filter roster by ${esc(d.label)}" role="button" tabindex="0"`
       : '';
-    return `<span class="demand${met}"${attrs}>${esc(d.label)} ≥ ${d.minimum}</span>`;
+    return `<span class="demand${met}"${attrs}>${esc(d.label)} ≥ ${d.minimum}${cost}</span>`;
   }).join(' ');
 }
 

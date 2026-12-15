@@ -669,42 +669,36 @@ namespace nffa::mission {
                 { "appropriateness", c.appropriateness }, { "power", c.power },
                 { "match", AppropriatenessHint(c.appropriateness) } });
         }
-        auto team = ScoreTeam(powers, offer);
+        float teamPower = TeamPower(powers);
         std::vector<std::string> keys;
         for (auto id : memberIds) {
             keys.push_back(ActorKeyUnlocked(id));
         }
-        team.teamPower *= mutation::BondTeamMultiplier(mutations_, keys);
+        teamPower *= mutation::BondTeamMultiplier(mutations_, keys);
         const auto cfg = CurrentScoring();
-        team.demandsMet.clear();
-        team.gateFactor = 1.0f;
+        auto demands = nlohmann::json::array();
+        int unmet = 0;
         for (const auto& d : offer.demands) {
             const bool met = DemandMet(actors, d);
-            team.demandsMet.push_back(met);
-            if (!met) {
-                team.gateFactor *= cfg->team.unmetRequirement;
-            }
+            unmet += met ? 0 : 1;
+            demands.push_back({ { "label", d.label }, { "minimum", d.minimum }, { "met", met } });
         }
+        const float requiredPower = RequiredPower(offer.requirement, unmet, cfg->team);
         // Empty roster is 0% — do not apply the SuccessChance floor (that is for underpowered teams).
-        team.successChance =
-            powers.empty() ? 0.0f : SuccessChance(team.teamPower, team.gateFactor, offer.requirement, cfg->odds);
+        const float successChance = powers.empty() ? 0.0f : SuccessChance(teamPower, requiredPower, cfg->odds);
         const float workHours = offer.durationHours;
         const float travelHours = game::RoundTripTravelHours(memberIds, offer.zone);
         const float totalHours = game::MissionHours(workHours, memberIds, offer.zone);
-        j["teamPower"] = team.teamPower;
+        j["teamPower"] = teamPower;
         j["requirement"] = offer.requirement;
-        j["successChance"] = team.successChance;
-        j["gateFactor"] = team.gateFactor;
+        j["requiredPower"] = requiredPower;
+        j["successChance"] = successChance;
         j["consumablePower"] = consumablePower;
         j["consumables"] = std::move(consJson);
         j["workHours"] = workHours;
         j["travelHours"] = travelHours;
         j["durationHours"] = totalHours;
-        j["demands"] = nlohmann::json::array();
-        for (std::size_t i = 0; i < offer.demands.size(); ++i) {
-            j["demands"].push_back({ { "label", offer.demands[i].label }, { "minimum", offer.demands[i].minimum },
-                { "met", i < team.demandsMet.size() && team.demandsMet[i] } });
-        }
+        j["demands"] = std::move(demands);
         return j;
     }
 
