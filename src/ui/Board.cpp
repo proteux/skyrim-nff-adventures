@@ -1083,9 +1083,10 @@ namespace nffa::ui {
                 if (KitLocked(followerId)) {
                     return;
                 }
-                const auto result = cmd == "sendKit"
-                                        ? game::SendToAdventureKit(followerId, itemId, count)
-                                        : game::RecallFromAdventureKit(followerId, itemId, count);
+                bool recalledWorn = false;
+                const auto result =
+                    cmd == "sendKit" ? game::SendToAdventureKit(followerId, itemId, count)
+                                     : game::RecallFromAdventureKit(followerId, itemId, count, recalledWorn);
                 const bool moved = result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
                 Notify(result.c_str());
                 if (cmd == "sendKit") {
@@ -1100,7 +1101,7 @@ namespace nffa::ui {
                 auto* movedForm = RE::TESForm::LookupByID(itemId);
                 // Rebuild Normal outfit only when armor landed in the chest (weapons stay in inv).
                 const bool dressChest = follower && game::HasNormalOutfitChest(follower) && movedForm &&
-                                        movedForm->As<RE::TESObjectARMO>() && cmd == "sendKit";
+                                        movedForm->As<RE::TESObjectARMO>() && (cmd == "sendKit" || recalledWorn);
                 if (dressChest) {
                     game::RefreshAdventureOutfit(followerId, [followerId](std::string refresh) {
                         game::RunOnGame([followerId, refresh = std::move(refresh)] {

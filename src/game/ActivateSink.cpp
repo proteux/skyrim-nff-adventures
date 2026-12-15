@@ -1,6 +1,8 @@
 #include "game/ActivateSink.h"
 
 #include "Debug.h"
+#include "game/Nff.h"
+#include "game/OutfitKit.h"
 #include "game/Rewards.h"
 #include "game/Task.h"
 #include "mission/Engine.h"
@@ -61,6 +63,12 @@ namespace nffa::game {
                 RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override {
                 if (!ev || ev->opening || ev->menuName != RE::ContainerMenu::MENU_NAME) {
                     return RE::BSEventNotifyControl::kContinue;
+                }
+
+                RE::NiPointer<RE::TESObjectREFR> target;
+                if (RE::LookupReferenceByHandle(RE::ContainerMenu::GetTargetRefHandle(), target) && target &&
+                    target->As<RE::Actor>()) {
+                    RunOnGame([id = target->GetFormID()] { DressAfterTrade(ActorByFormId(id)); });
                 }
 
                 // Prefer the session flag set when we opened the Order Haul chest; also

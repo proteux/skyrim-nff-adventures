@@ -1,6 +1,7 @@
 #include "Version.h"
 #include "game/ActivateSink.h"
 #include "game/Depart.h"
+#include "game/KeepGear.h"
 #include "game/Nff.h"
 #include "game/Papyrus.h"
 #include "game/Park.h"
@@ -147,7 +148,11 @@ namespace {
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     InitLogging();
     logger::info("NFF Adventures {} starting", nffa::kVersion);
-    SKSE::Init(skse);
+    SKSE::InitInfo init;
+    init.trampoline = true;
+    init.trampolineSize = nffa::game::kKeepGearTrampoline;
+    SKSE::Init(skse, init);
+    nffa::game::InstallKeepGear();
     {
         const auto path = nffa::portrait::GameDir() / "Data" / "SKSE" / "Plugins" / "NFFAdventures" / "mutations.json";
         std::string err;

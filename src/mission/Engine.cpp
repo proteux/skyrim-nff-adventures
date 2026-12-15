@@ -325,7 +325,6 @@ namespace nffa::mission {
     void Engine::RevertForLoad() {
         game::RestoreWaitingOutfits({});
         game::RestoreWaitingEquips({});
-        game::RestoreWornGearRefs({});
         auto members = WipeState();
         for (auto id : members) {
             game::CancelDepart(id);
@@ -2594,12 +2593,8 @@ namespace nffa::mission {
             j["waitingOutfits"].push_back(ref);
         }
         j["waitingEquips"] = nlohmann::json::array();
-        for (const auto& [actor, item] : game::WaitingEquipRefs()) {
-            j["waitingEquips"].push_back({ { "actor", actor }, { "item", item } });
-        }
-        j["wornGear"] = nlohmann::json::array();
-        for (const auto& w : game::WornGearRefs()) {
-            j["wornGear"].push_back({ { "actor", w.actor }, { "items", w.items }, { "due", w.due } });
+        for (const auto& ref : game::WaitingEquipRefs()) {
+            j["waitingEquips"].push_back({ { "actor", ref } });
         }
         j["mutations"] = mutation::LedgerToJson(mutations_);
         return j;
@@ -2975,35 +2970,13 @@ namespace nffa::mission {
             game::RestoreWaitingOutfits(waiting);
         }
         if (const auto it = j.find("waitingEquips"); it != j.end() && it->is_array()) {
-            std::vector<std::pair<model::FormRef, model::FormRef>> equips;
+            std::vector<model::FormRef> equips;
             for (const auto& node : *it) {
-                if (!node.is_object() || !node.contains("actor") || !node.contains("item")) {
-                    continue;
+                if (node.is_object() && node.contains("actor")) {
+                    from_json(node["actor"], equips.emplace_back());
                 }
-                auto& [actor, item] = equips.emplace_back();
-                from_json(node["actor"], actor);
-                from_json(node["item"], item);
             }
             game::RestoreWaitingEquips(equips);
-        }
-        {
-            std::vector<game::WornGearRef> worn;
-            if (const auto it = j.find("wornGear"); it != j.end() && it->is_array()) {
-                for (const auto& node : *it) {
-                    if (!node.is_object() || !node.contains("actor")) {
-                        continue;
-                    }
-                    auto& w = worn.emplace_back();
-                    from_json(node["actor"], w.actor);
-                    w.due = node.value("due", false);
-                    if (const auto items = node.find("items"); items != node.end() && items->is_array()) {
-                        for (const auto& item : *items) {
-                            from_json(item, w.items.emplace_back());
-                        }
-                    }
-                }
-            }
-            game::RestoreWornGearRefs(worn);
         }
         mutations_.clear();
         if (j.contains("mutations")) {

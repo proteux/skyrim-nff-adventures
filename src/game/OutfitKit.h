@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <functional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -28,11 +27,13 @@ namespace nffa::game {
     nlohmann::json SuitsJson(RE::Actor* actor);
 
     // Move playable ARMO/WEAP from player inventory into Normal chest (or follower inventory).
-    // Inventory pieces are equipped if better than what they wear, or once the follower is loaded.
+    // They then put on the best kit they carry, or do so once they are loaded and free.
     std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count = 1);
 
-    // Move one stack from the kit container back to the player.
-    std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count = 1);
+    // Move one stack from the kit container back to the player. If they were wearing it, their next
+    // best piece goes on; with a Normal chest the caller refreshes the outfit for that.
+    std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count,
+                                       bool& outNeedsOutfitRefresh);
 
     // Keep best armor across all biped slots (+ best 2 weapons), equip them,
     // and return every other kit piece to the player. When a Normal chest exists, armor
@@ -50,21 +51,10 @@ namespace nffa::game {
     // Queue persistence (cosave). Restoring also drops any rebuild still in flight.
     std::vector<model::FormRef> WaitingOutfitRefs();
     void RestoreWaitingOutfits(const std::vector<model::FormRef>& refs);
-    // Same for queued inventory pieces, as follower / item pairs.
-    std::vector<std::pair<model::FormRef, model::FormRef>> WaitingEquipRefs();
-    void RestoreWaitingEquips(const std::vector<std::pair<model::FormRef, model::FormRef>>& refs);
+    // Same for followers waiting to put on their best inventory kit.
+    std::vector<model::FormRef> WaitingEquipRefs();
+    void RestoreWaitingEquips(const std::vector<model::FormRef>& refs);
 
-    // Mission return resets their AI, which re-applies the base outfit and drops anything equipped
-    // from inventory. Remember what they wore when parked; put it back on once they are home and loaded.
-    void RememberWornGear(RE::Actor* actor);
-    void RestoreWornGear(RE::Actor* actor);
-    // Called by TickOutfits.
-    void TickRedress();
-    struct WornGearRef {
-        model::FormRef actor;
-        std::vector<model::FormRef> items;
-        bool due = false;
-    };
-    std::vector<WornGearRef> WornGearRefs();
-    void RestoreWornGearRefs(const std::vector<WornGearRef>& refs);
+    // The player closed their inventory. Ignores anyone in the party, on a mission, or not an NFF follower.
+    void DressAfterTrade(RE::Actor* actor);
 }
