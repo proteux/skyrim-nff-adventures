@@ -27,7 +27,7 @@ Save/reload once after any visual mut: morphs, overlays, hair, and boon abilitie
 
 ### Followers at home keep their gear
 
-Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at startup, `KeepGear: … stays dressed` per follower, `OutfitKit: … put on:` for gear changes. Anyone already in their default outfit needs one Send or **Remove unused** first.
+Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at startup, `KeepGear: … stays dressed` per follower, `OutfitKit: … put on:` for gear changes. Anyone already in their default outfit needs one Send or **Take unused** first.
 
 - [ ] Mission ends while you are away, then go home: wearing what they left in, with no moment undressed
 - [ ] Leave and re-enter twice: still dressed
@@ -35,7 +35,7 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] NPCs who aren't followers still change clothes for bed and load in normally
 - [ ] Mission ends while you are in the house, and save → reload in the house: dressed
 - [ ] Send a better piece from the board, then give another by trading: worn at once, still worn after re-entering
-- [ ] Send a worse piece: stays in their bag; **Remove unused** returns it and leaves the rest alone
+- [ ] Send a worse piece: stays in their bag; **Take unused** returns it and leaves the rest alone
 - [ ] Recall a worn piece: next best goes on at once. Recall a spare: no change. Repeat with an NFF Normal outfit
 - [ ] Shield + two-handed weapon, and two rings: pieces don't swap back and forth
 - [ ] Party members don't change after trading
