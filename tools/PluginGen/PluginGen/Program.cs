@@ -245,9 +245,10 @@ QuestStage MakeStage(ushort index, string journal, QuestStage.Flag? flags = null
     return stage;
 }
 
-quest.Stages.Add(MakeStage(0,
-    "Sera Halden is at the Bannered Mare in Whiterun. She wants to talk about putting my followers to work.",
-    QuestStage.Flag.StartUpStage));
+// No journal entry until the courier delivers Sera's letter (nffa_MainQuest.SyncInvite sets stage 5).
+quest.Stages.Add(new QuestStage { Index = 0, Flags = QuestStage.Flag.StartUpStage });
+quest.Stages.Add(MakeStage(5,
+    "A courier brought me a letter from Sera Halden. She's at the Bannered Mare in Whiterun, and wants to talk about putting my followers to work."));
 quest.Stages.Add(MakeStage(10,
     "Sera unlocked Adventures: Missions. I should open the board with that lesser power, or by asking the guild master about missions."));
 quest.Stages.Add(MakeStage(20,
@@ -280,6 +281,22 @@ quest.Objectives.Add(new QuestObjective
     Index = 30,
     DisplayText = "Settle the haul with Sera",
 });
+
+// Sera's invitation. nffa_MainQuest gives it to the vanilla courier by this FormID.
+var inviteLetter = skyrimMod.Books.First(b => b.FormKey == SkyrimForm(0x05224A)).Duplicate(Key(0x898)); // DBEntranceLetter
+inviteLetter.EditorID = "nffa_InviteLetter";
+inviteLetter.Name = "Letter from Sera Halden";
+inviteLetter.VirtualMachineAdapter = null;
+inviteLetter.BookText = string.Join("\n",
+    "<font face='$HandwrittenFont'>To the one everybody seems to be following,",
+    "",
+    "Word is you've a home of your own now, and more companions than you can take into one fight. That's good steel sitting by the fire.",
+    "",
+    "I keep the ledger for the Adventurer's Guild. We have contracts all over Skyrim, and not enough people to send. Yours could earn their keep while you see to the big threats.",
+    "",
+    "If that interests you, come and find me at the Bannered Mare in Whiterun.",
+    "",
+    "- Sera Halden</font>");
 
 var playerAlias = new QuestAlias
 {
@@ -450,7 +467,7 @@ rosterTrackQuest.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 
 var questKey = quest.FormKey;
 
-// Intro (stage 0 only, Sera): explains the system, teaches powers, then unlocks the board.
+// Intro (stage 5 only, Sera): explains the system, teaches powers, then unlocks the board.
 // Gate on BoardTalkFac (on her base) like the other Sera topics — GetIsAliasRef was silently
 // failing in dialogue, so the journal objective never advanced.
 var introTopic = MakeTopic(Key(0x809), "nffa_IntroTopic", "I heard you know of some additional work that needs to be done?");
@@ -464,9 +481,17 @@ var introInfo = MakeInfo(Key(0x80A), "nffa_Intro_0",
         "I'll teach you two spells. Adventures: Missions opens the board. Adventures: Photo Booth captures faces for the roster.",
         "Use Missions when you're ready. Ask me anytime if you want the ledger again, and you're welcome to hire me if you'd rather keep the desk somewhere else.",
     ]);
-// MakeInfo already adds BoardTalkFac; only gate on tutorial not yet unlocked.
+// MakeInfo already adds BoardTalkFac; gate on the letter having arrived and the tutorial not yet unlocked.
+introInfo.Conditions.Add(StageDone(questKey, 5));
 introInfo.Conditions.Add(StageNotDone(questKey, 10));
 introTopic.Responses.Add(introInfo);
+// Asked before the letter: hint at what she is waiting for. No script, so it unlocks nothing.
+var introEarlyInfo = MakeInfo(Key(0x899), "nffa_IntroEarly_0",
+    "There's work, but not for someone on their own. Get yourself a home, and at least two companions to fill it.",
+    extraLines: ["When you have, I'll hear about it. Watch for a courier."]);
+introEarlyInfo.Conditions.Add(StageNotDone(questKey, 5));
+introEarlyInfo.Conditions.Add(StageNotDone(questKey, 10));
+introTopic.Responses.Add(introEarlyInfo);
 LinkResponseChain(introTopic);
 
 var introBranch = new DialogBranch(Key(0x808), SkyrimRelease.SkyrimSE)
@@ -666,6 +691,7 @@ starterNpc.VirtualMachineAdapter.Scripts.Add(new ScriptEntry
 });
 
 AttachTopicScript(introTopic, "nffa_IntroFragment", questLink);
+introEarlyInfo.VirtualMachineAdapter = null;
 AttachTopicScript(openBoardTopic, "nffa_OpenBoardFragment", questLink);
 AttachTopicScript(openHaulTopic, "nffa_OpenHaulFragment", questLink);
 AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
@@ -673,6 +699,7 @@ AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 AttachTalkRevealScript(talkTopicWord);
 
 mod.Npcs.Add(starterNpc);
+mod.Books.Add(inviteLetter);
 mod.Containers.Add(haulChestBase);
 mod.Relationships.Add(seraPlayerRela);
 foreach (var block in interiorBlocks.OrderBy(kv => kv.Key).Select(kv => kv.Value))

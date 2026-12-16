@@ -25,6 +25,20 @@ Save/reload once after any visual mut: morphs, overlays, hair, and boon abilitie
 - [ ] Body Mods decay
 - [ ] Roster and Mission Filters
 
+### Sera's letter
+
+Needs a new game, or a save from before the mod was installed. Requirements are checked every 15 game minutes; the courier then finds you in or near a town.
+
+- [ ] New game: no journal entry or marker; asking Sera about work gets the "home and two companions" hint and no powers
+- [ ] Home only, followers only, or Sera plus one follower: no letter
+- [ ] City house + two followers (party, no NFF home): one letter; quest and Sera marker appear as the courier hands it over
+- [ ] Hearthfire house counts once its first room (small house) is built; bare land doesn't
+- [ ] NFF home base with no house counts
+- [ ] Save → reload while the letter is on its way: still arrives, only once
+- [ ] Sera's intro then unlocks the powers as before
+- [ ] Older save with the "Talk to Sera" objective: still there, and her intro works without a letter
+- [ ] Older save with the board unlocked: no letter
+
 ### Followers at home keep their gear
 
 Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at startup, `KeepGear: … stays dressed` per follower, `OutfitKit: … put on:` for gear changes. Anyone already in their default outfit needs one Send or **Take unused** first.

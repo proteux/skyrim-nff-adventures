@@ -27,6 +27,8 @@ namespace nffa::game {
     void BeginStoredRoster();
     void RegisterStoredFollower(RE::Actor* actor);
     std::vector<RE::Actor*> EnumerateStoredFollowers();
+    // Living followers other than Sera, who can be hired before her quest starts.
+    int CountFollowersForInvite();
     bool IsInPlayerParty(RE::Actor* actor);
     bool IsOnLotdDig(RE::Actor* actor);
     RE::Actor* ActorByFormId(std::uint32_t id);

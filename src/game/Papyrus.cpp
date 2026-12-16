@@ -57,6 +57,8 @@ namespace nffa::game {
             return mission::Engine::Get().TutorialStep();
         }
 
+        std::int32_t CountFollowersForInviteNative(RE::StaticFunctionTag*) { return CountFollowersForInvite(); }
+
         void SetTutorialStepNative(RE::StaticFunctionTag*, std::int32_t step) {
             RunOnGame([step] { mission::Engine::Get().SetTutorialStep(step); });
         }
@@ -147,6 +149,7 @@ namespace nffa::game {
         vm->RegisterFunction("SyncGuildMasterTalk", "NFFAdventures", SyncGuildMasterTalkNative);
         vm->RegisterFunction("TickEngine", "NFFAdventures", TickEngine);
         vm->RegisterFunction("GetTutorialStep", "NFFAdventures", GetTutorialStep);
+        vm->RegisterFunction("CountFollowersForInvite", "NFFAdventures", CountFollowersForInviteNative);
         vm->RegisterFunction("SetTutorialStep", "NFFAdventures", SetTutorialStepNative);
         vm->RegisterFunction("CapturePortrait", "NFFAdventures", CapturePortraitNative);
         vm->RegisterFunction("GetPendingTalkCount", "NFFAdventures", GetPendingTalkCount);

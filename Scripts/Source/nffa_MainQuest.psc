@@ -8,6 +8,8 @@ Faction Property BoardTalkFac Auto
 Bool Property TutorialDone Auto
 Bool Property IntroTold Auto
 Bool Property SettledAtWarmaiden Auto
+; Sera's letter has been handed to the vanilla courier.
+Bool Property InviteSent Auto
 
 Event OnInit()
 	RegisterForSingleUpdateGameTime(0.25)
@@ -28,6 +30,7 @@ EndFunction
 Event OnUpdateGameTime()
 	NFFAdventures.TickEngine()
 	CacheFollowerChests()
+	SendInviteIfReady()
 	SyncTutorialFromNative()
 	RegisterForSingleUpdateGameTime(0.25)
 EndEvent
@@ -54,13 +57,77 @@ Function EnsureGuildContact()
 		EnsureSeraRecruitable(StarterNpc)
 	EndIf
 
-	If StarterNpc && !IntroTold && !TutorialDone && GetStage() < 10
-		IntroTold = True
-		SettledAtWarmaiden = True
-		EnsureObjective(0)
-	ElseIf StarterNpc && GetStage() < 10
+	SyncInvite()
+EndFunction
+
+; The quest shows up in the journal (stage 5) once Sera's letter is in the player's inventory.
+Function SyncInvite()
+	If TutorialDone || GetStage() >= 10
+		Return
+	EndIf
+	If GetStage() < 5
+		; IntroTold is only set in saves from before 0.44.0, which sent the player to Sera straight away.
+		If IntroTold || IsObjectiveDisplayed(0)
+			SetStage(5)
+		ElseIf InviteSent
+			Form letter = InviteLetter()
+			If letter && Game.GetPlayer().GetItemCount(letter) > 0
+				SetStage(5)
+			EndIf
+		EndIf
+	EndIf
+	If GetStage() >= 5
 		EnsureObjective(0)
 	EndIf
+EndFunction
+
+Form Function InviteLetter()
+	Return Game.GetFormFromFile(0x898, "NFFAdventures.esp")
+EndFunction
+
+; Call after CacheFollowerChests, which refreshes the follower list this counts.
+Function SendInviteIfReady()
+	If InviteSent || IntroTold || TutorialDone || GetStage() >= 5
+		Return
+	EndIf
+	If NFFAdventures.GetTutorialStep() >= 10 || NFFAdventures.CountFollowersForInvite() < 2 || !PlayerHasHome()
+		Return
+	EndIf
+	WICourierScript courier = Game.GetFormFromFile(0x39F82, "Skyrim.esm") as WICourierScript
+	Form letter = InviteLetter()
+	If !courier || !letter
+		Return
+	EndIf
+	InviteSent = True
+	courier.addItemToContainer(letter)
+EndFunction
+
+Bool Function PlayerHasHome()
+	; City houses, Severin Manor and Creation Club homes.
+	If Game.QueryStat("Houses Owned") > 0
+		Return True
+	EndIf
+	; Hearthfire homesteads never touch that stat. These are set when the first room (small house) is built.
+	If GlobalIsSet(0xB0C6) || GlobalIsSet(0xB0F0) || GlobalIsSet(0x10BF8)
+		Return True
+	EndIf
+	; Modded homes: any NFF home base the player has set.
+	nwsFollowerHomeScript homes = Game.GetFormFromFile(0xCE392, "nwsFollowerFramework.esp") as nwsFollowerHomeScript
+	If homes && homes.nwsHomeLocSet
+		Int i = 0
+		While i < homes.nwsHomeLocSet.Length
+			If homes.nwsHomeLocSet[i] > 0
+				Return True
+			EndIf
+			i += 1
+		EndWhile
+	EndIf
+	Return False
+EndFunction
+
+Bool Function GlobalIsSet(Int aiHearthfireId)
+	GlobalVariable flag = Game.GetFormFromFile(aiHearthfireId, "HearthFires.esm") as GlobalVariable
+	Return flag && flag.GetValue() >= 1.0
 EndFunction
 
 ; One-shot hygiene for older saves / missing RELA. Hire and dismiss ranks belong to
@@ -213,8 +280,8 @@ Function SyncTutorialFromNative()
 		CompleteObjective(0)
 		SetStage(10)
 		EnsureObjective(10)
-	ElseIf GetStage() < 10
-		EnsureObjective(0)
+	Else
+		SyncInvite()
 	EndIf
 EndFunction
 

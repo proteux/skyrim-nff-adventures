@@ -14,6 +14,7 @@ Function RegisterStoredFollower(Actor akActor) Global Native
 Function SyncGuildMasterTalk() Global Native
 Function TickEngine() Global Native
 Int Function GetTutorialStep() Global Native
+Int Function CountFollowersForInvite() Global Native
 Function SetTutorialStep(Int aiStep) Global Native
 Function CapturePortrait() Global Native
 Int Function GetPendingTalkCount() Global Native

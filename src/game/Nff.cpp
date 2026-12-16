@@ -163,6 +163,15 @@ namespace nffa::game {
         return out;
     }
 
+    int CountFollowersForInvite() {
+        constexpr RE::FormID kSeraRef = 0x821;
+        auto* data = RE::TESDataHandler::GetSingleton();
+        const auto seraId = data ? data->LookupFormID(kSeraRef, "NFFAdventures.esp") : 0;
+        const auto followers = EnumerateStoredFollowers();
+        return static_cast<int>(std::ranges::count_if(
+            followers, [seraId](RE::Actor* actor) { return actor->GetFormID() != seraId; }));
+    }
+
     bool IsInPlayerParty(RE::Actor* actor) {
         return actor && actor->IsPlayerTeammate();
     }

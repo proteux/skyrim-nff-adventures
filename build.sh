@@ -213,6 +213,7 @@ pex_headers --scrub-pex "$DIST/Scripts"
 # Never ship CompileStubs .pex (compile-only).
 if compgen -G "$DIST/Scripts/StorageUtil.pex" > /dev/null || \
    compgen -G "$DIST/Scripts/SKI_ConfigBase.pex" > /dev/null || \
+   compgen -G "$DIST/Scripts/WICourierScript.pex" > /dev/null || \
    compgen -G "$DIST/Scripts/PO3_SKSEFunctions.pex" > /dev/null || \
    compgen -G "$DIST/Scripts/ndnd_*.pex" > /dev/null; then
   echo "Refusing to ship stub .pex files in dist/Scripts" >&2
