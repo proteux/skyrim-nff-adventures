@@ -84,7 +84,13 @@ export PATH
 export MSYS_NO_PATHCONV=1
 MSVC="$ROOT/tools/msvc.cmd"
 cd "$ROOT"
-"$MSVC" cmake --preset release
+# Release zips never get debug logging or the board's Debug commands. Other targets follow the preset,
+# which sets the value again on every configure.
+DEBUG_ARGS=()
+if [[ "$TARGET" == "package" ]]; then
+  DEBUG_ARGS=(-DNFFADVENTURES_DEBUG=OFF)
+fi
+"$MSVC" cmake --preset release "${DEBUG_ARGS[@]}"
 "$MSVC" cmake --build --preset release
 "$MSVC" ctest --preset release --output-on-failure
 unset MSYS_NO_PATHCONV
@@ -252,6 +258,30 @@ deploy_tree() {
   fi
 }
 
+third_party_notices() {
+  local share="$BUILD/vcpkg_installed/x64-windows-skse/share"
+  echo "NFF Adventures includes code from the projects below. NFF Adventures itself is under the GPL-3.0 (LICENSE.txt)."
+  echo
+  echo "OBody NG API header: GPL-3.0, https://github.com/Aietos/OBody-NG"
+  echo "Cinzel and Source Sans 3 fonts: SIL Open Font License 1.1, in Magelight/NFFAdventures/assets/fonts"
+  printf '\n\n==== Magelight UI API headers ====\n\n'
+  cat "$ROOT/include/magelight/LICENSE.txt"
+  local lib
+  for lib in commonlibsse-ng directxmath directxtex directxtk fmt nlohmann-json rapidcsv SimpleIni spdlog toml11 xbyak; do
+    if [[ ! -f "$share/$lib/copyright" ]]; then
+      echo "No licence text found for $lib" >&2
+      return 1
+    fi
+    printf '\n\n==== %s ====\n\n' "$lib"
+    if [[ "$lib" == "commonlibsse-ng" ]]; then
+      echo "GPL-3.0-or-later with a Modding Exception, https://github.com/alandtse/CommonLibSSE-NG"
+      echo "The GPL-3.0 text is in LICENSE.txt."
+    else
+      cat "$share/$lib/copyright"
+    fi
+  done
+}
+
 case "$TARGET" in
   live)
     if ! deploy_tree "$DATA"; then
@@ -265,6 +295,13 @@ case "$TARGET" in
     ZIP="$DIST/NFFAdventures-$VERSION.zip"
     rm -rf "$PACKAGE" "$ZIP"
     deploy_tree "$PACKAGE"
+    cp -f "$ROOT/LICENSE" "$PACKAGE/SKSE/Plugins/NFFAdventures/LICENSE.txt"
+    third_party_notices > "$PACKAGE/SKSE/Plugins/NFFAdventures/THIRD_PARTY_NOTICES.txt"
+    # This message is only compiled in when debug is off.
+    if ! grep -aq "Debug commands disabled" "$PACKAGE/SKSE/Plugins/NFFAdventures.dll"; then
+      echo "Package has a debug DLL" >&2
+      exit 1
+    fi
     TAR_ARGS=(SKSE Scripts Seq Magelight NFFAdventures.esp)
     [[ -d "$PACKAGE/meshes" ]] && TAR_ARGS+=(meshes)
     [[ -d "$PACKAGE/textures" ]] && TAR_ARGS+=(textures)

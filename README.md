@@ -24,8 +24,8 @@ ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Boa
 | [Warrior's Paints](https://www.nexusmods.com/skyrimspecialedition/mods/76608) (WP overlays; Vol. 2+) | Brand / ritual / bones / wilderness marks (TattooBrand, WereReal, DraugrTouched, …) |
 | [Tribal Combatants N.A.](https://www.nexusmods.com/skyrimspecialedition/mods/80738) (TC/NA overlays) | Pale / painted face looks used by some rare themes |
 | [Sacrosanct](https://www.nexusmods.com/skyrimspecialedition/mods/3928) | VampireReal hemomancy ladder (starts at Blood Seed; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine) |
-| [Better Vampires](https://www.nexusmods.com/skyrimspecialedition/mods/9220) | VampireReal stays cosmetics-only (no vanilla Sanguinare — avoids fighting BV’s turn system) |
-| [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31845) | WereReal Beastblood ladder (starts at Beastblood; wilderness successes can unlock regen / speed / racial gift) + NFFA temp Beast Form |
+| [Better Vampires](https://www.nexusmods.com/skyrimspecialedition/mods/1925) | VampireReal stays cosmetics-only (no vanilla Sanguinare — avoids fighting BV’s turn system) |
+| [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31245) | WereReal Beastblood ladder (starts at Beastblood; wilderness successes can unlock regen / speed / racial gift) + NFFA temp Beast Form |
 | [Moonlight Tales](https://www.nexusmods.com/skyrimspecialedition/mods/3116) | WereReal cosmetics only when Growl is absent (avoids fighting MT’s turn system) |
 | Wet Function Redux (`WetFunction.esp`) | Sweaty skin for followers who are hungover or in withdrawal |
 
@@ -88,3 +88,11 @@ Needs Visual Studio C++ tools and vcpkg (`VCPKG_ROOT`). Set `SKYRIM_DIR` if need
 1. Magelight Settings → **Reset all** only if you built with debug commands, or load a save from before the mod / clear cosave state by removing the plugin.
 2. `make uninstall-live` (removes DLL/ESP/scripts/views; leaves captured portraits/dossiers).
 3. Cosave data stops applying once the SKSE plugin is gone.
+
+## License
+
+Copyright (C) 2026 proteux
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See `LICENSE` (`LICENSE.txt` in the release zip) for the full text of the GPL-3.0.
+
+The release zip lists the libraries it includes in `THIRD_PARTY_NOTICES.txt`.
