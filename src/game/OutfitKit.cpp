@@ -26,23 +26,6 @@ namespace nffa::game {
         constexpr const char* kEsp = "NFFAdventures.esp";
         constexpr const char* kMainScript = "nffa_MainQuest";
 
-        bool IsFavoritedOnPlayer(RE::TESBoundObject* obj) {
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!player || !obj) {
-                return false;
-            }
-            auto* changes = player->GetInventoryChanges();
-            if (!changes || !changes->entryList) {
-                return false;
-            }
-            for (auto* entry : *changes->entryList) {
-                if (entry && entry->object == obj && entry->IsFavorited()) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         bool IsWornByPlayer(RE::TESBoundObject* obj) {
             auto* player = RE::PlayerCharacter::GetSingleton();
             if (!player || !obj) {
@@ -729,7 +712,7 @@ namespace nffa::game {
             if (!bound || !IsSendableGear(bound)) {
                 continue;
             }
-            if (IsWornByPlayer(bound) || entry->IsFavorited()) {
+            if (IsWornByPlayer(bound)) {
                 continue;
             }
             // Keep one spare if the form is also worn as a different instance is rare;
@@ -738,6 +721,7 @@ namespace nffa::game {
             const bool plain = viaChest && bound->As<RE::TESObjectARMO>();
             auto row = GearRow(bound, entry->countDelta, plain ? nullptr : entry, ctx);
             row["plainOnly"] = plain && HasImprovedCopy(entry);
+            row["favorite"] = entry->IsFavorited();
             arr.push_back(std::move(row));
         }
         SortGearRows(arr);
@@ -764,9 +748,6 @@ namespace nffa::game {
         const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
         if (IsWornByPlayer(bound)) {
             return "Unequip it first";
-        }
-        if (IsFavoritedOnPlayer(bound)) {
-            return "Unfavorite it first";
         }
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {

@@ -255,6 +255,7 @@ function fillActiveCard(el, m) {
       <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(m.rarity))}</div>
     </div>
     ${bayCrewHtml(m)}
+    <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${setback ? `Setback — ${esc(setback)}` : ''}</div>
     <div class="bay-status">
       <div class="bay-phase-name" data-phase-name>${esc(bayStatusText(m))}</div>
       ${rem ? `<div class="bay-eta"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></div>` : '<div class="bay-eta" hidden><span data-rem></span></div>'}
@@ -275,8 +276,7 @@ function fillActiveCard(el, m) {
       <span class="chip">${esc(family)}</span>
       <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${costBroke ? 'Not enough gold to dispatch' : (m.pending ? 'Charged on dispatch' : 'Dispatch cost')}">${esc(String(cost))}g</span>
       <span class="chip warn" data-delayed-chip ${delayed ? '' : 'hidden'}>Delayed</span>
-    </div>
-    <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${setback ? `Setback — ${esc(setback)}` : ''}</div>`;
+    </div>`;
   if (!m.completed) {
     const row = document.createElement('div');
     row.className = 'bay-actions';

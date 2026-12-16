@@ -269,5 +269,8 @@
   flex-shrink: 0;
 }
 .bay-setback[hidden] { display: none; }
-.bay-actions { margin-top: auto; flex-shrink: 0; }
+/* Spare height goes above the status block, so the rows below line up with or without a setback. */
+.bay-setback:not([hidden]),
+.bay-setback[hidden] + .bay-status { margin-top: auto; }
+.bay-actions { flex-shrink: 0; }
 .bay-actions .btn { width: 100%; justify-content: center; }

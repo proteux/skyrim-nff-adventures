@@ -22,6 +22,7 @@ namespace nffa::game {
     bool IsOutfitPending(RE::Actor* actor);
     // Sendable gear in the player's inventory, valued for this follower: "value" is its Power on
     // them, "suits" how well it matches their skills (%), "change" the gain over what they wear.
+    // Favorited gear is included and marked "favorite"; the board hides it unless asked.
     nlohmann::json PlayerGearJson(RE::Actor* follower);
     // Their best armor style, and how well heavy and light armor suit them (%).
     nlohmann::json SuitsJson(RE::Actor* actor);

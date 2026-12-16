@@ -67,3 +67,6 @@
 #kitModal .kit-item .val, #supplyModal .kit-item .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 #kitModal .kit-empty, #supplyModal .kit-empty { font-size: 12px; color: var(--faint); padding: 12px 4px; }
 #kitModal .kit-foot, #supplyModal .kit-foot { display: flex; justify-content: flex-end; gap: 8px; }
+#kitModal .kit-fav { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12px; color: var(--muted); }
+#kitModal .kit-fav label { cursor: pointer; }
+#kitModal .kit-item .fav { color: var(--ember); }

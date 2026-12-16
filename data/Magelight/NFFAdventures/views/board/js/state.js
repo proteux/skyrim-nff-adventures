@@ -13,6 +13,7 @@ const state = {
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '' },
   config: { mutQ: '' },
   kitModal: { formId: 0, name: '', gear: [], q: '', tab: 'Armor' },
+  kitShowFavorites: false, // kept while the page lives, across followers
   supplyModal: { memberFormId: 0, name: '', items: [], q: '' },
 };
 

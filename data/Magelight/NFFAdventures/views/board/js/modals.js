@@ -9,7 +9,7 @@ function openKitModal(f) {
   if (sub) sub.textContent = `Power each piece gives ${f.name || 'them'}, and the change from what they wear now. ${suitsText(f)}`;
   if (search) search.value = '';
   if (modal) modal.classList.add('on');
-  syncKitModalTabs();
+  syncRosterToggle('kitFavorites', state.kitShowFavorites);
   renderKitModalList();
   call('getPlayerGear', String(f.formId || 0));
 }
@@ -25,7 +25,7 @@ function closeKitModal() {
 
 function kitGearForTab(tab) {
   const want = tab || state.kitModal.tab || 'Armor';
-  return (state.kitModal.gear || []).filter(g => (g.kind || '') === want);
+  return (state.kitModal.gear || []).filter(g => (g.kind || '') === want && (state.kitShowFavorites || !g.favorite));
 }
 
 function syncKitModalTabs() {
@@ -58,16 +58,17 @@ function renderKitModalList() {
   if (!gear.length) {
     const total = kitGearForTab(tab).length;
     const label = tab === 'Weapon' ? 'weapons' : 'armor';
+    const skipped = state.kitShowFavorites ? 'worn items are skipped' : 'worn and favorited items are skipped';
     const empty = total
       ? 'No matches'
-      : `No sendable ${label} in your inventory (worn and favorited items are skipped).`;
+      : `No sendable ${label} in your inventory (${skipped}).`;
     list.innerHTML = `<div class="kit-empty">${empty}</div>`;
     return;
   }
   list.innerHTML = gear.map(g => {
     const count = g.count > 1 ? ` ×${g.count}` : '';
     return `<button type="button" class="kit-item" data-item="${esc(String(g.formId || 0))}">
-      <span class="nm">${esc(g.name || 'Unknown')}${count}</span>
+      <span class="nm">${g.favorite ? '<span class="fav" title="Favorited">★</span> ' : ''}${esc(g.name || 'Unknown')}${count}</span>
       <span class="val" title="Power if they wear it">${Math.round(g.value || 0)}</span>
       ${changeHtml(g)}
       <span class="meta">${gearKindHtml(g)}${g.plainOnly ? '<span title="Armor from their Normal outfit is worn as its base item"> · without its enchantment or tempering</span>' : ''}</span>
@@ -150,12 +151,28 @@ function renderSupplyModalList() {
   });
 }
 
+function setKitFavorites(on) {
+  state.kitShowFavorites = !!on;
+  syncRosterToggle('kitFavorites', state.kitShowFavorites);
+  renderKitModalList();
+}
+
 // Escape is caught here so that it closes only the picker.
 (function bindKitModal() {
   const modal = document.getElementById('kitModal');
   const close = document.getElementById('kitModalClose');
   const search = document.getElementById('kitSearch');
   const tabs = document.getElementById('kitTabs');
+  const fav = document.getElementById('kitFavorites');
+  const favLabel = document.getElementById('kitFavoritesLabel');
+  const flipFav = () => setKitFavorites(!state.kitShowFavorites);
+  if (fav) {
+    fav.onclick = flipFav;
+    fav.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipFav(); }
+    };
+  }
+  if (favLabel) favLabel.onclick = flipFav;
   if (close) close.onclick = (e) => { e.stopPropagation(); closeKitModal(); };
   if (modal) {
     modal.addEventListener('click', (e) => {
