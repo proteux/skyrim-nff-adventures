@@ -24,6 +24,7 @@
 #include "mutation/Vice.h"
 #include "portrait/Crop.h"
 #include "portrait/History.h"
+#include "stats/Stats.h"
 
 #include <array>
 #include <cmath>
@@ -1722,6 +1723,124 @@ int main() {
         FollowerState back;
         from_json(saved, back);
         CHECK(back.highUntilDays == 1.5f && back.drunkApplied && back.sweatApplied);
+    }
+
+    {
+        using namespace nffa::stats;
+        const auto near = [](double a, double b) { return std::abs(a - b) < 1e-3; };
+        CHECK(KeyPart("One-handed") == "OneHanded" && KeyPart("Heavy Armor") == "HeavyArmor" && KeyPart("Sneak") == "Sneak");
+
+        Stats s;
+        Count(s, "A", "gearGiven", 3.0f);
+        Count(s, {}, "gearGiven", 2.0f);
+        Count(s, "A", "nothing", 2.0f, 0.0);
+        CHECK(Value(s, {}, "gearGiven") == 2 && Value(s, "A", "gearGiven") == 1 && Value(s, "B", "gearGiven") == 0);
+        CHECK(s.totals["gearGiven"].first == 2.0f && s.totals["gearGiven"].last == 3.0f);
+        CHECK(!s.totals.contains("nothing"));
+
+        s = {};
+        MissionRecord win;
+        win.id = "m-1";
+        win.outcome = kSuccess;
+        win.family = "Stealth";
+        win.tier = 3;
+        win.chance = 42.5f;
+        win.ended = 10.0f;
+        win.goldSpent = 100;
+        win.goldLoot = 250;
+        win.lootValue = { { "Gold", 250 }, { "Gear", 900 } };
+        win.relics = { "Vow of Ash" };
+        win.setbacks = { "Storm" };
+        win.members.resize(3);
+        win.members[0].key = "A";
+        win.members[1].key = "B";
+        win.members[0].skills = { { "One-handed", 1.25f }, { "Sneak", 0.5f } };
+        win.members[0].xp = 3.5f;
+        win.members[0].levelsGained = 1;
+        win.members[0].traits = { "ScarFace" };
+        win.members[1].skills = { { "Sneak", 0.75f } };
+        win.members[1].xp = 1.0f;
+        win.bonds = { { "A", "B", "Friend", "Lover", 1 } };
+        RecordMission(s, win);
+        CHECK(Value(s, {}, "missionsWon") == 1 && Value(s, {}, "missionsWon.t3") == 1);
+        CHECK(Value(s, "A", "missionsWon.t3") == 1 && Value(s, "B", "missionsWon") == 1 && s.followers.size() == 2);
+        CHECK(Value(s, {}, "lootValue") == 1150 && Value(s, {}, "lootValue.Gear") == 900);
+        CHECK(near(Value(s, {}, "skillLevels"), 2.5) && near(Value(s, "A", "skillLevels.OneHanded"), 1.25) &&
+              near(Value(s, {}, "skillLevels.Sneak"), 1.25));
+        CHECK(near(Value(s, {}, "followerXp"), 4.5) && Value(s, "A", "followerLevels") == 1);
+        CHECK(Value(s, {}, "goldSpent.t3") == 100 && Value(s, {}, "relicsFound.t3") == 1);
+
+        auto loss = win;
+        loss.id = "m-2";
+        loss.outcome = kFailure;
+        loss.tier = 1;
+        loss.ended = 12.0f;
+        loss.lootValue.clear();
+        loss.relics.clear();
+        RecordMission(s, loss);
+        CHECK(Value(s, "A", "trait.ScarFace") == 2 && Value(s, {}, "trait.ScarFace") == 2);
+        CHECK(Value(s, {}, "missionsLost.t1") == 1 && Value(s, {}, "missionsWon") == 1);
+
+        auto forced = win;
+        forced.id = "m-3";
+        forced.forced = true;
+        const auto before = StatsToJson(s)["totals"];
+        RecordMission(s, forced);
+        SettleHaul(s, "m-3", 250, 900, 13.0f);
+        CHECK(StatsToJson(s)["totals"] == before && s.missions.size() == 3);
+
+        SettleHaul(s, "m-1", 250, 900, 13.0f);
+        SettleHaul(s, "m-1", 250, 900, 13.0f);  // only once
+        CHECK(Value(s, {}, "goldEarned.t3") == 1150 && Value(s, {}, "haulsSettled") == 1);
+        CHECK(s.missions[0].claimed && s.missions[0].goldSold == 900);
+
+        // Saved counters this build doesn't know survive, and nothing is lost on the way.
+        auto saved = StatsToJson(s);
+        saved["totals"]["fromTheFuture"] = { 7, 1, 2 };
+        const auto back = StatsFromJson(nlohmann::json::parse(saved.dump()));
+        CHECK(Value(back, {}, "fromTheFuture") == 7);
+        CHECK(StatsToJson(back) == nlohmann::json::parse(saved.dump()));
+        CHECK(back.missions[0].members[0].traits.size() == 1 && back.missions[0].bonds[0].to == "Lover");
+
+        const auto debug = DebugJson(s, 2);
+        CHECK(debug["missionCount"] == 3 && debug["missions"].size() == 2 && debug["missions"][0]["id"] == "m-3");
+        CHECK(debug["totals"] == StatsToJson(s)["totals"] && debug["followers"].contains("A"));
+
+        // Damage is skipped, never thrown.
+        CHECK(StatsFromJson(nlohmann::json::parse(R"([1])")).missions.empty());
+        CHECK(StatsFromJson(nlohmann::json::parse(R"({"missions":5,"totals":[],"followers":"x"})")).totals.empty());
+        const auto odd = StatsFromJson(nlohmann::json::parse(
+            R"({"since":"x","missions":[3,{"id":9,"tier":"a","members":[1,{"key":"A","skills":[]}],"bonds":{}}],
+                "totals":{"a":1,"b":["x",1,2],"ok":[2,1,1]},"followers":{"A":3}})"));
+        CHECK(odd.missions.size() == 1 && odd.missions[0].members.size() == 1 && odd.missions[0].tier == 0);
+        CHECK(odd.totals.size() == 1 && Value(odd, {}, "ok") == 2);
+
+        std::vector<nffa::mission::ReportEntry> reports(4);
+        reports[0].success = true;
+        reports[0].tier = 2;
+        reports[0].whenGameDays = 5.0f;
+        reports[0].members = { 1, 2 };
+        reports[0].memberDetails.resize(1);
+        reports[0].memberDetails[0].formId = 2;
+        reports[0].memberDetails[0].skills = { { "Sneak", 1.5f } };
+        reports[0].loot = { { "Vow of Ash", "Critical Success", 1 }, { "Ruby", "Collectables", 3 } };
+        reports[1].success = true;  // from before reports had a tier
+        reports[2].recalled = true;
+        reports[2].tier = 2;
+        reports[2].summary = "Recalled - rewards forfeited, 50% cost refunded";
+        reports[3].recalled = true;
+        reports[3].summary = "Cancelled before dispatch";
+        Stats old;
+        Backfill(old, reports, 60, 9.0f, [](std::uint32_t id) { return id == 1 ? "A" : "B"; },
+            { { "B", { "Limp" } } });
+        CHECK(old.winsBefore == 60 && old.since == 9.0f && old.missions.size() == 3 && old.missions[0].backfilled);
+        CHECK(Value(old, {}, "missionsWon") == 2 && Value(old, {}, "missionsWon.t2") == 1);
+        CHECK(Value(old, {}, "missionsRecalled.t2") == 1 && Value(old, {}, "missionsCancelled") == 1);
+        CHECK(near(Value(old, "B", "skillLevels"), 1.5) && Value(old, "B", "trait.Limp") == 1);
+        CHECK(Value(old, {}, "lootValue") == 0 && Value(old, {}, "followerXp") == 0);
+        CHECK(old.missions[0].relics.size() == 1 && old.missions[0].loot["Gear"] == 1);
+        CHECK(old.missions[0].lootValue.empty() && old.missions[0].members[1].xp == -1.0f);
+        CHECK(!Summary(old).empty());
     }
 
     if (failures) {

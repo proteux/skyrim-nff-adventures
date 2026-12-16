@@ -10,7 +10,7 @@ const state = {
   board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'name' },
   reports: { q: '', outcome: '' },
   cardTab: {}, // formId -> general|skills|equipment
-  hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '' },
+  hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '', statView: 'order', statQ: '' },
   config: { mutQ: '' },
   kitModal: { formId: 0, name: '', gear: [], q: '', tab: 'Armor' },
   kitShowFavorites: false, // kept while the page lives, across followers
@@ -22,6 +22,7 @@ const HIST_SUB_LABEL = {
   events: 'event log',
   traits: 'traits',
   relationships: 'relationships',
+  stats: 'recorded stats',
   debug: 'debug tools',
 };
 

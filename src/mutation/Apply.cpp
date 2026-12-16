@@ -609,28 +609,26 @@ namespace nffa::mutation {
         }
     }
 
-    bool OnFollowerActivated(RE::Actor* actor, FollowerState* state, float nowGameDays) {
-        if (!actor || !state) {
-            return false;
-        }
+    ViceAsk OnFollowerActivated(RE::Actor* actor, FollowerState* state, float nowGameDays) {
         // Pending mutation/marriage reveals resolve through dialogue (WantsWord topic), not HUD.
-        bool shown = false;
+        if (!actor || !state) {
+            return ViceAsk::None;
+        }
 
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
-            return shown;
+            return ViceAsk::None;
         }
 
         if (const auto* as = actor->AsActorState();
             as && as->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping) {
-            return shown;
+            return ViceAsk::None;
         }
 
-        // True when they got one.
-        auto takeOrBeg = [&](RE::FormID id, const char* beg) {
+        auto takeOrBeg = [&](RE::FormID id, const char* beg, ViceAsk given) {
             auto* item = RE::TESForm::LookupByID<RE::TESBoundObject>(id);
             if (!item) {
-                return false;
+                return ViceAsk::None;
             }
             const auto inv = player->GetInventory();
             std::int32_t have = 0;
@@ -651,21 +649,24 @@ namespace nffa::mutation {
                     state->withdrawalUntilDays = nowGameDays + kWithdrawalDays;
                 }
             }
-            shown = true;
-            return have > 0;
+            return have > 0 ? given : ViceAsk::Refused;
         };
 
         if (state->Has(MutId::SkoomaHabit)) {
             if (state->highUntilDays > nowGameDays) {
-                return shown;  // still on the last bottle
+                return ViceAsk::None;  // still on the last bottle
             }
-            if (takeOrBeg(kSkooma, "They ask, quietly, if you have any skooma.")) {
+            const auto result =
+                takeOrBeg(kSkooma, "They ask, quietly, if you have any skooma.", ViceAsk::SkoomaGiven);
+            if (result == ViceAsk::SkoomaGiven) {
                 state->highUntilDays = nowGameDays + kHighDays;
             }
-        } else if (state->Has(MutId::AlcoholHabit)) {
-            takeOrBeg(kAle, "They ask if you've got a spare drink.");
+            return result;
         }
-        return shown;
+        if (state->Has(MutId::AlcoholHabit)) {
+            return takeOrBeg(kAle, "They ask if you've got a spare drink.", ViceAsk::AleGiven);
+        }
+        return ViceAsk::None;
     }
 
     std::int32_t GamblingSkim(const Ledger& ledger, const std::vector<std::uint32_t>& memberIds, std::int32_t goldLoot) {

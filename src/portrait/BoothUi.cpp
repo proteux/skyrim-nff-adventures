@@ -4,6 +4,7 @@
 #include "Version.h"
 #include "game/Nff.h"
 #include "game/Task.h"
+#include "mission/Engine.h"
 #include "portrait/History.h"
 #include "portrait/Portrait.h"
 #include "portrait/Settings.h"
@@ -64,6 +65,9 @@ namespace nffa::portrait {
                 logger::error("Portrait accept failed to promote pending for {}", stem);
                 Notify(std::format("Portrait save failed for {}", name));
             } else {
+                if (!stem.empty()) {
+                    mission::Engine::Get().CountPortraitSaved(stem);
+                }
                 Notify(std::format("Portrait saved for {}", name));
             }
             Stage::Get().ForceUnlockControls();
@@ -191,6 +195,7 @@ namespace nffa::portrait {
                 logger::error("Portrait auto-accept failed for {}", stem);
                 Notify(std::format("Portrait save failed for {}", name.empty() ? "follower" : name));
             } else {
+                mission::Engine::Get().CountPortraitSaved(stem);
                 Notify(std::format("Portrait saved for {}", name.empty() ? "follower" : name));
             }
             g_pendingStem.clear();

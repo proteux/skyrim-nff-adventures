@@ -3,6 +3,7 @@
 #include "mission/Types.h"
 
 #include <cstdint>
+#include <map>
 #include <string>
 
 namespace nffa::game {
@@ -53,6 +54,9 @@ namespace nffa::game {
 
     // Remove remaining staged haul items from container; returns gold value of what was removed.
     std::int32_t LiquidateRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m);
+
+    // Gold value per loot category at the prices LiquidateRemainingHaul pays; the coin is under "Gold".
+    std::map<std::string, int> HaulValueByCategory(const mission::ActiveMission& m);
 
     // How many staged haul item units are still in the container (for empty-check after looting).
     std::int32_t CountRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m);

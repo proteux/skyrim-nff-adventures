@@ -1097,6 +1097,7 @@ namespace nffa::ui {
                     PushOutfitKitJson(followerId);
                     return;
                 }
+                eng.CountStat(followerId, cmd == "sendKit" ? "gearGiven" : "gearTaken");
                 auto* follower = game::ActorByFormId(followerId);
                 auto* movedForm = RE::TESForm::LookupByID(itemId);
                 // Rebuild Normal outfit only when armor landed in the chest (weapons stay in inv).

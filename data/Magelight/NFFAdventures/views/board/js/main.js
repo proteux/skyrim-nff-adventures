@@ -215,6 +215,19 @@ if (histRelSearch) {
     renderHistRels();
   });
 }
+document.querySelectorAll('#histStatFilters .hist-filter').forEach(btn => {
+  btn.onclick = () => {
+    state.hist.statView = btn.dataset.filter || 'order';
+    renderHistStats();
+  };
+});
+const histStatSearch = document.getElementById('histStatSearch');
+if (histStatSearch) {
+  histStatSearch.addEventListener('input', () => {
+    state.hist.statQ = histStatSearch.value || '';
+    renderHistStats();
+  });
+}
 const debugMutSearch = document.getElementById('debugMutSearch');
 if (debugMutSearch) {
   debugMutSearch.addEventListener('input', () => {

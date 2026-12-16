@@ -1,4 +1,4 @@
-// History tab: event log, traits, relationships, debug.
+// History tab: event log, traits, relationships, stats, debug.
 
 function histQuery(s) {
   return String(s || '').trim().toLowerCase();
@@ -8,7 +8,7 @@ function histQuery(s) {
 function setHistSub(sub) {
   const debugOn = !!(state.data && state.data.debugCommands);
   const allowed = debugOn
-    ? ['prefs', 'events', 'traits', 'relationships', 'debug']
+    ? ['prefs', 'events', 'traits', 'relationships', 'stats', 'debug']
     : ['prefs'];
   if (!allowed.includes(sub)) sub = 'prefs';
   state.hist.sub = sub;
@@ -189,6 +189,104 @@ function renderHistRels() {
   }).join('');
 }
 
+// Numbers saved for future achievements; see doc/STATS.md for what each one means.
+function statNum(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
+}
+function statDay(v) {
+  return Number(v) >= 0 ? Number(v).toFixed(2) : '—';
+}
+
+// counters: name -> [amount, first day, last day]
+function statCounterRows(who, counters) {
+  return Object.entries(counters || {}).map(([name, c]) => ({
+    hay: `${who} ${name}`,
+    html: `<tr>
+      ${who ? `<td class="who">${esc(who)}</td>` : ''}
+      <td>${esc(name)}</td>
+      <td class="num">${statNum(c[0])}</td>
+      <td class="num muted">${statDay(c[1])}</td>
+      <td class="num muted">${statDay(c[2])}</td>
+    </tr>`,
+  }));
+}
+
+function statMissionRow(m) {
+  const team = (m.members || []).map(x => x.name || x.key || '?').join(', ');
+  const flags = ['forced', 'customTraitOdds', 'backfilled'].filter(f => m[f]);
+  const values = Object.entries(m.lootValue || {});
+  const loot = values.reduce((sum, [, v]) => sum + Number(v || 0), 0);
+  const skills = (m.members || []).reduce(
+    (sum, x) => sum + Object.values(x.skills || {}).reduce((a, b) => a + Number(b || 0), 0), 0);
+  const xp = (m.members || []).filter(x => x.xp >= 0);
+  const traits = (m.members || []).flatMap(x => (x.traits || []).map(t => `${x.name || x.key || '?'}: ${t}`));
+  const cls = m.outcome === 'success' ? 'ok' : (m.outcome === 'failure' ? 'bad' : '');
+  const detail = [...traits, ...(m.relics || []), ...flags].join(' · ');
+  return {
+    hay: [m.id, m.title, m.zone, m.family, m.outcome, team, detail].join(' '),
+    html: `<tr>
+      <td class="num muted">${statDay(m.ended)}</td>
+      <td class="who">${esc(m.title || m.id)}</td>
+      <td class="num">${m.tier > 0 ? esc(m.tier) : '—'}</td>
+      <td><span class="pill-tag ${cls}">${esc(m.outcome || '?')}</span></td>
+      <td class="muted">${esc(team || '—')}</td>
+      <td class="num" title="${esc(values.map(([k, v]) => `${k} ${v}`).join(', '))}">${values.length ? statNum(loot) : '—'}</td>
+      <td class="num">${statNum(skills)}</td>
+      <td class="num">${xp.length ? statNum(xp.reduce((sum, x) => sum + x.xp, 0)) : '—'}</td>
+      <td class="detail">${esc(detail || '—')}</td>
+    </tr>`,
+  };
+}
+
+function renderHistStats() {
+  const head = document.getElementById('statHead');
+  const body = document.getElementById('statRows');
+  const meta = document.getElementById('histStatMeta');
+  if (!head || !body) return;
+  const stats = state.data?.mutationsDebug?.stats || {};
+  const view = state.hist.statView || 'order';
+  document.querySelectorAll('#histStatFilters .hist-filter').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.filter === view);
+  });
+
+  const num = label => `<th class="num">${label}</th>`;
+  const counterHead = `<th>Counter</th>${num('Amount')}${num('First day')}${num('Last day')}`;
+  let columns;
+  let rows;
+  if (view === 'missions') {
+    columns = `${num('Day')}<th>Mission</th>${num('Tier')}<th>Outcome</th><th>Team</th>${num('Loot value')}${num('Skill levels')}${num('XP')}<th>Detail</th>`;
+    rows = (stats.missions || []).map(statMissionRow);
+  } else if (view === 'followers') {
+    columns = `<th>Follower</th>${counterHead}`;
+    rows = Object.entries(stats.followers || {})
+      .map(([key, counters]) => [stats.names?.[key] || key, counters])
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .flatMap(([name, counters]) => statCounterRows(name, counters));
+  } else {
+    columns = counterHead;
+    rows = statCounterRows('', stats.totals);
+  }
+  head.innerHTML = `<tr>${columns}</tr>`;
+
+  const q = histQuery(state.hist.statQ);
+  const shown = q ? rows.filter(r => r.hay.toLowerCase().includes(q)) : rows;
+  if (meta) {
+    const total = stats.missionCount || 0;
+    const parts = [
+      Number(stats.since) > 0 ? `Tracking since day ${statDay(stats.since)}` : 'Tracking from the start',
+      `${stats.winsBefore || 0} wins before that`,
+      `${total} missions on record`,
+    ];
+    if (view === 'missions' && total > rows.length) parts.push(`newest ${rows.length} listed`);
+    if (q) parts.push(`showing ${shown.length} of ${rows.length} rows`);
+    meta.textContent = parts.join(' · ');
+  }
+  body.innerHTML = shown.length
+    ? shown.map(r => r.html).join('')
+    : `<tr><td class="empty-cell" colspan="9">${rows.length ? 'Nothing matches this filter.' : 'Nothing recorded yet.'}</td></tr>`;
+}
+
 function renderHistDebug() {
   const el = document.getElementById('debugSelected');
   if (el) {
@@ -253,11 +351,13 @@ function renderMutationDebug() {
   setCount('histCountEvents', events.length);
   setCount('histCountTraits', followers.length);
   setCount('histCountRels', bonds.length);
+  setCount('histCountStats', md.stats?.missionCount || 0);
 
   syncHistDebugVisibility();
   if (!d?.debugCommands) return;
   renderHistEvents();
   renderHistTraits();
   renderHistRels();
+  renderHistStats();
   renderHistDebug();
 }

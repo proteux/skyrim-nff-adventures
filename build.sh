@@ -52,13 +52,24 @@ skyrim_holds_dll() {
 }
 QUIT_MSG="Skyrim is running and has NFFAdventures.dll locked. Quit Skyrim to desktop, then rerun."
 
-build_esp() {
-  mkdir -p "$DIST/Seq"
+plugin_gen() {
   (
     cd "$ROOT/Tools/PluginGen/PluginGen"
     export MSYS_NO_PATHCONV=1
-    dotnet run -c Release -- "$(cygpath -w "$DIST/NFFAdventures.esp")"
+    dotnet run -c Release -- "$@"
   )
+}
+build_esp() {
+  mkdir -p "$DIST/Seq"
+  plugin_gen "$(cygpath -w "$DIST/NFFAdventures.esp")"
+}
+# $1: --scrub-pex or --check-pex, $2: folder
+pex_headers() {
+  local files=()
+  for file in "$2"/*.pex; do
+    files+=("$(cygpath -w "$file")")
+  done
+  plugin_gen "$1" "${files[@]}"
 }
 
 if [[ "$TARGET" == "esp" ]]; then
@@ -196,6 +207,9 @@ for script in "${SCRIPTS[@]}"; do
   cp -f "$ROOT/Scripts/Source/$script.psc" "$DIST/Scripts/Source/"
 done
 
+# PapyrusCompiler writes the Windows username and PC name into every .pex.
+pex_headers --scrub-pex "$DIST/Scripts"
+
 # Never ship CompileStubs .pex (compile-only).
 if compgen -G "$DIST/Scripts/StorageUtil.pex" > /dev/null || \
    compgen -G "$DIST/Scripts/SKI_ConfigBase.pex" > /dev/null || \
@@ -302,6 +316,7 @@ case "$TARGET" in
       echo "Package has a debug DLL" >&2
       exit 1
     fi
+    pex_headers --check-pex "$PACKAGE/Scripts"
     TAR_ARGS=(SKSE Scripts Seq Magelight NFFAdventures.esp)
     [[ -d "$PACKAGE/meshes" ]] && TAR_ARGS+=(meshes)
     [[ -d "$PACKAGE/textures" ]] && TAR_ARGS+=(textures)

@@ -1252,6 +1252,25 @@ namespace nffa::game {
         return gold;
     }
 
+    std::map<std::string, int> HaulValueByCategory(const mission::ActiveMission& m) {
+        std::map<std::string, int> out;
+        if (m.goldLoot > 0) {
+            out["Gold"] = m.goldLoot;
+        }
+        auto* data = RE::TESDataHandler::GetSingleton();
+        for (const auto& item : m.loot) {
+            auto* form = data ? data->LookupForm(item.localId, item.plugin) : nullptr;
+            auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+            if (!bound) {
+                continue;
+            }
+            const bool crit = item.enchLocalId != 0 || !item.customName.empty();
+            out[item.category.empty() ? "Loot" : item.category] +=
+                crit ? CritGoldValue(bound) : bound->GetGoldValue() * item.count;
+        }
+        return out;
+    }
+
     std::int32_t CountRemainingHaul(RE::TESObjectREFR* container, const mission::ActiveMission& m) {
         auto* data = RE::TESDataHandler::GetSingleton();
         if (!container || !data) {

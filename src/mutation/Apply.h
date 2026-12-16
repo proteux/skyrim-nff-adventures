@@ -28,7 +28,9 @@ namespace nffa::mutation {
 
     void ReapplyAll(Ledger& ledger);
 
-    bool OnFollowerActivated(RE::Actor* actor, FollowerState* state, float nowGameDays);
+    // How talking to a follower with a habit went.
+    enum class ViceAsk : std::uint8_t { None, Refused, SkoomaGiven, AleGiven };
+    ViceAsk OnFollowerActivated(RE::Actor* actor, FollowerState* state, float nowGameDays);
 
     std::int32_t GamblingSkim(const Ledger& ledger, const std::vector<std::uint32_t>& memberIds, std::int32_t goldLoot);
 

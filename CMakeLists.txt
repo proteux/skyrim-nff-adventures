@@ -41,6 +41,7 @@ add_library(nffa_core STATIC
     src/mutation/Beastblood.cpp
     src/mutation/Roll.cpp
     src/mutation/ScoreMods.cpp
+    src/stats/Stats.cpp
 )
 target_include_directories(nffa_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(nffa_core PUBLIC nlohmann_json::nlohmann_json)
@@ -48,7 +49,7 @@ target_compile_features(nffa_core PUBLIC cxx_std_23)
 
 add_commonlibsse_plugin(${PROJECT_NAME}
     NAME "NFFAdventures"
-    AUTHOR "white"
+    AUTHOR "proteux"
     USE_ADDRESS_LIBRARY
     SOURCES
         src/main.cpp
@@ -101,6 +102,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     SimpleIni::SimpleIni
 )
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/pch.h)
+if(MSVC)
+    # Keep this machine's folder names out of the DLL (__FILE__ and the PDB path).
+    cmake_path(NATIVE_PATH CMAKE_CURRENT_SOURCE_DIR NFFA_NATIVE_DIR)
+    foreach(target nffa_core ${PROJECT_NAME})
+        target_compile_options(${target} PRIVATE "/d1trimfile:${NFFA_NATIVE_DIR}")
+    endforeach()
+    target_link_options(${PROJECT_NAME} PRIVATE "/PDBALTPATH:%_PDB%")
+endif()
 if(NFFADVENTURES_DEBUG)
     target_compile_definitions(${PROJECT_NAME} PRIVATE NFFADVENTURES_DEBUG=1)
 endif()

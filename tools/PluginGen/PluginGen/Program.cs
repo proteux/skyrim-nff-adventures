@@ -4,6 +4,12 @@ using Mutagen.Bethesda.Plugins.Binary.Parameters;
 using Mutagen.Bethesda.Plugins.Records;
 using Mutagen.Bethesda.Skyrim;
 using Noggog;
+using System.Buffers.Binary;
+
+// PluginGen --scrub-pex <files>: hide the Windows username and PC name PapyrusCompiler writes into every .pex.
+// PluginGen --check-pex <files>: fail if any file has not been scrubbed.
+if (args.Length > 0 && args[0] is "--scrub-pex" or "--check-pex")
+    return ScrubPex(args[1..], checkOnly: args[0] == "--check-pex");
 
 var outputPath = args.Length > 0
     ? args[0]
@@ -841,6 +847,50 @@ Console.WriteLine($"Flags {check.ModHeader.Flags} light {check.IsSmallMaster}");
 Console.WriteLine($"Topics {check.DialogTopics.Count} branches {check.DialogBranches.Count} factions {check.Factions.Count}");
 foreach (var record in check.EnumerateMajorRecords())
     Console.WriteLine($"  {record.FormKey.ID:X6} {record.EditorID}");
+
+return 0;
+
+static int ScrubPex(string[] files, bool checkOnly)
+{
+    if (files.Length == 0)
+    {
+        Console.Error.WriteLine("No .pex files given");
+        return 1;
+    }
+    foreach (var file in files)
+    {
+        var bytes = File.ReadAllBytes(file);
+        if (bytes.Length < 18 || BinaryPrimitives.ReadUInt32BigEndian(bytes) != 0xFA57C0DE)
+        {
+            Console.Error.WriteLine($"Not a Skyrim .pex: {file}");
+            return 1;
+        }
+        var pos = 16;
+        Span<byte> Next()
+        {
+            var length = BinaryPrimitives.ReadUInt16BigEndian(bytes.AsSpan(pos));
+            var text = bytes.AsSpan(pos + 2, length);
+            pos += 2 + length;
+            return text;
+        }
+        Next(); // source file name
+        for (var i = 0; i < 2; i++)
+        {
+            var text = Next();
+            if (!checkOnly)
+                text.Fill((byte)'-');
+            else if (text.ContainsAnyExcept((byte)'-'))
+            {
+                Console.Error.WriteLine($"Username or PC name still in {file}");
+                return 1;
+            }
+        }
+        if (!checkOnly)
+            File.WriteAllBytes(file, bytes);
+    }
+    Console.WriteLine($"{(checkOnly ? "Checked" : "Scrubbed")} {files.Length} .pex");
+    return 0;
+}
 
 void KeepSkinToneTintsOnly(Npc npc, ISkyrimModGetter skyrim)
 {

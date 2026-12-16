@@ -4,6 +4,7 @@
 #include "mission/Types.h"
 #include "model/FormRef.h"
 #include "mutation/State.h"
+#include "stats/Stats.h"
 
 #include <mutex>
 #include <string>
@@ -141,6 +142,11 @@ namespace nffa::mission {
         std::string PortraitScope() const;
         std::string EnsurePortraitScope();
 
+        // Achievement groundwork (doc/STATS.md). Empty key / no match = Order total only.
+        void CountStat(const std::string& followerKey, const std::string& name);
+        void CountStat(std::uint32_t formId, const std::string& name);
+        void CountPortraitSaved(const std::string& stem);
+
         // Staged teams follow their members' current gear and supplies until Dispatch.
         void RefreshPendingOdds();
         // Re-read scoring.json and re-rate the open contracts.
@@ -168,7 +174,10 @@ namespace nffa::mission {
         float NowDays() const;
         const MissionOffer* FindOfferUnlocked(const std::string& id) const;
         ActiveMission* FindActiveUnlocked(const std::string& id);
-        void CompleteMissionUnlocked(ActiveMission& m, bool success);
+        // forced: debug completion; kept on record but left out of the stat counters.
+        void CompleteMissionUnlocked(ActiveMission& m, bool success, bool forced = false);
+        // What both a finished and a recalled mission put on record.
+        stats::MissionRecord MissionRecordUnlocked(const ActiveMission& m, const char* outcome) const;
         void ClearInjuryIfDueUnlocked();
         std::int32_t ChargeGold(const MissionOffer& offer, std::int32_t& goldSpentOut);
         void RefreshOffersUnlocked(bool force);
@@ -235,6 +244,7 @@ namespace nffa::mission {
         int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
         std::unordered_map<std::string, float> mutationWeightOverrides_;
         mutation::Ledger mutations_;
+        stats::Stats stats_;
         // mutable: ToJson may mint on first save while remaining const.
         mutable std::string portraitScope_;  // 16 lowercase hex; empty until Ensure / load
 

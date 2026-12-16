@@ -323,7 +323,9 @@ namespace nffa::mutation {
                 NFFA_DEBUG("BeastForm: lunar skip {} (not colocated)", key);
                 continue;
             }
-            TryEnterBeastForm(actor, state, BeastFormKind::Lunar);
+            if (TryEnterBeastForm(actor, state, BeastFormKind::Lunar)) {
+                mission::Engine::Get().CountStat(key, "beastFormLunar");
+            }
         }
     }
 

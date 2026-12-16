@@ -393,6 +393,9 @@
             <button type="button" class="hist-sub" data-hist="relationships" role="tab" aria-selected="false" hidden>
               Relationships <span class="count" id="histCountRels">0</span>
             </button>
+            <button type="button" class="hist-sub" data-hist="stats" role="tab" aria-selected="false" hidden>
+              Stats <span class="count" id="histCountStats">0</span>
+            </button>
             <button type="button" class="hist-sub" data-hist="debug" role="tab" aria-selected="false" hidden>Debug</button>
           </div>
 
@@ -489,6 +492,24 @@
             </div>
           </div>
 
+          <div class="hist-panel" id="histPanelStats" data-hist-panel="stats" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histStatSearch" type="search" placeholder="Filter by counter, follower, mission…" autocomplete="off"/>
+              <div class="hist-filters" id="histStatFilters">
+                <button type="button" class="hist-filter on" data-filter="order">Order</button>
+                <button type="button" class="hist-filter" data-filter="followers">Followers</button>
+                <button type="button" class="hist-filter" data-filter="missions">Missions</button>
+              </div>
+            </div>
+            <div class="hist-meta" id="histStatMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table">
+                <thead id="statHead"></thead>
+                <tbody id="statRows"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="hist-panel" id="histPanelDebug" data-hist-panel="debug" role="tabpanel" hidden>
             <div class="debug-grid" id="debugBlock">
               <div class="debug-actions">
@@ -523,7 +544,7 @@
                 <div class="debug-mut-list" id="debugMutFollowers"></div>
               </div>
             </div>
-            <p class="hint" style="margin:0; flex:none">Debug panels and the event/traits/relationships tables are compile-time only (<code>NFFADVENTURES_DEBUG</code>). Players never see them.</p>
+            <p class="hint" style="margin:0; flex:none">Debug panels and the event/traits/relationships/stats tables are compile-time only (<code>NFFADVENTURES_DEBUG</code>). Players never see them.</p>
           </div>
         </div>
       </div>

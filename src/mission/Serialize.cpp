@@ -10,7 +10,8 @@ namespace nffa::mission {
         constexpr std::uint32_t kMaxJsonBytes = 8u * 1024u * 1024u;
 
         void OnSave(SKSE::SerializationInterface* intf) {
-            const auto json = Engine::Get().ToJson().dump();
+            const auto json = Engine::Get().ToJson().dump(-1, ' ', false,
+                nlohmann::json::error_handler_t::replace);  // a name in a bad encoding must not lose the save
             if (!intf->OpenRecord(kType, kVersion)) {
                 return;
             }

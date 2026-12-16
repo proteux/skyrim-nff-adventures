@@ -126,6 +126,7 @@
   display: flex; flex-wrap: wrap; gap: 4px;
 }
 .mut-list .pill-tag { text-transform: none; letter-spacing: 0.02em; font-weight: 600; }
+.data-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #histPanelDebug { overflow: hidden; }
 .debug-grid {
   flex: 1; min-height: 0;

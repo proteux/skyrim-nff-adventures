@@ -363,6 +363,7 @@ namespace nffa::mission {
             injuries_.clear();
             offers_.clear();
             mutations_.clear();
+            stats_ = {};
             orderRank_ = 0;
             successes_ = 0;
             adventureXp_ = 0;
@@ -498,7 +499,69 @@ namespace nffa::mission {
         std::lock_guard lock(mx_);
         const auto before = offers_.size();
         std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
-        return offers_.size() < before;
+        if (offers_.size() == before) {
+            return false;
+        }
+        stats::Count(stats_, {}, "offersSkipped", NowDays());
+        return true;
+    }
+
+    void Engine::CountStat(const std::string& followerKey, const std::string& name) {
+        std::lock_guard lock(mx_);
+        stats::Count(stats_, followerKey, name, NowDays());
+    }
+
+    void Engine::CountStat(std::uint32_t formId, const std::string& name) {
+        std::lock_guard lock(mx_);
+        CountStat(ActorKeyUnlocked(formId), name);
+    }
+
+    void Engine::CountPortraitSaved(const std::string& stem) {
+        std::lock_guard lock(mx_);
+        std::string key;
+        for (auto* a : game::EnumerateStoredFollowers()) {
+            const auto ref = a ? model::RefOf(a) : model::FormRef{};
+            if (!ref.empty() && ref.stem() == stem) {
+                key = ref.key();
+                break;
+            }
+        }
+        CountStat(key, "portraitsSaved");
+    }
+
+    stats::MissionRecord Engine::MissionRecordUnlocked(const ActiveMission& m, const char* outcome) const {
+        stats::MissionRecord rec;
+        rec.id = m.id;
+        rec.title = m.title;
+        rec.zone = m.zone;
+        rec.family = FamilyName(m.family);
+        rec.tier = m.tier;
+        rec.difficulty = m.difficulty;
+        rec.rarity = m.rarity;
+        rec.tags = m.tags;
+        rec.outcome = outcome;
+        rec.chance = m.successChance;
+        rec.started = m.startGameDays;
+        rec.ended = NowDays();
+        rec.delayHours = m.delayOutbound + m.delayWork + m.delayReturn;
+        for (const auto& setback : { m.setbackOutbound, m.setbackWork, m.setbackReturn }) {
+            if (!setback.empty()) {
+                rec.setbacks.push_back(setback);
+            }
+        }
+        rec.goldSpent = m.goldSpent;
+        rec.orderLevel = orderRank_;
+        rec.customTraitOdds = mutationChancePercent_ >= 0 || !mutationWeightOverrides_.empty();
+        for (auto id : m.memberFormIds) {
+            stats::MemberRecord mr;
+            mr.key = ActorKeyUnlocked(id);
+            mr.name = FollowerDisplayName(id);
+            const auto* actor = game::ActorByFormId(id);
+            mr.level = actor ? actor->GetLevel() : 0;
+            mr.xp = 0.0f;
+            rec.members.push_back(std::move(mr));
+        }
+        return rec;
     }
 
     const MissionOffer* Engine::FindOfferUnlocked(const std::string& id) const {
@@ -1213,7 +1276,7 @@ namespace nffa::mission {
         return "ok";
     }
 
-    void Engine::CompleteMissionUnlocked(ActiveMission& m, bool success) {
+    void Engine::CompleteMissionUnlocked(ActiveMission& m, bool success, bool forced) {
         if (m.completed) {
             return;
         }
@@ -1224,6 +1287,11 @@ namespace nffa::mission {
         game::BeginMissionReturn(m.memberFormIds);
 
         const std::vector<std::string>& tags = m.tags;
+
+        // Filled in as the outcome is worked out below.
+        auto record = MissionRecordUnlocked(m, success ? stats::kSuccess : stats::kFailure);
+        record.forced = forced;
+        record.supplies = static_cast<int>(m.consumables.size());
 
         std::vector<std::string> keys;
         keys.reserve(m.memberFormIds.size());
@@ -1277,9 +1345,13 @@ namespace nffa::mission {
                     romanceOk = romanceOk && okOther;
                 }
                 const bool preferRival = uni(bondRng) < 0.12f;
+                const auto* edge = mutations_.FindBond(keys[i], keys[j]);
+                const auto kindBefore = edge ? edge->kind : mutation::RelKind::None;
                 auto bump = mutation::BumpBond(mutations_, keys[i], keys[j], points, romanceOk,
                     mutation::HasRomance(mutations_, keys[i]), mutation::HasRomance(mutations_, keys[j]), preferRival);
                 if (bump.kindChanged || bump.levelChanged) {
+                    record.bonds.push_back({ keys[i], keys[j], mutation::RelKindName(kindBefore),
+                        mutation::RelKindName(bump.kind), bump.level });
                     const char* na = a && a->GetActorBase() && a->GetActorBase()->GetName() ? a->GetActorBase()->GetName()
                                                                                            : keys[i].c_str();
                     const char* nb = b && b->GetActorBase() && b->GetActorBase()->GetName() ? b->GetActorBase()->GetName()
@@ -1358,6 +1430,9 @@ namespace nffa::mission {
                 }
             }
             auto rolled = mutation::RollForFollower(st, ctx);
+            for (auto id : rolled.applied) {
+                record.members[mi].traits.emplace_back(mutation::MutIdName(id));
+            }
             if (!rolled.reportFragment.empty() && cryptic.empty()) {
                 cryptic = rolled.reportFragment;
             }
@@ -1455,7 +1530,17 @@ namespace nffa::mission {
                 haulSeed ^= m.memberFormIds.front();
             }
             game::BuildHaul(m.tier, m.rarity > 0 ? m.rarity : m.tier, types, perf, m.family, m, haulSeed);
+            const auto goldBeforeGambling = m.goldLoot;
             m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
+            record.goldGambled = goldBeforeGambling - m.goldLoot;
+            record.goldLoot = m.goldLoot;
+            record.lootValue = game::HaulValueByCategory(m);
+            for (const auto& item : m.loot) {
+                record.loot[item.category.empty() ? "Loot" : item.category] += item.count;
+                if (item.critical && !item.customName.empty()) {
+                    record.relics.push_back(item.customName);
+                }
+            }
             const bool trainingReward =
                 std::find(types.begin(), types.end(), RewardType::Experience) != types.end();
             const float xpScale = SkillXpScale(trainingReward);
@@ -1467,6 +1552,10 @@ namespace nffa::mission {
                     focusAv = static_cast<RE::ActorValue>(SkillFocusActorValue(focusKey));
                 }
                 auto gains = game::ApplySkillXp(actor, m.family, m.tier, perf, focusAv, xpScale);
+                auto& memberRecord = record.members[mi];
+                for (const auto& g : gains) {
+                    memberRecord.skills[g.skill] += g.amount;
+                }
                 const auto actorKey = ActorKeyUnlocked(m.memberFormIds[mi]);
                 if (!actorKey.empty()) {
                     auto* player = RE::PlayerCharacter::GetSingleton();
@@ -1474,11 +1563,14 @@ namespace nffa::mission {
                     const int playerLvl = player ? static_cast<int>(player->GetLevel()) : 0;
                     const int deficit = std::max(0, playerLvl - actorLvl);
                     auto& progress = charLevelProgressByKey_[actorKey];
-                    progress += CharLevelProgressFromGains(gains) * CharLevelCatchupMult(deficit);
+                    memberRecord.xp = CharLevelProgressFromGains(gains) * CharLevelCatchupMult(deficit);
+                    progress += memberRecord.xp;
                     if (deficit > 0) {
                         const int want = TrySpendCharLevelProgress(progress, CharLevelMaxGainsPerMission(deficit));
                         if (want > 0) {
                             const int leveled = game::ApplyCharacterLevel(actor, want);
+                            memberRecord.levelsGained = leveled;
+                            memberRecord.level = actor ? actor->GetLevel() : 0;
                             if (leveled < want) {
                                 progress += kCharLevelProgressThreshold * static_cast<float>(want - leveled);
                             }
@@ -1502,6 +1594,9 @@ namespace nffa::mission {
                 }
                 const auto spellSeed = seedBase + static_cast<std::uint32_t>(mi) * 211u + 41u;
                 auto learned = game::TryTeachMissionSpell(actor, preferSchool, spellSeed);
+                if (!learned.empty()) {
+                    record.members[mi].spells.push_back(learned);
+                }
                 if (!learned.empty() && mi < report.memberDetails.size()) {
                     report.memberDetails[mi].learnedSpells.push_back(std::move(learned));
                 }
@@ -1513,6 +1608,8 @@ namespace nffa::mission {
             adventureXp_ += xpGain;
             orderRank_ = LevelFromXp(adventureXp_);
             const int newTier = MaxTier(orderRank_);
+            record.xp = xpGain;
+            record.orderLevel = orderRank_;
             report.adventureXpGain = xpGain;
             report.adventureLevelBefore = prevLevel;
             report.adventureLevelAfter = orderRank_;
@@ -1552,13 +1649,19 @@ namespace nffa::mission {
             const float restHours = 12.0f + static_cast<float>(m.tier) * 8.0f;
             std::mt19937 rng(static_cast<std::uint32_t>(NowDays() * 10000));
             std::uniform_real_distribution<float> dist(0.0f, 1.0f);
-            for (auto id : m.memberFormIds) {
+            for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
                 if (dist(rng) < 0.25f + 0.08f * static_cast<float>(m.tier)) {
-                    injuries_.push_back({ id, NowDays() + restHours / 24.0f });
+                    injuries_.push_back({ m.memberFormIds[mi], NowDays() + restHours / 24.0f });
+                    record.members[mi].injured = true;
                 }
             }
             Notify(std::format("Mission failed: {}", m.title));
         }
+
+        logger::info("Stats: {} {} (T{}{})", record.id, record.outcome, record.tier,
+            forced ? ", forced - not counted" : "");
+        stats::RecordMission(stats_, std::move(record));
+        logger::info("Stats: {}", stats::Summary(stats_));
 
         std::string summary =
             success ? "Success - trade the haul with Sera" : "Failure - team returned empty-handed";
@@ -1583,6 +1686,7 @@ namespace nffa::mission {
         }
         const bool wasPending = m->pending;
         const std::int32_t spent = m->goldSpent;
+        const auto supplies = static_cast<int>(m->consumables.size());
         // Cancel before dispatch returns packed supplies; post-dispatch they are spent.
         if (wasPending) {
             ReturnConsumablesUnlocked(m->consumables);
@@ -1602,6 +1706,16 @@ namespace nffa::mission {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, refund, nullptr);
         }
         game::BeginMissionReturn(m->memberFormIds);
+        if (wasPending) {
+            stats::Count(stats_, {}, "missionsCancelled", NowDays());
+        } else {
+            auto record = MissionRecordUnlocked(*m, stats::kRecalled);
+            record.goldRefunded = refund;
+            record.supplies = supplies;
+            record.claimed = true;
+            logger::info("Stats: {} recalled (T{})", record.id, record.tier);
+            stats::RecordMission(stats_, std::move(record));
+        }
         ReportEntry rec;
         rec.missionId = m->id;
         rec.title = m->title;
@@ -1642,7 +1756,7 @@ namespace nffa::mission {
         if (!m || m->completed) {
             return "Mission not running";
         }
-        CompleteMissionUnlocked(*m, success);
+        CompleteMissionUnlocked(*m, success, true);
         return "ok";
     }
 
@@ -1800,7 +1914,19 @@ namespace nffa::mission {
         if (actor && mutation::AppearanceWritesAllowed()) {
             mutation::ApplyFollower(actor, it->second);
         }
-        mutation::OnFollowerActivated(actor, &it->second, NowDays());
+        switch (mutation::OnFollowerActivated(actor, &it->second, NowDays())) {
+        case mutation::ViceAsk::SkoomaGiven:
+            CountStat(key, "skoomaGiven");
+            break;
+        case mutation::ViceAsk::AleGiven:
+            CountStat(key, "aleGiven");
+            break;
+        case mutation::ViceAsk::Refused:
+            CountStat(key, "vicesRefused");
+            break;
+        default:
+            break;
+        }
     }
 
     void Engine::SyncCloneOverlays(RE::Actor* subject, RE::Actor* clone, bool allowRebuild) {
@@ -2053,6 +2179,8 @@ namespace nffa::mission {
             }
             lines.reserve(it->second.pendingTalks.size());
             for (const auto& talk : it->second.pendingTalks) {
+                CountStat(key, "talksHeard");
+                CountStat(key, std::string("talksHeard.") + mutation::TalkKindName(talk.kind));
                 auto text = mutation::RevealTextFor(talk);
                 SanitizeHudText(text);
                 if (!text.empty()) {
@@ -2158,7 +2286,9 @@ namespace nffa::mission {
         if (!actor) {
             return;
         }
-        mutation::TryEnterBeastForm(actor, it->second, mutation::BeastFormKind::Combat);
+        if (mutation::TryEnterBeastForm(actor, it->second, mutation::BeastFormKind::Combat)) {
+            CountStat(key, "beastFormCombat");
+        }
     }
 
     std::string Engine::ForceWereBeastForm(const std::string& keyIn, std::uint32_t formId, bool enter) {
@@ -2244,6 +2374,11 @@ namespace nffa::mission {
                 { "kind", mutation::RelKindName(e.kind) }, { "level", e.level }, { "affinity", e.affinity },
                 { "locked", e.locked } });
         }
+        j["stats"] = stats::DebugJson(stats_);
+        auto& names = j["stats"]["names"] = nlohmann::json::object();
+        for (const auto& [key, _] : stats_.followers) {
+            names[key] = resolveName(key);
+        }
         return j;
     }
 
@@ -2298,10 +2433,9 @@ namespace nffa::mission {
             if (!(m.completed && m.success && !m.claimed)) {
                 continue;
             }
-            gold += m.goldLoot;
-            if (liquidateRemainder) {
-                gold += game::LiquidateRemainingHaul(chest, m);
-            }
+            const std::int32_t sold = liquidateRemainder ? game::LiquidateRemainingHaul(chest, m) : 0;
+            gold += m.goldLoot + sold;
+            stats::SettleHaul(stats_, m.id, m.goldLoot, sold, NowDays());
             m.claimed = true;
         }
         for (auto& r : reports_) {
@@ -2597,6 +2731,7 @@ namespace nffa::mission {
             j["waitingEquips"].push_back({ { "actor", ref } });
         }
         j["mutations"] = mutation::LedgerToJson(mutations_);
+        j["stats"] = stats::StatsToJson(stats_);
         return j;
     }
 
@@ -2983,6 +3118,21 @@ namespace nffa::mission {
             mutation::LedgerFromJson(j["mutations"], mutations_);
             mutation::SanitizePendingTalks(mutations_);
         }
+        if (const auto it = j.find("stats"); it != j.end() && it->is_object()) {
+            stats_ = stats::StatsFromJson(*it);
+        } else {
+            // Save from before stats existed: keep what its reports still remember.
+            std::map<std::string, std::vector<std::string>> heldTraits;
+            for (const auto& [key, st] : mutations_.followers) {
+                for (auto id : st.muts) {
+                    heldTraits[key].emplace_back(mutation::MutIdName(id));
+                }
+            }
+            stats::Backfill(stats_, reports_, successes_, NowDays(),
+                [this](std::uint32_t id) { return ActorKeyUnlocked(id); }, heldTraits);
+            logger::info("Stats: first load with tracking, {} earlier wins", successes_);
+        }
+        logger::info("Stats: {}", stats::Summary(stats_));
         // Do not reseed — ReconcileAfterLoad rebuilds from poolSeed_.
     }
 }
