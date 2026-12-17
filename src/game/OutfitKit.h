@@ -16,14 +16,11 @@ namespace nffa::game {
     bool HasAdventureKit(RE::Actor* actor);
     bool HasNormalOutfitChest(RE::Actor* actor);
     nlohmann::json AdventureKitJson(RE::Actor* actor);
-    // Set "equipped" / "equippedCount" on kit rows (2 = both hands, or a pair of rings). Weapons, shields
-    // and rings that Take unused would keep count as equipped even while they aren't on: "inReserve" marks
-    // those, and missions don't score them.
+    // Tags the rows of their best kit, the one Take unused leaves them with, as "equipped" (with an
+    // "equippedCount"), whatever they have on right now: they may be bathing, or not dressed yet.
+    // "inReserve": a second weapon or ring, or a shield next to a two-hander, which missions don't score.
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
-    // Nearby but undressed by another mod, and about to get their gear back: bathing (Diziet's undressing
-    // mod), in an OStim scene, or done and not dressed yet.
-    bool IsOccupied(RE::Actor* actor);
-    // The gear a mission scores: what they have on, or while they are occupied, what they will put back on.
+    // The gear a mission scores: the part of their best kit that can be on at the same time.
     mission::Kit MissionKit(RE::Actor* actor);
     // Sent gear is waiting for them to be nearby (or free) to put it on.
     bool IsOutfitPending(RE::Actor* actor);

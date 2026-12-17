@@ -55,13 +55,13 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Party members don't change after trading
 - [ ] A New Day New Duds Home outfit stays on
 
-### Temporarily Occupied
+### Equipped means best gear
 
-- [ ] Follower bathing (Diziet) or in an OStim scene nearby: roster says **Temporarily Occupied**, no gear list, can't be staged or sent gear
-- [ ] Plan a mission, then let a team member bathe: the odds stay about the same (small changes are fine if they weren't in their best gear), also when dispatched that way
-- [ ] Dispatched undressed: dressed again soon after you are near them back home
-- [ ] Board left open until they are dressed again: goes back to **Available** with their gear, without reopening
-- [ ] **Take unused**, then open Equipment: everything left says Equipped, including the spare weapon or shield. Their Power doesn't change
+- [ ] Follower bathing (Diziet), in an OStim scene, or undressed far away: the card, Power and odds look the same as when dressed
+- [ ] Send gear to someone bathing or in a scene: it goes on after they are done, not during
+- [ ] Undressed when dispatched: dressed again soon after you are near them back home
+- [ ] **Take unused**, then open Equipment: everything left says Equipped. Their Power doesn't change
+- [ ] Custom follower with built-in armor you can't take: still listed as Equipped
 
 ### Undressed followers
 

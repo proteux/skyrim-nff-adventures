@@ -393,22 +393,34 @@ namespace nffa::mission {
         if (!owner) {
             return 0.0f;
         }
-        float value = owner->GetActorValue(av);  // current: includes what they have on
-        const auto inventory = actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); });
-        for (const auto& copy : gear.armor) {
-            const auto it = inventory.find(copy.form);
-            const auto* entry = it != inventory.end() ? it->second.second.get() : nullptr;
-            if (entry && entry->IsWorn()) {
-                continue;
-            }
-            float gain = ResistFrom(copy.form->formEnchanting, av);
+        const auto bestOf = [&](const RE::TESObjectARMO* armor, const RE::InventoryEntryData* entry) {
+            float best = ResistFrom(armor->formEnchanting, av);
             if (entry && entry->extraLists) {
                 for (const auto* list : *entry->extraLists) {
                     const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr;
-                    gain = std::max(gain, extra ? ResistFrom(extra->enchantment, av) : 0.0f);
+                    best = std::max(best, extra ? ResistFrom(extra->enchantment, av) : 0.0f);
                 }
             }
-            value += gain;
+            return best;
+        };
+        float value = owner->GetActorValue(av);  // current: includes what they have on
+        std::unordered_set<const RE::TESBoundObject*> worn;
+        const auto inventory = actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); });
+        for (const auto& [form, pair] : inventory) {
+            const auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr;
+            if (!armor || !pair.second || !pair.second->IsWorn()) {
+                continue;
+            }
+            worn.insert(form);
+            if (std::ranges::none_of(gear.armor, [&](const auto& copy) { return copy.form == armor; })) {
+                value -= bestOf(armor, pair.second.get());
+            }
+        }
+        for (const auto& copy : gear.armor) {
+            if (!worn.contains(copy.form)) {
+                const auto it = inventory.find(copy.form);
+                value += bestOf(copy.form, it != inventory.end() ? it->second.second.get() : nullptr);
+            }
         }
         return value;
     }

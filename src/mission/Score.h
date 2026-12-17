@@ -49,7 +49,7 @@ namespace nffa::mission {
     int SkillPillar(RE::Actor* actor);
     // gear: what they go out in, from game::MissionKit. Every piece in it counts.
     MemberPower ScoreMember(RE::Actor* actor, Family family, const Kit& gear);
-    // Their resistance once they have all of gear on.
+    // Their resistance with gear on in place of the armor they wear now.
     float ResistWith(RE::Actor* actor, RE::ActorValue av, const Kit& gear);
     // Summed Power with the mixed-specialty bonus; bonds are applied by Engine preview.
     float TeamPower(const std::vector<MemberPower>& members);

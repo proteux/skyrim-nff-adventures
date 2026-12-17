@@ -244,7 +244,7 @@ namespace nffa::ui {
                     }
                 }
             }
-            return game::IsOccupied(actor) ? "Occupied" : "Available";
+            return "Available";
         }
 
         nlohmann::json RosterJson() {
@@ -297,7 +297,7 @@ namespace nffa::ui {
                     { "level", actorLevel }, { "powerByFamily", powerByFamily },
                     { "powerParts", { { "level", power.level }, { "gear", power.gear }, { "spells", spellsByFamily } } },
                     { "suits", game::SuitsJson(actor) },
-                    { "outfitPending", game::IsOutfitPending(actor) }, { "occupied", game::IsOccupied(actor) },
+                    { "outfitPending", game::IsOutfitPending(actor) },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", families }, { "skills", SkillJson(actor, gear) },
                     { "equipment", game::AdventureKitJson(actor) },
@@ -329,7 +329,7 @@ namespace nffa::ui {
                 }
                 const auto id = actor->GetFormID();
                 arr.push_back({ { "formId", id }, { "status", FollowerStatus(actor, active) },
-                    { "occupied", game::IsOccupied(actor) }, { "injuryHours", eng.InjuryRemainingHours(id) },
+                    { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "nearby", portrait::IsNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
@@ -445,8 +445,7 @@ namespace nffa::ui {
                     continue;
                 }
                 roster.push_back(
-                    { { "id", actor->GetFormID() }, { "status", FollowerStatus(actor, missions) },
-                        { "occupied", game::IsOccupied(actor) } });
+                    { { "id", actor->GetFormID() }, { "status", FollowerStatus(actor, missions) } });
             }
             j["roster"] = std::move(roster);
             return j.dump();
@@ -610,10 +609,6 @@ namespace nffa::ui {
             auto* actor = game::ActorByFormId(followerId);
             if (!portrait::IsNearPlayer(actor)) {
                 Notify("Travel to them to change their gear");
-                return true;
-            }
-            if (game::IsOccupied(actor)) {
-                Notify("They are occupied - change their gear when they are done");
                 return true;
             }
             return false;

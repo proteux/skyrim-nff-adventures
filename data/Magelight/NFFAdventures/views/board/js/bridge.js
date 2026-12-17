@@ -39,7 +39,6 @@ window.__nffa = {
       const u = liveBy.get(f.formId);
       if (!u) return;
       f.status = u.status;
-      f.occupied = u.occupied;
       f.injuryHours = u.injuryHours;
       f.canCapture = u.canCapture;
       f.nearby = u.nearby;

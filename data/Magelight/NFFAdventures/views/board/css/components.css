@@ -39,10 +39,7 @@
   background: rgba(126,184,212,0.1); color: var(--frost);
   white-space: nowrap;
 }
-.badge.busy, .badge.occupied, .badge.onmission, .badge.pending { color: var(--warn); background: rgba(212,168,74,0.12); }
-/* Too long to sit beside the specialty. Together no taller than a two-line name, or the General tab scrolls. */
-.card .head-badges.stacked { flex-flow: column nowrap; align-items: flex-end; gap: 1px; }
-.badge.occupied { font-size: 9px; line-height: 1.2; letter-spacing: 0.04em; padding: 1px 6px; }
+.badge.busy, .badge.onmission, .badge.pending { color: var(--warn); background: rgba(212,168,74,0.12); }
 .badge.injured, .badge.hasloot { color: var(--bad); background: rgba(208,112,96,0.12); }
 .badge.available { color: var(--ok); background: rgba(124,184,138,0.12); }
 
