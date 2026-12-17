@@ -55,6 +55,12 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Party members don't change after trading
 - [ ] A New Day New Duds Home outfit stays on
 
+### Temporarily Occupied
+
+- [ ] Follower bathing (Diziet) or in an OStim scene nearby: roster says **Temporarily Occupied**, no gear list, can't be staged or sent gear
+- [ ] Board left open until they are dressed again: goes back to **Available** with their gear, without reopening
+- [ ] **Take unused**, then open Equipment: everything left says Equipped, including the spare weapon or shield. Their Power doesn't change
+
 ### Undressed followers
 
 Debug builds write `NFFAdventures-gear.log` next to `NFFAdventures.log`. It survives restarts (4 files of 5 MB). Search it for `>>>`, then read that follower's earlier lines:

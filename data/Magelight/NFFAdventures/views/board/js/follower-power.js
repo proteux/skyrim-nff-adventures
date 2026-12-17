@@ -86,6 +86,9 @@ function powerTooltip(f) {
 }
 
 function powerHtml(f) {
+  if (f.occupied) {
+    return `<span class="power" title="Shown again once their gear is back on">${esc(powerFamily())} power <strong>—</strong></span>`;
+  }
   const final = finalPowerOf(f), base = powerOf(f);
   const cls = final > base ? ' up' : final < base ? ' down' : '';
   return `<span class="power${cls}" title="${esc(powerTooltip(f))}">${esc(powerFamily())} power <strong>${final}</strong></span>`;

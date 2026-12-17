@@ -20,12 +20,12 @@
     rgba(0,0,0,0.28);
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
   position: relative;
 }
 .card:hover:not(.disabled) {
   border-color: rgba(126,184,212,0.5);
-  transform: translateY(-1px);
+  /* No transform here: in Ultralight the equipment list went blank when the hover ended. */
   box-shadow: 0 8px 22px rgba(0,0,0,0.35);
 }
 .card.selected {

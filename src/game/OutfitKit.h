@@ -15,9 +15,13 @@ namespace nffa::game {
     bool HasAdventureKit(RE::Actor* actor);
     bool HasNormalOutfitChest(RE::Actor* actor);
     nlohmann::json AdventureKitJson(RE::Actor* actor);
-    // Set "equipped" / "equippedCount" on kit rows (2 = both hands, or a pair of rings).
-    // Uses mission::CollectWornKit, so it marks exactly what missions score.
+    // Set "equipped" / "equippedCount" on kit rows (2 = both hands, or a pair of rings). Weapons, shields
+    // and rings that Take unused would keep count as equipped even while they aren't on: "inReserve" marks
+    // those, and missions don't score them.
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
+    // Nearby but undressed by another mod, and about to get their gear back: bathing (Diziet's undressing
+    // mod), in an OStim scene, or done and not dressed yet.
+    bool IsOccupied(RE::Actor* actor);
     // Sent gear is waiting for them to be nearby (or free) to put it on.
     bool IsOutfitPending(RE::Actor* actor);
     // Sendable gear in the player's inventory, valued for this follower: "value" is its Power on

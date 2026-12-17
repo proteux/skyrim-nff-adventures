@@ -44,7 +44,7 @@ function patchRosterLive() {
     if (badge) {
       const key = (f.status || '').toLowerCase().replace(/\s/g, '');
       badge.className = 'badge ' + key;
-      badge.textContent = f.status || '';
+      badge.textContent = statusText(f.status);
     }
     const rest = card.querySelector('[data-injury]');
     if (rest) {
@@ -81,9 +81,13 @@ function applyRosterVisibility() {
   }
 }
 
+function statusText(status) {
+  return status === 'Occupied' ? 'Temporarily Occupied' : (status || '');
+}
+
 function statusBadge(status) {
   const key = (status || '').toLowerCase().replace(/\s/g, '');
-  return `<span class="badge ${key}">${esc(status)}</span>`;
+  return `<span class="badge ${key}">${esc(statusText(status))}</span>`;
 }
 
 function stageTitle(f) {
@@ -98,6 +102,8 @@ function stageTitle(f) {
       return 'Staged on another outing — open it under Active Missions to edit';
     case 'Busy':
       return 'In your party (or on a dig)';
+    case 'Occupied':
+      return 'Temporarily occupied — available again once they are dressed';
     case 'Injured': {
       const h = Number(f.injuryHours || 0);
       return h > 0
@@ -174,7 +180,8 @@ function suitsText(f) {
 // Why their gear can't be changed right now, or ''.
 function kitLockReason(f) {
   if (f.status === 'OnMission') return 'On a mission — change their gear when they return';
-  return f.nearby ? '' : 'Travel to them to change their gear';
+  if (!f.nearby) return 'Travel to them to change their gear';
+  return f.occupied ? 'Temporarily occupied — change their gear when they are done' : '';
 }
 
 function kitHint(f) {
@@ -198,13 +205,15 @@ function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
   const items = f.equipment || [];
-  const rows = items.length
+  const rows = f.occupied
+    ? '<p class="equip-empty">Temporarily occupied. Their gear is set aside and goes back on when they are done.</p>'
+    : items.length
     ? `<div class="equip-list">${items.map(e => {
         const count = e.count > 1 ? ` ×${e.count}` : '';
         const fid = e.formId != null ? String(e.formId) : '';
         return `<div class="equip-row${e.equipped ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
-      <span class="val" title="${e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
+      <span class="val" title="${e.inReserve ? 'Part of their best gear, but not in use this moment, so not in their Power' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
       <button type="button" class="recall" data-recall="${esc(fid)}" data-tip="Return to your inventory">Recall</button>
       <span class="meta">${gearKindHtml(e)}${e.equipped ? `<span> · </span><span class="worn-tag">Equipped${e.equippedCount > 1 ? ` ×${e.equippedCount}` : ''}</span>` : ''}</span>
     </div>`;
@@ -225,7 +234,7 @@ function equipmentHtml(f) {
     : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
   return `<div class="equip-panel">
     <div class="equip-scroll">
-      <div class="equip-head"><span class="title">Adventure kit</span><span class="val" title="Power from equipped gear only">Power ${powerPartsOf(f).gear}</span></div>
+      <div class="equip-head"><span class="title">Adventure kit</span><span class="val" title="Power from equipped gear only">Power ${f.occupied ? '—' : powerPartsOf(f).gear}</span></div>
       ${f.outfitPending ? '<p class="equip-pending">They will change into new gear when you’re nearby.</p>' : ''}
       ${rows}
     </div>
@@ -306,12 +315,13 @@ function rosterCardSig(f) {
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
-      formId: e.formId || 0, equipped: !!e.equipped, equippedCount: e.equippedCount || 0, slots: e.slots || '',
+      formId: e.formId || 0, equipped: !!e.equipped, inReserve: !!e.inReserve, equippedCount: e.equippedCount || 0, slots: e.slots || '',
       type: e.type || '', suits: e.suits ?? null, change: e.change == null ? null : Math.round(e.change),
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,
     status: f.status,
+    occupied: !!f.occupied,
     location: f.location || '',
     health: Math.round(f.health || 0),
     stamina: Math.round(f.stamina || 0),
@@ -438,7 +448,7 @@ function fillRosterCard(el, f) {
     <div class="body">
       <div class="head">
         <h3 class="name">${esc(f.name)}</h3>
-        <div class="head-badges">
+        <div class="head-badges${f.status === 'Occupied' ? ' stacked' : ''}">
           <span class="spec"><img src="${familyIcon(specialty)}" alt=""/>${esc(specialty)}</span>
           ${statusBadge(f.status)}
         </div>
@@ -512,7 +522,7 @@ function updateRosterCard(el, f) {
   if (badge) {
     const key = (f.status || '').toLowerCase().replace(/\s/g, '');
     badge.className = 'badge ' + key;
-    badge.textContent = f.status || '';
+    badge.textContent = statusText(f.status);
   }
   const rest = el.querySelector('[data-injury]');
   if (rest && f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';

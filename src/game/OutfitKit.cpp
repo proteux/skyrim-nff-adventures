@@ -414,6 +414,8 @@ namespace nffa::game {
         // next body rebuild queues them again.
         std::unordered_set<RE::FormID> g_bare;
         std::unordered_map<RE::FormID, std::chrono::steady_clock::time_point> g_bareDressed;
+        // Undressed for an OStim scene, as of the last tick.
+        std::unordered_set<RE::FormID> g_inScene;
         // In case another mod keeps taking the gear off.
         constexpr auto kBareCooldown = std::chrono::seconds(20);
 
@@ -427,6 +429,14 @@ namespace nffa::game {
         bool IsAtHome(RE::Actor* actor) {
             return actor && IsNffFollower(actor) && !actor->IsDead() && !IsInPlayerParty(actor) &&
                    !IsParked(actor->GetFormID()) && !IsInHoldingCell(actor);
+        }
+
+        // What Take unused leaves them with: the best kit out of the pieces the board can move.
+        mission::Kit KeptKit(RE::Actor* actor) {
+            auto kit = mission::CollectKit(actor, NormalOutfitChest(actor));
+            std::erase_if(kit.armor, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            std::erase_if(kit.weapons, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            return mission::PickBestKit(kit);
         }
 
         // Put on the best kit they carry. Only touches what isn't on yet, and never picks two pieces
@@ -495,10 +505,56 @@ namespace nffa::game {
             return target && target->HasMagicEffect(effect);
         }
 
+        // Passes on whether they are in an OStim scene. False if it can't be asked: then they aren't.
+        bool AskInScene(RE::Actor* actor, std::function<void(bool)> done) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (!vm || !data || !data->LookupModByName("OStim.esp")) {
+                return false;
+            }
+            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(
+                new StringCallback([done = std::move(done)](std::string result) { done(result == "ok"); }));
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(actor));
+            return vm->DispatchStaticCall("OActor", "IsInOStim", args, callback);
+        }
+
         bool CanDressBare(RE::Actor* actor) { return IsAtHome(actor) && CanEquipNow(actor) && !IsBathing(actor); }
 
         bool WearsBodyPiece(RE::Actor* actor) {
             return actor->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kBody) != nullptr;
+        }
+
+        bool RecentlyDressed(RE::FormID id) {  // g_dressMx held
+            const auto it = g_bareDressed.find(id);
+            return it != g_bareDressed.end() && std::chrono::steady_clock::now() - it->second < kBareCooldown;
+        }
+
+        // Nearby with no body piece on. Followers who aren't loaded can't be in the middle of anything.
+        bool IsUndressed(RE::Actor* actor) {
+            return actor && actor->Is3DLoaded() && !actor->IsDead() && !IsParked(actor->GetFormID()) &&
+                   !WearsBodyPiece(actor);
+        }
+
+        // Only asks about followers who are undressed, so usually about nobody.
+        void RefreshScenes() {
+            for (auto* actor : EnumerateStoredFollowers()) {
+                if (!actor) {
+                    continue;
+                }
+                const auto id = actor->GetFormID();
+                const bool asked = IsUndressed(actor) && !IsBathing(actor) && AskInScene(actor, [id](bool inScene) {
+                    std::lock_guard lock(g_dressMx);
+                    if (inScene) {
+                        g_inScene.insert(id);
+                    } else {
+                        g_inScene.erase(id);
+                    }
+                });
+                if (!asked) {
+                    std::lock_guard lock(g_dressMx);
+                    g_inScene.erase(id);
+                }
+            }
         }
 
         void DressBare(RE::FormID id) {
@@ -528,30 +584,21 @@ namespace nffa::game {
                     g_bare.erase(id);
                     return;
                 }
-                const auto last = g_bareDressed.find(id);
-                if (!g_bare.contains(id) || (last != g_bareDressed.end() &&
-                                                std::chrono::steady_clock::now() - last->second < kBareCooldown)) {
+                if (!g_bare.contains(id) || RecentlyDressed(id)) {
                     return;
                 }
             }
             if (!CanDressBare(actor)) {
                 return;
             }
-            auto* data = RE::TESDataHandler::GetSingleton();
-            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-            if (vm && data && data->LookupModByName("OStim.esp")) {
-                RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(
-                    new StringCallback([id](std::string inScene) {
-                        if (inScene != "ok") {
-                            RunOnGame([id] { DressBare(id); });
-                        }
-                    }));
-                auto* args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(actor));
-                if (vm->DispatchStaticCall("OActor", "IsInOStim", args, callback)) {
-                    return;
+            const bool asked = AskInScene(actor, [id](bool inScene) {
+                if (!inScene) {
+                    RunOnGame([id] { DressBare(id); });
                 }
+            });
+            if (!asked) {
+                DressBare(id);
             }
-            DressBare(id);
         }
 
         int WornOutfitCategory(RE::Actor* actor) {
@@ -684,7 +731,7 @@ namespace nffa::game {
     }
 
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor) {
-        // Same source as mission scoring, so the tags and the total always agree.
+        // Same source as mission scoring, so the total is always the sum of the worn pieces.
         struct Worn {
             int count = 0;
             float value = 0.0f;
@@ -700,16 +747,45 @@ namespace nffa::game {
         const auto kit = mission::CollectWornKit(actor, NormalOutfitChest(actor));
         add(kit.armor);
         add(kit.weapons);
+
+        // Kept by Take unused, but nobody can hold or wear all of these at once.
+        std::unordered_map<RE::FormID, int> kept;
+        const auto best = KeptKit(actor);
+        for (const auto& copy : best.weapons) {
+            ++kept[copy.form->GetFormID()];
+        }
+        for (const auto& copy : best.armor) {
+            const auto slots = static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
+            if (copy.form->IsShield() || (slots & model::kRingBit) != 0) {
+                ++kept[copy.form->GetFormID()];
+            }
+        }
         for (auto& row : rows) {
-            const auto it = worn.find(row.value("formId", 0u));
+            const auto id = row.value("formId", 0u);
+            const auto it = worn.find(id);
             const bool on = it != worn.end();
-            row["equipped"] = on;
-            row["equippedCount"] = on ? it->second.count : 0;
+            const auto spare = kept.find(id);
+            const int keeps = spare != kept.end() ? spare->second : 0;
+            row["equipped"] = on || keeps > 0;
+            row["equippedCount"] = std::max(on ? it->second.count : 0, keeps);
+            row["inReserve"] = !on && keeps > 0;
             if (on) {
                 row["value"] = it->second.value;  // the copy they wear, not their best spare
                 row.erase("change");
             }
         }
+    }
+
+    bool IsOccupied(RE::Actor* actor) {
+        if (!IsUndressed(actor)) {
+            return false;
+        }
+        if (IsBathing(actor)) {
+            return true;
+        }
+        const auto id = actor->GetFormID();
+        std::lock_guard lock(g_dressMx);
+        return g_inScene.contains(id) || (g_bare.contains(id) && !RecentlyDressed(id));
     }
 
     bool IsOutfitPending(RE::Actor* actor) {
@@ -933,11 +1009,7 @@ namespace nffa::game {
             weaponCounts[weap] = pair.first;
         }
 
-        // Same picker as the gear score; only pieces the board can move are candidates.
-        auto kit = mission::CollectKit(actor, viaChest ? armorContainer : nullptr);
-        std::erase_if(kit.armor, [&](const auto& copy) { return !armorCounts.contains(copy.form); });
-        std::erase_if(kit.weapons, [&](const auto& copy) { return !weaponCounts.contains(copy.form); });
-        const auto best = mission::PickBestKit(kit);
+        const auto best = KeptKit(actor);
         const auto& keepArmor = best.armor;
         const auto& keepWeapons = best.weapons;
         std::unordered_map<RE::TESObjectARMO*, std::int32_t> armorKeepNeed;
@@ -1047,6 +1119,7 @@ namespace nffa::game {
             EquipBestKit(actor, "now free,");
         }
 
+        RefreshScenes();
         std::vector<RE::FormID> bare;
         {
             std::lock_guard lock(g_dressMx);

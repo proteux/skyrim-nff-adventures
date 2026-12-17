@@ -248,7 +248,7 @@ namespace nffa::ui {
                     }
                 }
             }
-            return "Available";
+            return game::IsOccupied(actor) ? "Occupied" : "Available";
         }
 
         nlohmann::json RosterJson() {
@@ -300,7 +300,7 @@ namespace nffa::ui {
                     { "level", actorLevel }, { "powerByFamily", powerByFamily },
                     { "powerParts", { { "level", power.level }, { "gear", power.gear }, { "spells", spellsByFamily } } },
                     { "suits", game::SuitsJson(actor) },
-                    { "outfitPending", game::IsOutfitPending(actor) },
+                    { "outfitPending", game::IsOutfitPending(actor) }, { "occupied", game::IsOccupied(actor) },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", families }, { "skills", SkillJson(actor) },
                     { "equipment", game::AdventureKitJson(actor) },
@@ -332,7 +332,7 @@ namespace nffa::ui {
                 }
                 const auto id = actor->GetFormID();
                 arr.push_back({ { "formId", id }, { "status", FollowerStatus(actor, active) },
-                    { "injuryHours", eng.InjuryRemainingHours(id) },
+                    { "occupied", game::IsOccupied(actor) }, { "injuryHours", eng.InjuryRemainingHours(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "nearby", portrait::IsNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
@@ -448,7 +448,8 @@ namespace nffa::ui {
                     continue;
                 }
                 roster.push_back(
-                    { { "id", actor->GetFormID() }, { "status", FollowerStatus(actor, missions) } });
+                    { { "id", actor->GetFormID() }, { "status", FollowerStatus(actor, missions) },
+                        { "occupied", game::IsOccupied(actor) } });
             }
             j["roster"] = std::move(roster);
             return j.dump();
@@ -586,6 +587,8 @@ namespace nffa::ui {
             return j;
         }
 
+        std::string g_sentStructure;  // StructureKey of the last full state
+
         void SendState() {
             if (!g_view || !g_mod.v4()) {
                 return;
@@ -594,6 +597,7 @@ namespace nffa::ui {
             const auto dump = DumpJson(FullState());
             const auto script = std::format("window.__nffa && window.__nffa.setState && window.__nffa.setState({})", dump);
             g_mod.v4()->InvokeJS(g_view, script.c_str());
+            g_sentStructure = StructureKey();
         }
 
         // Gear is fixed while they are out: their odds were set at Dispatch, so moving a kit to
@@ -605,21 +609,25 @@ namespace nffa::ui {
                     return true;
                 }
             }
-            if (!portrait::IsNearPlayer(game::ActorByFormId(followerId))) {
+            auto* actor = game::ActorByFormId(followerId);
+            if (!portrait::IsNearPlayer(actor)) {
                 Notify("Travel to them to change their gear");
+                return true;
+            }
+            if (game::IsOccupied(actor)) {
+                Notify("They are occupied - change their gear when they are done");
                 return true;
             }
             return false;
         }
 
-        // Cheap while-open updates. If Engine::Tick changes board structure, escalate to SendState.
+        // Cheap while-open updates. If the board structure changed since the last full state, send that.
         void SendTick() {
             if (!g_view || !g_mod.v4()) {
                 return;
             }
-            const std::string before = StructureKey();
             mission::Engine::Get().Tick();
-            if (StructureKey() != before) {
+            if (StructureKey() != g_sentStructure) {
                 SendState();
                 return;
             }
