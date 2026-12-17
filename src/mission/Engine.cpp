@@ -2870,6 +2870,9 @@ namespace nffa::mission {
                     for (const auto& mem : a["members"]) {
                         if (auto id = parseId(mem)) {
                             m.memberFormIds.push_back(id);
+                        } else {
+                            logger::warn("Load: mission {} ({}) lost a member, not found: {}", m.id, m.title,
+                                mem.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
                         }
                     }
                 }

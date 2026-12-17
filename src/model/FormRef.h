@@ -43,6 +43,25 @@ namespace nffa::model {
         }
     };
 
+    // Where a runtime form id says the form was defined: its plugin's slot and its id within that plugin.
+    struct FormIdParts {
+        bool created = false;  // made during play, belongs to no plugin
+        bool light = false;
+        std::uint32_t index = 0;
+        std::uint32_t localId = 0;
+    };
+
+    constexpr FormIdParts SplitFormId(std::uint32_t formId) {
+        const std::uint32_t top = formId >> 24;
+        if (top == 0xFF) {
+            return { true, false, 0, 0 };
+        }
+        if (top == 0xFE) {
+            return { false, true, (formId >> 12) & 0xFFFu, formId & 0xFFFu };
+        }
+        return { false, false, top, formId & 0xFFFFFFu };
+    }
+
     inline void to_json(nlohmann::json& j, const FormRef& r) {
         j = nlohmann::json{ { "plugin", r.plugin }, { "formId", std::format("0x{:06X}", r.localId & 0xFFFFFFu) } };
     }

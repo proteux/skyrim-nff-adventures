@@ -917,6 +917,16 @@ int main() {
     CHECK(SanitizePlugin("nwsFollowerFramework.esp") == "nwsfollowerframework_esp");
     CHECK(SanitizePlugin("Skyrim.esm") == "skyrim_esm");
     {
+        using nffa::model::SplitFormId;
+        constexpr auto vanilla = SplitFormId(0x000A2C95);
+        CHECK(!vanilla.created && !vanilla.light && vanilla.index == 0 && vanilla.localId == 0x0A2C95);
+        constexpr auto full = SplitFormId(0xBA5EE489);
+        CHECK(!full.light && full.index == 0xBA && full.localId == 0x5EE489);
+        constexpr auto light = SplitFormId(0xFE0B1EAD);
+        CHECK(light.light && light.index == 0x0B1 && light.localId == 0xEAD);
+        CHECK(SplitFormId(0xFF001234).created);
+    }
+    {
         FormRef r{ "nwsFollowerFramework.esp", 0x487C1 };
         CHECK(r.stem() == "nwsfollowerframework_esp_0487c1");
         CHECK(r.key() == "nwsFollowerFramework.esp:0487C1");
