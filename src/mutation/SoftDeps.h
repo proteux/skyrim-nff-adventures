@@ -17,11 +17,12 @@ namespace nffa::mutation {
         bool wetFunction = false;
         bool sfoTextures = false;
         bool wpTextures = false;
-        bool tcTextures = false;
+        bool co2Textures = false;
+        bool lyruTextures = false;
 
         bool VampireOverhaul() const { return sacrosanct || betterVampires; }
         bool WereOverhaul() const { return growl || moonlightTales; }
-        bool OverlayTexturesOk() const { return sfoTextures || wpTextures || tcTextures; }
+        bool OverlayTexturesOk() const { return sfoTextures || wpTextures || co2Textures || lyruTextures; }
     };
 
     SoftDeps& Deps();

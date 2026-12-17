@@ -20,9 +20,10 @@ ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Boa
 | RaceMenu + SKEE BodyMorph | BodyHeavy / BodyGaunt / BodyMuscle (and Hagraven skinny) morphs under key `NFFA` |
 | SKEE Override (RaceMenu) | Adventure scars, brands, marks, and complexion washes via RaceMenu overlay slots |
 | [OBody NG](https://www.nexusmods.com/skyrimspecialedition/mods/108885) | Portrait booth body sync with the live follower |
-| [SkFO / SFO Skin Feature Overlays](https://www.nexusmods.com/skyrimspecialedition/mods/20183) (textures) | Face/body scar overlays (ScarFace, ScarBurn, ScarClaw, MissingEye, …) |
-| [Warrior's Paints](https://www.nexusmods.com/skyrimspecialedition/mods/76608) (WP overlays; Vol. 2+) | Brand / ritual / bones / wilderness marks (TattooBrand, WereReal, DraugrTouched, …) |
-| [Tribal Combatants N.A.](https://www.nexusmods.com/skyrimspecialedition/mods/80738) (TC/NA overlays) | Pale / painted face looks used by some rare themes |
+| [SkFO / SFO Skin Feature Overlays](https://www.nexusmods.com/skyrimspecialedition/mods/20183) (textures) | **Start here:** enough on its own for every mutation with a visible mark. Scars, plus stand-ins for the packs below |
+| Warrior's Paints [Vol. 1](https://www.nexusmods.com/skyrimspecialedition/mods/76441) and [Vol. 2](https://www.nexusmods.com/skyrimspecialedition/mods/76608) (WP overlays) | Bones / wilderness marks (WereReal, DraugrTouched, SprigganMark) |
+| [Community Overlays 2 (31-50)](https://www.nexusmods.com/skyrimspecialedition/mods/26224), main file for CBBE and male | Ritual tattoos and pale-eyed markings (TattooRitual, PaleEyes) |
+| [Lyru's Tattoo pack collection](https://www.nexusmods.com/skyrimspecialedition/mods/75222) (the first pack, not collection 2) | Body brands (TattooBrand) |
 | [Sacrosanct](https://www.nexusmods.com/skyrimspecialedition/mods/3928) | VampireReal hemomancy ladder (starts at Blood Seed; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine) |
 | [Better Vampires](https://www.nexusmods.com/skyrimspecialedition/mods/1925) | VampireReal stays cosmetics-only (no vanilla Sanguinare — avoids fighting BV’s turn system) |
 | [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31245) | WereReal Beastblood ladder (starts at Beastblood; wilderness successes can unlock regen / speed / racial gift) + NFFA temp Beast Form |

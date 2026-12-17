@@ -6,6 +6,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -59,6 +60,19 @@ namespace nffa::mutation {
                 OverlayCandidate oc;
                 oc.kind = c.value("kind", "");
                 oc.name = c.value("name", "");
+                if (c.contains("tint")) {
+                    oc.tint = ParseTint(c["tint"]);
+                }
+                if (c.contains("alpha") && c["alpha"].is_number()) {
+                    oc.alpha = std::clamp(c["alpha"].get<float>(), 0.0f, 1.0f);
+                }
+                if (c.contains("glow")) {
+                    oc.glow = ParseTint(c["glow"]);
+                }
+                oc.backup = c.value("backup", false);
+                if (c.contains("glowStrength") && c["glowStrength"].is_number()) {
+                    oc.glowStrength = std::max(0.0f, c["glowStrength"].get<float>());
+                }
                 if (!oc.kind.empty() && !oc.name.empty()) {
                     out.push_back(std::move(oc));
                 }

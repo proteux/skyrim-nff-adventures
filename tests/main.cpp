@@ -1368,10 +1368,12 @@ int main() {
             "Actors/Character/overlays/SFO/Face/Face Scar Slashed Cheek M.dds",
             "Actors/Character/overlays/SFO/Face/Face Scar Eye.dds",
             "Actors/Character/overlays/SFO/Scars Clawed Back.dds",
-            "Actors/Character/overlays/WP/013_TribalRavager_femalebody.dds",
-            "Actors/Character/overlays/WP/013_TribalRavager_femalehead.dds",
-            "Actors/Character/overlays/WP/013_TribalRavager_femalehead_m.dds",
-            "Actors/Character/overlays/TC/NA/001_Mourning_femalehead.dds",
+            "Actors/Character/overlays/WP/006_Bonesy_femalehead.dds",
+            "Actors/Character/overlays/WP/006_Bonesy_femalehead_m.dds",
+            "Actors/Character/Character Assets/Overlays/LyruTattooPack/EsdeathTattoo.dds",
+            "Actors/Character/Overlays/Community Overlays/CO 2/39 Hands F.dds",
+            "Actors/Character/Overlays/Community Overlays/CO 2/39 Hands M.dds",
+            "Actors/Character/Overlays/Community Overlays/CO 2/Extra Body Trethasi F.dds",
         };
         auto exists = [&](std::string_view p) { return fakeFs.count(std::string(p)) > 0; };
 
@@ -1379,7 +1381,10 @@ int main() {
         auto cheekF = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, true, exists, 1);
         CHECK(cheekF.find("Face Scar Slashed Cheek.dds") != std::string::npos);
         auto cheekM = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, false, exists, 1);
-        CHECK(cheekM.find("Face Scar Slashed Cheek M.dds") != std::string::npos);
+        // "M" files are warpaint masks with no transparency, so males use the plain file too.
+        CHECK(cheekM == cheekF);
+        auto bonesM = ResolveOverlayPath(MutId::DraugrTouched, OverlayArea::Face, false, exists, 1);
+        CHECK(bonesM.ends_with("006_Bonesy_femalehead.dds"));
 
         auto eye = ResolveOverlayPath(MutId::MissingEye, OverlayArea::Face, true, exists, 1);
         CHECK(eye.find("Face Scar Eye.dds") != std::string::npos);
@@ -1388,10 +1393,49 @@ int main() {
         CHECK(clawBody.find("Scars Clawed Back.dds") != std::string::npos);
 
         auto brand = ResolveOverlayPath(MutId::TattooBrand, OverlayArea::Body, true, exists, 1);
-        CHECK(brand.find("013_TribalRavager_femalebody.dds") != std::string::npos);
+        CHECK(brand.find("EsdeathTattoo.dds") != std::string::npos);
 
-        auto pale = ResolveOverlayPath(MutId::PaleEyes, OverlayArea::Face, true, exists, 1);
-        CHECK(pale.find("001_Mourning_femalehead.dds") != std::string::npos);
+        // {sex} picks the follower's own file, and males fall back to the female one.
+        auto handsF = ResolveOverlayPath(MutId::TattooRitual, OverlayArea::Hands, true, exists, 1);
+        auto handsM = ResolveOverlayPath(MutId::TattooRitual, OverlayArea::Hands, false, exists, 1);
+        CHECK(handsF.ends_with("39 Hands F.dds"));
+        CHECK(handsM.ends_with("39 Hands M.dds"));
+        auto paleM = ResolveOverlayPath(MutId::PaleEyes, OverlayArea::Body, false, exists, 1);
+        CHECK(paleM.ends_with("Extra Body Trethasi F.dds"));
+        CHECK(ResolveOverlayPath(MutId::PaleEyes, OverlayArea::Face, true, exists, 1).empty());
+
+        // Backups only show up when none of the area's main designs are installed.
+        {
+            using nffa::mutation::ListOverlayPaths;
+            const std::string sfo = "Actors/Character/overlays/SFO/";
+            std::unordered_set<std::string> sfoOnly = { sfo + "Scars Full Body 1.dds", sfo + "Scars Full Body 2.dds",
+                sfo + "Scars Engraved Count.dds", sfo + "Birthmark Major 2.dds", sfo + "Freckles Body Pattern 5.dds",
+                sfo + "Hands/Hand Scars 1.dds" };
+            auto has = [&](std::string_view p) { return sfoOnly.count(std::string(p)) > 0; };
+            for (auto id : { MutId::TattooRitual, MutId::PaleEyes, MutId::DraugrTouched, MutId::SprigganMark }) {
+                CHECK(!ListOverlayPaths(id, OverlayArea::Body, true, has).empty());
+                CHECK(!ListOverlayPaths(id, OverlayArea::Body, false, has).empty());
+            }
+            CHECK(ListOverlayPaths(MutId::TattooRitual, OverlayArea::Hands, true, has).size() == 1);
+            CHECK(ListOverlayPaths(MutId::DraugrTouched, OverlayArea::Body, true, has).size() == 2);
+            sfoOnly.insert("Actors/Character/overlays/WP/012_Plates_femalebody.dds");
+            const auto main = ListOverlayPaths(MutId::DraugrTouched, OverlayArea::Body, true, has);
+            CHECK(main.size() == 1);
+            CHECK(main[0].ends_with("012_Plates_femalebody.dds"));
+        }
+
+        // A design's own color and glow beat the mutation's.
+        using nffa::mutation::OverlayLookFor;
+        const auto black = OverlayLookFor(MutId::TattooRitual, OverlayArea::Hands, true, handsF, exists);
+        CHECK(black.tint == 0);
+        CHECK(black.glow == -1);
+        const auto glowing = OverlayLookFor(MutId::PaleEyes, OverlayArea::Body, false, paleM, exists);
+        CHECK(glowing.tint == 0x76E3F0);
+        CHECK(glowing.glow == 0xFFFFFF);
+        CHECK(glowing.glowStrength == 1.0f);
+        CHECK(OverlayLookFor(MutId::TattooBrand, OverlayArea::Body, true, brand, exists).tint == 0x830000);
+        CHECK(OverlayLookFor(MutId::ScarFace, OverlayArea::Face, true, cheekF, exists).tint == -1);
+        CHECK(OverlayLookFor(MutId::FelTouched, OverlayArea::Face, true, "", exists).alpha == 0.45f);
 
         // Missing pack → empty path (talk reveal still applies in-game).
         auto empty = ResolveOverlayPath(MutId::ScarBurn, OverlayArea::Face, true, exists, 1);

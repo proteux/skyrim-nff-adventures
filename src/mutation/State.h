@@ -44,6 +44,8 @@ namespace nffa::mutation {
         std::string path;
         std::int32_t tint = -1;  // -1 = none; else 0x00RRGGBB
         float alpha = 1.0f;
+        std::int32_t glow = -1;  // -1 = none; not saved, the catalog fills it in on every apply
+        float glowStrength = 1.0f;
     };
 
     struct FollowerState {

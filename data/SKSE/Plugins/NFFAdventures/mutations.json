@@ -62,15 +62,18 @@
         "body": [
           {
             "kind": "sfo-body",
-            "name": "Scars Burn Back.dds"
+            "name": "Scars Burn Back.dds",
+            "tint": "0x9F7171"
           },
           {
             "kind": "sfo-body",
-            "name": "Scars Burn Shoulder.dds"
+            "name": "Scars Burn Shoulder.dds",
+            "tint": "0x9F7171"
           },
           {
             "kind": "sfo-body",
-            "name": "Scars Burn Belly 1.dds"
+            "name": "Scars Burn Belly 1.dds",
+            "tint": "0x9F7171"
           }
         ]
       }
@@ -176,33 +179,33 @@
       ],
       "overlays": {
         "priority": 1,
-        "tint": "0xFF0000",
+        "tint": "0x830000",
         "body": [
           {
-            "kind": "wp-body",
-            "name": "013_TribalRavager"
+            "kind": "texture",
+            "name": "Character Assets/Overlays/LyruTattooPack/EsdeathTattoo"
           },
           {
-            "kind": "wp-body",
-            "name": "010_Bravery"
+            "kind": "texture",
+            "name": "Character Assets/Overlays/LyruTattooPack/DBHandButt2"
           },
           {
-            "kind": "wp-body",
-            "name": "001_StraightLines"
+            "kind": "texture",
+            "name": "Character Assets/Overlays/LyruTattooPack/BloodborneNeck"
+          },
+          {
+            "kind": "texture",
+            "name": "Character Assets/Overlays/LyruTattooPack/BloodborneNeckV2"
+          },
+          {
+            "kind": "texture",
+            "name": "Character Assets/Overlays/LyruTattooPack/WerewolfPawButt"
           }
         ],
         "face": [
           {
-            "kind": "wp-head",
-            "name": "013_TribalRavager"
-          },
-          {
-            "kind": "wp-head",
-            "name": "010_Bravery"
-          },
-          {
-            "kind": "wp-head",
-            "name": "001_StraightLines"
+            "kind": "sfo-face",
+            "name": "Face Scar Mysterious"
           }
         ]
       }
@@ -225,38 +228,72 @@
         "priority": 1,
         "body": [
           {
-            "kind": "wp-body",
-            "name": "007_Circles"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/31 Body {sex}",
+            "tint": "0x922828"
           },
           {
-            "kind": "wp-body",
-            "name": "009_Egyptian"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/37 Body Base {sex}",
+            "tint": "0x114713"
           },
           {
-            "kind": "wp-body",
-            "name": "014_Lunari"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/40 Body Left Leg L2 {sex}",
+            "tint": "0x8BFDFA"
           },
           {
-            "kind": "wp-body",
-            "name": "019_Knots"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/44 Body Base {sex}",
+            "tint": "0xFE593E"
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Scars Engraved Count.dds",
+            "tint": "0xC03030",
+            "backup": true
           }
         ],
         "face": [
           {
-            "kind": "wp-head",
-            "name": "007_Circles"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/36 Head L2 {sex}",
+            "tint": "0xFE593E"
           },
           {
-            "kind": "wp-head",
-            "name": "009_Egyptian"
+            "kind": "sfo-face",
+            "name": "Face Scar Mysterious",
+            "tint": "0xFE593E",
+            "backup": true
+          }
+        ],
+        "hands": [
+          {
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/39 Hands {sex}",
+            "tint": "0x000000"
           },
           {
-            "kind": "wp-head",
-            "name": "014_Lunari"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/46 Hands {sex}",
+            "tint": "0x0E5C0A"
           },
           {
-            "kind": "wp-head",
-            "name": "019_Knots"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/48 Hands {sex}",
+            "tint": "0xA50030"
+          },
+          {
+            "kind": "texture",
+            "name": "overlays/SFO/Hands/Hand Scars 1",
+            "tint": "0xC03030",
+            "backup": true
+          },
+          {
+            "kind": "texture",
+            "name": "overlays/SFO/Hands/Hand Scars 3",
+            "tint": "0xC03030",
+            "backup": true
           }
         ]
       }
@@ -590,15 +627,34 @@
       "tagBias": 2.0,
       "overlays": {
         "priority": 2,
-        "tint": "0xCCDDEE",
-        "face": [
+        "body": [
           {
-            "kind": "tc-head",
-            "name": "001_Mourning"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/Extra Body Swift Base Alt {sex}",
+            "tint": "0xD4FBFF"
           },
           {
-            "kind": "tc-head",
-            "name": "003_Warrior"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/Extra Body Trethasi {sex}",
+            "tint": "0x76E3F0",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Birthmark Major 2.dds",
+            "tint": "0xD4FBFF",
+            "glow": "0xD4FBFF",
+            "glowStrength": 1.0,
+            "backup": true
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Freckles Body Pattern 9.dds",
+            "tint": "0xD4FBFF",
+            "glow": "0xD4FBFF",
+            "glowStrength": 1.0,
+            "backup": true
           }
         ]
       }
@@ -673,16 +729,18 @@
           {
             "kind": "wp-body",
             "name": "017_Bugs"
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Scars Clawed Back.dds",
+            "tint": "0x4D0D0D"
           }
         ],
         "face": [
           {
-            "kind": "wp-head",
-            "name": "006_Bonesy"
-          },
-          {
-            "kind": "wp-head",
-            "name": "017_Bugs"
+            "kind": "sfo-face",
+            "name": "Face Scar Neck",
+            "tint": "0x4D0D0D"
           }
         ]
       },
@@ -713,6 +771,18 @@
           {
             "kind": "wp-body",
             "name": "012_Plates"
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Scars Full Body 1.dds",
+            "tint": "0xA8B8B8",
+            "backup": true
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Scars Full Body 2.dds",
+            "tint": "0xA8B8B8",
+            "backup": true
           }
         ],
         "face": [
@@ -723,6 +793,18 @@
           {
             "kind": "wp-head",
             "name": "012_Plates"
+          },
+          {
+            "kind": "sfo-face",
+            "name": "Face Scar Nose",
+            "tint": "0xA8B8B8",
+            "backup": true
+          },
+          {
+            "kind": "sfo-face",
+            "name": "Face Scar Mouth",
+            "tint": "0xA8B8B8",
+            "backup": true
           }
         ]
       }
@@ -942,6 +1024,22 @@
           {
             "kind": "wp-body",
             "name": "017_Bugs"
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Freckles Body Pattern 5.dds",
+            "tint": "0x5FD04A",
+            "glow": "0x5FD04A",
+            "glowStrength": 0.5,
+            "backup": true
+          },
+          {
+            "kind": "sfo-body",
+            "name": "Freckles Body Pattern 13.dds",
+            "tint": "0x5FD04A",
+            "glow": "0x5FD04A",
+            "glowStrength": 0.5,
+            "backup": true
           }
         ]
       }

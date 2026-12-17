@@ -2,7 +2,7 @@
 
 Force one outcome at a time from Board → **Config**: set **any-change chance** to 100%, hit **Solo** on the id, start a short mission, then History → Debug → **force complete** (success or fail as noted). Talk the follower for the reveal. Reset Solo/chance when done.
 
-Soft deps for visuals: RaceMenu / SKEE Override + BodyMorph; overlay packs SFO / WP / TC as listed. Config shows which packs are present. Missing textures skip paint only — talk still fires. Log: `Documents/My Games/Skyrim Special Edition/SKSE/NFFAdventures.log`.
+Soft deps for visuals: RaceMenu / SKEE Override + BodyMorph; overlay packs SFO / WP / CO2 / Lyru as listed. Config shows which packs are present. Missing textures skip paint only — talk still fires. Log: `Documents/My Games/Skyrim Special Edition/SKSE/NFFAdventures.log`.
 
 Save/reload once after any visual mut: morphs, overlays, hair, and boon abilities should reappear after the short post-load grace (~3s).
 

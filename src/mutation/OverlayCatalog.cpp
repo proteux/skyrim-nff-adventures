@@ -24,56 +24,36 @@ namespace nffa::mutation {
             return {};
         }
 
-        std::string PickSfoFace(bool female, const std::function<bool(SV)>& exists, SV baseNoExt) {
-            const std::string male = std::string("Actors/Character/overlays/SFO/Face/") + std::string(baseNoExt) + " M.dds";
-            const std::string fem = std::string("Actors/Character/overlays/SFO/Face/") + std::string(baseNoExt) + ".dds";
-            if (female) {
-                return FirstExisting(exists, { fem, male });
-            }
-            return FirstExisting(exists, { male, fem });
+        // SFO "Face X M.dds" and WP/TC "_femalehead_m.dds" are RaceMenu warpaint masks, not male versions: they have
+        // no transparency, so on an overlay they show as a solid black face. Both sexes use the plain file.
+        std::string PickSfo(const std::function<bool(SV)>& exists, SV folder, SV file) {
+            return FirstExisting(exists, { std::string("Actors/Character/overlays/SFO/") + std::string(folder) + std::string(file) });
         }
 
-        std::string PickSfoBody(const std::function<bool(SV)>& exists, SV file) {
-            const std::string path = std::string("Actors/Character/overlays/SFO/") + std::string(file);
-            return FirstExisting(exists, { path });
+        std::string PickHead(const std::function<bool(SV)>& exists, SV pack, SV stem) {
+            return FirstExisting(exists,
+                { "Actors/Character/overlays/" + std::string(pack) + "/" + std::string(stem) + "_femalehead.dds" });
         }
 
-        std::string PickWpHead(bool female, const std::function<bool(SV)>& exists, SV stem) {
-            const std::string male =
-                std::string("Actors/Character/overlays/WP/") + std::string(stem) + "_femalehead_m.dds";
-            const std::string fem =
-                std::string("Actors/Character/overlays/WP/") + std::string(stem) + "_femalehead.dds";
-            if (female) {
-                return FirstExisting(exists, { fem, male });
-            }
-            return FirstExisting(exists, { male, fem });
-        }
-
-        std::string PickWpBody(const std::function<bool(SV)>& exists, SV stem) {
-            const std::string body =
-                std::string("Actors/Character/overlays/WP/") + std::string(stem) + "_femalebody.dds";
-            const std::string unp =
-                std::string("Actors/Character/overlays/WP/") + std::string(stem) + "_UNP_femalebody.dds";
+        std::string PickBody(const std::function<bool(SV)>& exists, SV pack, SV stem) {
+            const std::string base = "Actors/Character/overlays/" + std::string(pack) + "/" + std::string(stem);
+            const std::string body = base + "_femalebody.dds";
+            const std::string unp = base + "_UNP_femalebody.dds";
             return FirstExisting(exists, { body, unp });
         }
 
-        std::string PickTcHead(bool female, const std::function<bool(SV)>& exists, SV stem) {
-            const std::string male =
-                std::string("Actors/Character/overlays/TC/NA/") + std::string(stem) + "_femalehead_m.dds";
-            const std::string fem =
-                std::string("Actors/Character/overlays/TC/NA/") + std::string(stem) + "_femalehead.dds";
-            if (female) {
-                return FirstExisting(exists, { fem, male });
+        // Any pack's texture. Some designs only come in a female version, so males fall back to that.
+        std::string PickTexture(bool female, const std::function<bool(SV)>& exists, SV name) {
+            constexpr SV kSex = "{sex}";
+            const std::string path = "Actors/Character/" + std::string(name) + ".dds";
+            const auto at = path.find(kSex);
+            if (at == std::string::npos) {
+                return FirstExisting(exists, { path });
             }
-            return FirstExisting(exists, { male, fem });
-        }
-
-        std::string PickTcBody(const std::function<bool(SV)>& exists, SV stem) {
-            const std::string body =
-                std::string("Actors/Character/overlays/TC/NA/") + std::string(stem) + "_femalebody.dds";
-            const std::string unp =
-                std::string("Actors/Character/overlays/TC/NA/") + std::string(stem) + "_UNP_femalebody.dds";
-            return FirstExisting(exists, { body, unp });
+            std::string f = path, m = path;
+            f.replace(at, kSex.size(), "F");
+            m.replace(at, kSex.size(), "M");
+            return female ? FirstExisting(exists, { f }) : FirstExisting(exists, { m, f });
         }
 
         std::string ResolveCandidate(const OverlayCandidate& c, OverlayArea area, bool female,
@@ -82,37 +62,40 @@ namespace nffa::mutation {
                 if (area != OverlayArea::Face) {
                     return {};
                 }
-                return PickSfoFace(female, exists, c.name);
+                return PickSfo(exists, "Face/", c.name + ".dds");
             }
             if (c.kind == "sfo-body") {
                 if (area != OverlayArea::Body) {
                     return {};
                 }
-                return PickSfoBody(exists, c.name);
+                return PickSfo(exists, "", c.name);
             }
             if (c.kind == "wp-head") {
                 if (area != OverlayArea::Face) {
                     return {};
                 }
-                return PickWpHead(female, exists, c.name);
+                return PickHead(exists, "WP", c.name);
             }
             if (c.kind == "wp-body") {
                 if (area != OverlayArea::Body) {
                     return {};
                 }
-                return PickWpBody(exists, c.name);
+                return PickBody(exists, "WP", c.name);
             }
             if (c.kind == "tc-head") {
                 if (area != OverlayArea::Face) {
                     return {};
                 }
-                return PickTcHead(female, exists, c.name);
+                return PickHead(exists, "TC/NA", c.name);
             }
             if (c.kind == "tc-body") {
                 if (area != OverlayArea::Body) {
                     return {};
                 }
-                return PickTcBody(exists, c.name);
+                return PickBody(exists, "TC/NA", c.name);
+            }
+            if (c.kind == "texture") {
+                return PickTexture(female, exists, c.name);
             }
             if (c.kind == "nffa-wash") {
                 const std::string path =
@@ -165,20 +148,6 @@ namespace nffa::mutation {
         return areas;
     }
 
-    std::int32_t OverlayTintFor(MutId id) {
-        if (const auto* def = FindMutDef(id)) {
-            return def->overlayTint;
-        }
-        return -1;
-    }
-
-    float OverlayAlphaFor(MutId id) {
-        if (const auto* def = FindMutDef(id)) {
-            return def->overlayAlpha;
-        }
-        return 1.0f;
-    }
-
     std::string OverlayNodeName(OverlayArea area, std::uint8_t slot) {
         const char* part = "Face";
         switch (area) {
@@ -208,31 +177,61 @@ namespace nffa::mutation {
         }
     }
 
+    namespace {
+        const std::vector<OverlayCandidate>& CandidatesFor(const MutDef& def, OverlayArea area) {
+            switch (area) {
+            case OverlayArea::Body: return def.bodyCandidates;
+            case OverlayArea::Hands: return def.handsCandidates;
+            case OverlayArea::Feet: return def.feetCandidates;
+            default: return def.faceCandidates;
+            }
+        }
+    }
+
     std::vector<std::string> ListOverlayPaths(MutId id, OverlayArea area, bool female,
         const std::function<bool(std::string_view)>& exists) {
         std::vector<std::string> out;
-        if (!exists) {
-            return out;
-        }
-        const auto* def = FindMutDef(id);
+        const auto* def = exists ? FindMutDef(id) : nullptr;
         if (!def) {
             return out;
         }
-        const std::vector<OverlayCandidate>* cands = &def->faceCandidates;
-        switch (area) {
-        case OverlayArea::Body: cands = &def->bodyCandidates; break;
-        case OverlayArea::Hands: cands = &def->handsCandidates; break;
-        case OverlayArea::Feet: cands = &def->feetCandidates; break;
-        default: break;
-        }
-        for (const auto& c : *cands) {
-            if (auto p = ResolveCandidate(c, area, female, exists); !p.empty()) {
-                if (std::find(out.begin(), out.end(), p) == out.end()) {
-                    out.push_back(std::move(p));
+        for (const bool backup : { false, true }) {
+            for (const auto& c : CandidatesFor(*def, area)) {
+                if (c.backup != backup) {
+                    continue;
                 }
+                if (auto p = ResolveCandidate(c, area, female, exists); !p.empty()) {
+                    if (std::find(out.begin(), out.end(), p) == out.end()) {
+                        out.push_back(std::move(p));
+                    }
+                }
+            }
+            if (!out.empty()) {
+                break;
             }
         }
         return out;
+    }
+
+    OverlayLook OverlayLookFor(MutId id, OverlayArea area, bool female, std::string_view path,
+        const std::function<bool(std::string_view)>& exists) {
+        OverlayLook look;
+        const auto* def = exists ? FindMutDef(id) : nullptr;
+        if (!def) {
+            return look;
+        }
+        look.tint = def->overlayTint;
+        look.alpha = def->overlayAlpha;
+        for (const auto& c : CandidatesFor(*def, area)) {
+            if (ResolveCandidate(c, area, female, exists) == path) {
+                look.tint = c.tint >= 0 ? c.tint : look.tint;
+                look.alpha = c.alpha >= 0.0f ? c.alpha : look.alpha;
+                look.glow = c.glow;
+                look.glowStrength = c.glowStrength;
+                break;
+            }
+        }
+        return look;
     }
 
     std::string ResolveOverlayPath(MutId id, OverlayArea area, bool female,

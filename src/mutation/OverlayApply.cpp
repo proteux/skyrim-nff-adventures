@@ -16,6 +16,7 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace nffa::mutation {
@@ -33,24 +34,19 @@ namespace nffa::mutation {
 
         AppearanceApplyFn g_appearanceHook = nullptr;
 
+        std::atomic<bool> g_archivesMounted{ false };
+
         std::mutex g_deferMx;
         std::unordered_set<std::uint32_t> g_deferred;
 
-        bool TextureExists(std::string_view niPath) {
-            if (niPath.empty()) {
-                return false;
-            }
-            std::string norm(niPath);
-            std::replace(norm.begin(), norm.end(), '\\', '/');
-            const auto full = portrait::GameDir() / "Data" / "Textures" / norm;
-            std::error_code ec;
-            return std::filesystem::is_regular_file(full, ec);
-        }
+        bool ExistsForward(std::string_view forwardRel) { return OverlayTextureExists(forwardRel); }
 
-        bool ExistsForward(std::string_view forwardRel) {
-            const auto full = portrait::GameDir() / "Data" / "Textures" / std::string(forwardRel);
-            std::error_code ec;
-            return std::filesystem::is_regular_file(full, ec);
+        void SetLook(OverlayAssignment& a, bool female) {
+            const auto look = OverlayLookFor(a.mutId, a.area, female, a.path, ExistsForward);
+            a.tint = look.tint;
+            a.alpha = look.alpha;
+            a.glow = look.glow;
+            a.glowStrength = look.glowStrength;
         }
 
         bool IsFemaleActor(RE::Actor* actor) {
@@ -65,7 +61,8 @@ namespace nffa::mutation {
         // DispatchStaticCall reject args as "incompatible", so scars never painted).
         // Pack as TESObjectREFR* — Actor* is not MakeFunctionArguments-convertible; util casts back.
         bool CallOverlayUtil(const char* fn, RE::Actor* actor, bool female, const char* node, const char* path,
-            std::int32_t tint, float alpha = 1.0f, RE::Actor* other = nullptr) {
+            std::int32_t tint, float alpha = 1.0f, RE::Actor* other = nullptr, std::int32_t glow = -1,
+            float glowStrength = 1.0f) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm || !actor) {
                 return false;
@@ -76,7 +73,7 @@ namespace nffa::mutation {
             if (std::strcmp(fn, "WriteOverlay") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), bool{ female },
                     RE::BSFixedString(node ? node : ""), RE::BSFixedString(path ? path : ""), std::int32_t{ tint },
-                    float{ alpha });
+                    float{ alpha }, std::int32_t{ glow }, float{ glowStrength });
                 ok = vm->DispatchStaticCall("nffa_OverlayUtil", "WriteOverlay", args, callback);
             } else if (std::strcmp(fn, "ClearOverlay") == 0) {
                 auto* args = RE::MakeFunctionArguments(static_cast<RE::TESObjectREFR*>(actor), bool{ female },
@@ -204,7 +201,8 @@ namespace nffa::mutation {
             const auto node = OverlayNodeName(a.area, a.slot);
             logger::info("Overlay: write {} {} slot {} → {}", MutIdName(a.mutId), OverlayAreaName(a.area),
                 static_cast<int>(a.slot), a.path);
-            CallOverlayUtil("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint, a.alpha);
+            CallOverlayUtil("WriteOverlay", actor, female, node.c_str(), a.path.c_str(), a.tint, a.alpha, nullptr, a.glow,
+                a.glowStrength);
         }
 
         void ClearOneCpp(RE::Actor* actor, bool female, const OverlayAssignment& a) {
@@ -254,7 +252,7 @@ namespace nffa::mutation {
                 const auto candidates = stillHas
                     ? ListOverlayPaths(old.mutId, old.area, female, ExistsForward)
                     : std::vector<std::string>{};
-                const bool pathOk = !old.path.empty() && TextureExists(old.path) &&
+                const bool pathOk = !old.path.empty() && OverlayTextureExists(old.path) &&
                     std::any_of(candidates.begin(), candidates.end(),
                         [&](const std::string& p) { return p == old.path; });
                 // Priority-0 washes rebase every apply so they claim the lowest free
@@ -262,9 +260,8 @@ namespace nffa::mutation {
                 const bool rebaseLow = stillHas && pathOk && OverlayPriority(old.mutId) == 0;
                 if (stillHas && pathOk && !rebaseLow) {
                     OverlayAssignment refreshed = old;
-                    // Pick up catalog tint/alpha edits (e.g. cranking a wash) without dropping the slot.
-                    refreshed.tint = OverlayTintFor(old.mutId);
-                    refreshed.alpha = OverlayAlphaFor(old.mutId);
+                    // Pick up catalog color edits (e.g. cranking a wash) without dropping the slot.
+                    SetLook(refreshed, female);
                     kept.push_back(std::move(refreshed));
                 } else if (write && actor) {
                     ClearOne(actor, female, old);
@@ -344,8 +341,7 @@ namespace nffa::mutation {
                 a.area = area;
                 a.slot = static_cast<std::uint8_t>(slot);
                 a.path = std::move(path);
-                a.tint = OverlayTintFor(mut);
-                a.alpha = OverlayAlphaFor(mut);
+                SetLook(a, female);
                 state.overlays.push_back(std::move(a));
                 return true;
             };
@@ -431,6 +427,34 @@ namespace nffa::mutation {
                 g_deferred.erase(id);
             }
         }
+    }
+
+    void NoteArchivesMounted() { g_archivesMounted.store(true); }
+
+    bool OverlayTextureExists(std::string_view relPath) {
+        if (relPath.empty()) {
+            return false;
+        }
+        std::string norm(relPath);
+        std::replace(norm.begin(), norm.end(), '/', '\\');
+        // Opening a BSA file is slower than a disk check and this runs for every candidate on every apply.
+        static std::mutex mx;
+        static std::unordered_map<std::string, bool> known;
+        std::lock_guard lock(mx);
+        if (const auto it = known.find(norm); it != known.end()) {
+            return it->second;
+        }
+        std::error_code ec;
+        bool found = std::filesystem::is_regular_file(portrait::GameDir() / "Data" / "Textures" / norm, ec);
+        if (!found) {
+            if (!g_archivesMounted.load()) {
+                return false;
+            }
+            RE::BSResourceNiBinaryStream stream("textures\\" + norm);
+            found = stream.good();
+        }
+        known.emplace(std::move(norm), found);
+        return found;
     }
 
     void InitOverrideApi() {
@@ -535,6 +559,9 @@ namespace nffa::mutation {
             // Booth: stored assignments only — no reshuffle while photographing.
             if (!canWrite || state.overlays.empty()) {
                 return;
+            }
+            for (auto& a : state.overlays) {
+                SetLook(a, female);
             }
         }
         WriteAll(actor, state, female);

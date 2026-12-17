@@ -12,8 +12,15 @@
 
 namespace nffa::mutation {
     struct OverlayCandidate {
-        std::string kind;  // sfo-face | sfo-body | wp-head | wp-body | tc-head | tc-body | nffa-wash
+        // sfo-face | sfo-body | wp-head | wp-body | tc-head | tc-body | nffa-wash, or "texture" for any pack:
+        // name is then the path under Actors/Character without ".dds", with {sex} where the file has F or M.
+        std::string kind;
         std::string name;
+        std::int32_t tint = -1;  // 0x00RRGGBB; -1 = the mutation's overlayTint
+        float alpha = -1.0f;     // 0..1; negative = the mutation's overlayAlpha
+        std::int32_t glow = -1;  // glow color 0x00RRGGBB; -1 = no glow
+        float glowStrength = 1.0f;
+        bool backup = false;  // only used when none of the area's other designs are installed
     };
 
     struct MutDef {

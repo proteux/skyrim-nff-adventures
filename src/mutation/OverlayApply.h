@@ -5,6 +5,10 @@
 
 namespace nffa::mutation {
     void InitOverrideApi();
+    // relPath is under Data/Textures. Finds loose files and ones packed in a BSA.
+    bool OverlayTextureExists(std::string_view relPath);
+    // Call at kDataLoaded. BSAs aren't mounted before that, so only loose files are checked until then.
+    void NoteArchivesMounted();
     bool OverrideReady();
     // nullptr when Override missing or only v1 (hair tint needs wrapper ABI AddNodeOverride).
     skee::IOverrideInterface* GetOverrideApi();

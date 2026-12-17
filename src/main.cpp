@@ -92,6 +92,7 @@ namespace {
     }
 
     void OnDataLoaded() {
+        nffa::mutation::NoteArchivesMounted();
         nffa::game::RegisterActivateSink();
         nffa::game::InitGearTrace();
         nffa::mutation::RegisterBeastFormSink();

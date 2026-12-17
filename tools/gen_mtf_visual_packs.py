@@ -27,7 +27,7 @@ VISUALS = "SKSE/Plugins/StorageUtilData/MagicTattoosFramework/visuals"
 PACKS = [
     ("mtf.sfo-body", "Skin Feature Overlays (Body)", "Body", "SFO", r"(.+)\.dds", "sfo-body"),
     ("mtf.sfo-face", "Skin Feature Overlays (Face)", "Face", "SFO/Face", r"(.+)(?<! M)\.dds", "sfo-face"),
-    ("mtf.sfo-hands", "Skin Feature Overlays (Hands)", "Hands", "SFO/Hands", r"(.+)\.dds", None),
+    ("mtf.sfo-hands", "Skin Feature Overlays (Hands)", "Hands", "SFO/Hands", r"(.+)\.dds", "sfo-hands"),
     ("mtf.wp-body", "Warrior Paints (Body)", "Body", "WP", r"(.+)(?<!_UNP)_femalebody\.dds", "wp-body"),
     ("mtf.wp-face", "Warrior Paints (Face)", "Face", "WP", r"(.+)_femalehead\.dds", "wp-head"),
     ("mtf.tc-body", "TC Paints (Body)", "Body", "TC/NA", r"(.+)(?<!_UNP)_femalebody\.dds", "tc-body"),
@@ -41,6 +41,8 @@ def used_overlays(node, owner="", out=None) -> dict[tuple[str, str], set[str]]:
     if isinstance(node, dict):
         owner = node.get("id", owner)
         if "kind" in node and "name" in node:
+            if node["name"].startswith("overlays/SFO/Hands/"):
+                node = {"kind": "sfo-hands", "name": node["name"].rsplit("/", 1)[1]}
             out.setdefault((node["kind"], node["name"].removesuffix(".dds")), set()).add(str(owner))
         for value in node.values():
             used_overlays(value, owner, out)

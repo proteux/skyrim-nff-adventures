@@ -24,13 +24,14 @@ Function EnsureOverlays(ObjectReference akTarget) Global
 	EndIf
 EndFunction
 
-Function WriteOverlay(ObjectReference akTarget, Bool abFemale, String asNode, String asPath, Int aiTint, Float afAlpha) Global
+Function WriteOverlay(ObjectReference akTarget, Bool abFemale, String asNode, String asPath, Int aiTint, Float afAlpha, Int aiGlow, Float afGlowStrength) Global
 	If !(akTarget as Actor) || asPath == ""
 		Return
 	EndIf
 	; Texture alone is not enough: RaceMenu overlay slots often sit at alpha 0 until
 	; the UI/MTF pulse drives them, and dark SFO scars read as invisible at gloss 0.
-	; Keys match SKEE OverrideParam (alpha=8, gloss=2, specular=3, tint=7, texture=9).
+	; Keys match SKEE OverrideParam (emissive=0, emissive strength=1, gloss=2,
+	; specular=3, tint=7, alpha=8, texture=9).
 	Float alpha = afAlpha
 	If alpha < 0.0
 		alpha = 0.0
@@ -44,6 +45,15 @@ Function WriteOverlay(ObjectReference akTarget, Bool abFemale, String asNode, St
 	NiOverride.AddNodeOverrideFloat(akTarget, abFemale, asNode, 3, -1, 1.0, True)
 	If aiTint >= 0
 		NiOverride.AddNodeOverrideInt(akTarget, abFemale, asNode, 7, -1, aiTint, True)
+	ElseIf NiOverride.HasNodeOverride(akTarget, abFemale, asNode, 7, -1)
+		; Left by whatever used this slot before.
+		NiOverride.AddNodeOverrideInt(akTarget, abFemale, asNode, 7, -1, 16777215, True)
+	EndIf
+	If aiGlow >= 0
+		NiOverride.AddNodeOverrideInt(akTarget, abFemale, asNode, 0, -1, aiGlow, True)
+		NiOverride.AddNodeOverrideFloat(akTarget, abFemale, asNode, 1, -1, afGlowStrength, True)
+	ElseIf NiOverride.HasNodeOverride(akTarget, abFemale, asNode, 1, -1)
+		NiOverride.AddNodeOverrideFloat(akTarget, abFemale, asNode, 1, -1, 0.0, True)
 	EndIf
 	NiOverride.ApplyNodeOverrides(akTarget)
 EndFunction
@@ -56,6 +66,9 @@ Function ClearOverlay(ObjectReference akTarget, Bool abFemale, String asNode) Gl
 	NiOverride.AddNodeOverrideFloat(akTarget, abFemale, asNode, 8, -1, 0.0, True)
 	NiOverride.AddNodeOverrideFloat(akTarget, abFemale, asNode, 2, -1, 0.0, True)
 	NiOverride.AddNodeOverrideFloat(akTarget, abFemale, asNode, 3, -1, 0.0, True)
+	If NiOverride.HasNodeOverride(akTarget, abFemale, asNode, 1, -1)
+		NiOverride.AddNodeOverrideFloat(akTarget, abFemale, asNode, 1, -1, 0.0, True)
+	EndIf
 	NiOverride.ApplyNodeOverrides(akTarget)
 EndFunction
 
@@ -115,11 +128,13 @@ Function CopyOverlaysFrom(ObjectReference akFrom, ObjectReference akTo, Bool abF
 				EndIf
 
 				Int tint = NiOverride.GetNodePropertyInt(akFrom, False, node, 7, -1)
-				If tint == 0 && NiOverride.HasNodeOverride(akFrom, abFemale, node, 7, -1)
-					tint = NiOverride.GetNodeOverrideInt(akFrom, abFemale, node, 7, -1)
-				EndIf
 				If tint == 0
-					tint = 16777215
+					; 0 is black when the slot really stores it, otherwise "not read".
+					If NiOverride.HasNodeOverride(akFrom, abFemale, node, 7, -1)
+						tint = NiOverride.GetNodeOverrideInt(akFrom, abFemale, node, 7, -1)
+					Else
+						tint = 16777215
+					EndIf
 				EndIf
 
 				Int em = NiOverride.GetNodePropertyInt(akFrom, False, node, 0, -1)

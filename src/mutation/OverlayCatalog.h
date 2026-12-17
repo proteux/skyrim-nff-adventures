@@ -51,11 +51,16 @@ namespace nffa::mutation {
         const std::function<bool(std::string_view)>& exists, std::uint32_t rngSeed = 0,
         const std::vector<std::string>& exclude = {});
 
-    // Optional tint 0x00RRGGBB for soft cosmetics; -1 = no tint override.
-    std::int32_t OverlayTintFor(MutId id);
+    struct OverlayLook {
+        std::int32_t tint = -1;  // 0x00RRGGBB; -1 = as drawn
+        float alpha = 1.0f;
+        std::int32_t glow = -1;  // 0x00RRGGBB; -1 = no glow
+        float glowStrength = 1.0f;
+    };
 
-    // Overlay alpha 0..1 (wash muts use partial; scars default 1).
-    float OverlayAlphaFor(MutId id);
+    // Color, opacity and glow for one design (a path from ListOverlayPaths): its own, else the mutation's.
+    OverlayLook OverlayLookFor(MutId id, OverlayArea area, bool female, std::string_view path,
+        const std::function<bool(std::string_view)>& exists);
 
     // Node name RaceMenu expects, e.g. "Face [ovl0]", "Hands [ovl0]", "Feet [ovl0]".
     std::string OverlayNodeName(OverlayArea area, std::uint8_t slot);
