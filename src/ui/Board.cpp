@@ -92,13 +92,9 @@ namespace nffa::ui {
             return owner ? owner->GetPermanentActorValue(av) : 0.0f;
         }
 
-        // Resists come mostly from worn gear — use current AV so the board matches DemandMet.
-        float ActorResist(RE::Actor* actor, RE::ActorValue av) {
-            if (!actor) {
-                return 0.0f;
-            }
-            auto* owner = actor->AsActorValueOwner();
-            return owner ? owner->GetActorValue(av) : 0.0f;
+        // Resists come mostly from gear, so use the same value as DemandMet.
+        float ActorResist(RE::Actor* actor, RE::ActorValue av, const mission::Kit& gear) {
+            return mission::ResistWith(actor, av, gear);
         }
 
         // Permanent pool sizes (not live fill) — board bars show each as a share of H+S+M.
@@ -148,7 +144,7 @@ namespace nffa::ui {
             }
         }
 
-        nlohmann::json SkillJson(RE::Actor* actor) {
+        nlohmann::json SkillJson(RE::Actor* actor, const mission::Kit& gear) {
             using AV = RE::ActorValue;
             return {
                 { "OneHanded", ActorSkill(actor, AV::kOneHanded) },
@@ -170,13 +166,13 @@ namespace nffa::ui {
                 { "Enchanting", ActorSkill(actor, AV::kEnchanting) },
                 { "Speech", ActorSkill(actor, AV::kSpeech) },
                 // Full Skyrim resist set (Damage = armor rating points; rest are %).
-                { "DamageResist", ActorResist(actor, AV::kDamageResist) },
-                { "ResistDisease", ActorResist(actor, AV::kResistDisease) },
-                { "PoisonResist", ActorResist(actor, AV::kPoisonResist) },
-                { "ResistFire", ActorResist(actor, AV::kResistFire) },
-                { "ResistShock", ActorResist(actor, AV::kResistShock) },
-                { "ResistFrost", ActorResist(actor, AV::kResistFrost) },
-                { "ResistMagic", ActorResist(actor, AV::kResistMagic) },
+                { "DamageResist", ActorResist(actor, AV::kDamageResist, gear) },
+                { "ResistDisease", ActorResist(actor, AV::kResistDisease, gear) },
+                { "PoisonResist", ActorResist(actor, AV::kPoisonResist, gear) },
+                { "ResistFire", ActorResist(actor, AV::kResistFire, gear) },
+                { "ResistShock", ActorResist(actor, AV::kResistShock, gear) },
+                { "ResistFrost", ActorResist(actor, AV::kResistFrost, gear) },
+                { "ResistMagic", ActorResist(actor, AV::kResistMagic, gear) },
             };
         }
 
@@ -261,7 +257,8 @@ namespace nffa::ui {
                 }
                 const auto id = actor->GetFormID();
                 auto* chest = game::NormalOutfitChest(actor);
-                const auto power = mission::ScoreMember(actor, mission::Family::Combat, chest);
+                const auto gear = game::MissionKit(actor);
+                const auto power = mission::ScoreMember(actor, mission::Family::Combat, gear);
                 const auto families = FamilyJson(actor);
                 // Skills and spells depend on the mission type; level and gear don't.
                 const float perSkill = mission::CurrentScoring()->power.perSkillPoint;
@@ -302,7 +299,7 @@ namespace nffa::ui {
                     { "suits", game::SuitsJson(actor) },
                     { "outfitPending", game::IsOutfitPending(actor) }, { "occupied", game::IsOccupied(actor) },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
-                    { "families", families }, { "skills", SkillJson(actor) },
+                    { "families", families }, { "skills", SkillJson(actor, gear) },
                     { "equipment", game::AdventureKitJson(actor) },
                     { "hasAdventureKit", game::HasAdventureKit(actor) },
                     { "hasNormalChest", chest != nullptr },

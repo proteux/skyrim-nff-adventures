@@ -230,27 +230,37 @@
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/31 Body {sex}",
-            "tint": "0x922828"
+            "tint": "0x922828",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/37 Body Base {sex}",
-            "tint": "0x114713"
+            "tint": "0x114713",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/40 Body Left Leg L2 {sex}",
-            "tint": "0x8BFDFA"
+            "tint": "0x8BFDFA",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/44 Body Base {sex}",
-            "tint": "0xFE593E"
+            "tint": "0xFE593E",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "sfo-body",
             "name": "Scars Engraved Count.dds",
             "tint": "0xC03030",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0,
             "backup": true
           }
         ],
@@ -258,12 +268,16 @@
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/36 Head L2 {sex}",
-            "tint": "0xFE593E"
+            "tint": "0xFE593E",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "sfo-face",
             "name": "Face Scar Mysterious",
             "tint": "0xFE593E",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0,
             "backup": true
           }
         ],
@@ -271,28 +285,38 @@
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/39 Hands {sex}",
-            "tint": "0x000000"
+            "tint": "0x000000",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/46 Hands {sex}",
-            "tint": "0x0E5C0A"
+            "tint": "0x0E5C0A",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "texture",
             "name": "Overlays/Community Overlays/CO 2/48 Hands {sex}",
-            "tint": "0xA50030"
+            "tint": "0xA50030",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "texture",
             "name": "overlays/SFO/Hands/Hand Scars 1",
             "tint": "0xC03030",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0,
             "backup": true
           },
           {
             "kind": "texture",
             "name": "overlays/SFO/Hands/Hand Scars 3",
             "tint": "0xC03030",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0,
             "backup": true
           }
         ]
@@ -677,30 +701,38 @@
       "eyes": "vampire",
       "overlays": {
         "priority": 0,
-        "tint": "0x6A5A78",
-        "alpha": 0.4,
+        "tint": "0xFFFFFF",
+        "alpha": 0.2,
         "face": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           }
         ],
         "body": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           }
         ],
         "hands": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           }
         ],
         "feet": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           }
         ]
       }
@@ -884,30 +916,38 @@
       "tagBias": 2.5,
       "overlays": {
         "priority": 0,
-        "tint": "0x6699CC",
-        "alpha": 0.45,
+        "tint": "0x6CE6EF",
+        "alpha": 0.25,
         "face": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0x367A7F",
+            "glowStrength": 1.0
           }
         ],
         "body": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0x367A7F",
+            "glowStrength": 1.0
           }
         ],
         "hands": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0x367A7F",
+            "glowStrength": 1.0
           }
         ],
         "feet": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0x367A7F",
+            "glowStrength": 1.0
           }
         ]
       }
@@ -928,30 +968,38 @@
       "tagBias": 2.5,
       "overlays": {
         "priority": 0,
-        "tint": "0xFF0000",
-        "alpha": 0.45,
+        "tint": "0xF52727",
+        "alpha": 0.15,
         "face": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ],
         "body": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ],
         "hands": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ],
         "feet": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ]
       }
@@ -973,29 +1021,37 @@
       "overlays": {
         "priority": 0,
         "tint": "0x8844CC",
-        "alpha": 0.45,
+        "alpha": 0.15,
         "face": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ],
         "body": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ],
         "hands": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ],
         "feet": [
           {
             "kind": "nffa-wash",
-            "name": "wash"
+            "name": "wash",
+            "glow": "0xFD9191",
+            "glowStrength": 1.0
           }
         ]
       }

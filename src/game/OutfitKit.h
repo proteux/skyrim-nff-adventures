@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "mission/Score.h"
 #include "model/FormRef.h"
 
 namespace nffa::game {
@@ -22,6 +23,8 @@ namespace nffa::game {
     // Nearby but undressed by another mod, and about to get their gear back: bathing (Diziet's undressing
     // mod), in an OStim scene, or done and not dressed yet.
     bool IsOccupied(RE::Actor* actor);
+    // The gear a mission scores: what they have on, or while they are occupied, what they will put back on.
+    mission::Kit MissionKit(RE::Actor* actor);
     // Sent gear is waiting for them to be nearby (or free) to put it on.
     bool IsOutfitPending(RE::Actor* actor);
     // Sendable gear in the player's inventory, valued for this follower: "value" is its Power on

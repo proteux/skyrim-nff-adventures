@@ -58,6 +58,8 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 ### Temporarily Occupied
 
 - [ ] Follower bathing (Diziet) or in an OStim scene nearby: roster says **Temporarily Occupied**, no gear list, can't be staged or sent gear
+- [ ] Plan a mission, then let a team member bathe: the odds stay about the same (small changes are fine if they weren't in their best gear), also when dispatched that way
+- [ ] Dispatched undressed: dressed again soon after you are near them back home
 - [ ] Board left open until they are dressed again: goes back to **Available** with their gear, without reopening
 - [ ] **Take unused**, then open Equipment: everything left says Equipped, including the spare weapon or shield. Their Power doesn't change
 

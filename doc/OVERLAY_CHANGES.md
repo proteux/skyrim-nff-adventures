@@ -31,14 +31,14 @@ A follower gets one random design for each area a mutation lists. Getting the sa
 | TattooBrand | Body | WP | 013_TribalRavager | red | change to Lyru's, bloodborne neck #830000 | ✅ |
 | TattooBrand | Body | WP | 010_Bravery | red | change to Lyru's, bloodborne shoulder #830000  | ✅ |
 | TattooBrand | Body | WP | 001_StraightLines | red | change to Lyru's, wwpaw butt #830000  | ✅ |
-| TattooRitual | Face | WP | 007_Circles | as drawn | community overlays 2 (CO2) CO 31 #922828 | ✅ |
-| TattooRitual | Face | WP | 009_Egyptian | as drawn | CO2-body CO 37 #114713 | ✅ |
-| TattooRitual | Face | WP | 014_Lunari | as drawn | CO2-body CO 40 #8BFDFA | ✅ |
-| TattooRitual | Face | WP | 019_Knots | as drawn | CO2-body CO 44 #FE593E | ✅ |
-| TattooRitual | Body | WP | 007_Circles | as drawn | CO2-face CO 36 #FE593E | ✅ |
-| TattooRitual | Body | WP | 009_Egyptian | as drawn | CO2-hands CO 39 black | ✅ |
-| TattooRitual | Body | WP | 014_Lunari | as drawn | CO2-hands CO 46 #0E5C0A | ✅ |
-| TattooRitual | Body | WP | 019_Knots | as drawn | CO2-hands CO 48 #A50030 | ✅ |
+| TattooRitual | Face | WP | 007_Circles | as drawn | community overlays 2 (CO2) CO 31 #922828, 1.0 glow white | ✅ |
+| TattooRitual | Face | WP | 009_Egyptian | as drawn | CO2-body CO 37 #114713, 1.0 glow white | ✅ |
+| TattooRitual | Face | WP | 014_Lunari | as drawn | CO2-body CO 40 #8BFDFA, 1.0 glow white | ✅ |
+| TattooRitual | Face | WP | 019_Knots | as drawn | CO2-body CO 44 #FE593E, 1.0 glow white | ✅ |
+| TattooRitual | Body | WP | 007_Circles | as drawn | CO2-face CO 36 #FE593E, 1.0 glow white | ✅ |
+| TattooRitual | Body | WP | 009_Egyptian | as drawn | CO2-hands CO 39 black, 1.0 glow white | ✅ |
+| TattooRitual | Body | WP | 014_Lunari | as drawn | CO2-hands CO 46 #0E5C0A, 1.0 glow white | ✅ |
+| TattooRitual | Body | WP | 019_Knots | as drawn | CO2-hands CO 48 #A50030, 1.0 glow white | ✅ |
 | MissingEye | Face | SFO | Face Scar Eye | as drawn | | |
 | PaleEyes | Face | TC | 001_Mourning | pale blue | CO2-body CO extra swift body base alt female #D4FBFF | ✅ |
 | PaleEyes | Face | TC | 003_Warrior | pale blue | CO2-body CO extra trethasi body female #76E3F0, 1.0 glow white| ✅ |
@@ -61,10 +61,10 @@ Only used when none of the mutation's main designs for that area are installed, 
 
 | Mutation | Area | SFO design | Color | Glow | Change to |
 |---|---|---|---|---|---|
-| TattooRitual | Body | Scars Engraved Count | `#C03030` |  | |
-| TattooRitual | Face | Face Scar Mysterious | `#FE593E` |  | |
-| TattooRitual | Hands | Hand Scars 1 | `#C03030` |  | |
-| TattooRitual | Hands | Hand Scars 3 | `#C03030` |  | |
+| TattooRitual | Body | Scars Engraved Count | `#C03030` | 1.0 #FFFFFF | |
+| TattooRitual | Face | Face Scar Mysterious | `#FE593E` | 1.0 #FFFFFF | |
+| TattooRitual | Hands | Hand Scars 1 | `#C03030` | 1.0 #FFFFFF | |
+| TattooRitual | Hands | Hand Scars 3 | `#C03030` | 1.0 #FFFFFF | |
 | PaleEyes | Body | Birthmark Major 2 | `#D4FBFF` | 1.0 #D4FBFF | |
 | PaleEyes | Body | Freckles Body Pattern 9 | `#D4FBFF` | 1.0 #D4FBFF | |
 | DraugrTouched | Body | Scars Full Body 1 | `#A8B8B8` |  | |
@@ -78,9 +78,9 @@ Only used when none of the mutation's main designs for that area are installed, 
 
 These tint the face, body, hands and feet with our own `wash.dds`.
 
-| Mutation | Color | Hex | Opacity | Change to |
-|---|---|---|---|---|
-| VampireReal | grey-purple | `#6A5A78` | 40% | |
-| Frostbitten | blue | `#6699CC` | 45% | |
-| FelTouched | red | `#FF0000` | 45% | |
-| DaedraTouched | violet | `#8844CC` | 45% | |
+| Mutation | Color | Hex | Opacity | Change to | Done |
+|---|---|---|---|---|---|
+| VampireReal | grey-purple | `#6A5A78` | 40% | Tint #FFFFFF, 20% opacity, glow #FFFFFF, 1.0 strength | ✅ |
+| Frostbitten | blue | `#6699CC` | 45% | Tint #6ce6ef, 25% opacity, glow #367A7F, 1.0 strength | ✅ |
+| FelTouched | red | `#FF0000` | 45% | Tint #F52727, 15% opacity, glow #FD9191, 1.0 strength | ✅ |
+| DaedraTouched | violet | `#8844CC` | 45% | Tint #8844CC, 15% opacity, glow #FD9191, 1.0 strength | ✅ |

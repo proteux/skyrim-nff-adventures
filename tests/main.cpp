@@ -1480,14 +1480,22 @@ int main() {
         using nffa::mutation::OverlayLookFor;
         const auto black = OverlayLookFor(MutId::TattooRitual, OverlayArea::Hands, true, handsF, exists);
         CHECK(black.tint == 0);
-        CHECK(black.glow == -1);
+        CHECK(black.glow == 0xFFFFFF);
+        CHECK(black.glowStrength == 1.0f);
+        CHECK(OverlayLookFor(MutId::TattooBrand, OverlayArea::Body, true, brand, exists).glow == -1);
         const auto glowing = OverlayLookFor(MutId::PaleEyes, OverlayArea::Body, false, paleM, exists);
         CHECK(glowing.tint == 0x76E3F0);
         CHECK(glowing.glow == 0xFFFFFF);
         CHECK(glowing.glowStrength == 1.0f);
         CHECK(OverlayLookFor(MutId::TattooBrand, OverlayArea::Body, true, brand, exists).tint == 0x830000);
         CHECK(OverlayLookFor(MutId::ScarFace, OverlayArea::Face, true, cheekF, exists).tint == -1);
-        CHECK(OverlayLookFor(MutId::FelTouched, OverlayArea::Face, true, "", exists).alpha == 0.45f);
+        CHECK(OverlayLookFor(MutId::FelTouched, OverlayArea::Face, true, "", exists).alpha == 0.15f);
+        const auto washExists = [](std::string_view p) { return p.ends_with("NFFA/wash.dds"); };
+        const auto feet = OverlayLookFor(MutId::Frostbitten, OverlayArea::Feet, true,
+            ResolveOverlayPath(MutId::Frostbitten, OverlayArea::Feet, true, washExists, 1), washExists);
+        CHECK(feet.tint == 0x6CE6EF);
+        CHECK(feet.alpha == 0.25f);
+        CHECK(feet.glow == 0x367A7F);
 
         // Missing pack → empty path (talk reveal still applies in-game).
         auto empty = ResolveOverlayPath(MutId::ScarBurn, OverlayArea::Face, true, exists, 1);
@@ -1592,8 +1600,8 @@ int main() {
         }
         if (const auto* vampDef = FindMutDef(MutId::VampireReal)) {
             CHECK(vampDef->overlayPriority == 0);
-            CHECK(vampDef->overlayTint == 0x6A5A78);
-            CHECK(vampDef->overlayAlpha > 0.39f && vampDef->overlayAlpha < 0.41f);
+            CHECK(vampDef->overlayTint == 0xFFFFFF);
+            CHECK(vampDef->overlayAlpha == 0.2f);
             CHECK(!vampDef->faceCandidates.empty());
         } else {
             CHECK(false);

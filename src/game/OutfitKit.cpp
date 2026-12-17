@@ -439,6 +439,22 @@ namespace nffa::game {
             return mission::PickBestKit(kit);
         }
 
+        // The part of a best kit that can be on at the same time: one weapon, one ring (the second would
+        // replace the first), and no shield next to a weapon that takes both hands.
+        mission::Kit WearTogether(mission::Kit best) {
+            if (best.weapons.size() > 1) {
+                best.weapons.resize(1);
+            }
+            const bool bothHands = !best.weapons.empty() && TakesBothHands(best.weapons.front().form);
+            bool ring = false;
+            std::erase_if(best.armor, [&](const auto& copy) {
+                const auto slots = static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
+                return (bothHands && copy.form->IsShield()) ||
+                       ((slots & model::kRingBit) != 0 && std::exchange(ring, true));
+            });
+            return best;
+        }
+
         // Put on the best kit they carry. Only touches what isn't on yet, and never picks two pieces
         // that push each other off, so running it again changes nothing.
         void EquipBestKit(RE::Actor* actor, const char* reason) {
@@ -449,7 +465,7 @@ namespace nffa::game {
             if (FollowerSlot(actor) >= 0) {
                 kit.armor.clear();
             }
-            const auto best = mission::PickBestKit(kit);  // highest value first
+            const auto best = WearTogether(mission::PickBestKit(kit));  // highest value first
             const auto worn = mission::CollectWornKit(actor, nullptr);
             // By value as well as form: they may be wearing a plain copy of an improved piece.
             const auto isOn = [](const auto& copies, const auto& want) {
@@ -463,17 +479,7 @@ namespace nffa::game {
                 const char* name = obj->GetName();
                 names += (names.empty() ? "" : ", ") + std::string(name && name[0] ? name : "Unknown");
             };
-            const bool bothHands = !best.weapons.empty() && TakesBothHands(best.weapons.front().form);
-            bool ring = false;
             for (const auto& copy : best.armor) {
-                if (bothHands && copy.form->IsShield()) {
-                    continue;
-                }
-                // Two rings are fine for scoring, but the second would replace the first.
-                if ((static_cast<std::uint32_t>(copy.form->GetSlotMask().get()) & model::kRingBit) != 0 &&
-                    std::exchange(ring, true)) {
-                    continue;
-                }
                 if (!isOn(worn.armor, copy)) {
                     wear(copy.form);
                 }
@@ -786,6 +792,11 @@ namespace nffa::game {
         const auto id = actor->GetFormID();
         std::lock_guard lock(g_dressMx);
         return g_inScene.contains(id) || (g_bare.contains(id) && !RecentlyDressed(id));
+    }
+
+    mission::Kit MissionKit(RE::Actor* actor) {
+        return IsOccupied(actor) ? WearTogether(KeptKit(actor))
+                                 : mission::CollectWornKit(actor, NormalOutfitChest(actor));
     }
 
     bool IsOutfitPending(RE::Actor* actor) {

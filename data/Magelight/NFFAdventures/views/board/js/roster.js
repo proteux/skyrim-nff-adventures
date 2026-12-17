@@ -234,7 +234,7 @@ function equipmentHtml(f) {
     : `<div class="equip-footer"><p class="equip-hint">They need to be an NFF follower before you can kit them from the board.</p></div>`;
   return `<div class="equip-panel">
     <div class="equip-scroll">
-      <div class="equip-head"><span class="title">Adventure kit</span><span class="val" title="Power from equipped gear only">Power ${f.occupied ? '—' : powerPartsOf(f).gear}</span></div>
+      <div class="equip-head"><span class="title">Adventure kit</span><span class="val" title="${f.occupied ? 'Power from the gear they will put back on' : 'Power from equipped gear only'}">Power ${powerPartsOf(f).gear}</span></div>
       ${f.outfitPending ? '<p class="equip-pending">They will change into new gear when you’re nearby.</p>' : ''}
       ${rows}
     </div>

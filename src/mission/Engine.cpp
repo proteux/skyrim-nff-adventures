@@ -759,12 +759,13 @@ namespace nffa::mission {
         nlohmann::json j;
         std::vector<RE::Actor*> actors;
         std::vector<MemberPower> powers;
+        std::vector<Kit> gear;
         float consumablePower = 0.0f;
         nlohmann::json consJson = nlohmann::json::array();
         for (auto id : memberIds) {
             auto* a = game::ActorByFormId(id);
             actors.push_back(a);
-            auto mp = ScoreMember(a, offer.family, game::NormalOutfitChest(a));
+            auto mp = ScoreMember(a, offer.family, gear.emplace_back(game::MissionKit(a)));
             mp.consumable = ConsumablePowerForMember(consumables, id);
             mp.total = (mp.total + mp.consumable) * TraitFactorUnlocked(id, offer);
             consumablePower += mp.consumable;
@@ -796,7 +797,7 @@ namespace nffa::mission {
         auto demands = nlohmann::json::array();
         int unmet = 0;
         for (const auto& d : offer.demands) {
-            const bool met = DemandMet(actors, d);
+            const bool met = DemandMet(actors, gear, d);
             unmet += met ? 0 : 1;
             demands.push_back({ { "label", d.label }, { "minimum", d.minimum }, { "met", met } });
         }

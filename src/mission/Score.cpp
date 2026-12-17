@@ -53,6 +53,19 @@ namespace nffa::mission {
             return useful ? EnchantmentBonus(magnitude, cfg) : 0.0f;
         }
 
+        float ResistFrom(const RE::EnchantmentItem* enchantment, AV av) {
+            float sum = 0.0f;
+            if (enchantment) {
+                for (const auto* effect : enchantment->effects) {
+                    const auto* base = effect ? effect->baseEffect : nullptr;
+                    if (base && base->data.primaryAV == av) {
+                        sum += base->IsDetrimental() ? -effect->effectItem.magnitude : effect->effectItem.magnitude;
+                    }
+                }
+            }
+            return sum;
+        }
+
         // One item form, ready to value any of its copies in Power.
         struct GearValuer {
             float base = 0.0f;  // own stats, scaled by how well it suits the wearer
@@ -353,7 +366,7 @@ namespace nffa::mission {
         return pillar;
     }
 
-    MemberPower ScoreMember(RE::Actor* actor, Family family, RE::TESObjectREFR* normalChest) {
+    MemberPower ScoreMember(RE::Actor* actor, Family family, const Kit& gear) {
         MemberPower m;
         if (!actor) {
             return m;
@@ -362,11 +375,10 @@ namespace nffa::mission {
         const auto cfg = CurrentScoring();
         m.level = static_cast<float>(actor->GetLevel()) * cfg->power.perLevel;
         m.skills = SkillScore(actor, family) * cfg->power.perSkillPoint;
-        const auto worn = CollectWornKit(actor, normalChest);
-        for (const auto& copy : worn.armor) {
+        for (const auto& copy : gear.armor) {
             m.gear += copy.value;
         }
-        for (const auto& copy : worn.weapons) {
+        for (const auto& copy : gear.weapons) {
             m.gear += copy.value;
         }
         m.spells = SpellbookScore(actor, family);
@@ -376,13 +388,39 @@ namespace nffa::mission {
         return m;
     }
 
-    bool DemandMet(const std::vector<RE::Actor*>& actors, const SkillDemand& demand) {
+    float ResistWith(RE::Actor* actor, RE::ActorValue av, const Kit& gear) {
+        auto* owner = actor ? actor->AsActorValueOwner() : nullptr;
+        if (!owner) {
+            return 0.0f;
+        }
+        float value = owner->GetActorValue(av);  // current: includes what they have on
+        const auto inventory = actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); });
+        for (const auto& copy : gear.armor) {
+            const auto it = inventory.find(copy.form);
+            const auto* entry = it != inventory.end() ? it->second.second.get() : nullptr;
+            if (entry && entry->IsWorn()) {
+                continue;
+            }
+            float gain = ResistFrom(copy.form->formEnchanting, av);
+            if (entry && entry->extraLists) {
+                for (const auto* list : *entry->extraLists) {
+                    const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr;
+                    gain = std::max(gain, extra ? ResistFrom(extra->enchantment, av) : 0.0f);
+                }
+            }
+            value += gain;
+        }
+        return value;
+    }
+
+    bool DemandMet(const std::vector<RE::Actor*>& actors, const std::vector<Kit>& gear, const SkillDemand& demand) {
         const auto av = static_cast<RE::ActorValue>(demand.actorValue);
         const bool resist = IsResistanceAv(demand.actorValue);
         // Skills pool across the party (16+16 meets a 32 Restoration gate).
         // Resists stay personal — one member must clear the threshold.
         float skillSum = 0.0f;
-        for (auto* a : actors) {
+        for (std::size_t i = 0; i < actors.size(); ++i) {
+            auto* a = actors[i];
             if (!a) {
                 continue;
             }
@@ -390,8 +428,8 @@ namespace nffa::mission {
             if (!owner) {
                 continue;
             }
-            // Skills: permanent (ignore temp fortify). Resists: current (worn gear counts).
-            const float value = resist ? owner->GetActorValue(av) : owner->GetPermanentActorValue(av);
+            // Skills: permanent (ignore temp fortify). Resists: current (gear counts).
+            const float value = resist ? ResistWith(a, av, gear[i]) : owner->GetPermanentActorValue(av);
             if (resist) {
                 if (value >= demand.minimum) {
                     return true;

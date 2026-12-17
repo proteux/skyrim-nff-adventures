@@ -47,9 +47,12 @@ namespace nffa::mission {
     float SpellbookScore(RE::Actor* actor, Family family);
     float SkillScore(RE::Actor* actor, Family family);
     int SkillPillar(RE::Actor* actor);
-    // Scores equipped gear only. normalChest: see CollectWornKit.
-    MemberPower ScoreMember(RE::Actor* actor, Family family, RE::TESObjectREFR* normalChest);
+    // gear: what they go out in, from game::MissionKit. Every piece in it counts.
+    MemberPower ScoreMember(RE::Actor* actor, Family family, const Kit& gear);
+    // Their resistance once they have all of gear on.
+    float ResistWith(RE::Actor* actor, RE::ActorValue av, const Kit& gear);
     // Summed Power with the mixed-specialty bonus; bonds are applied by Engine preview.
     float TeamPower(const std::vector<MemberPower>& members);
-    bool DemandMet(const std::vector<RE::Actor*>& actors, const SkillDemand& demand);
+    // gear: one kit per actor, same order.
+    bool DemandMet(const std::vector<RE::Actor*>& actors, const std::vector<Kit>& gear, const SkillDemand& demand);
 }
