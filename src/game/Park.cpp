@@ -1,6 +1,7 @@
 #include "game/Park.h"
 
 #include "Debug.h"
+#include "game/GearTrace.h"
 #include "game/Nff.h"
 #include "game/TutorialNotify.h"
 #include "mission/TravelMath.h"
@@ -74,6 +75,7 @@ namespace nffa::game {
             }
             UnmarkParked(actor);
             RestartAI(actor);
+            TraceGear(actor, "back from mission");
             NFFA_DEBUG("Return settled {:08X} plop={} cell={:08X}", id, plopNearPlayer,
                 actor->GetParentCell() ? actor->GetParentCell()->GetFormID() : 0);
         }
@@ -112,6 +114,7 @@ namespace nffa::game {
         if (!actor) {
             return false;
         }
+        TraceGear(actor, "before parking");
         actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
         // Parking usually interrupts the depart walk; drop its forced package or it is still there on return.
         if (auto* process = actor->GetActorRuntimeData().currentProcess) {
@@ -130,6 +133,7 @@ namespace nffa::game {
             g_parked.insert(actor->GetFormID());
             g_returnChecks.erase(actor->GetFormID());
         }
+        TraceGear(actor, "parked");
         NFFA_DEBUG("Parked {:08X}", actor->GetFormID());
         return true;
     }
@@ -151,6 +155,7 @@ namespace nffa::game {
         if (!actor || !dest) {
             return;
         }
+        TraceGear(actor, "leaving hold");
         // NFF warp style: never Disable on leave. Enable only if Disable-fallback park left them off.
         if (actor->IsDisabled()) {
             actor->Enable(false);

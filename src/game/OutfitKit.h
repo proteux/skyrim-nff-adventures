@@ -58,4 +58,8 @@ namespace nffa::game {
 
     // The player closed their inventory. Ignores anyone in the party, on a mission, or not an NFF follower.
     void DressAfterTrade(RE::Actor* actor);
+
+    // KeepGear skipped a re-dress. If they have no body piece on, they put on the best kit they carry once
+    // they are free: not bathing, not in an OStim scene. Safe from any thread.
+    void QueueIfBare(RE::FormID id);
 }

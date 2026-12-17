@@ -1,6 +1,7 @@
 #include "mutation/BeastForm.h"
 
 #include "Debug.h"
+#include "game/GearTrace.h"
 #include "game/Nff.h"
 #include "game/Task.h"
 #include "mission/Engine.h"
@@ -222,6 +223,7 @@ namespace nffa::mutation {
         if (!wolf) {
             return false;
         }
+        game::TraceGear(actor, "before beast form");
         actor->SwitchRace(wolf, false);
         SyncWerewolfSkin(actor, true);
         state.wereTransformed = true;
@@ -259,6 +261,7 @@ namespace nffa::mutation {
         const bool wasCombat = state.wereBeastCombatLinked;
         SyncWerewolfSkin(actor, false);
         actor->SwitchRace(race, false);
+        game::TraceGear(actor, "beast form ended");
         state.wereTransformed = false;
         state.wereBeastUntilDays = 0.0f;
         state.wereBeastCombatLinked = false;

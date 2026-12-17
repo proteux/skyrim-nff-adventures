@@ -1,6 +1,7 @@
 #include "game/Depart.h"
 
 #include "Debug.h"
+#include "game/GearTrace.h"
 #include "game/Nff.h"
 #include "game/Park.h"
 #include "game/Travel.h"
@@ -514,6 +515,7 @@ namespace nffa::game {
                 logger::warn("Depart: missing actor {:08X}", id);
                 continue;
             }
+            TraceGear(actor, "sent on mission");
             actor->GetActorRuntimeData().boolBits.reset(RE::Actor::BOOL_BITS::kPlayerTeammate);
 
             if (!haveQuest || !CanDepartWalk(actor)) {

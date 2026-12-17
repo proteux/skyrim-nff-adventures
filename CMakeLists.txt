@@ -55,6 +55,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/main.cpp
         src/game/Nff.cpp
         src/game/KeepGear.cpp
+        src/game/GearTrace.cpp
         src/game/OutfitKit.cpp
         src/game/Park.cpp
         src/game/Travel.cpp

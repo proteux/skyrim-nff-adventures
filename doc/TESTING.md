@@ -55,6 +55,23 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Party members don't change after trading
 - [ ] A New Day New Duds Home outfit stays on
 
+### Undressed followers
+
+Debug builds write `NFFAdventures-gear.log` next to `NFFAdventures.log`. It survives restarts (4 files of 5 MB). Search it for `>>>`, then read that follower's earlier lines:
+
+| Just before the `>>>` line | Meaning |
+|----|----|
+| `first look` is already `BARE` | Undressed in the save. They should get dressed (`[found undressed]`) once you are near them |
+| `OFF` for everything at once, later `Gold Ring` on and off | Diziet's undressing mod: they bathed, and the ring is its cue to dress again. `[found undressed]` should follow within a minute |
+| `worn N -> 0` from `inventory reset`, `save load reverts inventory`, `reset list` or `console` | The engine stripped them through a place `KeepGear` leaves alone |
+| `allowed, worn N -> 0` with `teammate=true`, then `sent on mission` or `parked` | Stripped while in the party, and the party flag went before their armor was back on |
+| `allowed` with `nffOutfitSlot` 0 or more, or `NFF outfit rebuilt` | The NFF outfit is blank, empty or half built |
+| `before they counted as a follower` or `follower=false` | Dressed before our follower list was ready |
+| `beast form ended`, or `race=000CDD84` just before | The werewolf form took it off and nothing put it back |
+| `OFF ... stack #n` | Find `stack #n:` in the log: the DLL names show which mod did it. Scripts show up as plain `SkyrimSE.exe` |
+| `NOT DRAWN` | Marked as worn, but the body doesn't show it |
+| `NOTHING CARRIED` | The gear itself is gone, not just taken off |
+
 ---
 
 ## Appearance (already exercised)

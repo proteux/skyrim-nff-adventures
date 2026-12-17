@@ -1,11 +1,13 @@
 #include "Version.h"
 #include "game/ActivateSink.h"
 #include "game/Depart.h"
+#include "game/GearTrace.h"
 #include "game/KeepGear.h"
 #include "game/Nff.h"
 #include "game/Papyrus.h"
 #include "game/Park.h"
 #include "game/Rewards.h"
+#include "game/Task.h"
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
 #include "mutation/Apply.h"
@@ -91,6 +93,7 @@ namespace {
 
     void OnDataLoaded() {
         nffa::game::RegisterActivateSink();
+        nffa::game::InitGearTrace();
         nffa::mutation::RegisterBeastFormSink();
         nffa::ui::InitMagelight();
         nffa::portrait::Init();
@@ -127,12 +130,15 @@ namespace {
             break;
         case SKSE::MessagingInterface::kSaveGame:
             nffa::portrait::OnSaveGame();
+            nffa::game::RunOnGame([] { nffa::game::GearTraceAudit("game saved"); });
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
+            nffa::game::GearTraceAudit("save loaded");
             nffa::mission::Engine::Get().ReconcileAfterLoad();
             nffa::portrait::OnLoadGame();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
+            nffa::game::GearTraceBeforeLoad();
             nffa::mutation::SuspendAppearanceWrites();
             nffa::portrait::OnLoadGame();
             break;
@@ -149,6 +155,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     InitLogging();
     logger::info("NFF Adventures {} starting", nffa::kVersion);
     SKSE::InitInfo init;
+    init.log = false;  // or it replaces our log with its own, which drops [debug] lines
     init.trampoline = true;
     init.trampolineSize = nffa::game::kKeepGearTrampoline;
     SKSE::Init(skse, init);

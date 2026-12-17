@@ -1,6 +1,7 @@
 #include "game/OutfitKit.h"
 
 #include "Debug.h"
+#include "game/GearTrace.h"
 #include "game/Nff.h"
 #include "game/Park.h"
 #include "game/Task.h"
@@ -409,6 +410,12 @@ namespace nffa::game {
         std::unordered_map<RE::FormID, int> g_waiting;  // formId -> attempts so far
         // Their kit changed while they couldn't be dressed; do it once they are loaded and free.
         std::unordered_set<RE::FormID> g_equipWaiting;
+        // KeepGear skipped a re-dress that may have been meant to put clothes back on. Not saved: their
+        // next body rebuild queues them again.
+        std::unordered_set<RE::FormID> g_bare;
+        std::unordered_map<RE::FormID, std::chrono::steady_clock::time_point> g_bareDressed;
+        // In case another mod keeps taking the gear off.
+        constexpr auto kBareCooldown = std::chrono::seconds(20);
 
         bool IsWearing(RE::Actor* actor, RE::TESBoundObject* obj) {
             const auto inv = actor->GetInventory([&](RE::TESBoundObject& o) { return &o == obj; });
@@ -476,6 +483,75 @@ namespace nffa::game {
             }
             std::lock_guard lock(g_dressMx);
             g_equipWaiting.insert(actor->GetFormID());
+        }
+
+        // Diziet's undressing mod holds this on NPCs while they are in a bathing area.
+        bool IsBathing(RE::Actor* actor) {
+            constexpr RE::FormID kUndressEffect = 0x800;
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* effect =
+                data ? data->LookupForm<RE::EffectSetting>(kUndressEffect, "dz_undress_common.esp") : nullptr;
+            auto* target = effect ? actor->AsMagicTarget() : nullptr;
+            return target && target->HasMagicEffect(effect);
+        }
+
+        bool CanDressBare(RE::Actor* actor) { return IsAtHome(actor) && CanEquipNow(actor) && !IsBathing(actor); }
+
+        bool WearsBodyPiece(RE::Actor* actor) {
+            return actor->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kBody) != nullptr;
+        }
+
+        void DressBare(RE::FormID id) {
+            auto* actor = ActorByFormId(id);
+            if (!actor || !CanDressBare(actor) || WearsBodyPiece(actor)) {
+                return;  // still queued: the next tick decides
+            }
+            {
+                std::lock_guard lock(g_dressMx);
+                if (g_bare.erase(id) == 0) {
+                    return;  // another check got here first
+                }
+                g_bareDressed[id] = std::chrono::steady_clock::now();
+            }
+            EquipBestKit(actor, "found undressed,");
+            TraceGear(actor, "found undressed");
+        }
+
+        // Someone undressed on purpose stays queued until they are done.
+        void CheckBare(RE::FormID id) {
+            auto* actor = ActorByFormId(id);
+            const bool drop = !actor || actor->IsDead() || !IsNffFollower(actor) || IsInPlayerParty(actor) ||
+                              FollowerSlot(actor) >= 0 || WearsBodyPiece(actor);
+            {
+                std::lock_guard lock(g_dressMx);
+                if (drop) {
+                    g_bare.erase(id);
+                    return;
+                }
+                const auto last = g_bareDressed.find(id);
+                if (!g_bare.contains(id) || (last != g_bareDressed.end() &&
+                                                std::chrono::steady_clock::now() - last->second < kBareCooldown)) {
+                    return;
+                }
+            }
+            if (!CanDressBare(actor)) {
+                return;
+            }
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (vm && data && data->LookupModByName("OStim.esp")) {
+                RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(
+                    new StringCallback([id](std::string inScene) {
+                        if (inScene != "ok") {
+                            RunOnGame([id] { DressBare(id); });
+                        }
+                    }));
+                auto* args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(actor));
+                if (vm->DispatchStaticCall("OActor", "IsInOStim", args, callback)) {
+                    return;
+                }
+            }
+            DressBare(id);
         }
 
         int WornOutfitCategory(RE::Actor* actor) {
@@ -563,6 +639,7 @@ namespace nffa::game {
             }
             logger::info("OutfitKit: dress {:08X} result='{}' loaded={} nffCategory={} attempt={} retry={}", id,
                 result, loaded, actor ? WornOutfitCategory(actor) : -1, job.attempts + 1, wait);
+            TraceGear(actor, "NFF outfit rebuilt");
             if (job.done) {
                 job.done(std::move(result));
             }
@@ -969,10 +1046,31 @@ namespace nffa::game {
             }
             EquipBestKit(actor, "now free,");
         }
+
+        std::vector<RE::FormID> bare;
+        {
+            std::lock_guard lock(g_dressMx);
+            bare.assign(g_bare.begin(), g_bare.end());
+        }
+        for (const auto id : bare) {
+            CheckBare(id);
+        }
+    }
+
+    void QueueIfBare(RE::FormID id) {
+        if (id >= 0xFF000000) {
+            return;  // placed copies, such as portrait clones
+        }
+        {
+            std::lock_guard lock(g_dressMx);
+            g_bare.insert(id);
+        }
+        RunOnGame([id] { CheckBare(id); });
     }
 
     void DressAfterTrade(RE::Actor* actor) {
         if (IsAtHome(actor)) {
+            TraceGear(actor, "inventory closed");
             EquipOrQueue(actor, "traded,");
         }
     }
