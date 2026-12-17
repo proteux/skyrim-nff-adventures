@@ -1,5 +1,7 @@
 #include "mission/GearLoot.h"
 
+#include "mission/Chance.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -175,8 +177,7 @@ namespace nffa::mission {
 
     float KitTarget(int tier, int rarity, const LootScoring& cfg) {
         const int t = std::clamp(tier, 1, 5);
-        const int steps = std::clamp(std::clamp(rarity, 1, 5) - t, -2, 2);
-        return cfg.kits[static_cast<std::size_t>(t - 1)] * (1.0f + 0.05f * static_cast<float>(steps));
+        return cfg.kits[static_cast<std::size_t>(t - 1)] * ByRarity(cfg.rarityKit, rarity);
     }
 
     GearClass ArmorStyle(const Wearer& who) {
@@ -216,7 +217,7 @@ namespace nffa::mission {
                 maxPieces_(static_cast<std::size_t>(std::max(1.0f, scoring.loot.maxPieces))) {
                 // Performance 0.2-1.0 gives half to a full haul. Stop a little short rather than overshoot.
                 const float scale = 0.5f + 0.5f * (std::clamp(performance, 0.2f, 1.0f) - 0.2f) / 0.8f;
-                budget_ = kit_ * scoring.loot.haulShare * scale * 0.9f;
+                budget_ = kit_ * scoring.loot.haulShare * ByRarity(scoring.loot.rarityAmount, rarity) * scale * 0.9f;
             }
 
             bool Full() const { return out.points >= budget_ || out.ids.size() >= maxPieces_; }

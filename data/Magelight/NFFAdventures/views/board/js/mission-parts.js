@@ -56,12 +56,21 @@ function rarityRank(n) {
 }
 function rarityClass(n) { return 'rarity-' + RARITY_NAMES[rarityRank(n)]; }
 function rarityLabel(n) { return RARITY_LABELS[rarityRank(n)]; }
+// Loot multiplier from scoring.json, e.g. "2.5× loot".
+function rarityLoot(n) {
+  const x = state.data?.rarityAmount?.[rarityRank(n) - 1];
+  return x == null ? 'loot' : `${Number(x.toFixed(2))}× loot`;
+}
+function rarityHint(n) {
+  return `${rarityLabel(n)}: ${rarityLoot(n)}. Rarer contracts also drop better gear, more relics and more training, and cost more to send.`;
+}
 
 function svgGlyph(paths) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`;
 }
 
 const ICON_PATHS = {
+  Any: '<rect x="4.5" y="4.5" width="6" height="6" rx="1.2"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.2"/><rect x="4.5" y="13.5" width="6" height="6" rx="1.2"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.2"/>',
   Clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
   Gold: '<circle cx="12" cy="12" r="7"/><path d="M12 8v8M9.5 10.5c.6-1 1.5-1.5 2.5-1.5s2 .6 2 1.6c0 2.4-4.5 1.2-4.5 3.6 0 1 .9 1.8 2.5 1.8s1.9-.5 2.4-1.3"/>',
   Gear: '<path d="M14.5 4.5 16 7l2.8.4-2 2.2.5 2.8L14.5 14l-2.8 1.2-.5-2.8-2-2.2L12 7z"/><circle cx="9" cy="15" r="4"/><path d="M9 13v4M7 15h4"/>',
@@ -261,8 +270,8 @@ function contractShapeHtml(o) {
         ${starCell(o.difficulty, 'Raises requirement, duration, and Adventure XP')}
       </div>
       <div class="shape-row">
-        <span class="shape-l">Rarity<span class="hint-inline">${esc(rarityLabel(o.rarity))} · loot ceiling</span></span>
-        ${starCell(o.rarity, 'Loot ceiling (mild dispatch cost premium)')}
+        <span class="shape-l">Rarity<span class="hint-inline">${esc(rarityLabel(o.rarity))} · ${esc(rarityLoot(o.rarity))}</span></span>
+        ${starCell(o.rarity, rarityHint(o.rarity))}
       </div>
       ${rewardsHtml(o)}
     </div>`;

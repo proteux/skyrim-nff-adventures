@@ -515,12 +515,13 @@ namespace nffa::game {
             return 1000;
         }
 
-        void TryCriticalEnchant(mission::ActiveMission& out, int rarity, float performance, std::mt19937& rng) {
+        void TryCriticalEnchant(mission::ActiveMission& out, int rarity, float performance,
+            const mission::LootScoring& cfg, std::mt19937& rng) {
             EnsurePools();
             if (g_enchPool.empty()) {
                 return;
             }
-            const float chance = mission::CritEnchantChance(rarity, performance);
+            const float chance = mission::CritEnchantChance(rarity, performance, cfg);
             std::uniform_real_distribution<float> roll(0.0f, 1.0f);
             if (roll(rng) >= chance) {
                 return;
@@ -1005,7 +1006,7 @@ namespace nffa::game {
             goldBonus = true;
         }
         if (rolledGear) {
-            TryCriticalEnchant(out, rar, perf, rng);
+            TryCriticalEnchant(out, rar, perf, scoring->loot, rng);
         }
         out.goldLoot = mission::GoldHaulAmount(t, rar, perf, goldBonus, LotdPresent(), scoring->loot);
         (void)family;
@@ -1013,7 +1014,7 @@ namespace nffa::game {
 
     void BuildLootForSuccess(int tier, mission::Family family, mission::ActiveMission& out) {
         using RT = mission::RewardType;
-        BuildHaul(tier, std::clamp(tier, 1, 5), { RT::Gold, RT::Collectables, RT::Smithing }, 0.75f, family, out, 0);
+        BuildHaul(tier, 2, { RT::Gold, RT::Collectables, RT::Smithing }, 0.75f, family, out, 0);
     }
 
     std::vector<mission::SkillGain> ApplySkillXp(RE::Actor* actor, mission::Family family, int tier, float performance,

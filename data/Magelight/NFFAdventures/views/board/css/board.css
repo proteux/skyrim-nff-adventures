@@ -1,4 +1,57 @@
-/* Board tab: mission offer cards. */
+/* Board tab: loot pills and mission offer cards. */
+
+.loot-pills {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 2px 0 14px; flex: none;
+}
+.loot-pill {
+  --loot: 126, 184, 212;
+  appearance: none; cursor: pointer;
+  flex: 1 1 auto;
+  display: inline-flex; align-items: center; gap: 9px;
+  height: 40px; padding: 0 12px 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--loot), 0.28);
+  background: linear-gradient(180deg, rgba(18,26,36,0.95), rgba(8,12,18,0.95));
+  color: var(--muted);
+  font: 600 13px/1 var(--font-body);
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.loot-pill .ico {
+  width: 28px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: rgba(var(--loot), 0.14);
+  color: rgb(var(--loot));
+}
+.loot-pill .ico svg { width: 17px; height: 17px; display: block; }
+.loot-pill .name { flex: 1 1 auto; white-space: nowrap; }
+.loot-pill .count {
+  min-width: 22px; padding: 4px 6px; box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(var(--loot), 0.1);
+  font: 700 11px/1 var(--font-body); text-align: center;
+  color: var(--muted);
+}
+.loot-pill:hover { border-color: rgba(var(--loot), 0.6); color: var(--ink); }
+.loot-pill:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(var(--loot), 0.5); }
+.loot-pill.none { opacity: 0.45; }
+.loot-pill.on {
+  opacity: 1;
+  border-color: rgb(var(--loot));
+  background: linear-gradient(180deg, rgba(var(--loot), 0.3), rgba(var(--loot), 0.14));
+  color: var(--ink);
+}
+.loot-pill.on .ico { background: rgb(var(--loot)); color: #0a1018; }
+.loot-pill.on .count { background: rgba(0,0,0,0.35); color: var(--ink); }
+.loot-Gold { --loot: 224, 178, 90; }
+.loot-Gear { --loot: 164, 180, 198; }
+.loot-Collectables { --loot: 212, 134, 168; }
+.loot-Smithing { --loot: 218, 128, 92; }
+.loot-Alchemy { --loot: 124, 188, 138; }
+.loot-Arcane { --loot: 168, 146, 224; }
+.loot-Training { --loot: 98, 190, 186; }
 
 .offers-grid {
   display: grid;

@@ -40,7 +40,7 @@ function fillOfferCard(el, o) {
       </span>
       <div class="hero-pills">
         <div class="family-badge" title="Mission type">${esc(family)}</div>
-        <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(o.rarity))}</div>
+        <div class="rarity-badge" title="${esc(rarityHint(o.rarity))}">${esc(rarityLabel(o.rarity))}</div>
       </div>
       <div class="tier-badge">
         <div class="n">${o.tier}</div>
@@ -83,7 +83,8 @@ function updateOfferCard(el, o) {
   else bindOfferCard(el, o);
 }
 
-function filteredOffers() {
+// Everything but the loot pill, so the pills can count what each would show.
+function offersBeforeLoot() {
   const ui = state.board;
   const q = (ui.q || '').trim().toLowerCase();
   let list = (state.data?.offers || []).slice();
@@ -103,12 +104,49 @@ function filteredOffers() {
     const t = Number(ui.tier);
     list = list.filter(o => Number(o.tier) === t);
   }
-  if (ui.reward) {
-    list = list.filter(o => (o.rewardTypes || []).includes(ui.reward));
+  return list;
+}
+
+function offerPays(o, type) {
+  return !type || (o.rewardTypes || []).includes(type);
+}
+
+// Built once, then patched, so a pill is never replaced under the cursor.
+function renderLootPills() {
+  const root = document.getElementById('lootPills');
+  if (!root) return;
+  if (!root.children.length) {
+    root.innerHTML = ['', ...LOOT_TYPES].map(type => `
+      <button type="button" class="loot-pill loot-${type || 'Any'}" data-loot="${type}" role="radio" title="${esc(type ? rewardHint(type) : 'Every contract')}">
+        <span class="ico">${iconSvg(type || 'Any')}</span>
+        <span class="name">${type || 'Any'}</span>
+        <span class="count"></span>
+      </button>`).join('');
+    root.querySelectorAll('.loot-pill').forEach(el => {
+      el.onclick = () => {
+        // Clicking the active pill goes back to Any.
+        state.board.reward = state.board.reward === el.dataset.loot ? '' : el.dataset.loot;
+        renderOffers();
+      };
+    });
   }
-  const sort = ui.sort || 'name';
+  const offers = offersBeforeLoot();
+  root.querySelectorAll('.loot-pill').forEach(el => {
+    const on = (state.board.reward || '') === el.dataset.loot;
+    const n = offers.filter(o => offerPays(o, el.dataset.loot)).length;
+    el.classList.toggle('on', on);
+    el.classList.toggle('none', !n);
+    el.setAttribute('aria-checked', on ? 'true' : 'false');
+    el.querySelector('.count').textContent = n;
+  });
+}
+
+function filteredOffers() {
+  const ui = state.board;
+  const list = offersBeforeLoot().filter(o => offerPays(o, ui.reward));
+  const sort = ui.sort || 'tier';
   list.sort((a, b) => {
-    if (sort === 'tier') return (b.tier || 0) - (a.tier || 0) || (a.title || '').localeCompare(b.title || '');
+    if (sort === 'tier') return (b.tier || 0) - (a.tier || 0) || (b.rarity || 0) - (a.rarity || 0) || (a.title || '').localeCompare(b.title || '');
     if (sort === 'gold') {
       const ga = a.estGold ?? a.baseGold ?? 0;
       const gb = b.estGold ?? b.baseGold ?? 0;
@@ -133,6 +171,7 @@ function renderOffers() {
   const all = state.data?.offers || [];
   const offers = filteredOffers();
   syncFilterClears('boardToolbar');
+  renderLootPills();
   if (count) {
     count.textContent = offers.length === all.length
       ? `${all.length} contract${all.length === 1 ? '' : 's'}`

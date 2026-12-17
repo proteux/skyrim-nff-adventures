@@ -7,7 +7,7 @@ const state = {
   data: null, offerId: null, editMissionId: null, members: [], preview: null, tab: 'board', activeId: null, coachedTab: null,
   chancePct: null,
   roster: { q: '', status: '', location: '', specialty: '', skill: '', sort: 'name', party: false, nearby: false },
-  board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'name' },
+  board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'tier' }, // reward '' = any loot
   reports: { q: '', outcome: '' },
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '', statView: 'order', statQ: '' },
@@ -81,6 +81,9 @@ const FAMILY_ICON = {
   Dig: 'icon-dig.jpg',
   Social: 'icon-social.jpg',
 };
+
+// Loot pills over the board, in order. Names match rewardTypes from the engine.
+const LOOT_TYPES = ['Gold', 'Gear', 'Collectables', 'Smithing', 'Alchemy', 'Arcane', 'Training'];
 
 function activeRunning() { return (state.data?.active || []).filter(m => !m.completed); }
 function pendingClaims() { return (state.data?.active || []).filter(m => m.completed && m.success && !m.claimed); }

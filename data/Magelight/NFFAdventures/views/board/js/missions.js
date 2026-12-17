@@ -252,7 +252,7 @@ function fillActiveCard(el, m) {
     </div>
     <div class="bay-kicker">
       <div class="bay-zone">${esc(parts.zone || m.zone || 'Unknown')}</div>
-      <div class="rarity-badge" title="Loot ceiling (mild dispatch cost premium)">${esc(rarityLabel(m.rarity))}</div>
+      <div class="rarity-badge" title="${esc(rarityHint(m.rarity))}">${esc(rarityLabel(m.rarity))}</div>
     </div>
     ${bayCrewHtml(m)}
     <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${setback ? `Setback — ${esc(setback)}` : ''}</div>

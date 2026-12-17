@@ -76,6 +76,10 @@ namespace nffa::mission {
         float spread = 0.15f;  // how far a set's value may be from the tier's kit
         std::array<float, 5> gold{ 200.0f, 450.0f, 700.0f, 1000.0f, 1400.0f };  // gold missions
         float materialShare = 0.8f;  // crafting and collectable budgets, as a share of gold
+        // By rarity, Common to Legendary. Uncommon is the plain tier reward.
+        std::array<float, 5> rarityAmount{ 0.8f, 1.0f, 1.3f, 1.7f, 2.5f };    // gold, materials, size of a gear haul
+        std::array<float, 5> rarityKit{ 0.9f, 1.0f, 1.1f, 1.2f, 1.35f };      // how good the gear is
+        std::array<float, 5> rarityRelic{ 0.05f, 0.1f, 0.2f, 0.35f, 0.6f };  // chance of a relic in a gear haul
         bool operator==(const LootScoring&) const = default;
     };
     struct Scoring {

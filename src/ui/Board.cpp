@@ -491,6 +491,7 @@ namespace nffa::ui {
                 const auto cfg = mission::CurrentScoring();
                 j["odds"] = { { "min", cfg->odds.min }, { "max", cfg->odds.max },
                     { "unmetRequirementCost", cfg->team.unmetRequirementCost } };
+                j["rarityAmount"] = cfg->loot.rarityAmount;
             }
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
@@ -526,7 +527,7 @@ namespace nffa::ui {
                     mission::CurrentScoring()->loot);
                 const bool hasGear = mission::HasRewardType(o.rewardTypes, mission::RewardType::Gear);
                 const float relicChance =
-                    hasGear ? mission::CritEnchantChance(o.rarity, 1.0f) : 0.0f;
+                    hasGear ? mission::CritEnchantChance(o.rarity, 1.0f, mission::CurrentScoring()->loot) : 0.0f;
                 j["offers"].push_back({ { "id", o.id }, { "title", o.title }, { "zone", o.zone },
                     { "family", mission::FamilyName(o.family) }, { "tier", o.tier },
                     { "durationHours", o.durationHours }, { "workHours", o.durationHours },

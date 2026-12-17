@@ -3,6 +3,7 @@
 /* Compact SVG icons used in rewards / threats / staging */
 .reward .ico svg,
 .threat .ico svg,
+.loot-pill .ico svg,
 .report-loot-cat .ico svg,
 .ui-ico svg {
   stroke: currentColor; fill: none;

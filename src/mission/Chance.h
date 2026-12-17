@@ -4,6 +4,8 @@
 #include "mission/Types.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -36,11 +38,19 @@ namespace nffa::mission {
         return 1.0f + 0.15f * static_cast<float>(r - 1);
     }
 
+    inline float ByRarity(const std::array<float, 5>& values, int rarity) {
+        return values[static_cast<std::size_t>(std::clamp(rarity, 1, 5) - 1)];
+    }
+
+    // Skills are capped, so training grows slower with rarity than loot does.
+    inline float RarityTrainingFactor(int rarity, const LootScoring& cfg) {
+        return std::sqrt(ByRarity(cfg.rarityAmount, rarity));
+    }
+
     // Gold a Gold mission pays at full performance; also the yardstick for material budgets.
     inline float GoldForTier(int tier, int rarity, const LootScoring& cfg) {
         const int t = std::clamp(tier, 1, 5);
-        const int r = std::clamp(rarity, 1, 5);
-        return cfg.gold[static_cast<std::size_t>(t - 1)] * (1.0f + 0.1f * static_cast<float>(r - t));
+        return cfg.gold[static_cast<std::size_t>(t - 1)] * ByRarity(cfg.rarityAmount, rarity);
     }
 
     // Missions without the Gold reward pay this much less.
@@ -69,10 +79,8 @@ namespace nffa::mission {
     }
 
     // Critical Success enchant chance on Gear hauls.
-    inline float CritEnchantChance(int rarity, float performance) {
-        const int r = std::clamp(rarity, 1, 5);
-        const float perf = std::clamp(performance, 0.2f, 1.0f);
-        return (0.04f + 0.05f * static_cast<float>(r)) * perf;
+    inline float CritEnchantChance(int rarity, float performance, const LootScoring& cfg) {
+        return ByRarity(cfg.rarityRelic, rarity) * std::clamp(performance, 0.2f, 1.0f);
     }
 
     inline bool HasRewardType(const std::vector<RewardType>& types, RewardType want) {

@@ -2,7 +2,7 @@
 
 WoW-style mission board for [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) followers.
 
-Send teams of 1–3 followers on timed missions from a Magelight UI. Success depends on level, skills, and gear from their NFF Normal outfit chest. Contracts show Difficulty / Rarity stars and reward Types; hauls go to Sera’s **Order Haul** chest (multiple returns share one chest) — take what you want to finish, or sell the rest.
+Send teams of 1–3 followers on timed missions from a Magelight UI. Success depends on level, skills, and gear from their NFF Normal outfit chest. Contracts show difficulty stars, rarity (rarer ones pay more and better loot) and reward types; hauls go to Sera’s **Order Haul** chest (multiple returns share one chest) — take what you want to finish, or sell the rest.
 
 ## Requirements
 

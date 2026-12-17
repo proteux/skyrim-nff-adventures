@@ -73,10 +73,10 @@ namespace nffa::mission {
         return 20.0f + static_cast<float>(std::clamp(tier, 1, 5)) * 12.0f;
     }
 
-    // How many archetype skill gates to attach. Tier 1 Common/Uncommon stay at one.
-    inline int SkillDemandCount(int tier, int rarity, int archSkillCount) {
+    // How many archetype skill gates to attach. Easy Tier 1 contracts (up to 2 stars) stay at one.
+    inline int SkillDemandCount(int tier, int difficulty, int archSkillCount) {
         const int n = std::max(1, archSkillCount);
-        if (tier == 1 && rarity <= 2) {
+        if (tier == 1 && difficulty <= 2) {
             return 1;
         }
         return n;

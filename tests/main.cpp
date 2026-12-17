@@ -1,3 +1,4 @@
+#include "mission/Catalog.h"
 #include "mission/Chance.h"
 #include "mission/ConsumableFormulas.h"
 #include "mission/GearFormulas.h"
@@ -600,12 +601,12 @@ int main() {
         };
         using nffa::mission::RarityCostFactor;
         CHECK(MaterialBudgetAmount(1, 1, 1.0f) > 0);
-        CHECK(GoldHaulAmount(1, 1, 1.0f, true, false) == 200);
+        CHECK(GoldHaulAmount(1, 2, 1.0f, true, false) == 200);
         CHECK(GoldHaulAmount(2, 2, 1.0f, true, false) == 450);
-        CHECK(GoldHaulAmount(2, 3, 1.0f, true, false) == 495);
+        CHECK(GoldHaulAmount(2, 5, 1.0f, true, false) == 1125);
         for (int t = 1; t < 5; ++t) {
-            CHECK(GoldHaulAmount(t + 1, t + 1, 1.0f, true, false) > GoldHaulAmount(t, t, 1.0f, true, false));
-            CHECK(MaterialBudgetAmount(t + 1, t + 1, 1.0f) > MaterialBudgetAmount(t, t, 1.0f));
+            CHECK(GoldHaulAmount(t + 1, 2, 1.0f, true, false) > GoldHaulAmount(t, 2, 1.0f, true, false));
+            CHECK(MaterialBudgetAmount(t + 1, 2, 1.0f) > MaterialBudgetAmount(t, 2, 1.0f));
         }
         CHECK(MaterialBudgetAmount(3, 3, 1.0f) > MaterialBudgetAmount(3, 3, 0.5f));
         auto dispatchCost = [&](int tier, int difficulty, int rarity) {
@@ -621,14 +622,58 @@ int main() {
             // Baseline gold (no Gold type) still pays something on Dig/Arcane-style contracts.
             CHECK(GoldHaulAmount(t, r, 1.0f, false, false) > 0);
         }
-        CHECK(nffa::mission::CritEnchantChance(1, 1.0f) > 0.08f);
-        CHECK(nffa::mission::CritEnchantChance(5, 1.0f) < 0.35f);
+        // Any stars and rarity can meet at any tier: a Gold win must cover its cost, and a rarer
+        // contract must always be worth more than its higher cost.
+        for (int t = 1; t <= 5; ++t) {
+            for (int stars = 1; stars <= 5; ++stars) {
+                float profit = -1.0f;
+                for (int r = 1; r <= 5; ++r) {
+                    const float next =
+                        static_cast<float>(GoldHaulAmount(t, r, 1.0f, true, false)) - dispatchCost(t, stars, r);
+                    CHECK(next > profit);
+                    profit = next;
+                }
+            }
+        }
+        CHECK(nffa::mission::CritEnchantChance(1, 1.0f, cfg.loot) < 0.1f);
+        CHECK(nffa::mission::CritEnchantChance(5, 1.0f, cfg.loot) > 0.5f);
+        CHECK(nffa::mission::RarityTrainingFactor(2, cfg.loot) == 1.0f);
+        CHECK(nffa::mission::RarityTrainingFactor(5, cfg.loot) > 1.5f);
         std::int32_t lo = 0;
         std::int32_t hi = 0;
         nffa::mission::EstGoldHaulRange(3, 3, { nffa::mission::RewardType::Gold, nffa::mission::RewardType::Gear },
             false, lo, hi, cfg.loot);
         CHECK(lo > 0);
         CHECK(hi >= lo);
+    }
+
+    // Board: the same seed gives the same contracts, and every tier rolls every rarity and star count.
+    {
+        using nffa::mission::BuildPool;
+        const auto a = BuildPool(12, 77);
+        const auto b = BuildPool(12, 77);
+        const auto c = BuildPool(12, 78);
+        CHECK(a.size() == 12 && b.size() == a.size() && a.front().id == b.front().id && a.back().id == b.back().id);
+        CHECK(a.front().id != c.front().id);
+        std::array<std::array<int, 5>, 5> rarity{};
+        std::array<std::array<int, 5>, 5> stars{};
+        std::array<int, 5> total{};
+        for (std::uint32_t seed = 1; seed <= 2000; ++seed) {
+            for (const auto& o : BuildPool(12, seed)) {
+                const auto t = static_cast<std::size_t>(o.tier - 1);
+                ++total[t];
+                ++rarity[t][static_cast<std::size_t>(o.rarity - 1)];
+                ++stars[t][static_cast<std::size_t>(o.difficulty - 1)];
+            }
+        }
+        for (std::size_t t = 0; t < 5; ++t) {
+            const auto share = [&](int n) { return static_cast<float>(n) / static_cast<float>(total[t]); };
+            for (std::size_t i = 0; i < 5; ++i) {
+                CHECK(share(stars[t][i]) > 0.15f && share(stars[t][i]) < 0.25f);
+            }
+            CHECK(share(rarity[t][0]) > 0.28f);
+            CHECK(share(rarity[t][4]) > 0.03f && share(rarity[t][4]) < 0.1f);
+        }
     }
 
     // Gear rewards: matching sets worth a tier's kit.
@@ -663,7 +708,7 @@ int main() {
 
         const auto keys = [&](int tier) {
             std::vector<std::string> out;
-            for (const auto i : SetsForKit(tables, KitTarget(tier, tier, cfg.loot), cfg.loot)) {
+            for (const auto i : SetsForKit(tables, KitTarget(tier, 2, cfg.loot), cfg.loot)) {
                 out.push_back(tables.sets[i].key);
             }
             return out;
@@ -675,7 +720,7 @@ int main() {
         CHECK(tier3.size() == 3);
         CHECK(has(tier3, "small") && has(tier3, "many") && has(tier3, "ebony"));
         CHECK(keys(1).size() == 3 && keys(1).front() == "iron");  // widened
-        CHECK(KitTarget(3, 5, cfg.loot) > KitTarget(3, 3, cfg.loot));
+        CHECK(KitTarget(3, 5, cfg.loot) >= KitTarget(4, 2, cfg.loot));  // Legendary: next tier's gear
         CHECK(std::fabs(KitTarget(5, 1, cfg.loot) - 335.0f * 0.9f) < 0.01f);
 
         const auto pieceOf = [&](std::uint32_t pieceId) {
@@ -688,7 +733,7 @@ int main() {
         int smallHauls = 0;
         int manyHauls = 0;
         for (int i = 0; i < 400; ++i) {
-            const auto roll = RollGearHaul(tables, bare, 3, 3, 1.0f, cfg, rng);
+            const auto roll = RollGearHaul(tables, bare, 3, 2, 1.0f, cfg, rng);
             CHECK(!roll.ids.empty() && roll.ids.size() <= 8);
             CHECK(roll.member == 0);
             std::uint32_t taken = 0;
@@ -719,7 +764,7 @@ int main() {
         int ebonyHauls = 0;
         int repeats = 0;
         for (int i = 0; i < 300; ++i) {
-            const auto roll = RollGearHaul(tables, started, 3, 3, 1.0f, cfg, rng);
+            const auto roll = RollGearHaul(tables, started, 3, 2, 1.0f, cfg, rng);
             CHECK(roll.member == 0);
             if (roll.set == "ebony") {
                 ++ebonyHauls;
@@ -734,12 +779,19 @@ int main() {
         float good = 0.0f;
         float poor = 0.0f;
         for (int i = 0; i < 200; ++i) {
-            const auto roll = RollGearHaul(tables, full, 3, 3, 1.0f, cfg, rng);
+            const auto roll = RollGearHaul(tables, full, 3, 2, 1.0f, cfg, rng);
             CHECK(roll.member == -1 && !roll.ids.empty());
             good += roll.points;
-            poor += RollGearHaul(tables, full, 3, 3, 0.2f, cfg, rng).points;
+            poor += RollGearHaul(tables, full, 3, 2, 0.2f, cfg, rng).points;
         }
         CHECK(poor < good * 0.8f);
+        float common = 0.0f;
+        float legendary = 0.0f;
+        for (int i = 0; i < 200; ++i) {
+            common += RollGearHaul(tables, bare, 3, 1, 1.0f, cfg, rng).points;
+            legendary += RollGearHaul(tables, bare, 3, 5, 1.0f, cfg, rng).points;
+        }
+        CHECK(legendary > common * 2.0f);
 
         // Drops follow each member's own style.
         {

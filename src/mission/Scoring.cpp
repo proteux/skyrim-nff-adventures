@@ -144,6 +144,9 @@ namespace nffa::mission {
         loot.Read("spread", s.loot.spread, true);
         loot.Read("gold", s.loot.gold);
         loot.Read("materialShare", s.loot.materialShare);
+        loot.Read("rarityAmount", s.loot.rarityAmount);
+        loot.Read("rarityKit", s.loot.rarityKit);
+        loot.Read("rarityRelic", s.loot.rarityRelic, false);
         return s;
     }
 

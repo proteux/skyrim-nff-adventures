@@ -258,17 +258,15 @@ namespace nffa::mission {
             return low(rng);
         }
 
-        // Rarity lightly correlated with tier.
-        int RollRarity(int tier, std::mt19937& rng) {
-            std::uniform_int_distribution<int> jitter(-1, 1);
-            const int base = std::clamp(tier + jitter(rng), 1, 5);
-            std::uniform_int_distribution<int> fine(0, 1);
-            return std::clamp(base + (fine(rng) ? 0 : jitter(rng)), 1, 5);
+        // Percent, Common to Legendary, the same at every tier. About half of all boards have a Legendary.
+        int RollRarity(std::mt19937& rng) {
+            std::discrete_distribution<int> dist{ 35, 28, 20, 11, 6 };
+            return 1 + dist(rng);
         }
 
-        // Difficulty tracks tier (like rarity) but is rolled independently — rarity is loot, not a triple tax.
-        int RollDifficulty(int tier, std::mt19937& rng) {
-            return RollRarity(tier, rng);
+        // Any star count at any tier; tier already sets the base Power.
+        int RollDifficulty(std::mt19937& rng) {
+            return std::uniform_int_distribution<int>(1, 5)(rng);
         }
 
         MissionOffer Compose(const Archetype& arch, const char* zone, int tier, int difficulty, int rarity,
@@ -299,7 +297,7 @@ namespace nffa::mission {
             o.durationHours = WorkHours(tier, difficulty);
             o.requirement = RequirementFor(tier, difficulty, CurrentScoring()->mission);
 
-            const int skillsToUse = SkillDemandCount(tier, rarity, arch.skillCount);
+            const int skillsToUse = SkillDemandCount(tier, difficulty, arch.skillCount);
             const float skillMin = SkillMinForTier(tier);
             for (int i = 0; i < skillsToUse; ++i) {
                 const float min = (i == 0) ? skillMin : std::max(20.0f, skillMin - 12.0f * static_cast<float>(i));
@@ -378,8 +376,8 @@ namespace nffa::mission {
             const auto& arch = kArchetypes[archIdx];
             const char* zone = kZones[zonePick(rng)];
             const int tier = RollTier(maxTier, rng);
-            const int rarity = RollRarity(tier, rng);
-            const int difficulty = RollDifficulty(tier, rng);
+            const int rarity = RollRarity(rng);
+            const int difficulty = RollDifficulty(rng);
             const std::uint32_t salt =
                 seed ^ static_cast<std::uint32_t>(i * 2654435761u) ^ static_cast<std::uint32_t>(archIdx << 8);
             pool.push_back(Compose(arch, zone, tier, difficulty, rarity, salt));

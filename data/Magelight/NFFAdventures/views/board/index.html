@@ -71,6 +71,7 @@
     <section class="frame" id="center">
       <div id="pane-board" class="center-pane active">
         <div class="frame-title">Open contracts <span class="sub" id="offersSub">refresh every 4h</span></div>
+        <div class="loot-pills" id="lootPills" role="radiogroup" aria-label="Loot type"></div>
         <div class="pane-toolbar" id="boardToolbar">
           <div class="field grow">
             <div class="field-head">
@@ -134,28 +135,12 @@
           </div>
           <div class="field">
             <div class="field-head">
-              <label for="boardReward">Rewards</label>
-              <button type="button" class="filter-clear" data-clear="boardReward" hidden title="Clear">×</button>
-            </div>
-            <select id="boardReward">
-              <option value="">All</option>
-              <option value="Gold">Gold</option>
-              <option value="Gear">Gear</option>
-              <option value="Collectables">Collectables</option>
-              <option value="Smithing">Smithing</option>
-              <option value="Alchemy">Alchemy</option>
-              <option value="Arcane">Arcane</option>
-              <option value="Training">Training</option>
-            </select>
-          </div>
-          <div class="field">
-            <div class="field-head">
               <label for="boardSort">Sort</label>
               <button type="button" class="filter-clear" data-clear="boardSort" hidden title="Clear">×</button>
             </div>
             <select id="boardSort">
-              <option value="name">Name</option>
               <option value="tier">Tier</option>
+              <option value="name">Name</option>
               <option value="gold">Gold cost</option>
               <option value="duration">Duration</option>
               <option value="family">Family</option>

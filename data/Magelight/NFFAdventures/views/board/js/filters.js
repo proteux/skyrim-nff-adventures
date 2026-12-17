@@ -46,8 +46,7 @@ function syncBoardFiltersFromDom() {
   state.board.family = document.getElementById('boardFamily').value || '';
   state.board.zone = document.getElementById('boardZone').value || '';
   state.board.tier = document.getElementById('boardTier').value || '';
-  state.board.reward = document.getElementById('boardReward').value || '';
-  state.board.sort = document.getElementById('boardSort').value || 'name';
+  state.board.sort = document.getElementById('boardSort').value || 'tier';
   renderOffers();
 }
 
@@ -59,7 +58,8 @@ function syncReportsFiltersFromDom() {
 
 // What "cleared" means for each control; sorts and toggles are not blank.
 function filterClearDefault(id) {
-  if (id === 'rosterSort' || id === 'boardSort') return 'name';
+  if (id === 'rosterSort') return 'name';
+  if (id === 'boardSort') return 'tier';
   if (id === 'rosterNearby' || id === 'rosterParty') return false;
   return '';
 }

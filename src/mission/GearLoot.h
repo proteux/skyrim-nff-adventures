@@ -71,7 +71,7 @@ namespace nffa::mission {
     // The armor that suits them best: HeavyArmor, LightArmor or Cloth.
     GearClass ArmorStyle(const Wearer& who);
 
-    // Points a full outfit from this mission is worth. Rarity shifts it up to 10%.
+    // Points a full outfit from this mission is worth. Rarer ones drop better gear.
     float KitTarget(int tier, int rarity, const LootScoring& cfg);
 
     // Indices of sets worth about as much as the armor in a kit, closest first. Widens the spread

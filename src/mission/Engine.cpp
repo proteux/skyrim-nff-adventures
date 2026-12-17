@@ -477,29 +477,31 @@ namespace nffa::mission {
         if (!force && now < nextRefreshDays_ && !offers_.empty()) {
             return;
         }
-        if (force || poolSeed_ == 0) {
-            poolSeed_ = static_cast<std::uint32_t>(now * 1000.0f) ^ static_cast<std::uint32_t>(successes_ * 97);
-            if (poolSeed_ == 0) {
-                poolSeed_ = 1;
-            }
+        poolSeed_ = static_cast<std::uint32_t>(now * 1000.0f) ^ static_cast<std::uint32_t>(successes_ * 97);
+        if (poolSeed_ == 0) {
+            poolSeed_ = 1;
         }
+        takenOffers_.clear();
         offers_ = BuildPool(orderRank_, poolSeed_);
         nextRefreshDays_ = now + (4.0f / 24.0f);
     }
 
     void Engine::RefreshOffers(bool force) {
         std::lock_guard lock(mx_);
-        if (force) {
-            poolSeed_ = 0;  // force reseeds
-        }
         RefreshOffersUnlocked(force);
+    }
+
+    bool Engine::TakeOfferUnlocked(const std::string& offerId) {
+        if (std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; }) == 0) {
+            return false;
+        }
+        takenOffers_.push_back(offerId);
+        return true;
     }
 
     bool Engine::SkipOffer(const std::string& offerId) {
         std::lock_guard lock(mx_);
-        const auto before = offers_.size();
-        std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
-        if (offers_.size() == before) {
+        if (!TakeOfferUnlocked(offerId)) {
             return false;
         }
         stats::Count(stats_, {}, "offersSkipped", NowDays());
@@ -942,7 +944,7 @@ namespace nffa::mission {
             ReleaseDraftConsumablesUnlocked();
 
             active_.push_back(staged);
-            std::erase_if(offers_, [&](const MissionOffer& o) { return o.id == offerId; });
+            TakeOfferUnlocked(offerId);
             if (tutorialStep_ == 20) {
                 tutorialStep_ = 30;
             }
@@ -1543,7 +1545,10 @@ namespace nffa::mission {
             }
             const bool trainingReward =
                 std::find(types.begin(), types.end(), RewardType::Experience) != types.end();
-            const float xpScale = SkillXpScale(trainingReward);
+            float xpScale = SkillXpScale(trainingReward);
+            if (trainingReward) {
+                xpScale *= RarityTrainingFactor(m.rarity > 0 ? m.rarity : m.tier, CurrentScoring()->loot);
+            }
             for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
                 auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
                 RE::ActorValue focusAv = RE::ActorValue::kNone;
@@ -1859,6 +1864,9 @@ namespace nffa::mission {
             }
             // Rebuild offer board from saved seed without reseeding.
             offers_ = BuildPool(orderRank_, poolSeed_ ? poolSeed_ : 1);
+            std::erase_if(offers_, [&](const MissionOffer& o) {
+                return std::find(takenOffers_.begin(), takenOffers_.end(), o.id) != takenOffers_.end();
+            });
             // Old saves staged loot virtually — park anything still undeposited in the haul chest.
             DepositPendingHaulsUnlocked(game::HaulChest());
         }
@@ -2558,6 +2566,7 @@ namespace nffa::mission {
         j["adventureXp"] = adventureXp_;
         j["nextRefreshDays"] = nextRefreshDays_;
         j["poolSeed"] = poolSeed_;
+        j["takenOffers"] = takenOffers_;
         j["nextMissionSeq"] = nextMissionSeq_;
         j["showChanceDetails"] = showChanceDetails_;
         j["trackSera"] = trackSera_;
@@ -2774,6 +2783,7 @@ namespace nffa::mission {
         }
         nextRefreshDays_ = j.value("nextRefreshDays", 0.0f);
         poolSeed_ = j.value("poolSeed", 1u);
+        takenOffers_ = j.value("takenOffers", std::vector<std::string>{});
         nextMissionSeq_ = j.value("nextMissionSeq", 1u);
         showChanceDetails_ = j.value("showChanceDetails", false);
         trackSera_ = j.value("trackSera", false);

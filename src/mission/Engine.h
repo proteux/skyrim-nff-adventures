@@ -181,6 +181,7 @@ namespace nffa::mission {
         void ClearInjuryIfDueUnlocked();
         std::int32_t ChargeGold(const MissionOffer& offer, std::int32_t& goldSpentOut);
         void RefreshOffersUnlocked(bool force);
+        bool TakeOfferUnlocked(const std::string& offerId);  // off the board until the next refresh
         std::string RecallMissionUnlocked(const std::string& missionId);
         // If outDeparts is set, fills member/zone pairs for BeginMissionDepart after the lock.
         void ActivatePendingMissionsUnlocked(
@@ -231,6 +232,9 @@ namespace nffa::mission {
         int adventureXp_ = 0;
         float nextRefreshDays_ = 0.0f;
         std::uint32_t poolSeed_ = 1;
+        // Offers planned or skipped since the last refresh. Loading rebuilds the pool from its seed,
+        // so these are taken out again.
+        std::vector<std::string> takenOffers_;
         std::uint32_t nextMissionSeq_ = 1;
         std::vector<MissionOffer> offers_;
         std::vector<ActiveMission> active_;

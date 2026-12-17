@@ -41,14 +41,14 @@ namespace nffa::mission {
         // On-site work only; travel (round-trip from member map XY) is added at preview/start.
         float durationHours = 6.0f;
         float requirement = 100.0f;
-        // Tier 1 Common/Uncommon keep a single skill demand (Catalog::Compose).
+        // Easy Tier 1 contracts keep a single skill demand (Catalog::Compose).
         std::vector<SkillDemand> demands;
         std::int32_t baseGold = 50;  // dispatch cost (difficulty + rarity); consumables packed separately
         // Soft tags bias mutation pools and (tier 2+) resist demands:
         // undead, falmer, dwemer, nightlife, wilderness, cave, fire, frost, daedra, divine.
         std::vector<std::string> tags;
-        int difficulty = 3;  // 1–5 within tier; tracks rarity
-        int rarity = 3;      // 1–5 loot ceiling; drives difficulty and dispatch cost
+        int difficulty = 3;  // 1–5 stars: Power needed, hours, XP
+        int rarity = 3;      // 1–5 Common to Legendary: how much loot and how good; raises dispatch cost
         std::vector<RewardType> rewardTypes;
     };
 

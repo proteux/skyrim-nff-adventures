@@ -5,6 +5,14 @@ function render() {
   const d = state.data;
   if (!d) return;
 
+  // The board refreshed and took the contract being staged with it. The team stays picked.
+  if (state.offerId && !state.editMissionId && !selectedOffer()) {
+    call('releaseDraftConsumables');
+    state.offerId = null;
+    state.preview = null;
+    state.chancePct = null;
+  }
+
   const maxTier = maxTierUnlocked();
   document.getElementById('statRank').textContent = `${d.orderRank} · T${maxTier}`;
   const running = activeRunning().length;
@@ -104,7 +112,7 @@ document.getElementById('rosterSearch').addEventListener('input', syncRosterFilt
   document.getElementById(id).addEventListener('change', syncRosterFiltersFromDom);
 });
 document.getElementById('boardSearch').addEventListener('input', syncBoardFiltersFromDom);
-['boardFamily', 'boardZone', 'boardTier', 'boardReward', 'boardSort'].forEach(id => {
+['boardFamily', 'boardZone', 'boardTier', 'boardSort'].forEach(id => {
   document.getElementById(id).addEventListener('change', syncBoardFiltersFromDom);
 });
 document.getElementById('reportSearch').addEventListener('input', syncReportsFiltersFromDom);
