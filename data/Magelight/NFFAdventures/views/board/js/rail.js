@@ -17,7 +17,9 @@ function nudgeTutorialTab() {
   if (step === 20 && state.coachedTab !== 20) {
     state.coachedTab = 20;
     setTab('board');
-  } else if (step === 30 && state.coachedTab !== 30) {
+  } else if (step === 30 && state.coachedTab !== 30 &&
+             (state.data?.active || []).some(m => m.completed)) {
+    // Step 30 starts when the first mission is staged; wait until it's back.
     state.coachedTab = 30;
     setTab('reports');
   }
