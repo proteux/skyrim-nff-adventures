@@ -360,6 +360,8 @@ int main() {
         using nffa::mission::ResistMinForTier;
         using nffa::mission::SkillMinForTier;
         using nffa::mission::WorkHours;
+        using nffa::mission::MissionOffer;
+        using nffa::mission::ApplyFirstMission;
         using nffa::mission::XpIntoCurrentLevel;
         using nffa::mission::XpToNextLevel;
 
@@ -394,6 +396,18 @@ int main() {
         CHECK(WorkHours(1, 5) < WorkHours(5, 5));
         CHECK(WorkHours(1, 2) > 2.0f);
         CHECK(WorkHours(5, 5) > 14.0f);  // (1.5+5)*(0.6+1.75) ≈ 15.3h on-site
+
+        {
+            MissionOffer first;
+            first.requirement = 371.0f;
+            first.durationHours = WorkHours(3, 4);
+            ApplyFirstMission(first);
+            CHECK(first.firstMission);
+            CHECK(first.requirement == 186.0f);
+            CHECK(first.durationHours == 1.0f);
+            ApplyFirstMission(first);  // only once
+            CHECK(first.requirement == 186.0f);
+        }
 
         CHECK(RequirementFor(1, 1) < RequirementFor(1, 5));
         CHECK(RequirementFor(1, 5) < RequirementFor(5, 5));

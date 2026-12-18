@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mission/Scoring.h"
+#include "mission/Types.h"
 
 #include <algorithm>
 #include <cmath>
@@ -66,6 +67,19 @@ namespace nffa::mission {
         const float t = static_cast<float>(std::clamp(tier, 1, 5));
         const float d = static_cast<float>(std::clamp(difficulty, 1, 5));
         return (1.5f + t) * (0.6f + 0.35f * d);
+    }
+
+    // The Order's very first mission: half the Power, one hour all told (no travel, no setbacks).
+    inline constexpr float kFirstMissionPowerFactor = 0.5f;
+    inline constexpr float kFirstMissionHours = 1.0f;
+
+    inline void ApplyFirstMission(MissionOffer& o) {
+        if (o.firstMission) {
+            return;
+        }
+        o.firstMission = true;
+        o.requirement = std::round(o.requirement * kFirstMissionPowerFactor);
+        o.durationHours = kFirstMissionHours;
     }
 
     // Skill demand minimum for a given tier.

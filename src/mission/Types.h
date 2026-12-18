@@ -50,6 +50,7 @@ namespace nffa::mission {
         int difficulty = 3;  // 1–5 stars: Power needed, hours, XP
         int rarity = 3;      // 1–5 Common to Legendary: how much loot and how good; raises dispatch cost
         std::vector<RewardType> rewardTypes;
+        bool firstMission = false;  // ApplyFirstMission: never stored on offers_, applied on the way out
     };
 
     struct StagedItem {
@@ -136,6 +137,8 @@ namespace nffa::mission {
         std::vector<SkillDemand> demands;
         // Packed supplies (taken from player on pack; spent on Dispatch).
         std::vector<StagedConsumable> consumables;
+        // The Order's first: requirement and hours already cut (ApplyFirstMission), no setbacks.
+        bool firstMission = false;
     };
 
     struct InjuryRecord {

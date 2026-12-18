@@ -532,7 +532,7 @@ namespace nffa::ui {
                     { "hasGearReward", hasGear },
                     { "relicChance", relicChance },
                     { "difficulty", o.difficulty }, { "rarity", o.rarity }, { "rewardTypes", types },
-                    { "demands", dem } });
+                    { "demands", dem }, { "firstMission", o.firstMission } });
             }
             j["active"] = ActiveJson(nowDays);
             j["draftConsumables"] = eng.DraftConsumablesJson();

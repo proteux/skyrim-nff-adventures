@@ -7,6 +7,7 @@
 #include "stats/Stats.h"
 
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -172,7 +173,10 @@ namespace nffa::mission {
         std::vector<std::uint32_t> WipeState();  // clears everything; returns members of unfinished missions
         Engine() = default;
         float NowDays() const;
-        const MissionOffer* FindOfferUnlocked(const std::string& id) const;
+        // A copy as the board shows it: the first mission's cut already applied.
+        std::optional<MissionOffer> FindOfferUnlocked(const std::string& id) const;
+        // Nothing ever sent or staged: offers get ApplyFirstMission.
+        bool FirstMissionUnlocked() const;
         ActiveMission* FindActiveUnlocked(const std::string& id);
         // forced: debug completion; kept on record but left out of the stat counters.
         void CompleteMissionUnlocked(ActiveMission& m, bool success, bool forced = false);

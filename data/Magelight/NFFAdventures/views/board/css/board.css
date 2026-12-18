@@ -205,6 +205,17 @@
   box-shadow: 0 0 12px rgba(var(--rarity-rgb), 0.25);
   white-space: nowrap;
 }
+/* The Order's first mission: half the Power, one hour. */
+.offer .hero .first-badge {
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(132,214,150,0.6);
+  font: 700 9px/1 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgb(132,214,150);
+  box-shadow: 0 0 12px rgba(132,214,150,0.25);
+  white-space: nowrap;
+}
 .offer .hero .tier-badge {
   position: absolute; bottom: 8px; right: 8px; z-index: 2;
   min-width: 40px; padding: 4px 6px;

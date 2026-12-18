@@ -53,6 +53,9 @@ const RESIST_KEYS = [
   'ResistShock', 'ResistFrost', 'ResistMagic',
 ];
 
+// Engine ApplyFirstMission: the Order's first contract is cut down.
+const FIRST_MISSION_HINT = 'First mission: half the Power needed, and back in an hour';
+
 // Keys are Engine tutorialStep after the prior objective is done:
 // 20 = board open, still need to start; 30 = need to claim.
 const COACH = {

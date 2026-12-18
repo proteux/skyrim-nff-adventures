@@ -204,7 +204,13 @@ namespace nffa::mission {
 
     std::vector<MissionOffer> Engine::Offers() const {
         std::lock_guard lock(mx_);
-        return offers_;
+        auto out = offers_;
+        if (FirstMissionUnlocked()) {
+            for (auto& o : out) {
+                ApplyFirstMission(o);
+            }
+        }
+        return out;
     }
 
     std::vector<ActiveMission> Engine::Active() const {
@@ -566,13 +572,21 @@ namespace nffa::mission {
         return rec;
     }
 
-    const MissionOffer* Engine::FindOfferUnlocked(const std::string& id) const {
+    bool Engine::FirstMissionUnlocked() const {
+        return active_.empty() && reports_.empty() && stats_.missions.empty();
+    }
+
+    std::optional<MissionOffer> Engine::FindOfferUnlocked(const std::string& id) const {
         for (const auto& o : offers_) {
             if (o.id == id) {
-                return &o;
+                auto copy = o;
+                if (FirstMissionUnlocked()) {
+                    ApplyFirstMission(copy);
+                }
+                return copy;
             }
         }
-        return nullptr;
+        return std::nullopt;
     }
 
     ActiveMission* Engine::FindActiveUnlocked(const std::string& id) {
@@ -680,6 +694,7 @@ namespace nffa::mission {
         o.difficulty = m.difficulty;
         o.rarity = m.rarity;
         o.rewardTypes = m.rewardTypes;
+        o.firstMission = m.firstMission;
         return o;
     }
 
@@ -805,9 +820,12 @@ namespace nffa::mission {
         // Empty roster is 0% — do not apply the SuccessChance floor (that is for underpowered teams).
         const float successChance = powers.empty() ? 0.0f : SuccessChance(teamPower, requiredPower, cfg->odds);
         const float workHours = offer.durationHours;
-        const float travelHours = game::RoundTripTravelHours(memberIds, offer.zone);
-        const float totalHours = game::MissionHours(workHours, memberIds, offer.zone);
+        // The first mission is one hour all told, so no travel.
+        const float travelHours = offer.firstMission ? 0.0f : game::RoundTripTravelHours(memberIds, offer.zone);
+        const float totalHours =
+            offer.firstMission ? workHours : game::MissionHours(workHours, memberIds, offer.zone);
         j["offerId"] = offer.id;
+        j["firstMission"] = offer.firstMission;
         j["teamPower"] = teamPower;
         j["requirement"] = offer.requirement;
         j["requiredPower"] = requiredPower;
@@ -823,7 +841,7 @@ namespace nffa::mission {
 
     nlohmann::json Engine::PreviewTeamUnlocked(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
         nlohmann::json j;
-        const auto* offer = FindOfferUnlocked(offerId);
+        const auto offer = FindOfferUnlocked(offerId);
         if (!offer) {
             j["error"] = "unknown offer";
             return j;
@@ -875,7 +893,7 @@ namespace nffa::mission {
             if (unique.empty() || unique.size() > 3) {
                 return "Select 1 to 3 followers";
             }
-            const auto* offer = FindOfferUnlocked(offerId);
+            const auto offer = FindOfferUnlocked(offerId);
             if (!offer) {
                 return "Mission not available";
             }
@@ -928,6 +946,7 @@ namespace nffa::mission {
             staged.workHours = offer->durationHours;
             staged.baseGold = offer->baseGold;
             staged.demands = offer->demands;
+            staged.firstMission = offer->firstMission;
             staged.memberFormIds = unique;
             // Clock + gold charge start on Dispatch (ActivatePendingMissions); keep duration for then.
             staged.durationHours = totalHours;
@@ -986,6 +1005,9 @@ namespace nffa::mission {
         for (auto& m : active_) {
             if (m.pending && !m.completed) {
                 m.requirement = RequirementFor(m.tier, m.difficulty, cfg->mission);
+                if (m.firstMission) {
+                    m.requirement = std::round(m.requirement * kFirstMissionPowerFactor);
+                }
             }
         }
         game::RefreshGearSets();
@@ -1060,7 +1082,7 @@ namespace nffa::mission {
             }
             return PlayerConsumablesJson(m->family, m->demands);
         }
-        const auto* offer = FindOfferUnlocked(offerId);
+        const auto offer = FindOfferUnlocked(offerId);
         if (!offer) {
             return nlohmann::json::array();
         }
@@ -1120,7 +1142,7 @@ namespace nffa::mission {
             return "ok";
         }
 
-        const auto* offer = FindOfferUnlocked(offerId);
+        const auto offer = FindOfferUnlocked(offerId);
         if (!offer) {
             return "Mission not available";
         }
@@ -1209,9 +1231,13 @@ namespace nffa::mission {
                 seed = seed * 131u + c;
             }
             std::mt19937 rng(seed);
-            const auto outDelay = RollPhaseDelay(m.tier, m.oneWayHours, MissionPhase::Outbound, rng);
-            const auto workDelay = RollPhaseDelay(m.tier, m.workHours, MissionPhase::Working, rng);
-            const auto retDelay = RollPhaseDelay(m.tier, m.oneWayHours, MissionPhase::Returning, rng);
+            // The first mission promises one hour, so it skips setbacks.
+            const auto roll = [&](float base, MissionPhase phase) {
+                return m.firstMission ? PhaseDelayRoll{} : RollPhaseDelay(m.tier, base, phase, rng);
+            };
+            const auto outDelay = roll(m.oneWayHours, MissionPhase::Outbound);
+            const auto workDelay = roll(m.workHours, MissionPhase::Working);
+            const auto retDelay = roll(m.oneWayHours, MissionPhase::Returning);
             m.delayOutbound = outDelay.hours;
             m.delayWork = workDelay.hours;
             m.delayReturn = retDelay.hours;
@@ -2690,7 +2716,8 @@ namespace nffa::mission {
                 { "delayOutbound", m.delayOutbound }, { "delayWork", m.delayWork },
                 { "delayReturn", m.delayReturn }, { "setbackOutbound", m.setbackOutbound },
                 { "setbackWork", m.setbackWork }, { "setbackReturn", m.setbackReturn },
-                { "baseGold", m.baseGold }, { "demands", dem }, { "consumables", cons } });
+                { "baseGold", m.baseGold }, { "demands", dem }, { "consumables", cons },
+                { "firstMission", m.firstMission } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -2966,6 +2993,7 @@ namespace nffa::mission {
                 m.setbackWork = a.value("setbackWork", "");
                 m.setbackReturn = a.value("setbackReturn", "");
                 m.baseGold = a.value("baseGold", 0);
+                m.firstMission = a.value("firstMission", false);
                 m.demands.clear();
                 if (a.contains("demands")) {
                     for (const auto& d : a["demands"]) {

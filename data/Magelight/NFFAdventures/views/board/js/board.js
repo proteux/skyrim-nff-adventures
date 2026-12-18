@@ -9,7 +9,7 @@ function offerSig(o) {
     estHaulGoldMin: o.estHaulGoldMin, estHaulGoldMax: o.estHaulGoldMax,
     hasGearReward: o.hasGearReward, relicChance: o.relicChance,
     difficulty: o.difficulty, rarity: o.rarity, rewardTypes: o.rewardTypes,
-    demands: o.demands,
+    demands: o.demands, firstMission: !!o.firstMission,
   });
 }
 
@@ -41,6 +41,7 @@ function fillOfferCard(el, o) {
       <div class="hero-pills">
         <div class="family-badge" title="Mission type">${esc(family)}</div>
         <div class="rarity-badge" title="${esc(rarityHint(o.rarity))}">${esc(rarityLabel(o.rarity))}</div>
+        ${o.firstMission ? `<div class="first-badge" title="${esc(FIRST_MISSION_HINT)}">First mission</div>` : ''}
       </div>
       <div class="tier-badge">
         <div class="n">${o.tier}</div>

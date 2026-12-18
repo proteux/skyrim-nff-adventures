@@ -144,6 +144,9 @@ function stagedDurationParts(offer) {
     const total = Math.round(p.durationHours);
     const travel = Math.round(p.travelHours || 0);
     const work = Math.round(p.workHours != null ? p.workHours : offer.durationHours || 0);
+    if (offer.firstMission) {
+      return { chip: `${formatHours(total)} total`, note: FIRST_MISSION_HINT };
+    }
     return {
       chip: `${formatHours(total)} total`,
       note: travel > 0
@@ -154,7 +157,7 @@ function stagedDurationParts(offer) {
   const work = Math.round(offer.workHours != null ? offer.workHours : offer.durationHours || 0);
   return {
     chip: `${formatHours(work)} work`,
-    note: 'Travel added once a team is staged',
+    note: offer.firstMission ? FIRST_MISSION_HINT : 'Travel added once a team is staged',
   };
 }
 
