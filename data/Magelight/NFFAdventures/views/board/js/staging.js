@@ -96,6 +96,13 @@ function renderChance() {
   const facts = document.getElementById('chanceFacts');
   const offer = selectedOffer();
   const thumb = document.getElementById('zoneThumb');
+  const label = document.getElementById('chanceLabel');
+
+  // The first mission's easier terms ride on the odds as a footnote.
+  const first = !!offer?.firstMission;
+  label.innerHTML = `estimated<br/>success${first ? '<sup class="first-star">*</sup>' : ''}`;
+  if (first) label.title = FIRST_MISSION_HINT;
+  else label.removeAttribute('title');
 
   if (offer) {
     thumb.src = zoneAsset(offer.zone);
@@ -145,7 +152,7 @@ function stagedDurationParts(offer) {
     const travel = Math.round(p.travelHours || 0);
     const work = Math.round(p.workHours != null ? p.workHours : offer.durationHours || 0);
     if (offer.firstMission) {
-      return { chip: `${formatHours(total)} total`, note: FIRST_MISSION_HINT };
+      return { chip: `${formatHours(total)} total`, note: '' };
     }
     return {
       chip: `${formatHours(total)} total`,
@@ -157,7 +164,7 @@ function stagedDurationParts(offer) {
   const work = Math.round(offer.workHours != null ? offer.workHours : offer.durationHours || 0);
   return {
     chip: `${formatHours(work)} work`,
-    note: offer.firstMission ? FIRST_MISSION_HINT : 'Travel added once a team is staged',
+    note: offer.firstMission ? '' : 'Travel added once a team is staged',
   };
 }
 
@@ -199,9 +206,10 @@ function updateStagedMeta() {
   const haulNote = (offer.estHaulGoldMin != null && offer.estHaulGoldMax != null)
     ? ` · haul gold ~${offer.estHaulGoldMin}–${offer.estHaulGoldMax}g`
     : '';
-  note.textContent = dur.note + (chance == null
-    ? ' · XP scales with success odds'
-    : ` · up to ${xp.max ?? xp.value} XP at peak odds`) + haulNote;
+  const xpNote = chance == null
+    ? 'XP scales with success odds'
+    : `up to ${xp.max ?? xp.value} XP at peak odds`;
+  note.textContent = [dur.note, xpNote].filter(Boolean).join(' · ') + haulNote;
 }
 
 function syncStagingActions() {

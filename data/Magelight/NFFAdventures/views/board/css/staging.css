@@ -169,6 +169,8 @@
 .chance .big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .chance .pct { font: 700 36px/1 var(--font-display); color: var(--ember); }
 .chance .pct-label { font-size: 12px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+.chance .pct-label[title] { cursor: help; }
+.chance .pct-label .first-star { color: var(--ember); margin-left: 2px; }
 
 .chance .facts { font-size: 12px; color: var(--muted); line-height: 1.5; }
 .chance .facts strong { color: var(--ink); font-weight: 600; }
