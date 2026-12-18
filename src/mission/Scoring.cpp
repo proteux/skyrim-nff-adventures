@@ -136,14 +136,20 @@ namespace nffa::mission {
         Section mission(root, "mission", warnings);
         mission.Read("tiers", s.mission.tiers);
         mission.Read("perStar", s.mission.perStar);
+        mission.Read("durationScale", s.mission.durationScale, true);
 
         Section loot(root, "loot", warnings);
         loot.Read("kits", s.loot.kits);
         loot.Read("haulShare", s.loot.haulShare, true);
+        loot.Read("minPieces", s.loot.minPieces, true);
         loot.Read("maxPieces", s.loot.maxPieces, true);
+        loot.Read("randomPieces", s.loot.randomPieces, false);
+        loot.Read("randomFloor", s.loot.randomFloor);
         loot.Read("spread", s.loot.spread, true);
         loot.Read("gold", s.loot.gold);
         loot.Read("materialShare", s.loot.materialShare);
+        loot.Read("valueScale", s.loot.valueScale, true);
+        loot.Read("trainingScale", s.loot.trainingScale);
         loot.Read("rarityAmount", s.loot.rarityAmount);
         loot.Read("rarityKit", s.loot.rarityKit);
         loot.Read("rarityRelic", s.loot.rarityRelic, false);

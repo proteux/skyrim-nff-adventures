@@ -17,22 +17,14 @@ function nextTierUnlockLevel() {
   return tier * 3; // levels 3,6,9,12 unlock T2–T5
 }
 
-function performanceFromChance(chance) {
-  const { min = 15, max = 95 } = state.data?.odds || {};
-  return Math.max(0.2, Math.min(1, ((chance ?? min) - min) / (max - min)));
-}
-
-function adventureXpFor(tier, difficulty, performance) {
+// Matches MissionAdventureXp at full performance: every win pays in full.
+function adventureXpFor(tier, difficulty) {
   const t = Math.max(1, Math.min(5, Math.round(tier || 1)));
   const d = Math.max(1, Math.min(5, Math.round(difficulty || 1)));
-  const perf = Math.max(0.2, Math.min(1, performance ?? 1));
-  return Math.max(1, Math.floor((8 * t + 6 * d) * perf));
+  return Math.max(1, 8 * t + 6 * d);
 }
 
-// Without a chance (no team yet), show the most the contract could give.
-function offerXpEstimate(o, chance) {
-  const maxXp = adventureXpFor(o.tier, o.difficulty, 1);
-  if (chance == null) return { label: `up to ${maxXp} XP`, value: maxXp };
-  const est = adventureXpFor(o.tier, o.difficulty, performanceFromChance(chance));
-  return { label: `~${est} XP`, value: est, max: maxXp };
+function offerXpEstimate(o) {
+  const xp = adventureXpFor(o.tier, o.difficulty);
+  return { label: `${xp} XP`, value: xp };
 }

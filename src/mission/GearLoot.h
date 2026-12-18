@@ -79,8 +79,15 @@ namespace nffa::mission {
     std::vector<std::size_t> SetsForKit(const GearTables& tables, float kitPoints, const LootScoring& cfg,
         std::optional<GearClass> style = {});
 
-    // Gear for whoever is furthest behind, in their own style. What their haul doesn't use goes to
-    // the next member.
+    // Gear for whoever is furthest behind, in their own style: minPieces to maxPieces. What their
+    // haul doesn't use goes to the next member.
     GearRoll RollGearHaul(const GearTables& tables, const std::vector<OwnedKit>& team, int tier, int rarity,
         float performance, const Scoring& scoring, std::mt19937& rng);
+
+    // How many random pieces come on top of the fitted ones: a success is a success, whatever the odds were.
+    int RandomGearCount(int rarity, const LootScoring& cfg);
+
+    // Random armor and weapons near the tier's kit, for anyone or no one: from randomFloor of what the
+    // kit would have in that slot up to a little above it.
+    GearRoll RollRandomGear(const GearTables& tables, int tier, int rarity, const Scoring& scoring, std::mt19937& rng);
 }

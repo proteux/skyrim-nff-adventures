@@ -33,9 +33,14 @@ function offerEffortLabel(o) {
   return formatHours(work);
 }
 
+// Long by the standard of unscaled hours: durationScale (scoring.json) stretches every mission.
+function longMissionHours() {
+  const scale = Number(state.data?.durationScale);
+  return 18 * (scale > 0 ? scale : 1);
+}
 function offerDurationLong(o) {
   const work = o.workHours != null ? o.workHours : o.durationHours || 0;
-  return work >= 18;
+  return work >= longMissionHours();
 }
 
 function stars(n) {
@@ -145,9 +150,8 @@ function rewardSlotHtml(type, role) {
 
 // Rough haul value, so contracts can be compared before committing.
 function estHaulChip(o) {
-  const lo = o.estHaulGoldMin;
-  const hi = o.estHaulGoldMax;
-  if (lo == null || hi == null) return '';
+  const gold = o.estHaulGold;
+  if (gold == null) return '';
   const gear = o.hasGearReward ? ' + gear' : '';
   const types = o.rewardTypes || [];
   const extras = [];
@@ -156,11 +160,11 @@ function estHaulChip(o) {
   if (types.includes('Alchemy')) extras.push('alchemy');
   if (types.includes('Arcane')) extras.push('arcane');
   const extra = extras.length ? ` + ${extras.join('/')}` : gear;
-  let title = `Estimated gold packet ${lo}–${hi}g (scales with success odds)${gear ? '; gear sold separately' : ''}`;
+  let title = `Gold packet on success: ${gold}g${gear ? '; gear on top' : ''}`;
   if (o.hasGearReward && o.relicChance > 0) {
-    title += ` · ~${Math.round(o.relicChance * 100)}% relic chance at peak odds`;
+    title += ` · ~${Math.round(o.relicChance * 100)}% relic chance`;
   }
-  return `<span class="chip" title="${esc(title)}">Est. ${lo}–${hi}g${extra}</span>`;
+  return `<span class="chip" title="${esc(title)}">${gold}g${extra}</span>`;
 }
 
 function rewardsHtml(o) {

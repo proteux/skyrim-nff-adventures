@@ -214,16 +214,23 @@ namespace nffa::mission {
                 std::mt19937& rng) :
                 tables_(tables),
                 cfg_(scoring), rng_(rng), tier_(tier), kit_(KitTarget(tier, rarity, scoring.loot)),
-                maxPieces_(static_cast<std::size_t>(std::max(1.0f, scoring.loot.maxPieces))) {
+                minPieces_(static_cast<std::size_t>(std::max(0.0f, std::round(scoring.loot.minPieces)))),
+                maxPieces_(static_cast<std::size_t>(std::max(1.0f, std::round(scoring.loot.maxPieces)))) {
                 // Performance 0.2-1.0 gives half to a full haul. Stop a little short rather than overshoot.
                 const float scale = 0.5f + 0.5f * (std::clamp(performance, 0.2f, 1.0f) - 0.2f) / 0.8f;
                 budget_ = kit_ * scoring.loot.haulShare * ByRarity(scoring.loot.rarityAmount, rarity) * scale * 0.9f;
             }
 
-            bool Full() const { return out.points >= budget_ || out.ids.size() >= maxPieces_; }
+            bool Full() const {
+                return out.ids.size() >= maxPieces_ || (out.ids.size() >= minPieces_ && out.points >= budget_);
+            }
 
             // upgradesOnly skips pieces that are no better than what they have.
-            void Fill(const OwnedKit& member, int index, bool upgradesOnly) {
+            // topUp adds armor only, to someone already filled, around what they were given.
+            void Fill(const OwnedKit& member, int index, bool upgradesOnly, bool topUp = false) {
+                if (index != index_ || !topUp) {
+                    taken_ = 0;
+                }
                 index_ = index;
                 upgradesOnly_ = upgradesOnly;
                 auto style = ArmorStyle(member.wearer);
@@ -231,7 +238,9 @@ namespace nffa::mission {
                     style = member.wearer.lightArmor > member.wearer.heavyArmor ? GearClass::LightArmor
                                                                                 : GearClass::HeavyArmor;
                 }
-                AddWeapon(member, style == GearClass::Cloth);
+                if (!topUp) {
+                    AddWeapon(member, style == GearClass::Cloth);
+                }
                 if (style == GearClass::Cloth) {
                     AddRobes(member);
                 } else {
@@ -362,12 +371,11 @@ namespace nffa::mission {
                     out.set = tables_.sets[sets[chosen]].key;
                 }
 
-                std::uint32_t taken = 0;
                 while (!Full()) {
                     std::vector<const LootPiece*> candidates;
                     std::vector<float> gains;
                     for (const auto& piece : *groups[chosen]) {
-                        if ((piece.mask & taken) == 0 && (shields || piece.cls != GearClass::Shield)) {
+                        if ((piece.mask & taken_) == 0 && (shields || piece.cls != GearClass::Shield)) {
                             candidates.push_back(&piece);
                             gains.push_back(std::max(0.5f, GainFor(piece, member)));
                         }
@@ -377,7 +385,7 @@ namespace nffa::mission {
                     }
                     const auto& piece = *candidates[PickWeighted(gains, rng_)];
                     Take(piece.id, piece.points);
-                    taken |= piece.mask;
+                    taken_ |= piece.mask;
                 }
             }
 
@@ -405,15 +413,14 @@ namespace nffa::mission {
                 }
                 std::for_each(tables_.loose.begin(), tables_.loose.end(), addPlain);
 
-                std::uint32_t taken = 0;
                 while (!Full()) {
                     // Pick the kind of piece first; there are far more plain shoes than robes.
                     std::vector<std::vector<float>> gains(groups.size());
                     std::vector<float> best(groups.size(), 0.0f);
                     for (std::size_t g = 0; g < groups.size(); ++g) {
                         for (const auto* piece : groups[g]) {
-                            float gain = (piece->mask & taken) != 0 ? 0.0f : GainFor(*piece, member);
-                            if ((piece->mask & taken) == 0 && !upgradesOnly_) {
+                            float gain = (piece->mask & taken_) != 0 ? 0.0f : GainFor(*piece, member);
+                            if ((piece->mask & taken_) == 0 && !upgradesOnly_) {
                                 gain = std::max(0.5f, gain);
                             }
                             gains[g].push_back(gain > 0.1f ? gain : 0.0f);
@@ -426,7 +433,7 @@ namespace nffa::mission {
                     const auto g = PickWeighted(best, rng_);
                     const auto& piece = *groups[g][PickWeighted(gains[g], rng_)];
                     Take(piece.id, ValueFor(piece, member.wearer));
-                    taken |= piece.mask;
+                    taken_ |= piece.mask;
                 }
             }
 
@@ -436,8 +443,10 @@ namespace nffa::mission {
             int tier_;
             float kit_;
             float budget_ = 0.0f;
+            std::size_t minPieces_;
             std::size_t maxPieces_;
             int index_ = -1;
+            std::uint32_t taken_ = 0;  // slots already given to index_
             bool upgradesOnly_ = false;
         };
     }
@@ -475,6 +484,85 @@ namespace nffa::mission {
                 roller.Fill(member, index, false);
             }
         }
+        // A small set or a lone loose piece can leave the haul short of minPieces: top up from
+        // another group, for the last member filled.
+        const auto wanted = static_cast<std::size_t>(std::max(0.0f, std::round(scoring.loot.minPieces)));
+        const int last = roller.out.owners.empty() ? -1 : roller.out.owners.back();
+        const OwnedKit nobody;
+        const auto& lastMember = last < 0 ? nobody : team[static_cast<std::size_t>(last)];
+        for (int tries = 0; tries < 10 && !roller.out.ids.empty() && roller.out.ids.size() < wanted; ++tries) {
+            roller.Fill(lastMember, last, false, true);
+        }
         return std::move(roller.out);
+    }
+
+    int RandomGearCount(int rarity, const LootScoring& cfg) {
+        return std::max(0, static_cast<int>(std::round(ByRarity(cfg.randomPieces, rarity) * cfg.valueScale)));
+    }
+
+    GearRoll RollRandomGear(const GearTables& tables, int tier, int rarity, const Scoring& scoring, std::mt19937& rng) {
+        GearRoll out;
+        const int count = RandomGearCount(rarity, scoring.loot);
+        const float kit = KitTarget(tier, rarity, scoring.loot);
+        const float lo = std::clamp(scoring.loot.randomFloor, 0.0f, 1.0f);
+        const float hi = 1.0f + std::max(0.0f, scoring.loot.spread);
+        const auto inRange = [&](float ratio) { return ratio >= lo && ratio <= hi; };
+
+        std::vector<const LootPiece*> armor;
+        const auto consider = [&](const LootPiece& piece) {
+            if (inRange(piece.points / (kit * SlotShare(piece.mask)))) {
+                armor.push_back(&piece);
+            }
+        };
+        for (const auto& set : tables.sets) {
+            std::for_each(set.pieces.begin(), set.pieces.end(), consider);
+        }
+        std::for_each(tables.loose.begin(), tables.loose.end(), consider);
+        std::vector<const LootWeapon*> weapons;
+        for (const auto& weapon : tables.weapons) {
+            if (inRange(weapon.points / (kit * kWeaponShare))) {
+                weapons.push_back(&weapon);
+            }
+        }
+        // Robes are ranked rather than valued, so take this tier's.
+        std::vector<const LootPiece*> robes;
+        for (const auto& robe : tables.robes) {
+            robes.push_back(&robe);
+        }
+        robes = TierSlice(std::move(robes), tier);
+
+        // Mostly armor; weapons and robes now and then, when there are any.
+        const std::vector<float> kinds{ armor.empty() ? 0.0f : 0.7f, weapons.empty() ? 0.0f : 0.22f,
+            robes.empty() ? 0.0f : 0.08f };
+        if (kinds[0] + kinds[1] + kinds[2] <= 0.0f) {
+            return out;
+        }
+        const auto pick = [&](const auto& pool) {
+            return pool[std::uniform_int_distribution<std::size_t>(0, pool.size() - 1)(rng)];
+        };
+        for (int i = 0; i < count; ++i) {
+            switch (PickWeighted(kinds, rng)) {
+            case 0: {
+                const auto* piece = pick(armor);
+                out.ids.push_back(piece->id);
+                out.points += piece->points;
+                break;
+            }
+            case 1: {
+                const auto* weapon = pick(weapons);
+                out.ids.push_back(weapon->id);
+                out.points += weapon->points;
+                break;
+            }
+            default: {
+                const auto* robe = pick(robes);
+                out.ids.push_back(robe->id);
+                out.points += robe->points;
+                break;
+            }
+            }
+            out.owners.push_back(-1);
+        }
+        return out;
     }
 }

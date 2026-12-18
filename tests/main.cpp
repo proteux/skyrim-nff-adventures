@@ -615,9 +615,10 @@ int main() {
         };
         using nffa::mission::RarityCostFactor;
         CHECK(MaterialBudgetAmount(1, 1, 1.0f) > 0);
-        CHECK(GoldHaulAmount(1, 2, 1.0f, true, false) == 200);
-        CHECK(GoldHaulAmount(2, 2, 1.0f, true, false) == 450);
-        CHECK(GoldHaulAmount(2, 5, 1.0f, true, false) == 1125);
+        const auto scaled = [&](float gold) { return static_cast<std::int32_t>(gold * cfg.loot.valueScale + 0.5f); };
+        CHECK(GoldHaulAmount(1, 2, 1.0f, true, false) == scaled(200.0f));
+        CHECK(GoldHaulAmount(2, 2, 1.0f, true, false) == scaled(450.0f));
+        CHECK(GoldHaulAmount(2, 5, 1.0f, true, false) == scaled(1125.0f));
         for (int t = 1; t < 5; ++t) {
             CHECK(GoldHaulAmount(t + 1, 2, 1.0f, true, false) > GoldHaulAmount(t, 2, 1.0f, true, false));
             CHECK(MaterialBudgetAmount(t + 1, 2, 1.0f) > MaterialBudgetAmount(t, 2, 1.0f));
@@ -653,12 +654,8 @@ int main() {
         CHECK(nffa::mission::CritEnchantChance(5, 1.0f, cfg.loot) > 0.5f);
         CHECK(nffa::mission::RarityTrainingFactor(2, cfg.loot) == 1.0f);
         CHECK(nffa::mission::RarityTrainingFactor(5, cfg.loot) > 1.5f);
-        std::int32_t lo = 0;
-        std::int32_t hi = 0;
-        nffa::mission::EstGoldHaulRange(3, 3, { nffa::mission::RewardType::Gold, nffa::mission::RewardType::Gear },
-            false, lo, hi, cfg.loot);
-        CHECK(lo > 0);
-        CHECK(hi >= lo);
+        CHECK(nffa::mission::EstGoldHaul(3, 3, { nffa::mission::RewardType::Gold, nffa::mission::RewardType::Gear },
+                  false, cfg.loot) == GoldHaulAmount(3, 3, 1.0f, true, false));
     }
 
     // Board: the same seed gives the same contracts, and every tier rolls every rarity and star count.
@@ -748,13 +745,12 @@ int main() {
         int manyHauls = 0;
         for (int i = 0; i < 400; ++i) {
             const auto roll = RollGearHaul(tables, bare, 3, 2, 1.0f, cfg, rng);
-            CHECK(!roll.ids.empty() && roll.ids.size() <= 8);
+            CHECK(roll.ids.size() >= 2 && roll.ids.size() <= 3);
             CHECK(roll.member == 0);
             std::uint32_t taken = 0;
             for (const auto pieceId : roll.ids) {
                 if (const auto p = pieceOf(pieceId); p != armor.end()) {
                     CHECK((taken & p->mask) == 0);
-                    CHECK(roll.set.empty() || p->key == roll.set);
                     taken |= p->mask;
                 }
             }
@@ -767,8 +763,8 @@ int main() {
             }
         }
         CHECK(smallHauls > 50 && manyHauls > 50);
-        const float ratio = (smallPoints / static_cast<float>(smallHauls)) / (manyPoints / static_cast<float>(manyHauls));
-        CHECK(ratio > 0.75f && ratio < 1.33f);
+        // Few pieces each, so a set of big pieces brings more than one spread over many slots.
+        CHECK(smallPoints / static_cast<float>(smallHauls) > manyPoints / static_cast<float>(manyHauls));
 
         // Started outfits get finished, and the weakest member is helped most.
         const auto ebony = std::find_if(armor.begin(), armor.end(), [](const auto& p) { return p.key == "ebony"; });
@@ -801,11 +797,18 @@ int main() {
         CHECK(poor < good * 0.8f);
         float common = 0.0f;
         float legendary = 0.0f;
+        float commonFitted = 0.0f;
+        float legendaryFitted = 0.0f;
         for (int i = 0; i < 200; ++i) {
-            common += RollGearHaul(tables, bare, 3, 1, 1.0f, cfg, rng).points;
-            legendary += RollGearHaul(tables, bare, 3, 5, 1.0f, cfg, rng).points;
+            const float c = RollGearHaul(tables, bare, 3, 1, 1.0f, cfg, rng).points;
+            const float l = RollGearHaul(tables, bare, 3, 5, 1.0f, cfg, rng).points;
+            commonFitted += c;
+            legendaryFitted += l;
+            common += c + nffa::mission::RollRandomGear(tables, 3, 1, cfg, rng).points;
+            legendary += l + nffa::mission::RollRandomGear(tables, 3, 5, cfg, rng).points;
         }
-        CHECK(legendary > common * 2.0f);
+        CHECK(legendaryFitted > commonFitted * 1.2f);  // better pieces for the team
+        CHECK(legendary > common * 2.0f);              // and much more of everything
 
         // Drops follow each member's own style.
         {
@@ -876,6 +879,34 @@ int main() {
         CHECK(RollGearHaul(BuildGearTables({}, weapons), {}, 5, 5, 1.0f, cfg, rng).ids.size() == 1);
         CHECK(!RollGearHaul(BuildGearTables({ { 1, 4, 500.0f, "x" } }, {}), {}, 1, 1, 1.0f, cfg, rng).ids.empty());
         CHECK(RollGearHaul({}, bare, 1, 1, 1.0f, cfg, rng).ids.empty());
+
+        // Random gear on top: more with rarity and performance, scaled by valueScale, never for anyone.
+        {
+            using nffa::mission::RandomGearCount;
+            using nffa::mission::RollRandomGear;
+            CHECK(RandomGearCount(1, cfg.loot) ==
+                  static_cast<int>(std::round(cfg.loot.randomPieces[0] * cfg.loot.valueScale)));
+            CHECK(RandomGearCount(5, cfg.loot) > RandomGearCount(1, cfg.loot));
+            auto doubled = cfg;
+            doubled.loot.valueScale = cfg.loot.valueScale * 2.0f;
+            CHECK(RandomGearCount(3, doubled.loot) > RandomGearCount(3, cfg.loot));
+            auto withGodly = armor;
+            withGodly.push_back({ 5000, SlotBit(32), 900.0f, "godly" });  // far above any tier's body
+            const auto randomTables = BuildGearTables(withGodly, weapons);
+            bool weaponSeen = false;
+            for (int i = 0; i < 200; ++i) {
+                const auto extra = RollRandomGear(randomTables, 3, 3, cfg, rng);
+                CHECK(static_cast<int>(extra.ids.size()) == RandomGearCount(3, cfg.loot));
+                CHECK(extra.owners.size() == extra.ids.size());
+                for (std::size_t k = 0; k < extra.ids.size(); ++k) {
+                    CHECK(extra.owners[k] == -1);
+                    CHECK(extra.ids[k] != 5000u);
+                    weaponSeen = weaponSeen || (extra.ids[k] > 1000u && extra.ids[k] < 2000u);
+                }
+            }
+            CHECK(weaponSeen);
+            CHECK(RollRandomGear({}, 3, 3, cfg, rng).ids.empty());
+        }
     }
 
     using nffa::mission::Distance2D;

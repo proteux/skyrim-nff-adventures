@@ -488,6 +488,7 @@ namespace nffa::ui {
                 j["odds"] = { { "min", cfg->odds.min }, { "max", cfg->odds.max },
                     { "unmetRequirementCost", cfg->team.unmetRequirementCost } };
                 j["rarityAmount"] = cfg->loot.rarityAmount;
+                j["durationScale"] = cfg->mission.durationScale;
             }
             j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
@@ -517,10 +518,8 @@ namespace nffa::ui {
                 for (auto rt : o.rewardTypes) {
                     types.push_back(mission::RewardTypeName(rt));
                 }
-                std::int32_t haulLo = 0;
-                std::int32_t haulHi = 0;
-                mission::EstGoldHaulRange(o.tier, o.rarity, o.rewardTypes, false, haulLo, haulHi,
-                    mission::CurrentScoring()->loot);
+                const auto haulGold =
+                    mission::EstGoldHaul(o.tier, o.rarity, o.rewardTypes, false, mission::CurrentScoring()->loot);
                 const bool hasGear = mission::HasRewardType(o.rewardTypes, mission::RewardType::Gear);
                 const float relicChance =
                     hasGear ? mission::CritEnchantChance(o.rarity, 1.0f, mission::CurrentScoring()->loot) : 0.0f;
@@ -528,7 +527,7 @@ namespace nffa::ui {
                     { "family", mission::FamilyName(o.family) }, { "tier", o.tier },
                     { "durationHours", o.durationHours }, { "workHours", o.durationHours },
                     { "requirement", o.requirement }, { "baseGold", o.baseGold }, { "estGold", o.baseGold },
-                    { "estHaulGoldMin", haulLo }, { "estHaulGoldMax", haulHi },
+                    { "estHaulGold", haulGold },
                     { "hasGearReward", hasGear },
                     { "relicChance", relicChance },
                     { "difficulty", o.difficulty }, { "rarity", o.rarity }, { "rewardTypes", types },

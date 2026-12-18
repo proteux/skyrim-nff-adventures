@@ -462,7 +462,8 @@ namespace nffa::game {
             }
         }
 
-        void RollGear(mission::ActiveMission& out, int tier, int rarity, float performance,
+        // Returns the fitted pieces, so a relic can favor them over the random ones.
+        std::vector<model::FormRef> RollGear(mission::ActiveMission& out, int tier, int rarity, float performance,
             const mission::Scoring& scoring, std::mt19937& rng) {
             EnsurePools();
             std::vector<mission::OwnedKit> team;
@@ -487,6 +488,7 @@ namespace nffa::game {
                 names.emplace_back(actor->GetName());
             }
             const auto roll = mission::RollGearHaul(g_gear, team, tier, rarity, performance, scoring, rng);
+            std::vector<model::FormRef> fitted;
             std::string items;
             for (std::size_t i = 0; i < roll.ids.size(); ++i) {
                 auto* form = RE::TESForm::LookupByID(roll.ids[i]);
@@ -495,6 +497,7 @@ namespace nffa::game {
                     continue;
                 }
                 Add(out, ref.plugin, ref.localId, 1, "Gear");
+                fitted.push_back(ref);
                 const auto owner = roll.owners[i];
                 items += std::format("{}{} ({:.0f}, {})", items.empty() ? "" : ", ", form->GetName(),
                     mission::GearPoints(form), owner < 0 ? "anyone" : names[static_cast<std::size_t>(owner)]);
@@ -502,6 +505,21 @@ namespace nffa::game {
             logger::info("Gear haul: tier {} rarity {} performance {:.2f}, for {}, set {}, {:.0f} points: {}", tier,
                 rarity, performance, roll.member < 0 ? "anyone" : names[static_cast<std::size_t>(roll.member)],
                 roll.set.empty() ? "none" : roll.set, roll.points, items);
+
+            const auto extra = mission::RollRandomGear(g_gear, tier, rarity, scoring, rng);
+            std::string extras;
+            for (const auto id : extra.ids) {
+                auto* form = RE::TESForm::LookupByID(id);
+                const auto ref = model::RefOf(form);
+                if (ref.empty()) {
+                    continue;
+                }
+                Add(out, ref.plugin, ref.localId, 1, "Gear");
+                extras += std::format("{}{} ({:.0f})", extras.empty() ? "" : ", ", form->GetName(),
+                    mission::GearPoints(form));
+            }
+            logger::info("Gear haul extras: {} random pieces: {}", extra.ids.size(), extras);
+            return fitted;
         }
 
         std::uint16_t EnchCharge(RE::EnchantmentItem* ench, bool weaponLike) {
@@ -516,7 +534,7 @@ namespace nffa::game {
         }
 
         void TryCriticalEnchant(mission::ActiveMission& out, int rarity, float performance,
-            const mission::LootScoring& cfg, std::mt19937& rng) {
+            const mission::LootScoring& cfg, std::mt19937& rng, const std::vector<model::FormRef>& prefer) {
             EnsurePools();
             if (g_enchPool.empty()) {
                 return;
@@ -547,6 +565,18 @@ namespace nffa::game {
             }
             if (candidates.empty()) {
                 return;
+            }
+            // A relic belongs on gear picked for the team, not on a random piece, when it can.
+            std::vector<std::size_t> preferred;
+            for (const auto i : candidates) {
+                const auto& item = out.loot[i];
+                if (std::any_of(prefer.begin(), prefer.end(),
+                        [&](const model::FormRef& r) { return r.plugin == item.plugin && r.localId == item.localId; })) {
+                    preferred.push_back(i);
+                }
+            }
+            if (!preferred.empty()) {
+                candidates = std::move(preferred);
             }
 
             std::uniform_int_distribution<std::size_t> pickItem(0, candidates.size() - 1);
@@ -975,6 +1005,7 @@ namespace nffa::game {
 
         bool goldBonus = false;
         bool rolledGear = false;
+        std::vector<model::FormRef> fittedGear;
         const auto scoring = mission::CurrentScoring();
         const int matBudget = mission::MaterialBudgetAmount(t, rar, perf, scoring->loot);
         for (auto rt : types) {
@@ -985,7 +1016,7 @@ namespace nffa::game {
             case mission::RewardType::Experience:
                 break;
             case mission::RewardType::Gear:
-                RollGear(out, t, rar, perf, *scoring, rng);
+                fittedGear = RollGear(out, t, rar, perf, *scoring, rng);
                 rolledGear = true;
                 break;
             case mission::RewardType::Collectables:
@@ -1006,7 +1037,7 @@ namespace nffa::game {
             goldBonus = true;
         }
         if (rolledGear) {
-            TryCriticalEnchant(out, rar, perf, scoring->loot, rng);
+            TryCriticalEnchant(out, rar, perf, scoring->loot, rng, fittedGear);
         }
         out.goldLoot = mission::GoldHaulAmount(t, rar, perf, goldBonus, LotdPresent(), scoring->loot);
         (void)family;

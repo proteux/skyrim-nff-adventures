@@ -66,16 +66,23 @@ namespace nffa::mission {
     struct MissionScoring {
         std::array<float, 5> tiers{ 370.0f, 495.0f, 650.0f, 785.0f, 1035.0f };  // Power for a sure thing at 1 star
         float perStar = 0.08f;
+        float durationScale = 2.0f;  // multiplies work and travel hours (not the first mission)
         bool operator==(const MissionScoring&) const = default;
     };
     // Rewards, by mission tier.
     struct LootScoring {
         std::array<float, 5> kits{ 120.0f, 165.0f, 225.0f, 280.0f, 335.0f };  // gear points of a full outfit
-        float haulShare = 0.45f;  // how much of a kit one gear haul brings
-        float maxPieces = 8.0f;
+        float haulShare = 0.45f;  // how much of a kit the pieces fitted to the team bring
+        float minPieces = 2.0f;   // fitted pieces: at least this many...
+        float maxPieces = 3.0f;   // ...and at most this many
+        // Random gear on top, by rarity (before valueScale). Any style, some of it junk.
+        std::array<float, 5> randomPieces{ 2.0f, 2.0f, 3.0f, 4.0f, 5.0f };
+        float randomFloor = 0.3f;  // weakest random piece, as a share of what the tier's kit would have there
         float spread = 0.15f;  // how far a set's value may be from the tier's kit
         std::array<float, 5> gold{ 200.0f, 450.0f, 700.0f, 1000.0f, 1400.0f };  // gold missions
         float materialShare = 0.8f;  // crafting and collectable budgets, as a share of gold
+        float valueScale = 2.0f;     // multiplies gold, materials and random gear (not training)
+        float trainingScale = 1.0f;  // multiplies followers' skill XP from missions, and so their level progress
         // By rarity, Common to Legendary. Uncommon is the plain tier reward.
         std::array<float, 5> rarityAmount{ 0.8f, 1.0f, 1.3f, 1.7f, 2.5f };    // gold, materials, size of a gear haul
         std::array<float, 5> rarityKit{ 0.9f, 1.0f, 1.1f, 1.2f, 1.35f };      // how good the gear is

@@ -6,7 +6,7 @@ function offerSig(o) {
     title: o.title, zone: o.zone, family: o.family, tier: o.tier,
     durationHours: Math.round(o.durationHours || 0),
     baseGold: o.baseGold, estGold: o.estGold,
-    estHaulGoldMin: o.estHaulGoldMin, estHaulGoldMax: o.estHaulGoldMax,
+    estHaulGold: o.estHaulGold,
     hasGearReward: o.hasGearReward, relicChance: o.relicChance,
     difficulty: o.difficulty, rarity: o.rarity, rewardTypes: o.rewardTypes,
     demands: o.demands, firstMission: !!o.firstMission,

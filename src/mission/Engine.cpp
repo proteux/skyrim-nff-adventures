@@ -844,11 +844,13 @@ namespace nffa::mission {
         const float requiredPower = RequiredPower(offer.requirement, unmet, cfg->team);
         // Empty roster is 0% — do not apply the SuccessChance floor (that is for underpowered teams).
         const float successChance = powers.empty() ? 0.0f : SuccessChance(teamPower, requiredPower, cfg->odds);
+        // Offers already carry durationScale in their work hours; travel is scaled here.
         const float workHours = offer.durationHours;
         // The first mission is one hour all told, so no travel.
-        const float travelHours = offer.firstMission ? 0.0f : game::RoundTripTravelHours(memberIds, offer.zone);
-        const float totalHours =
-            offer.firstMission ? workHours : game::MissionHours(workHours, memberIds, offer.zone);
+        const float travelHours = offer.firstMission
+            ? 0.0f
+            : game::RoundTripTravelHours(memberIds, offer.zone) * cfg->mission.durationScale;
+        const float totalHours = workHours + travelHours;
         j["offerId"] = offer.id;
         j["firstMission"] = offer.firstMission;
         j["teamPower"] = teamPower;
@@ -1568,7 +1570,8 @@ namespace nffa::mission {
         }
 
         if (success) {
-            const float perf = PerformanceFromChance(m.successChance, CurrentScoring()->odds);
+            // A win pays in full whatever the odds were: failing and getting nothing is the price of a long shot.
+            constexpr float perf = 1.0f;
             auto types = m.rewardTypes;
             if (types.empty()) {
                 types = { RewardType::Gold, RewardType::Collectables, RewardType::Smithing };
@@ -1597,7 +1600,7 @@ namespace nffa::mission {
             }
             const bool trainingReward =
                 std::find(types.begin(), types.end(), RewardType::Experience) != types.end();
-            float xpScale = SkillXpScale(trainingReward);
+            float xpScale = SkillXpScale(trainingReward) * CurrentScoring()->loot.trainingScale;
             if (trainingReward) {
                 xpScale *= RarityTrainingFactor(m.rarity > 0 ? m.rarity : m.tier, CurrentScoring()->loot);
             }

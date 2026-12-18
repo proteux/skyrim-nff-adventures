@@ -294,7 +294,7 @@ namespace nffa::mission {
             o.tier = tier;
             o.difficulty = difficulty;
             o.rarity = rarity;
-            o.durationHours = WorkHours(tier, difficulty);
+            o.durationHours = WorkHours(tier, difficulty) * CurrentScoring()->mission.durationScale;
             o.requirement = RequirementFor(tier, difficulty, CurrentScoring()->mission);
 
             const int skillsToUse = SkillDemandCount(tier, difficulty, arch.skillCount);

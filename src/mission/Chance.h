@@ -69,13 +69,13 @@ namespace nffa::mission {
         } else if (t >= 3) {
             gold += 10.0f * static_cast<float>(t) * perf;
         }
-        return std::max(0, static_cast<std::int32_t>(gold + 0.5f));
+        return std::max(0, static_cast<std::int32_t>(gold * cfg.valueScale + 0.5f));
     }
 
     // Shared budget for Smithing / Alchemy / Arcane / Collectables.
     inline std::int32_t MaterialBudgetAmount(int tier, int rarity, float performance, const LootScoring& cfg) {
         const float perf = std::clamp(performance, 0.2f, 1.0f);
-        return static_cast<std::int32_t>(GoldForTier(tier, rarity, cfg) * cfg.materialShare * perf + 0.5f);
+        return static_cast<std::int32_t>(GoldForTier(tier, rarity, cfg) * cfg.materialShare * cfg.valueScale * perf + 0.5f);
     }
 
     // Critical Success enchant chance on Gear hauls.
@@ -87,12 +87,10 @@ namespace nffa::mission {
         return std::find(types.begin(), types.end(), want) != types.end();
     }
 
-    // Conservative gold-packet range for board preview (items/gear on top).
-    inline void EstGoldHaulRange(int tier, int rarity, const std::vector<RewardType>& types, bool lotdPresent,
-        std::int32_t& loOut, std::int32_t& hiOut, const LootScoring& cfg) {
-        const bool goldBonus = HasRewardType(types, RewardType::Gold);
-        loOut = GoldHaulAmount(tier, rarity, 0.5f, goldBonus, lotdPresent, cfg);
-        hiOut = GoldHaulAmount(tier, rarity, 1.0f, goldBonus, lotdPresent, cfg);
+    // Gold packet a win brings, for the board (items/gear on top).
+    inline std::int32_t EstGoldHaul(int tier, int rarity, const std::vector<RewardType>& types, bool lotdPresent,
+        const LootScoring& cfg) {
+        return GoldHaulAmount(tier, rarity, 1.0f, HasRewardType(types, RewardType::Gold), lotdPresent, cfg);
     }
 
     inline const char* RewardTypeName(RewardType t) {

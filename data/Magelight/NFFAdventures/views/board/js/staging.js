@@ -187,9 +187,8 @@ function updateStagedMeta() {
 
   const dur = stagedDurationParts(offer);
   const p = state.preview;
-  const chance = (p && !p.error && state.members.length > 0) ? p.successChance : null;
-  const xp = offerXpEstimate(offer, chance);
-  const longCls = offerDurationLong(offer) || (p && p.durationHours >= 18) ? ' long' : '';
+  const xp = offerXpEstimate(offer);
+  const longCls = offerDurationLong(offer) || (p && p.durationHours >= longMissionHours()) ? ' long' : '';
 
   const cost = offerCost(offer);
   const pending = editingPending();
@@ -203,13 +202,8 @@ function updateStagedMeta() {
     <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
 
   note.hidden = false;
-  const haulNote = (offer.estHaulGoldMin != null && offer.estHaulGoldMax != null)
-    ? ` · haul gold ~${offer.estHaulGoldMin}–${offer.estHaulGoldMax}g`
-    : '';
-  const xpNote = chance == null
-    ? 'XP scales with success odds'
-    : `up to ${xp.max ?? xp.value} XP at peak odds`;
-  note.textContent = [dur.note, xpNote].filter(Boolean).join(' · ') + haulNote;
+  const haulNote = offer.estHaulGold != null ? ` · haul gold ${offer.estHaulGold}g on success` : '';
+  note.textContent = (dur.note || '') + haulNote;
 }
 
 function syncStagingActions() {
