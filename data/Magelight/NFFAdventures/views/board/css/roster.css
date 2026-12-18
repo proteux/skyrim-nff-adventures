@@ -2,6 +2,16 @@
 
 /* Ultralight has no UA [hidden] rule (see .combo-menu[hidden]). */
 .roster-grid .card[hidden] { display: none !important; }
+/* Shown when every follower is in the party, so the grid is empty. */
+.roster-empty {
+  max-width: 520px; margin: 48px auto; padding: 20px 24px;
+  text-align: center; color: var(--muted); line-height: 1.5;
+}
+.roster-empty p { margin: 0 0 8px; }
+.roster-empty .title {
+  color: var(--ink); letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px;
+}
+.roster-empty .sub { font-size: 12px; opacity: 0.8; margin-bottom: 0; }
 .roster-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

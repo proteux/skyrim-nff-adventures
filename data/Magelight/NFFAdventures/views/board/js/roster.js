@@ -72,12 +72,32 @@ function applyRosterVisibility() {
     card.hidden = hide;
     if (!hide) shown += 1;
   });
+  syncRosterPartyHint(shown === 0 && roster.length > 0 && roster.every(f => f.status === 'Busy'));
   const count = document.getElementById('rosterCount');
   const all = roster.length;
   if (count && all) {
     count.textContent = nearbyOn
       ? `${shown} of ${all} nearby · click to stage · right-click sets guild master`
       : `${shown} of ${all} shown · click to stage · right-click sets guild master`;
+  }
+}
+
+// Every follower is in the party, so the grid is empty: tell the player how to free them up.
+function syncRosterPartyHint(on) {
+  const root = document.getElementById('roster');
+  if (!root) return;
+  let hint = root.querySelector('.roster-empty');
+  if (!on) {
+    if (hint) hint.remove();
+    return;
+  }
+  if (!hint) {
+    hint = document.createElement('div');
+    hint.className = 'roster-empty';
+    hint.innerHTML = `<p class="title">All your followers are in your active party</p>
+      <p>Dismiss them to your player home with the Nether's Follower Framework MCM, and they'll show up here ready for missions.</p>
+      <p class="sub">Turn on Active Party above to see them anyway.</p>`;
+    root.insertBefore(hint, root.firstChild);
   }
 }
 
