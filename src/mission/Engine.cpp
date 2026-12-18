@@ -1779,29 +1779,28 @@ namespace nffa::mission {
             logger::info("Stats: {} recalled (T{})", record.id, record.tier);
             stats::RecordMission(stats_, std::move(record));
         }
-        ReportEntry rec;
-        rec.missionId = m->id;
-        rec.title = m->title;
-        rec.success = false;
-        rec.claimed = true;
-        rec.recalled = true;
-        rec.whenGameDays = NowDays();
-        rec.members = m->memberFormIds;
-        if (wasPending && spent <= 0) {
-            rec.summary = "Cancelled before dispatch";
-        } else {
+        // A cancel before dispatch never left, so there is nothing to report.
+        if (!wasPending) {
+            ReportEntry rec;
+            rec.missionId = m->id;
+            rec.title = m->title;
+            rec.success = false;
+            rec.claimed = true;
+            rec.recalled = true;
+            rec.whenGameDays = NowDays();
+            rec.members = m->memberFormIds;
             rec.summary = "Recalled - rewards forfeited, 50% cost refunded";
+            CopyContractToReport(rec, *m);
+            rec.memberDetails.reserve(m->memberFormIds.size());
+            for (auto id : m->memberFormIds) {
+                MemberReport mr;
+                mr.formId = id;
+                mr.name = FollowerDisplayName(id);
+                rec.memberDetails.push_back(std::move(mr));
+            }
+            reports_.push_back(std::move(rec));
         }
-        CopyContractToReport(rec, *m);
-        rec.memberDetails.reserve(m->memberFormIds.size());
-        for (auto id : m->memberFormIds) {
-            MemberReport mr;
-            mr.formId = id;
-            mr.name = FollowerDisplayName(id);
-            rec.memberDetails.push_back(std::move(mr));
-        }
-        reports_.push_back(std::move(rec));
-        Notify(wasPending && spent <= 0 ? "Mission cancelled" : "Mission recalled");
+        Notify(wasPending ? "Mission cancelled" : "Mission recalled");
         SyncTalkTrackUnlocked();
         SyncRosterTrackUnlocked();
         game::ScheduleForceRefreshTrackers();
