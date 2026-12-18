@@ -321,11 +321,13 @@ quest.Objectives.Add(new QuestObjective
     Index = 20,
     DisplayText = "Start a mission with 1-3 followers",
 });
-quest.Objectives.Add(new QuestObjective
+var objSettle = new QuestObjective
 {
     Index = 30,
     DisplayText = "Settle the haul with Sera",
-});
+};
+objSettle.Targets.Add(new QuestObjectiveTarget { AliasID = 1 });
+quest.Objectives.Add(objSettle);
 
 // Sera's invitation. nffa_MainQuest gives it to the vanilla courier by this FormID.
 var inviteLetter = skyrimMod.Books.First(b => b.FormKey == SkyrimForm(0x05224A)).Duplicate(Key(0x898)); // DBEntranceLetter
