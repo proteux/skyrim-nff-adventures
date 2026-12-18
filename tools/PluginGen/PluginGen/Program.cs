@@ -81,20 +81,40 @@ starterNpc.Configuration.Flags |= NpcConfiguration.Flag.Female
 // Bandit template carries OppositeGenderAnims / loop flags — drop them for a normal woman.
 starterNpc.Configuration.Flags &= ~(NpcConfiguration.Flag.OppositeGenderAnims
     | NpcConfiguration.Flag.LoopedScript
-    | NpcConfiguration.Flag.LoopedAudio);
-starterNpc.Configuration.Level = new NpcLevel { Level = 10 };
-starterNpc.Configuration.CalcMinLevel = 0;
+    | NpcConfiguration.Flag.LoopedAudio
+    | NpcConfiguration.Flag.BleedoutOverride);
+// Levels with the player like other followers (never below 10); the bandit's negative offsets are gone.
+starterNpc.Configuration.Level = new PcLevelMult { LevelMult = 1f };
+starterNpc.Configuration.CalcMinLevel = 10;
 starterNpc.Configuration.CalcMaxLevel = 0;
+starterNpc.Configuration.HealthOffset = 50;
+starterNpc.Configuration.MagickaOffset = 50;
+starterNpc.Configuration.StaminaOffset = 50;
+starterNpc.Configuration.BleedoutOverride = 0;
 starterNpc.Weight = 100f;
 starterNpc.Factions.Clear();
-starterNpc.Packages.Clear();
 starterNpc.Items?.Clear();
 starterNpc.VirtualMachineAdapter = null;
+// Bandit leftovers: loot list, damage-nerf perk, bandit class and its fallback package list.
+starterNpc.DeathItem.Clear();
+starterNpc.Perks?.Clear();
+starterNpc.DefaultPackageList.Clear();
+var warriorClass = skyrimMod.Classes.FirstOrDefault(c => c.EditorID == "CombatWarrior1H")
+    ?? throw new InvalidOperationException("Missing CombatWarrior1H in Skyrim.esm");
+starterNpc.Class.SetTo(warriorClass.FormKey);
+// Idles around her spot in the Bannered Mare instead of standing frozen, like vanilla followers.
+starterNpc.Packages.Clear();
+starterNpc.Packages.Add(new FormLink<IPackageGetter>(SkyrimForm(0x1B217))); // DefaultSandboxEditorLocation512
 // BoardTalkFac + vanilla follower factions (same layout as Lydia) so DialogueFollower / NFF can hire her.
 // FormIDs: PotentialFollower 5C84D, CurrentFollower 5C84E (DismissedFollower is 5C84C — do not swap).
 starterNpc.Factions.Add(new RankPlacement
 {
     Faction = new FormLink<IFactionGetter>(boardTalkFacKey),
+    Rank = 0,
+});
+starterNpc.Factions.Add(new RankPlacement
+{
+    Faction = new FormLink<IFactionGetter>(SkyrimForm(0x19809)), // PotentialMarriageFaction
     Rank = 0,
 });
 starterNpc.Factions.Add(new RankPlacement
