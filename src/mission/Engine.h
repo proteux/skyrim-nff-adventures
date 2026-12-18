@@ -186,6 +186,7 @@ namespace nffa::mission {
         std::int32_t ChargeGold(const MissionOffer& offer, std::int32_t& goldSpentOut);
         void RefreshOffersUnlocked(bool force);
         bool TakeOfferUnlocked(const std::string& offerId);  // off the board until the next refresh
+        void ReturnOfferUnlocked(const std::string& offerId);  // undo Take, unless the board rerolled since
         std::string RecallMissionUnlocked(const std::string& missionId);
         // If outDeparts is set, fills member/zone pairs for BeginMissionDepart after the lock.
         void ActivatePendingMissionsUnlocked(

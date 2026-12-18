@@ -507,6 +507,26 @@ namespace nffa::mission {
         return true;
     }
 
+    void Engine::ReturnOfferUnlocked(const std::string& offerId) {
+        // Not in takenOffers_: the board rerolled since it was staged, so the offer has expired.
+        const auto taken = std::find(takenOffers_.begin(), takenOffers_.end(), offerId);
+        if (taken == takenOffers_.end()) {
+            return;
+        }
+        const auto pool = BuildPool(orderRank_, poolSeed_ ? poolSeed_ : 1);
+        const auto at = std::ranges::find_if(pool, [&](const MissionOffer& o) { return o.id == offerId; });
+        if (at == pool.end()) {
+            return;
+        }
+        takenOffers_.erase(taken);
+        // Back in its old slot: before the first offer that comes after it in the pool.
+        auto pos = offers_.end();
+        for (auto it = std::next(at); it != pool.end() && pos == offers_.end(); ++it) {
+            pos = std::ranges::find_if(offers_, [&](const MissionOffer& o) { return o.id == it->id; });
+        }
+        offers_.insert(pos, *at);
+    }
+
     bool Engine::SkipOffer(const std::string& offerId) {
         std::lock_guard lock(mx_);
         if (!TakeOfferUnlocked(offerId)) {
@@ -1746,6 +1766,8 @@ namespace nffa::mission {
         game::BeginMissionReturn(m->memberFormIds);
         if (wasPending) {
             stats::Count(stats_, {}, "missionsCancelled", NowDays());
+            // Never left, so the contract goes back on the board to pick again.
+            ReturnOfferUnlocked(m->offerId);
         } else {
             auto record = MissionRecordUnlocked(*m, stats::kRecalled);
             record.goldRefunded = refund;
