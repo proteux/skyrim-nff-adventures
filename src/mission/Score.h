@@ -49,6 +49,10 @@ namespace nffa::mission {
     int SkillPillar(RE::Actor* actor);
     // gear: what they go out in, from game::MissionKit. Every piece in it counts.
     MemberPower ScoreMember(RE::Actor* actor, Family family, const Kit& gear);
+    // How improved one copy is: enchanted 2, tempered 1, both 3, plain (or null) 0.
+    int CopyRank(const RE::ExtraDataList* list);
+    // The copy a kit puts on: the highest CopyRank, the first on a tie. Null when none is improved.
+    RE::ExtraDataList* BestCopy(const RE::InventoryEntryData* entry);
     // Their resistance with gear on in place of the armor they wear now.
     float ResistWith(RE::Actor* actor, RE::ActorValue av, const Kit& gear);
     // Summed Power with the mixed-specialty bonus; bonds are applied by Engine preview.

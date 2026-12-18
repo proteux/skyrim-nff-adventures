@@ -346,8 +346,7 @@ namespace nffa::game {
                             continue;
                         }
                         listed += std::max(1, list->GetCount());
-                        consider(list, (list->HasType<RE::ExtraEnchantment>() ? 2 : 0) +
-                                           (list->HasType<RE::ExtraHealth>() ? 1 : 0));
+                        consider(list, mission::CopyRank(list));
                     }
                 }
                 if (it->second.first > listed) {
@@ -369,20 +368,8 @@ namespace nffa::game {
             if (it == inv.end() || it->second.first <= 0) {
                 return;
             }
-            RE::ExtraDataList* pick = nullptr;
-            int pickRank = 0;
-            if (const auto& entry = it->second.second; entry && entry->extraLists) {
-                for (auto* list : *entry->extraLists) {
-                    const int rank = list ? (list->HasType<RE::ExtraEnchantment>() ? 2 : 0) +
-                                                (list->HasType<RE::ExtraHealth>() ? 1 : 0)
-                                          : 0;
-                    if (rank > pickRank) {
-                        pick = list;
-                        pickRank = rank;
-                    }
-                }
-            }
-            mgr->EquipObject(actor, obj, pick, 1, nullptr, false, false, false, true);
+            mgr->EquipObject(actor, obj, mission::BestCopy(it->second.second.get()), 1, nullptr, false, false, false,
+                             true);
         }
 
         // Diziet's undressing mod holds this on NPCs while they are in a bathing area.
