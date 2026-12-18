@@ -1130,6 +1130,20 @@ namespace nffa::game {
 
     RE::TESObjectREFR* HaulChest() { return g_haulChest; }
 
+    void SetHaulReady(bool ready) {
+        constexpr RE::FormID kHaulReadyGlobal = 0x89A;
+        auto* data = RE::TESDataHandler::GetSingleton();
+        auto* global = data ? data->LookupForm<RE::TESGlobal>(kHaulReadyGlobal, "NFFAdventures.esp") : nullptr;
+        if (!global) {
+            return;
+        }
+        const float value = ready ? 1.0f : 0.0f;
+        if (global->value != value) {
+            global->value = value;
+            NFFA_DEBUG("HaulReady {}", ready);
+        }
+    }
+
     bool ConsumeHaulMenuSession() {
         const bool open = g_haulMenuSession;
         g_haulMenuSession = false;

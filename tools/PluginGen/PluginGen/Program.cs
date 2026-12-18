@@ -47,6 +47,14 @@ var wantsWordFac = new Faction(Key(0x850), SkyrimRelease.SkyrimSE)
 };
 var wantsWordFacKey = wantsWordFac.FormKey;
 
+// 1 while a returned team's haul waits to be settled (set by the DLL) — gates Settle / Sell.
+var haulReadyGlobal = new GlobalShort(Key(0x89A), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_HaulReady",
+    Data = 0,
+};
+var haulReadyKey = haulReadyGlobal.FormKey;
+
 // Ref-level tag on PlaceAtMe portrait clones (ExtraFactionChanges — not on ActorBase).
 var portraitCloneFac = new Faction(Key(0x876), SkyrimRelease.SkyrimSE)
 {
@@ -528,6 +536,7 @@ var openHaulTopic = MakeTopic(Key(0x811), "nffa_OpenHaulTopic", "Let's settle th
 openHaulTopic.Priority = 52;
 var openHaulInfo = MakeInfo(Key(0x812), "nffa_OpenHaul_0", "Here's the Order's haul chest. Take what you need.");
 openHaulInfo.Conditions.Add(StageDone(questKey, 10));
+openHaulInfo.Conditions.Add(GlobalIs(haulReadyKey, 1));
 openHaulTopic.Responses.Add(openHaulInfo);
 LinkResponseChain(openHaulTopic);
 
@@ -546,6 +555,7 @@ var sellHaulTopic = MakeTopic(Key(0x814), "nffa_SellHaulTopic", "Sell the rest o
 sellHaulTopic.Priority = 51;
 var sellHaulInfo = MakeInfo(Key(0x815), "nffa_SellHaul_0", "I'll convert what's left and settle the books.");
 sellHaulInfo.Conditions.Add(StageDone(questKey, 10));
+sellHaulInfo.Conditions.Add(GlobalIs(haulReadyKey, 1));
 sellHaulTopic.Responses.Add(sellHaulInfo);
 LinkResponseChain(sellHaulTopic);
 
@@ -820,6 +830,7 @@ for (uint slot = 0; slot < 8; slot++)
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.Factions.Add(portraitCloneFac);
+mod.Globals.Add(haulReadyGlobal);
 mod.Packages.Add(departTravel);
 mod.Quests.Add(departQuest);
 mod.Packages.Add(bedPack);
@@ -1169,6 +1180,18 @@ ConditionFloat InFaction(FormKey faction)
     {
         CompareOperator = CompareOperator.EqualTo,
         ComparisonValue = 1,
+        Data = data,
+    };
+}
+
+ConditionFloat GlobalIs(FormKey global, float value)
+{
+    var data = new GetGlobalValueConditionData { RunOnType = Condition.RunOnType.Subject };
+    data.Global = new FormLinkOrIndex<IGlobalGetter>(data, global);
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.EqualTo,
+        ComparisonValue = value,
         Data = data,
     };
 }

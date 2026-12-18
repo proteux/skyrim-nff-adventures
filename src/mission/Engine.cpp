@@ -326,6 +326,7 @@ namespace nffa::mission {
         game::ClearParked();
         ApplyTrackSera();
         SyncRosterTrackUnlocked();
+        SyncHaulReadyUnlocked();
     }
 
     void Engine::RevertForLoad() {
@@ -348,6 +349,7 @@ namespace nffa::mission {
         game::ClearParked();
         ApplyTrackSera();
         SyncRosterTrackUnlocked();
+        SyncHaulReadyUnlocked();
     }
 
     std::vector<std::uint32_t> Engine::WipeState() {
@@ -1708,6 +1710,7 @@ namespace nffa::mission {
         }
         SyncTalkTrackUnlocked();
         SyncRosterTrackUnlocked();
+        SyncHaulReadyUnlocked();
         game::ScheduleForceRefreshTrackers();
     }
 
@@ -1874,6 +1877,7 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [](const ActiveMission& m) { return m.completed && (m.claimed || m.recalled || !m.success); });
+        SyncHaulReadyUnlocked();
         // Do not SyncTalkTrack every tick — TalkFollowers early-outs on signature, but skip the Papyrus hop.
     }
 
@@ -1932,6 +1936,7 @@ namespace nffa::mission {
             }
             SyncTalkTrackUnlocked();
             SyncRosterTrackUnlocked();
+            SyncHaulReadyUnlocked();
         }
     }
 
@@ -2044,6 +2049,11 @@ namespace nffa::mission {
     void Engine::SyncTalkTrackUnlocked() {
         game::SyncWantsWordFaction(mutations_, starterNpcId_);
         game::NotifyTalkFollowers("SyncFromNative");
+    }
+
+    void Engine::SyncHaulReadyUnlocked() {
+        game::SetHaulReady(std::any_of(active_.begin(), active_.end(),
+            [](const ActiveMission& m) { return m.completed && m.success && !m.claimed; }));
     }
 
     void Engine::SyncTalkTrack() {
@@ -2487,6 +2497,7 @@ namespace nffa::mission {
         if (gold > 0) {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, gold, nullptr);
         }
+        SyncHaulReadyUnlocked();
         Notify(gold > 0 ? std::format("Haul settled - {} gold", gold) : "Haul settled");
         if (tutorialStep_ == 30) {
             tutorialStep_ = 40;

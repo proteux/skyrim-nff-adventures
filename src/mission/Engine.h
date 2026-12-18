@@ -217,6 +217,8 @@ namespace nffa::mission {
         void RefreshPendingOddsUnlocked();
         void ApplyTrackSera();
         void SyncTalkTrackUnlocked();
+        // Sera's Settle / Sell lines show only while a successful run's haul is unclaimed.
+        void SyncHaulReadyUnlocked();
         void SyncRosterTrackUnlocked();
         std::vector<std::string> PendingTalkKeysUnlocked() const;
         std::vector<std::string> RosterTrackKeysUnlocked() const;

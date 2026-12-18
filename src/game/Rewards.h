@@ -41,6 +41,8 @@ namespace nffa::game {
 
     void SetHaulChest(RE::TESObjectREFR* chest);
     RE::TESObjectREFR* HaulChest();
+    // nffa_HaulReady global: 1 while a haul waits to be settled. Shows Sera's Settle / Sell lines.
+    void SetHaulReady(bool ready);
     // True after OpenHaul opens the Order Haul chest until ContainerMenu closes.
     bool ConsumeHaulMenuSession();
 
