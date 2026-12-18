@@ -175,7 +175,7 @@ namespace nffa::mission {
         float NowDays() const;
         // A copy as the board shows it: the first mission's cut already applied.
         std::optional<MissionOffer> FindOfferUnlocked(const std::string& id) const;
-        // Nothing ever sent or staged: offers get ApplyFirstMission.
+        // Nothing staged now and nothing ever dispatched: offers get ApplyFirstMission.
         bool FirstMissionUnlocked() const;
         ActiveMission* FindActiveUnlocked(const std::string& id);
         // forced: debug completion; kept on record but left out of the stat counters.

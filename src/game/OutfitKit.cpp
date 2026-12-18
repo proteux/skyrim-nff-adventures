@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cmath>
 #include <format>
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
@@ -458,7 +459,8 @@ namespace nffa::game {
             for (const auto& copy : kit.armor) {
                 used |= static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
             }
-            for (const auto& copy : mission::CollectWornKit(actor, NormalOutfitChest(actor)).armor) {
+            // No chest filter: fixed pieces usually live only in the follower's own inventory.
+            for (const auto& copy : mission::CollectWornKit(actor, nullptr).armor) {
                 const auto slots = static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
                 if (!IsSendableGear(copy.form) && (slots & used) == 0) {
                     used |= slots;
@@ -721,6 +723,30 @@ namespace nffa::game {
             CallRefreshPapyrus(actor, [id, token](std::string result) {
                 RunOnGame([id, token, result = std::move(result)] { FinishDress(id, token, result); });
             });
+        }
+
+        // Never swaps an outfit mid OStim scene: they wait in g_waiting until it ends.
+        void DressUnlessInScene(RE::FormID id, int attempts, std::function<void(std::string)> done) {
+            auto* actor = ActorByFormId(id);
+            auto shared = std::make_shared<std::function<void(std::string)>>(std::move(done));
+            const bool asked = actor && AskInScene(actor, [id, attempts, shared](bool inScene) {
+                RunOnGame([id, attempts, shared, inScene] {
+                    if (!inScene) {
+                        StartDress(id, attempts, std::move(*shared));
+                        return;
+                    }
+                    {
+                        std::lock_guard lock(g_dressMx);
+                        g_waiting[id] = attempts;
+                    }
+                    if (*shared) {
+                        (*shared)("Outfit saved - they will change when their scene ends");
+                    }
+                });
+            });
+            if (!asked) {
+                StartDress(id, attempts, std::move(*shared));
+            }
         }
     }
 
@@ -1068,7 +1094,7 @@ namespace nffa::game {
             }
             return;
         }
-        StartDress(followerFormId, 0, std::move(done));
+        DressUnlessInScene(followerFormId, 0, std::move(done));
     }
 
     void TickOutfits() {
@@ -1092,7 +1118,7 @@ namespace nffa::game {
                 std::lock_guard lock(g_dressMx);
                 g_waiting.erase(id);
             }
-            StartDress(id, attempts, {});
+            DressUnlessInScene(id, attempts, {});
         }
 
         std::vector<RE::FormID> equips;

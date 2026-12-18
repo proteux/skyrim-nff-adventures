@@ -393,15 +393,38 @@ namespace nffa::mission {
         if (!owner) {
             return 0.0f;
         }
-        const auto bestOf = [&](const RE::TESObjectARMO* armor, const RE::InventoryEntryData* entry) {
-            float best = ResistFrom(armor->formEnchanting, av);
+        // One copy's resist: its own custom enchantment, else the base form's.
+        const auto resistOf = [&](const RE::TESObjectARMO* armor, const RE::ExtraDataList* list) {
+            const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr;
+            return ResistFrom(extra && extra->enchantment ? extra->enchantment : armor->formEnchanting, av);
+        };
+        // The copy they have on (ExtraWorn / ExtraWornLeft), or null for a plain one.
+        const auto wornList = [](const RE::InventoryEntryData* entry) -> const RE::ExtraDataList* {
             if (entry && entry->extraLists) {
                 for (const auto* list : *entry->extraLists) {
-                    const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr;
-                    best = std::max(best, extra ? ResistFrom(extra->enchantment, av) : 0.0f);
+                    if (list && (list->HasType<RE::ExtraWorn>() || list->HasType<RE::ExtraWornLeft>())) {
+                        return list;
+                    }
                 }
             }
-            return best;
+            return nullptr;
+        };
+        // The copy the kit puts on: the most improved one, as EquipGear (src/game/OutfitKit.cpp) picks it.
+        const auto kitList = [](const RE::InventoryEntryData* entry) -> const RE::ExtraDataList* {
+            const RE::ExtraDataList* pick = nullptr;
+            int pickRank = 0;
+            if (entry && entry->extraLists) {
+                for (const auto* list : *entry->extraLists) {
+                    const int rank = list ? (list->HasType<RE::ExtraEnchantment>() ? 2 : 0) +
+                                                (list->HasType<RE::ExtraHealth>() ? 1 : 0)
+                                          : 0;
+                    if (rank > pickRank) {
+                        pick = list;
+                        pickRank = rank;
+                    }
+                }
+            }
+            return pick;
         };
         float value = owner->GetActorValue(av);  // current: includes what they have on
         std::unordered_set<const RE::TESBoundObject*> worn;
@@ -412,14 +435,16 @@ namespace nffa::mission {
                 continue;
             }
             worn.insert(form);
-            if (std::ranges::none_of(gear.armor, [&](const auto& copy) { return copy.form == armor; })) {
-                value -= bestOf(armor, pair.second.get());
+            const auto* entry = pair.second.get();
+            value -= resistOf(armor, wornList(entry));
+            if (std::ranges::any_of(gear.armor, [&](const auto& copy) { return copy.form == armor; })) {
+                value += resistOf(armor, kitList(entry));  // the kit may swap in a better copy
             }
         }
         for (const auto& copy : gear.armor) {
             if (!worn.contains(copy.form)) {
                 const auto it = inventory.find(copy.form);
-                value += bestOf(copy.form, it != inventory.end() ? it->second.second.get() : nullptr);
+                value += resistOf(copy.form, kitList(it != inventory.end() ? it->second.second.get() : nullptr));
             }
         }
         return value;

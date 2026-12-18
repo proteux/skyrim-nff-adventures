@@ -575,7 +575,10 @@ namespace nffa::mission {
     }
 
     bool Engine::FirstMissionUnlocked() const {
-        return active_.empty() && reports_.empty() && stats_.missions.empty();
+        // Every dispatched mission lands in stats_.missions when it ends (never pruned, backfilled for
+        // old saves); one cancelled while still staged only counts missionsCancelled, so it keeps the cut.
+        // Not reports_: cancels add one there, and it is capped.
+        return active_.empty() && stats_.missions.empty() && successes_ == 0;
     }
 
     std::optional<MissionOffer> Engine::FindOfferUnlocked(const std::string& id) const {
