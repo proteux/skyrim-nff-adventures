@@ -112,6 +112,11 @@ function stageTitle(f) {
 }
 
 const SKILL_TRAIN_CAP = 90;
+const CAP_TITLE = 'Focus skill is at the training cap (90) — pick another to keep gaining focus XP';
+
+function focusCapped(f) {
+  return !!f.focusSkill && skillOf(f, f.focusSkill) >= SKILL_TRAIN_CAP - 0.01;
+}
 
 function skillRowHtml(k, v, filterSkill, starredSkill, formId) {
   const pct = Math.max(0, Math.min(100, v));
@@ -120,7 +125,7 @@ function skillRowHtml(k, v, filterSkill, starredSkill, formId) {
   const starred = isStarred ? ' starred' : '';
   const capped = isStarred && v >= SKILL_TRAIN_CAP - 0.01 ? ' capped' : '';
   const canStar = FOCUSABLE_SKILLS.has(k);
-  const capTitle = 'Focus skill is at the training cap (90) — pick another to keep gaining focus XP';
+  const capTitle = CAP_TITLE;
   const starBtn = canStar
     ? `<button type="button" class="star" data-skill="${esc(k)}" data-fid="${esc(String(formId))}" title="${capped ? capTitle : (isStarred ? 'Clear focus skill' : 'Focus training on this skill')}">${isStarred ? '★' : '☆'}</button>`
     : `<span class="star" aria-hidden="true"></span>`;
@@ -451,7 +456,7 @@ function fillRosterCard(el, f) {
       </div>
       <div class="card-tabs" role="tablist">
         <button type="button" class="card-tab${tab === 'general' ? ' on' : ''}" data-ctab="general">General</button>
-        <button type="button" class="card-tab${tab === 'skills' ? ' on' : ''}" data-ctab="skills">Skills</button>
+        <button type="button" class="card-tab${tab === 'skills' ? ' on' : ''}" data-ctab="skills">${focusCapped(f) ? `<span class="cap-alert" title="${esc(CAP_TITLE)}" aria-label="Focus skill at training cap">⚠</span>` : ''}Skills</button>
         <button type="button" class="card-tab${tab === 'equipment' ? ' on' : ''}" data-ctab="equipment">Equipment</button>
       </div>
       <div class="card-pane${tab === 'general' ? ' on' : ''}" data-cpane="general">

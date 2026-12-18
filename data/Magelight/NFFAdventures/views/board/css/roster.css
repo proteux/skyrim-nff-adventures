@@ -246,7 +246,8 @@
 .card .skill-row.starred.capped .val { color: var(--warn); }
 .card .skill-row.starred.capped .star { color: var(--warn); }
 .card .skill-row.starred.capped .bar span { background: var(--warn); }
-.card .skill-row .cap-alert {
+.card .skill-row .cap-alert,
+.card .card-tab .cap-alert {
   display: inline-block; margin-right: 3px;
   color: var(--warn); font-weight: 700; font-size: 11px; line-height: 1;
   vertical-align: -1px;
