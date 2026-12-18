@@ -62,7 +62,7 @@ var portraitCloneFac = new Faction(Key(0x876), SkyrimRelease.SkyrimSE)
     Name = "NFF Adventures Portrait Clone",
 };
 
-// Female EncBandit Nord — same base as Training Dummy females (RaceMenu FaceGen layered on).
+// Female EncBandit Nord as a base; her face parts are set explicitly further down.
 var template = skyrimMod.Npcs.FirstOrDefault(n => n.EditorID == "EncBandit01Melee1HNordF")
     ?? throw new InvalidOperationException("Missing EncBandit01Melee1HNordF in Skyrim.esm");
 // Fresh FormID so older PlaceActorAtMe unique instances from load-spawn experiments don't block her.
@@ -162,6 +162,23 @@ if (farmOutfit is null)
 starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
 KeepSkinToneTintsOnly(starterNpc, skyrimMod);
 Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");
+
+// Her face, all vanilla so the CK-exported FaceGen ships with no hard deps. The DLL swaps the hair
+// for KS Fontana Di Trevi when KS Hairdo's.esp is loaded (src/game/SeraHair.cpp keeps these ids).
+string[] seraHeadParts =
+[
+    "HairFemaleNord17",          // updo (0xEAA74)
+    "FemaleEyesHumanLightBlue",  // 0x7291C
+    "FemaleBrowsHuman04",
+    "MarksFemaleHumanoid02LeftGash", // left cheek scar (0xE4E30)
+];
+starterNpc.HeadParts.Clear();
+foreach (var edid in seraHeadParts)
+{
+    var part = skyrimMod.HeadParts.FirstOrDefault(h => h.EditorID == edid)
+        ?? throw new InvalidOperationException($"Missing head part {edid} in Skyrim.esm");
+    starterNpc.HeadParts.Add(new FormLink<IHeadPartGetter>(part.FormKey));
+}
 
 // Persistent ACHR inside the Bannered Mare (interior overrides are reliable; WhiterunWorld
 // TopCell ACHRs do not show up in the exterior). No PlaceActorAtMe / MoveTo on load.
@@ -886,6 +903,12 @@ InsertZeroPreviousInfo(outputPath);
 InsertTopicInfoCounts(outputPath);
 Console.WriteLine($"Wrote {outputPath}");
 
+// Fingerprint of everything the CK bakes into Sera's FaceGen. build.sh ships the staged FaceGen only
+// while it matches; a stale one would give her the dark-face bug.
+var faceHashPath = Path.Combine(outputDir, "NFFAdventures.sera-face.hash");
+File.WriteAllText(faceHashPath, FaceHash(starterNpc) + "\n");
+Console.WriteLine($"Sera face hash {File.ReadAllText(faceHashPath).Trim()}");
+
 var seqDir = Path.Combine(outputDir, "Seq");
 Directory.CreateDirectory(seqDir);
 var seqPath = Path.Combine(seqDir, "NFFAdventures.seq");
@@ -948,6 +971,29 @@ static int ScrubPex(string[] files, bool checkOnly)
     }
     Console.WriteLine($"{(checkOnly ? "Checked" : "Scrubbed")} {files.Length} .pex");
     return 0;
+}
+
+// The NPC fields a FaceGen export depends on, as one SHA-256.
+string FaceHash(Npc npc)
+{
+    // Same number formatting on every PC, or the hash would change with the locale.
+    System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+    var sb = new System.Text.StringBuilder();
+    sb.AppendLine($"race {npc.Race.FormKey} female {npc.Configuration.Flags.HasFlag(NpcConfiguration.Flag.Female)}");
+    sb.AppendLine($"weight {npc.Weight} height {npc.Height} lighting {npc.TextureLighting}");
+    sb.AppendLine($"hairColor {npc.HairColor.FormKeyNullable} headTexture {npc.HeadTexture.FormKeyNullable}");
+    sb.AppendLine($"headParts {string.Join(",", npc.HeadParts.Select(h => h.FormKey.ToString()))}");
+    if (npc.FaceMorph is { } m)
+        sb.AppendLine($"morph {m.NoseLongVsShort} {m.NoseUpVsDown} {m.JawUpVsDown} {m.JawNarrowVsWide} {m.JawForwardVsBack} " +
+            $"{m.CheeksUpVsDown} {m.CheeksForwardVsBack} {m.EyesUpVsDown} {m.EyesInVsOut} {m.BrowsUpVsDown} {m.BrowsInVsOut} " +
+            $"{m.BrowsForwardVsBack} {m.LipsUpVsDown} {m.LipsInVsOut} {m.ChinNarrowVsWide} {m.ChinUpVsDown} " +
+            $"{m.ChinUnderbiteVsOverbite} {m.EyesForwardVsBack}");
+    if (npc.FaceParts is { } p)
+        sb.AppendLine($"faceParts {p.Nose} {p.Eyes} {p.Mouth}");
+    foreach (var t in npc.TintLayers)
+        sb.AppendLine($"tint {t.Index} {t.Color} {t.InterpolationValue} {t.Preset}");
+    var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
+    return Convert.ToHexString(bytes).ToLowerInvariant();
 }
 
 void KeepSkinToneTintsOnly(Npc npc, ISkyrimModGetter skyrim)

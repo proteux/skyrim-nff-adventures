@@ -39,6 +39,16 @@ Needs a new game, or a save from before the mod was installed. Requirements are 
 - [ ] Older save with the "Talk to Sera" objective: still there, and her intro works without a letter
 - [ ] Older save with the board unlocked: no letter
 
+### Sera's face and hair
+Her face is exported in the Creation Kit (Ctrl+F4 on `nffa_StarterNpc`, with only Skyrim.esm and NFFAdventures.esp loaded), then staged with `make sera-face`. The build log says whether her FaceGen shipped.
+- [ ] No dark face, no neck seam, no grey skin; updo, light blue eyes
+- [ ] `KS Hairdo's.esp` on: Fontana Di Trevi with its hairline (log: `Sera: hair HairFemaleNord17 -> 0FontanaDiTrevi`)
+- [ ] `KS Hairdo's.esp` off: vanilla updo, no errors
+- [ ] Save and reload, and walk out and back into the Bannered Mare: the hair stays
+- [ ] HairShift on Sera: her mutation hair wins over KS
+- [ ] Portrait booth photo of Sera shows the same face and hair
+- [ ] Change her face in PluginGen without exporting again: build warns the FaceGen is stale and ships none
+
 ### Followers at home keep their gear
 
 Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at startup, `KeepGear: … stays dressed` per follower, `OutfitKit: … put on:` for gear changes. Anyone already in their default outfit needs one Send or **Take unused** first.

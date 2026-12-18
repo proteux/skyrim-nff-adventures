@@ -12,6 +12,11 @@ fi
 GAME="${SKYRIM_DIR:-/c/Program Files (x86)/Steam/steamapps/common/Skyrim Special Edition}"
 DATA="$GAME/Data"
 DIST="$ROOT/dist"
+# Sera's FaceGen (CK export staged in data/, see make sera-face).
+FACE_REL_GEOM="meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
+FACE_REL_TINT="textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
+FACE_HASH_STAGED="$ROOT/data/$FACE_REL_GEOM/00000820.facehash"
+FACE_HASH_ESP="$DIST/NFFAdventures.sera-face.hash"
 if [[ -z "${VCPKG_ROOT:-}" ]] && command -v vcpkg > /dev/null; then
   VCPKG_ROOT="$(dirname "$(command -v vcpkg)")"
 fi
@@ -25,6 +30,7 @@ case "$TARGET" in
       "$DATA/SKSE/Plugins/NFFAdventuresPortrait.ini" \
       "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
       "$DATA/Scripts/NFFAdventures.pex" "$DATA/Scripts/nffa_"*.pex
+    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT"
     rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
     # Keep player portraits/dossiers; only strip shipped views + assets.
     rm -rf "$DATA/Magelight/NFFAdventures/views" "$DATA/Magelight/NFFAdventures/assets"
@@ -34,7 +40,7 @@ case "$TARGET" in
     echo "Removed NFF Adventures from $DATA (portraits/dossiers left in place)"
     exit 0
     ;;
-  live|package|test|esp) ;;
+  live|package|test|esp|sera-face) ;;
   *)
     echo "Unknown target '$TARGET'" >&2
     exit 1
@@ -74,6 +80,32 @@ pex_headers() {
 
 if [[ "$TARGET" == "esp" ]]; then
   build_esp
+  exit 0
+fi
+
+# After a CK export (Ctrl+F4 on nffa_StarterNpc): stage Sera's FaceGen in data/ with the hash of
+# the face it was exported from, so builds ship it only while it still matches.
+if [[ "$TARGET" == "sera-face" ]]; then
+  build_esp
+  for rel in "$FACE_REL_GEOM/00000820.nif" "$FACE_REL_TINT/00000820.dds"; do
+    if [[ ! -f "$DATA/$rel" ]]; then
+      echo "No CK export at $DATA/$rel" >&2
+      exit 1
+    fi
+  done
+  if [[ "$DATA/$FACE_REL_GEOM/00000820.nif" -ot "$DATA/NFFAdventures.esp" ]]; then
+    echo "The FaceGen in Data is older than the installed ESP: make live, export again, then rerun" >&2
+    exit 1
+  fi
+  if ! cmp -s "$DATA/NFFAdventures.esp" "$DIST/NFFAdventures.esp"; then
+    echo "Installed NFFAdventures.esp differs from this build: make live, export again, then rerun" >&2
+    exit 1
+  fi
+  mkdir -p "$ROOT/data/$FACE_REL_GEOM" "$ROOT/data/$FACE_REL_TINT"
+  cp -f "$DATA/$FACE_REL_GEOM/00000820.nif" "$ROOT/data/$FACE_REL_GEOM/"
+  cp -f "$DATA/$FACE_REL_TINT/00000820.dds" "$ROOT/data/$FACE_REL_TINT/"
+  cp -f "$FACE_HASH_ESP" "$FACE_HASH_STAGED"
+  echo "Staged Sera FaceGen (face $(cat "$FACE_HASH_STAGED")) — commit data/$FACE_REL_GEOM and data/$FACE_REL_TINT"
   exit 0
 fi
 
@@ -137,36 +169,6 @@ fi
 touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 
-# FaceGen: copy Training Dummy female head onto Sera (FormID 00000820).
-# Skip any nif that embeds HDT-SMP physics (e.g. Fontana Di Trevi hair) — Faster HDT-SMP
-# AVs in SkinnedMeshBody::internalUpdate when those FaceGen heads load.
-FACE_SRC_GEOM="$ROOT/../skyrim-training-dummy/Data/meshes/actors/character/FaceGenData/FaceGeom/PTX_TrainingDummy.esp/00000802.nif"
-FACE_SRC_TINT="$ROOT/../skyrim-training-dummy/Data/textures/actors/character/FaceGenData/FaceTint/PTX_TrainingDummy.esp/00000802.dds"
-# Prefer repo-staged copies under data/ when present (new FormID 820, or legacy 800 rename).
-[[ -f "$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000820.nif" ]] \
-  && FACE_SRC_GEOM="$ROOT/data/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp/00000820.nif"
-[[ -f "$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000820.dds" ]] \
-  && FACE_SRC_TINT="$ROOT/data/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp/00000820.dds"
-FACE_DST_GEOM="$DIST/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
-FACE_DST_TINT="$DIST/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
-facegen_has_smp() {
-  # Binary scan: RaceMenu FaceGen that baked SMP hair includes these markers.
-  grep -a -q -E 'hdtSSEPhysics|SMP_Fontana' "$1" 2>/dev/null
-}
-if [[ -f "$FACE_SRC_GEOM" && -f "$FACE_SRC_TINT" ]]; then
-  if facegen_has_smp "$FACE_SRC_GEOM"; then
-    echo "Skipping FaceGen (embeds HDT-SMP physics) — Sera will use EncBandit head" >&2
-    rm -rf "$FACE_DST_GEOM" "$FACE_DST_TINT"
-  else
-    mkdir -p "$FACE_DST_GEOM" "$FACE_DST_TINT"
-    cp -f "$FACE_SRC_GEOM" "$FACE_DST_GEOM/00000820.nif"
-    cp -f "$FACE_SRC_TINT" "$FACE_DST_TINT/00000820.dds"
-    echo "Copied FaceGen -> NFFAdventures 00000820"
-  fi
-else
-  echo "Warning: Training Dummy FaceGen not found — Sera will use EncBandit head" >&2
-fi
-
 # NFFA wash overlay DDS (FelTouched etc.)
 WASH_SRC="$ROOT/data/textures/actors/character/overlays/NFFA"
 if [[ -d "$WASH_SRC" ]]; then
@@ -175,6 +177,22 @@ if [[ -d "$WASH_SRC" ]]; then
 fi
 
 build_esp
+
+# FaceGen: Sera's CK export, staged in data/ by `make sera-face`. It ships only while its hash
+# matches the face PluginGen just wrote; a stale FaceGen gives her the dark-face bug, so without
+# a match the game builds her face at runtime instead.
+rm -rf "$DIST/$FACE_REL_GEOM" "$DIST/$FACE_REL_TINT"
+if [[ ! -f "$ROOT/data/$FACE_REL_GEOM/00000820.nif" || ! -f "$ROOT/data/$FACE_REL_TINT/00000820.dds" ]]; then
+  echo "Sera FaceGen not staged: her face is built at runtime (export it, then make sera-face)" >&2
+elif ! cmp -s "$FACE_HASH_STAGED" "$FACE_HASH_ESP"; then
+  echo "WARNING: Sera's staged FaceGen is stale (her face changed in PluginGen) and is NOT shipped." >&2
+  echo "         Export her FaceGen again in the CK, then make sera-face." >&2
+else
+  mkdir -p "$DIST/$FACE_REL_GEOM" "$DIST/$FACE_REL_TINT"
+  cp -f "$ROOT/data/$FACE_REL_GEOM/00000820.nif" "$DIST/$FACE_REL_GEOM/"
+  cp -f "$ROOT/data/$FACE_REL_TINT/00000820.dds" "$DIST/$FACE_REL_TINT/"
+  echo "Copied Sera FaceGen 00000820"
+fi
 
 COMPILER="$(cygpath -w "${PAPYRUS_COMPILER:-$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe}")"
 FLAGS=""
@@ -258,18 +276,15 @@ deploy_tree() {
     cp -a "$DIST/Magelight/NFFAdventures/assets/." "$dest/Magelight/NFFAdventures/assets/"
   fi
   mkdir -p "$dest/Magelight/NFFAdventures/portraits" "$dest/Magelight/NFFAdventures/dossiers"
+  # Drop Sera's installed FaceGen first: this build may ship none (not staged, or stale).
+  rm -rf "$dest/$FACE_REL_GEOM" "$dest/$FACE_REL_TINT"
   if [[ -d "$DIST/meshes" ]]; then
     mkdir -p "$dest/meshes"
     cp -a "$DIST/meshes/." "$dest/meshes/"
-  else
-    # Drop a previously installed SMP-laden Sera FaceGen if this build skipped it.
-    rm -rf "$dest/meshes/actors/character/FaceGenData/FaceGeom/NFFAdventures.esp"
   fi
   if [[ -d "$DIST/textures" ]]; then
     mkdir -p "$dest/textures"
     cp -a "$DIST/textures/." "$dest/textures/"
-  else
-    rm -rf "$dest/textures/actors/character/FaceGenData/FaceTint/NFFAdventures.esp"
   fi
 }
 
