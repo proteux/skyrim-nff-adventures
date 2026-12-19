@@ -1,0 +1,324 @@
+/* Roster tab: follower cards (general, skills, equipment). */
+
+/* Ultralight has no UA [hidden] rule (see .combo-menu[hidden]). */
+.roster-grid .card[hidden] { display: none !important; }
+/* Shown when every follower is in the party, so the grid is empty. */
+.roster-empty {
+  max-width: 520px; margin: 48px auto; padding: 20px 24px;
+  text-align: center; color: var(--muted); line-height: 1.5;
+}
+.roster-empty p { margin: 0 0 8px; }
+.roster-empty .title {
+  color: var(--ink); letter-spacing: 0.14em; text-transform: uppercase; font-size: 12px;
+}
+.roster-empty .sub { font-size: 12px; opacity: 0.8; margin-bottom: 0; }
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  align-content: start;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  /* Fixed footprint so switching General/Skills/Equipment does not resize the row */
+  height: 380px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(145deg, rgba(224,161,90,0.06), transparent 42%),
+    rgba(0,0,0,0.28);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.card:hover:not(.disabled) {
+  border-color: rgba(126,184,212,0.5);
+  /* No transform here: in Ultralight the equipment list went blank when the hover ended. */
+  box-shadow: 0 8px 22px rgba(0,0,0,0.35);
+}
+.card.selected {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.35), 0 8px 22px rgba(0,0,0,0.35);
+}
+.card.disabled { opacity: 0.55; cursor: default; }
+.card .shot-col {
+  display: flex; flex-direction: column; gap: 6px;
+  min-width: 0; min-height: 0;
+}
+.card .shot {
+  position: relative;
+  background: #070b10;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(126,184,212,0.12);
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  flex: none;
+}
+.card .shot img,
+.card .shot .ph {
+  width: 100%; height: 100%;
+  border: 0; border-radius: 0;
+  object-fit: cover;
+  position: absolute; inset: 0;
+}
+.card .shot .ph {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; letter-spacing: 0.16em;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(126,184,212,0.12), transparent 55%),
+    #070b10;
+}
+.card .shot-col .capture,
+.card .shot-col .track {
+  width: 100%;
+  padding: 6px 8px; font-size: 10px;
+  white-space: nowrap;
+  flex: none;
+}
+.card .shot-col .capture:disabled { opacity: 0.45; }
+.card .shot-col .track.on {
+  border-color: rgba(224,161,90,0.55);
+  color: var(--ember);
+  background: rgba(224,161,90,0.14);
+}
+.card .body {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px 10px; min-width: 0; min-height: 0; flex: 1;
+}
+.card .head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  flex: none;
+}
+.card .head-badges {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px;
+  flex: none;
+}
+.card .name {
+  font: 700 16px/1.15 var(--font-display);
+  letter-spacing: 0.03em; color: var(--ink);
+  margin: 0;
+}
+.card .name .star { color: var(--ember); margin-left: 4px; }
+.card .spec {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 7px; border-radius: 999px;
+  background: rgba(8,12,18,0.82);
+  border: 1px solid rgba(126,184,212,0.25);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink);
+}
+.card .spec img {
+  width: 12px; height: 12px; border-radius: 2px; object-fit: cover;
+  border: 0; position: static;
+}
+.card .meta-line {
+  display: flex; flex-wrap: wrap; gap: 6px 10px;
+  font-size: 13px; color: var(--muted);
+  flex: none;
+}
+.card .meta-line strong { color: var(--ink); font-weight: 600; }
+.card .meta-line .power.up strong { color: var(--ok); }
+.card .meta-line .power.down strong { color: var(--bad); }
+.card .meta-line [data-location] { color: var(--frost); }
+.card .vital.level .bar span {
+  background: linear-gradient(90deg, rgba(224,161,90,0.55), var(--ember));
+}
+.card .vital.level.cap .bar span {
+  background: rgba(126,184,212,0.35);
+}
+.card .vital.level .v.cap {
+  color: var(--faint); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.card .card-tabs {
+  display: flex; gap: 2px;
+  margin: 0 -2px;
+  border-bottom: 1px solid rgba(126,184,212,0.16);
+  flex: none;
+}
+.card .card-tab {
+  appearance: none; background: transparent; border: 0;
+  color: var(--faint); cursor: pointer;
+  padding: 5px 8px 6px;
+  font: 700 10px/1 var(--font-body);
+  letter-spacing: 0.1em; text-transform: uppercase;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.card .card-tab:hover { color: var(--ink); }
+.card .card-tab.on {
+  color: var(--ember);
+  border-bottom-color: var(--ember);
+}
+.card .card-pane {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+.card .card-pane.on { display: flex; flex-direction: column; gap: 8px; }
+.card .card-pane[data-cpane="equipment"].on {
+  overflow: hidden;
+  gap: 0;
+}
+.card .card-pane[data-cpane="general"].on {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.card .general-main {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0;
+}
+.card .families {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.card .fam {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; border-radius: 6px;
+  background: rgba(126,184,212,0.06);
+  border: 1px solid transparent;
+}
+.card .fam.on {
+  border-color: rgba(224,161,90,0.45);
+  background: rgba(224,161,90,0.1);
+}
+.card .fam .k {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--faint);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.card .fam .v { font-size: 13px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.card .vitals {
+  display: flex; flex-direction: column; gap: 5px;
+}
+.card .vital {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 8px;
+  align-items: center; font-size: 11px;
+}
+.card .vital .k { color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.card .vital .v { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .vital .bar {
+  grid-column: 1 / -1; height: 3px; margin: 0;
+  background: rgba(126,184,212,0.12); border-radius: 2px; overflow: hidden;
+}
+.card .vital .bar span { display: block; height: 100%; border-radius: 2px; }
+.card .vital.health .bar span { background: linear-gradient(90deg, var(--bad), var(--ember)); }
+.card .vital.stamina .bar span { background: linear-gradient(90deg, #4a8a5c, var(--ok)); }
+.card .vital.magicka .bar span { background: linear-gradient(90deg, #4a7a9a, var(--frost)); }
+.card .skills-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
+  gap: 8px 12px;
+  align-content: start;
+}
+.card .skill-family {
+  display: flex; flex-direction: column; gap: 3px;
+  min-width: 0;
+  padding: 6px 7px;
+  border-radius: 8px;
+  background: rgba(126,184,212,0.05);
+  border: 1px solid rgba(126,184,212,0.1);
+}
+.card .skill-family .fh {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--frost);
+}
+.card .skills { display: flex; flex-direction: column; gap: 3px; }
+.card .skill-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 2px 6px;
+  align-items: center; font-size: 10px;
+}
+.card .skill-row .star {
+  width: 14px; height: 14px; padding: 0; margin: 0;
+  border: 0; background: transparent; cursor: pointer;
+  color: rgba(126,184,212,0.35); font-size: 12px; line-height: 1;
+}
+.card .skill-row .star:hover { color: var(--ember); }
+.card .skill-row.starred .star { color: var(--ember); }
+.card .skill-row .lbl { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .skill-row .val { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .skill-row .bar {
+  grid-column: 1 / -1; height: 2px; margin: 0;
+  background: rgba(126,184,212,0.12);
+}
+.card .skill-row .bar span { background: linear-gradient(90deg, var(--frost), var(--ember)); }
+.card .skill-row.hot .lbl, .card .skill-row.hot .val { color: var(--ember); }
+.card .skill-row.hot .bar span { background: var(--ember); }
+.card .skill-row.starred .lbl, .card .skill-row.starred .val { color: var(--ember); }
+.card .skill-row.starred .bar span { background: var(--ember); }
+.card .skill-row.starred.capped .lbl,
+.card .skill-row.starred.capped .val { color: var(--warn); }
+.card .skill-row.starred.capped .star { color: var(--warn); }
+.card .skill-row.starred.capped .bar span { background: var(--warn); }
+.card .skill-row .cap-alert,
+.card .card-tab .cap-alert {
+  display: inline-block; margin-right: 3px;
+  color: var(--warn); font-weight: 700; font-size: 11px; line-height: 1;
+  vertical-align: -1px;
+}
+.card .equip-panel {
+  display: flex; flex-direction: column;
+  flex: 1; min-height: 0; gap: 0;
+}
+.card .equip-scroll {
+  flex: 1; min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+.card .equip-list { display: flex; flex-direction: column; gap: 5px; }
+.card .equip-row {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: center;
+  font-size: 11px; padding: 4px 0;
+  border-bottom: 1px solid rgba(126,184,212,0.08);
+}
+.card .equip-row:last-child { border-bottom: 0; }
+.card .equip-row .lbl { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 1 / -1; }
+.card .equip-row .meta, #kitModal .kit-item .meta { display: flex; min-width: 0; white-space: pre; }
+.card .equip-row .meta .slots, #kitModal .kit-item .meta .slots { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#kitModal .kit-item .meta { grid-column: 1 / -1; grid-row: 2; }
+#kitModal .kit-item .change { grid-column: 3; min-width: 34px; text-align: right; }
+.change { color: var(--faint); font-weight: 700; font-variant-numeric: tabular-nums; }
+.change.up { color: #8fc79a; }
+.change.down { color: #d98a7a; }
+.unsuited { color: #d98a7a; }
+.card .equip-row.worn .lbl { color: var(--ember); }
+.card .equip-row .meta .worn-tag { color: var(--ember); font-weight: 700; }
+.card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .equip-row .recall {
+  font-size: 10px; padding: 2px 7px; border-radius: 4px;
+  border: 1px solid rgba(126,184,212,0.28); background: rgba(0,0,0,0.25);
+  color: var(--ink); cursor: pointer;
+}
+.card .equip-row .recall:hover { border-color: var(--ember-dim); color: var(--ember); }
+.card .equip-empty { font-size: 12px; color: var(--faint); margin: 4px 0 0; }
+.card .equip-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 0 0 6px;
+}
+.card .equip-head .title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
+.card .equip-pending { font-size: 10px; color: var(--ember); margin: 0 0 6px; line-height: 1.35; }
+.card .equip-row:not(.worn) .lbl, .card .equip-row:not(.worn) .val { opacity: 0.6; }
+.card .equip-row .recall:disabled { opacity: 0.45; cursor: default; }
+.card .equip-footer {
+  flex: none;
+  padding-top: 8px;
+  margin-top: 6px;
+  border-top: 1px solid rgba(126,184,212,0.16);
+}
+.card .equip-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.card .equip-actions .btn { font-size: 11px; padding: 5px 10px; }
+.card .equip-hint { font-size: 10px; color: var(--faint); margin: 6px 0 0; line-height: 1.35; }
+
+.card .shot:has(img) { cursor: zoom-in; }
+.card .shot:has(img):hover {
+  border-color: rgba(224,161,90,0.45);
+  box-shadow: 0 0 0 1px rgba(224,161,90,0.2);
+}

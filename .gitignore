@@ -1,0 +1,11 @@
+build/
+dist/
+vcpkg_installed/
+.vs/
+*.user
+build.local.sh
+tools/**/bin/
+tools/**/obj/
+*.pex
+.cursor/*.log
+tools/PluginGen/.nuget-packages/

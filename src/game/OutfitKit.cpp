@@ -1,0 +1,1201 @@
+#include "game/OutfitKit.h"
+
+#include "Debug.h"
+#include "game/GearTrace.h"
+#include "game/Nff.h"
+#include "game/Park.h"
+#include "game/Task.h"
+#include "mission/GearLoot.h"
+#include "mission/Score.h"
+#include "mission/Scoring.h"
+#include "model/FormRef.h"
+#include "model/Slots.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <format>
+#include <memory>
+#include <mutex>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace nffa::game {
+    namespace {
+        constexpr RE::FormID kMainQuest = 0x801;
+        constexpr const char* kEsp = "NFFAdventures.esp";
+        constexpr const char* kMainScript = "nffa_MainQuest";
+
+        bool IsWornByPlayer(RE::TESBoundObject* obj) {
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!player || !obj) {
+                return false;
+            }
+            if (auto* armor = obj->As<RE::TESObjectARMO>()) {
+                using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
+                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                for (std::uint32_t bit = 0; bit < 32; ++bit) {
+                    if ((mask & (1u << bit)) == 0) {
+                        continue;
+                    }
+                    // GetWornArmor wants a biped bitmask (1<<bit), not a BIPED_OBJECT index.
+                    if (player->GetWornArmor(static_cast<Slot>(1u << bit)) == armor) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (obj->As<RE::TESObjectWEAP>()) {
+                return player->GetEquippedObject(true) == obj || player->GetEquippedObject(false) == obj;
+            }
+            return false;
+        }
+
+        bool IsSendableGear(RE::TESForm* form) {
+            if (!form) {
+                return false;
+            }
+            if (auto* armor = form->As<RE::TESObjectARMO>()) {
+                if (!armor->GetPlayable()) {
+                    return false;
+                }
+                if (static_cast<std::uint32_t>(armor->GetSlotMask().get()) == 0) {
+                    return false;
+                }
+                return true;
+            }
+            if (auto* weap = form->As<RE::TESObjectWEAP>()) {
+                return weap->GetPlayable();
+            }
+            return false;
+        }
+
+        const char* GearKind(RE::TESForm* form) {
+            if (form && form->As<RE::TESObjectARMO>()) {
+                return "Armor";
+            }
+            if (form && form->As<RE::TESObjectWEAP>()) {
+                return "Weapon";
+            }
+            return "Gear";
+        }
+
+        const char* GearTypeName(const RE::TESForm* form) {
+            if (const auto* armor = form->As<RE::TESObjectARMO>()) {
+                constexpr auto kJewelry = mission::SlotBit(35) | mission::SlotBit(36);
+                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                if (mask != 0 && (mask & ~kJewelry) == 0) {
+                    return "Jewelry";
+                }
+            }
+            switch (mission::GearClassOf(form)) {
+            case mission::GearClass::HeavyArmor:
+                return "Heavy armor";
+            case mission::GearClass::LightArmor:
+                return "Light armor";
+            case mission::GearClass::Shield:
+                return "Shield";
+            case mission::GearClass::OneHanded:
+                return "One-handed";
+            case mission::GearClass::TwoHanded:
+                return "Two-handed";
+            case mission::GearClass::Bow:
+                return "Bow";
+            case mission::GearClass::Staff:
+                return "Staff";
+            default:
+                return "Clothing";
+            }
+        }
+
+        bool TakesBothHands(const RE::TESForm* form) {
+            const auto cls = mission::GearClassOf(form);
+            return cls == mission::GearClass::TwoHanded || cls == mission::GearClass::Bow;
+        }
+
+        // Power of everything they would take off to use this.
+        float ReplacedValue(const mission::Kit& worn, const RE::TESForm* form) {
+            float replaced = 0.0f;
+            const auto* armor = form->As<RE::TESObjectARMO>();
+            const bool shield = armor && armor->IsShield();
+            if (armor) {
+                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
+                for (const auto& copy : worn.armor) {
+                    if ((static_cast<std::uint32_t>(copy.form->GetSlotMask().get()) & mask) != 0) {
+                        replaced += copy.value;
+                    }
+                }
+                if (!shield) {
+                    return replaced;
+                }
+            }
+            if (!armor && TakesBothHands(form)) {
+                for (const auto& copy : worn.weapons) {
+                    replaced += copy.value;
+                }
+                for (const auto& copy : worn.armor) {
+                    replaced += copy.form->IsShield() ? copy.value : 0.0f;
+                }
+                return replaced;
+            }
+            float hand = 0.0f;
+            for (const auto& copy : worn.weapons) {
+                // A shield only pushes out a weapon that needs both hands.
+                if (!shield || TakesBothHands(copy.form)) {
+                    hand = std::max(hand, copy.value);
+                }
+            }
+            return replaced + hand;
+        }
+
+        // Whoever the rows are valued for.
+        struct RowContext {
+            mission::Wearer who;
+            mission::Kit kit;  // what missions score
+            bool hasActor = false;
+            mission::GearScoring cfg = mission::CurrentScoring()->gear;
+
+            explicit RowContext(RE::Actor* actor) {
+                if (actor) {
+                    hasActor = true;
+                    who = mission::WearerOf(actor);
+                    kit = MissionKit(actor);
+                }
+            }
+        };
+
+        nlohmann::json GearRow(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
+            const RowContext& ctx) {
+            const auto values = mission::GearCopyValues(form, count, entry, ctx.who);
+            const float value = values.empty() ? 0.0f : values.front();
+            const auto ref = model::RefOf(form);
+            const char* name = form->GetName();
+            const auto* armor = form->As<RE::TESObjectARMO>();
+            nlohmann::json row = {
+                { "slots", armor ? model::SlotNames(static_cast<std::uint32_t>(armor->GetSlotMask().get()))
+                                 : std::string{} },
+                { "name", name && name[0] ? name : "Unknown" },
+                { "kind", GearKind(form) },
+                { "type", GearTypeName(form) },
+                { "count", count },
+                { "value", value },
+                { "formId", form->GetFormID() },
+                { "plugin", ref.plugin },
+                { "localId", ref.localId },
+            };
+            if (ctx.hasActor) {
+                row["suits"] = std::lround(mission::Suitability(mission::GearClassOf(form), ctx.who, ctx.cfg) * 100.0f);
+                row["change"] = value - ReplacedValue(ctx.kit, form);
+            }
+            return row;
+        }
+
+        // Custom enchantments and tempering live on the copy, not the item.
+        bool HasImprovedCopy(const RE::InventoryEntryData* entry) {
+            if (entry && entry->extraLists) {
+                for (const auto* list : *entry->extraLists) {
+                    if (list && (list->HasType<RE::ExtraEnchantment>() || list->HasType<RE::ExtraHealth>())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        void SortGearRows(nlohmann::json& arr) {
+            std::sort(arr.begin(), arr.end(), [](const nlohmann::json& a, const nlohmann::json& b) {
+                const float va = a.value("value", 0.0f);
+                const float vb = b.value("value", 0.0f);
+                if (va != vb) {
+                    return va > vb;
+                }
+                return a.value("name", "") < b.value("name", "");
+            });
+        }
+
+        std::int32_t CountOn(RE::TESObjectREFR* container, RE::TESBoundObject* obj) {
+            if (!container || !obj) {
+                return 0;
+            }
+            const auto inv = container->GetInventory();
+            if (const auto it = inv.find(obj); it != inv.end()) {
+                return it->second.first;
+            }
+            return 0;
+        }
+
+        class StringCallback final : public RE::BSScript::IStackCallbackFunctor {
+        public:
+            explicit StringCallback(std::function<void(std::string)> cb) : cb_(std::move(cb)) {}
+
+            void operator()(RE::BSScript::Variable result) override {
+                std::string msg = "Refresh failed";
+                if (result.GetType().IsString()) {
+                    msg = std::string(result.GetString());
+                } else if (result.GetType().IsBool()) {
+                    msg = result.GetBool() ? "ok" : "Refresh failed";
+                }
+                if (cb_) {
+                    cb_(std::move(msg));
+                }
+            }
+
+            void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+        private:
+            std::function<void(std::string)> cb_;
+        };
+
+        void CallRefreshPapyrus(RE::Actor* actor, std::function<void(std::string)> done) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* quest = data ? data->LookupForm<RE::TESQuest>(kMainQuest, kEsp) : nullptr;
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (!quest || !vm || !actor) {
+                if (done) {
+                    done("Outfit refresh unavailable");
+                }
+                return;
+            }
+            auto* policy = vm->GetObjectHandlePolicy();
+            if (!policy) {
+                if (done) {
+                    done("Outfit refresh unavailable");
+                }
+                return;
+            }
+            const auto handle = policy->GetHandleForObject(quest->GetFormType(), quest);
+            if (!handle || handle == static_cast<RE::VMHandle>(0)) {
+                if (done) {
+                    done("Outfit refresh unavailable");
+                }
+                return;
+            }
+            RE::BSTSmartPointer<RE::BSScript::Object> object;
+            if (!vm->FindBoundObject(handle, kMainScript, object) || !object) {
+                if (done) {
+                    done("Outfit refresh unavailable");
+                }
+                return;
+            }
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(actor));
+            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(
+                new StringCallback(done));
+            if (!vm->DispatchMethodCall(object, "RefreshNormalOutfitFromChest", args, callback)) {
+                logger::warn("OutfitKit: DispatchMethodCall RefreshNormalOutfitFromChest failed");
+                if (done) {
+                    done("Could not refresh adventure outfit");
+                }
+            }
+        }
+
+        // Armor kit storage: NFF Normal chest when present, otherwise the follower.
+        RE::TESObjectREFR* ArmorKitContainer(RE::Actor* actor) {
+            if (!actor) {
+                return nullptr;
+            }
+            if (auto* chest = NormalOutfitChest(actor)) {
+                return chest;
+            }
+            return actor;
+        }
+
+        // Weapons always live on the follower; armor uses the chest when present.
+        RE::TESObjectREFR* KitContainerFor(RE::Actor* actor, RE::TESForm* form) {
+            if (!actor || !form) {
+                return nullptr;
+            }
+            if (form->As<RE::TESObjectWEAP>()) {
+                return actor;
+            }
+            return ArmorKitContainer(actor);
+        }
+
+        // Move copies between containers with their extra data, so custom enchantments, tempering
+        // and names survive. bestFirst picks improved copies first; otherwise plain ones go first.
+        // Returns how many moved.
+        std::int32_t MoveCopies(RE::TESObjectREFR* from, RE::TESObjectREFR* to, RE::TESBoundObject* bound,
+                                std::int32_t count, bool bestFirst) {
+            if (!from || !to || !bound) {
+                return 0;
+            }
+            const auto reason = to->IsPlayerRef() ? RE::ITEM_REMOVE_REASON::kRemove
+                                                  : RE::ITEM_REMOVE_REASON::kStoreInContainer;
+            std::int32_t moved = 0;
+            for (; moved < count; ++moved) {
+                const auto inv = from->GetInventory([&](RE::TESBoundObject& obj) { return &obj == bound; });
+                const auto it = inv.find(bound);
+                if (it == inv.end() || it->second.first <= 0) {
+                    break;
+                }
+                RE::ExtraDataList* pick = nullptr;
+                int pickRank = 0;
+                bool havePick = false;
+                std::int32_t listed = 0;
+                const auto consider = [&](RE::ExtraDataList* list, int rank) {
+                    if (!havePick || (bestFirst ? rank > pickRank : rank < pickRank)) {
+                        pick = list;
+                        pickRank = rank;
+                        havePick = true;
+                    }
+                };
+                if (const auto& entry = it->second.second; entry && entry->extraLists) {
+                    for (auto* list : *entry->extraLists) {
+                        if (!list) {
+                            continue;
+                        }
+                        listed += std::max(1, list->GetCount());
+                        consider(list, mission::CopyRank(list));
+                    }
+                }
+                if (it->second.first > listed) {
+                    consider(nullptr, 0);
+                }
+                from->RemoveItem(bound, 1, reason, pick, to);
+            }
+            return moved;
+        }
+
+        // Equip the most improved copy. Not locked on, so NFF and other mods can still change it.
+        void EquipGear(RE::Actor* actor, RE::TESBoundObject* obj) {
+            auto* mgr = RE::ActorEquipManager::GetSingleton();
+            if (!mgr || !actor || !obj) {
+                return;
+            }
+            const auto inv = actor->GetInventory([&](RE::TESBoundObject& o) { return &o == obj; });
+            const auto it = inv.find(obj);
+            if (it == inv.end() || it->second.first <= 0) {
+                return;
+            }
+            mgr->EquipObject(actor, obj, mission::BestCopy(it->second.second.get()), 1, nullptr, false, false, false,
+                             true);
+        }
+
+        // Diziet's undressing mod holds this on NPCs while they are in a bathing area.
+        bool IsBathing(RE::Actor* actor) {
+            constexpr RE::FormID kUndressEffect = 0x800;
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* effect =
+                data ? data->LookupForm<RE::EffectSetting>(kUndressEffect, "dz_undress_common.esp") : nullptr;
+            auto* target = effect ? actor->AsMagicTarget() : nullptr;
+            return target && target->HasMagicEffect(effect);
+        }
+
+        bool CanEquipNow(RE::Actor* actor) {
+            constexpr RE::FormID kWerewolfBeastRace = 0xCDD84;
+            const auto* race = actor ? actor->GetRace() : nullptr;
+            return actor && actor->Is3DLoaded() && !actor->IsDead() && !actor->IsInCombat() &&
+                   !(race && race->GetFormID() == kWerewolfBeastRace) && !IsBathing(actor);
+        }
+
+        // --- Dressing from the Normal chest ---
+        // One rebuild at a time per follower: overlapping runs interleave Revert/AddForm on the
+        // same leveled list. Followers without 3D can't be dressed, so they wait for TickOutfits.
+        struct DressJob {
+            std::uint64_t token = 0;
+            int attempts = 0;
+            bool again = false;  // chest changed while running
+            std::chrono::steady_clock::time_point started;
+            std::function<void(std::string)> done;
+        };
+        constexpr int kMaxDressAttempts = 3;
+        constexpr auto kDressTimeout = std::chrono::seconds(30);
+
+        std::mutex g_dressMx;
+        std::uint64_t g_dressToken = 0;
+        std::unordered_map<RE::FormID, DressJob> g_dressing;
+        std::unordered_map<RE::FormID, int> g_waiting;  // formId -> attempts so far
+        // Their kit changed while they couldn't be dressed; do it once they are loaded and free.
+        std::unordered_set<RE::FormID> g_equipWaiting;
+        // KeepGear skipped a re-dress that may have been meant to put clothes back on. Not saved: their
+        // next body rebuild queues them again.
+        std::unordered_set<RE::FormID> g_bare;
+        std::unordered_map<RE::FormID, std::chrono::steady_clock::time_point> g_bareDressed;
+        // In case another mod keeps taking the gear off.
+        constexpr auto kBareCooldown = std::chrono::seconds(20);
+
+        bool IsWearing(RE::Actor* actor, RE::TESBoundObject* obj) {
+            const auto inv = actor->GetInventory([&](RE::TESBoundObject& o) { return &o == obj; });
+            const auto it = inv.find(obj);
+            return it != inv.end() && it->second.second && it->second.second->IsWorn();
+        }
+
+        // Dismissed and not away on a mission. NFF and the engine look after party members.
+        bool IsAtHome(RE::Actor* actor) {
+            return actor && IsNffFollower(actor) && !actor->IsDead() && !IsInPlayerParty(actor) &&
+                   !IsParked(actor->GetFormID()) && !IsInHoldingCell(actor);
+        }
+
+        bool WearsBodyPiece(RE::Actor* actor) {
+            return actor->GetWornArmor(RE::BGSBipedObjectForm::BipedObjectSlot::kBody) != nullptr;
+        }
+
+        // What Take unused leaves them with: the best kit out of the pieces the board can move.
+        mission::Kit KeptKit(RE::Actor* actor) {
+            auto kit = mission::CollectKit(actor, NormalOutfitChest(actor));
+            std::erase_if(kit.armor, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            std::erase_if(kit.weapons, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            return mission::PickBestKit(kit);
+        }
+
+        // Adds worn armor the board can't move, where the kit leaves its slots free. Custom followers come
+        // with such pieces, and nothing we do takes them off.
+        mission::Kit WithFixedGear(mission::Kit kit, RE::Actor* actor) {
+            std::uint32_t used = 0;
+            for (const auto& copy : kit.armor) {
+                used |= static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
+            }
+            // No chest filter: fixed pieces usually live only in the follower's own inventory.
+            for (const auto& copy : mission::CollectWornKit(actor, nullptr).armor) {
+                const auto slots = static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
+                if (!IsSendableGear(copy.form) && (slots & used) == 0) {
+                    used |= slots;
+                    kit.armor.push_back(copy);
+                }
+            }
+            return kit;
+        }
+
+        // The part of a best kit that can be on at the same time: one weapon, one ring (the second would
+        // replace the first), and no shield next to a weapon that takes both hands.
+        mission::Kit WearTogether(mission::Kit best) {
+            if (best.weapons.size() > 1) {
+                best.weapons.resize(1);
+            }
+            const bool bothHands = !best.weapons.empty() && TakesBothHands(best.weapons.front().form);
+            bool ring = false;
+            std::erase_if(best.armor, [&](const auto& copy) {
+                const auto slots = static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
+                return (bothHands && copy.form->IsShield()) ||
+                       ((slots & model::kRingBit) != 0 && std::exchange(ring, true));
+            });
+            return best;
+        }
+
+        // Put on the best kit they carry. Only touches what isn't on yet, and never picks two pieces
+        // that push each other off, so running it again changes nothing.
+        void EquipBestKit(RE::Actor* actor, const char* reason) {
+            auto kit = mission::CollectKit(actor, nullptr);
+            std::erase_if(kit.armor, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            std::erase_if(kit.weapons, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            // With an NFF outfit, armor belongs to NFF. The faction works before the chest cache is rebuilt.
+            if (FollowerSlot(actor) >= 0) {
+                kit.armor.clear();
+            }
+            const auto best = WearTogether(mission::PickBestKit(kit));  // highest value first
+            const auto worn = mission::CollectWornKit(actor, nullptr);
+            // By value as well as form: they may be wearing a plain copy of an improved piece.
+            const auto isOn = [](const auto& copies, const auto& want) {
+                return std::ranges::any_of(
+                    copies, [&](const auto& w) { return w.form == want.form && w.value >= want.value; });
+            };
+
+            std::string names;
+            const auto wear = [&](RE::TESBoundObject* obj) {
+                EquipGear(actor, obj);
+                const char* name = obj->GetName();
+                names += (names.empty() ? "" : ", ") + std::string(name && name[0] ? name : "Unknown");
+            };
+            for (const auto& copy : best.armor) {
+                if (!isOn(worn.armor, copy)) {
+                    wear(copy.form);
+                }
+            }
+            if (!best.weapons.empty() && !isOn(worn.weapons, best.weapons.front())) {
+                wear(best.weapons.front().form);
+            }
+            if (!names.empty()) {
+                logger::info("OutfitKit: {:08X} {} put on: {}", actor->GetFormID(), reason, names);
+            }
+        }
+
+        void EquipOrQueue(RE::Actor* actor, const char* reason) {
+            // May be undressed on purpose, such as in an OStim scene: CheckBare finds out first. Waiting as
+            // well, in case another mod dresses them afterwards in what they wore before.
+            if (IsAtHome(actor) && FollowerSlot(actor) < 0 && !WearsBodyPiece(actor)) {
+                {
+                    std::lock_guard lock(g_dressMx);
+                    g_equipWaiting.insert(actor->GetFormID());
+                }
+                QueueIfBare(actor->GetFormID());
+                return;
+            }
+            if (CanEquipNow(actor)) {
+                EquipBestKit(actor, reason);
+                return;
+            }
+            std::lock_guard lock(g_dressMx);
+            g_equipWaiting.insert(actor->GetFormID());
+        }
+
+        // Passes on whether they are in an OStim scene. False if it can't be asked: then they aren't.
+        bool AskInScene(RE::Actor* actor, std::function<void(bool)> done) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            if (!vm || !data || !data->LookupModByName("OStim.esp")) {
+                return false;
+            }
+            RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(
+                new StringCallback([done = std::move(done)](std::string result) { done(result == "ok"); }));
+            auto* args = RE::MakeFunctionArguments(static_cast<RE::Actor*>(actor));
+            return vm->DispatchStaticCall("OActor", "IsInOStim", args, callback);
+        }
+
+        bool CanDressBare(RE::Actor* actor) { return IsAtHome(actor) && CanEquipNow(actor); }
+
+        bool RecentlyDressed(RE::FormID id) {  // g_dressMx held
+            const auto it = g_bareDressed.find(id);
+            return it != g_bareDressed.end() && std::chrono::steady_clock::now() - it->second < kBareCooldown;
+        }
+
+        void DressBare(RE::FormID id) {
+            auto* actor = ActorByFormId(id);
+            if (!actor || !CanDressBare(actor) || WearsBodyPiece(actor)) {
+                return;  // still queued: the next tick decides
+            }
+            {
+                std::lock_guard lock(g_dressMx);
+                if (g_bare.erase(id) == 0) {
+                    return;  // another check got here first
+                }
+                g_bareDressed[id] = std::chrono::steady_clock::now();
+            }
+            EquipBestKit(actor, "found undressed,");
+            TraceGear(actor, "found undressed");
+        }
+
+        // Someone undressed on purpose stays queued until they are done.
+        void CheckBare(RE::FormID id) {
+            auto* actor = ActorByFormId(id);
+            const bool drop = !actor || actor->IsDead() || !IsNffFollower(actor) || IsInPlayerParty(actor) ||
+                              FollowerSlot(actor) >= 0 || WearsBodyPiece(actor);
+            {
+                std::lock_guard lock(g_dressMx);
+                if (drop) {
+                    g_bare.erase(id);
+                    return;
+                }
+                if (!g_bare.contains(id) || RecentlyDressed(id)) {
+                    return;
+                }
+            }
+            if (!CanDressBare(actor)) {
+                return;
+            }
+            const bool asked = AskInScene(actor, [id](bool inScene) {
+                if (!inScene) {
+                    RunOnGame([id] { DressBare(id); });
+                }
+            });
+            if (!asked) {
+                DressBare(id);
+            }
+        }
+
+        int WornOutfitCategory(RE::Actor* actor) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* fac = data ? data->LookupForm<RE::TESFaction>(kNffOutTypeFac, kNffEsp) : nullptr;
+            return fac ? actor->GetFactionRank(fac, false) : -1;
+        }
+
+        // Equip any best-kit armor the outfit swap handed over but left off.
+        // Returns the names of pieces still not worn.
+        std::vector<std::string> FinishDressing(RE::Actor* actor, RE::TESObjectREFR* chest) {
+            auto kit = mission::CollectKit(actor, chest);
+            std::erase_if(kit.armor, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            kit.weapons.clear();
+            const auto best = mission::PickBestKit(kit);
+
+            std::vector<std::string> off;
+            std::unordered_map<RE::TESObjectARMO*, int> seen;
+            auto* mgr = RE::ActorEquipManager::GetSingleton();
+            for (const auto& copy : best.armor) {
+                auto* armor = copy.form;
+                if (seen[armor]++ > 0 || IsWearing(actor, armor)) {
+                    continue;
+                }
+                const bool has = CountOn(actor, armor) > 0;
+                if (has && mgr) {
+                    // Not locked on, so NFF and other mods can still change them later.
+                    mgr->EquipObject(actor, armor, nullptr, 1, nullptr, false, false, false, true);
+                }
+                const bool worn = has && IsWearing(actor, armor);
+                logger::info("OutfitKit: {:08X} left off {:08X} '{}' inInventory={} wornNow={}",
+                    actor->GetFormID(), armor->GetFormID(), armor->GetName(), has, worn);
+                if (!worn) {
+                    const char* name = armor->GetName();
+                    off.emplace_back(name && name[0] ? name : "Unknown");
+                }
+            }
+            return off;
+        }
+
+        void StartDress(RE::FormID id, int attempts, std::function<void(std::string)> done);
+
+        void FinishDress(RE::FormID id, std::uint64_t token, std::string result) {
+            DressJob job;
+            {
+                std::lock_guard lock(g_dressMx);
+                const auto it = g_dressing.find(id);
+                if (it == g_dressing.end() || it->second.token != token) {
+                    return;  // superseded, or from before a save was loaded
+                }
+                job = std::move(it->second);
+                g_dressing.erase(it);
+            }
+            if (job.again) {
+                StartDress(id, 0, std::move(job.done));
+                return;
+            }
+
+            auto* actor = ActorByFormId(id);
+            auto* chest = NormalOutfitChest(actor);
+            const bool ok = result.starts_with("ok");
+            const bool loaded = actor && actor->Is3DLoaded();
+            bool wait = false;
+            int attempts = job.attempts;
+            if (ok && actor && !loaded) {
+                wait = true;
+                result = "Outfit saved - they will change when you are next near them";
+            } else if (ok && actor && chest) {
+                const auto off = FinishDressing(actor, chest);
+                if (!off.empty()) {
+                    std::string names;
+                    for (const auto& name : off) {
+                        names += (names.empty() ? "" : ", ") + name;
+                    }
+                    result = "Not wearing: " + names;
+                    wait = ++attempts < kMaxDressAttempts;
+                }
+            } else if (result == "They are busy" || result == "Finish talking first") {
+                wait = true;
+                result += " - they will change afterwards";
+            }
+            if (wait) {
+                std::lock_guard lock(g_dressMx);
+                g_waiting[id] = attempts;
+            }
+            logger::info("OutfitKit: dress {:08X} result='{}' loaded={} nffCategory={} attempt={} retry={}", id,
+                result, loaded, actor ? WornOutfitCategory(actor) : -1, job.attempts + 1, wait);
+            TraceGear(actor, "NFF outfit rebuilt");
+            if (job.done) {
+                job.done(std::move(result));
+            }
+        }
+
+        void StartDress(RE::FormID id, int attempts, std::function<void(std::string)> done) {
+            auto* actor = ActorByFormId(id);
+            if (!actor) {
+                if (done) {
+                    done("Follower unavailable");
+                }
+                return;
+            }
+            std::uint64_t token = 0;
+            {
+                std::lock_guard lock(g_dressMx);
+                const auto now = std::chrono::steady_clock::now();
+                if (const auto it = g_dressing.find(id);
+                    it != g_dressing.end() && now - it->second.started < kDressTimeout) {
+                    it->second.again = true;
+                    if (done) {
+                        it->second.done = std::move(done);  // one report for the combined change
+                    }
+                    return;
+                }
+                token = ++g_dressToken;
+                g_dressing[id] = { token, attempts, false, now, std::move(done) };
+            }
+            CallRefreshPapyrus(actor, [id, token](std::string result) {
+                RunOnGame([id, token, result = std::move(result)] { FinishDress(id, token, result); });
+            });
+        }
+
+        // Never swaps an outfit mid OStim scene: they wait in g_waiting until it ends.
+        void DressUnlessInScene(RE::FormID id, int attempts, std::function<void(std::string)> done) {
+            auto* actor = ActorByFormId(id);
+            auto shared = std::make_shared<std::function<void(std::string)>>(std::move(done));
+            const bool asked = actor && AskInScene(actor, [id, attempts, shared](bool inScene) {
+                RunOnGame([id, attempts, shared, inScene] {
+                    if (!inScene) {
+                        StartDress(id, attempts, std::move(*shared));
+                        return;
+                    }
+                    {
+                        std::lock_guard lock(g_dressMx);
+                        g_waiting[id] = attempts;
+                    }
+                    if (*shared) {
+                        (*shared)("Outfit saved - they will change when their scene ends");
+                    }
+                });
+            });
+            if (!asked) {
+                StartDress(id, attempts, std::move(*shared));
+            }
+        }
+    }
+
+    bool HasNormalOutfitChest(RE::Actor* actor) {
+        return NormalOutfitChest(actor) != nullptr;
+    }
+
+    bool HasAdventureKit(RE::Actor* actor) {
+        // Inventory always works when there is no Normal chest.
+        return actor && IsNffFollower(actor);
+    }
+
+    void MarkEquipped(nlohmann::json& rows, RE::Actor* actor) {
+        struct Copies {
+            int count = 0;
+            float value = 0.0f;
+        };
+        const auto countUp = [](const mission::Kit& kit) {
+            std::unordered_map<RE::FormID, Copies> byForm;
+            const auto add = [&](const auto& copies) {
+                for (const auto& copy : copies) {
+                    auto& c = byForm[copy.form->GetFormID()];
+                    ++c.count;
+                    c.value = std::max(c.value, copy.value);
+                }
+            };
+            add(kit.armor);
+            add(kit.weapons);
+            return byForm;
+        };
+        const auto scored = countUp(MissionKit(actor));
+        const auto kept = countUp(WithFixedGear(KeptKit(actor), actor));
+        for (auto& row : rows) {
+            const auto id = row.value("formId", 0u);
+            const auto it = kept.find(id);
+            const bool on = it != kept.end();
+            row["equipped"] = on;
+            row["equippedCount"] = on ? it->second.count : 0;
+            row["inReserve"] = on && !scored.contains(id);
+            if (on) {
+                row["value"] = it->second.value;
+                row.erase("change");
+            }
+        }
+    }
+
+    mission::Kit MissionKit(RE::Actor* actor) {
+        return WithFixedGear(WearTogether(KeptKit(actor)), actor);
+    }
+
+    bool IsOutfitPending(RE::Actor* actor) {
+        if (!actor) {
+            return false;
+        }
+        const auto id = actor->GetFormID();
+        std::lock_guard lock(g_dressMx);
+        return g_waiting.contains(id) || g_dressing.contains(id) || g_equipWaiting.contains(id);
+    }
+
+    nlohmann::json AdventureKitJson(RE::Actor* actor) {
+        nlohmann::json arr = nlohmann::json::array();
+        if (!actor) {
+            return arr;
+        }
+        const RowContext ctx(actor);
+        auto* armorContainer = ArmorKitContainer(actor);
+        if (armorContainer) {
+            for (const auto& [form, pair] : armorContainer->GetInventory()) {
+                if (!form || pair.first <= 0 || !form->As<RE::TESObjectARMO>()) {
+                    continue;
+                }
+                // Chest pieces are worn as base forms, so custom enchantments don't count.
+                arr.push_back(GearRow(form, pair.first, armorContainer == actor ? pair.second.get() : nullptr, ctx));
+            }
+        }
+        // Weapons always from inventory (even when a Normal chest exists).
+        for (const auto& [form, pair] : actor->GetInventory()) {
+            if (!form || pair.first <= 0 || !form->As<RE::TESObjectWEAP>()) {
+                continue;
+            }
+            arr.push_back(GearRow(form, pair.first, pair.second.get(), ctx));
+        }
+        MarkEquipped(arr, actor);
+        // Items the board can't move are listed only while they add Power.
+        arr.erase(std::remove_if(arr.begin(), arr.end(),
+                      [](const nlohmann::json& row) {
+                          return !row.value("equipped", false) &&
+                                 !IsSendableGear(RE::TESForm::LookupByID(row.value("formId", 0u)));
+                      }),
+            arr.end());
+        SortGearRows(arr);
+        return arr;
+    }
+
+    nlohmann::json SuitsJson(RE::Actor* actor) {
+        const auto who = mission::WearerOf(actor);
+        const auto cfg = mission::CurrentScoring()->gear;
+        const auto pct = [&](mission::GearClass cls) {
+            return std::lround(mission::Suitability(cls, who, cfg) * 100.0f);
+        };
+        const auto style = mission::ArmorStyle(who);
+        return { { "best", style == mission::GearClass::Cloth        ? "robes and staves"
+                           : style == mission::GearClass::LightArmor ? "light armor"
+                                                                     : "heavy armor" },
+            { "heavy", pct(mission::GearClass::HeavyArmor) }, { "light", pct(mission::GearClass::LightArmor) } };
+    }
+
+    nlohmann::json PlayerGearJson(RE::Actor* follower) {
+        const RowContext ctx(follower);
+        const bool viaChest = follower && NormalOutfitChest(follower);
+        nlohmann::json arr = nlohmann::json::array();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return arr;
+        }
+        auto* changes = player->GetInventoryChanges();
+        if (!changes || !changes->entryList) {
+            return arr;
+        }
+        for (auto* entry : *changes->entryList) {
+            if (!entry || !entry->object || entry->countDelta <= 0) {
+                continue;
+            }
+            auto* bound = entry->object->As<RE::TESBoundObject>();
+            if (!bound || !IsSendableGear(bound)) {
+                continue;
+            }
+            if (IsWornByPlayer(bound)) {
+                continue;
+            }
+            // Keep one spare if the form is also worn as a different instance is rare;
+            // IsEquipped on base form already blocked worn stacks.
+            // Chest armor is worn as its base item, so show what they will really get.
+            const bool plain = viaChest && bound->As<RE::TESObjectARMO>();
+            auto row = GearRow(bound, entry->countDelta, plain ? nullptr : entry, ctx);
+            row["plainOnly"] = plain && HasImprovedCopy(entry);
+            row["favorite"] = entry->IsFavorited();
+            arr.push_back(std::move(row));
+        }
+        SortGearRows(arr);
+        return arr;
+    }
+
+    std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count) {
+        if (count < 1) {
+            count = 1;
+        }
+        auto* actor = ActorByFormId(followerFormId);
+        if (!actor || !IsNffFollower(actor)) {
+            return "Not an NFF follower";
+        }
+        auto* form = RE::TESForm::LookupByID(itemFormId);
+        auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+        if (!bound || !IsSendableGear(bound)) {
+            return "That item cannot go in the adventure kit";
+        }
+        auto* container = KitContainerFor(actor, bound);
+        if (!container) {
+            return "No kit storage";
+        }
+        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
+        if (IsWornByPlayer(bound)) {
+            return "Unequip it first";
+        }
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return "No player";
+        }
+        const auto have = CountOn(player, bound);
+        if (have < count) {
+            return "You do not have that many";
+        }
+        MoveCopies(player, container, bound, count, true);
+        if (!viaChest) {
+            EquipOrQueue(actor, "sent gear,");
+        }
+        const char* name = actor->GetDisplayFullName();
+        const char* dest = bound->As<RE::TESObjectWEAP>() ? "inventory"
+                                                          : (viaChest ? "Normal chest" : "inventory");
+        logger::info("OutfitKit: sent {:08X} x{} to {:08X} {}", itemFormId, count, followerFormId, dest);
+        return std::format("Sent to {}'s adventure kit", name && name[0] ? name : "follower");
+    }
+
+    std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId,
+                                       std::int32_t count, bool& outNeedsOutfitRefresh) {
+        outNeedsOutfitRefresh = false;
+        if (count < 1) {
+            count = 1;
+        }
+        auto* actor = ActorByFormId(followerFormId);
+        if (!actor || !IsNffFollower(actor)) {
+            return "Not an NFF follower";
+        }
+        auto* form = RE::TESForm::LookupByID(itemFormId);
+        auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+        if (!bound) {
+            return "Unknown item";
+        }
+        auto* container = KitContainerFor(actor, bound);
+        if (!container) {
+            return "No kit storage";
+        }
+        const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return "No player";
+        }
+        const auto have = CountOn(container, bound);
+        if (have < 1) {
+            return "Not in their adventure kit";
+        }
+        const auto take = std::min(count, have);
+        const bool wasWorn = IsWearing(actor, bound);
+        MoveCopies(container, player, bound, take, true);
+        if (wasWorn) {
+            // Their next best piece goes on instead.
+            if (viaChest) {
+                outNeedsOutfitRefresh = true;
+            } else {
+                EquipOrQueue(actor, "recalled gear,");
+            }
+        }
+        const char* src = bound->As<RE::TESObjectWEAP>() ? "inventory"
+                                                        : (viaChest ? "Normal chest" : "inventory");
+        logger::info("OutfitKit: recalled {:08X} x{} from {:08X} {}", itemFormId, take, followerFormId, src);
+        return "Recalled to your inventory";
+    }
+
+    std::string KeepBestAndReturnUnused(std::uint32_t followerFormId, std::int32_t& outReturned,
+                                        bool& outNeedsOutfitRefresh) {
+        outReturned = 0;
+        outNeedsOutfitRefresh = false;
+        auto* actor = ActorByFormId(followerFormId);
+        if (!actor || !IsNffFollower(actor)) {
+            return "Not an NFF follower";
+        }
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return "No player";
+        }
+
+        auto* armorContainer = ArmorKitContainer(actor);
+        if (!armorContainer) {
+            return "No kit storage";
+        }
+        const bool viaChest = armorContainer != static_cast<RE::TESObjectREFR*>(actor);
+
+        std::unordered_map<RE::TESObjectARMO*, std::int32_t> armorCounts;
+        for (const auto& [form, pair] : armorContainer->GetInventory()) {
+            if (!form || pair.first <= 0) {
+                continue;
+            }
+            auto* armor = form->As<RE::TESObjectARMO>();
+            if (!armor || !IsSendableGear(armor)) {
+                continue;
+            }
+            armorCounts[armor] = pair.first;
+        }
+
+        std::unordered_map<RE::TESObjectWEAP*, std::int32_t> weaponCounts;
+        for (const auto& [form, pair] : actor->GetInventory()) {
+            if (!form || pair.first <= 0) {
+                continue;
+            }
+            auto* weap = form->As<RE::TESObjectWEAP>();
+            if (!weap || !IsSendableGear(weap)) {
+                continue;
+            }
+            weaponCounts[weap] = pair.first;
+        }
+
+        const auto best = KeptKit(actor);
+        const auto& keepArmor = best.armor;
+        const auto& keepWeapons = best.weapons;
+        std::unordered_map<RE::TESObjectARMO*, std::int32_t> armorKeepNeed;
+        for (const auto& copy : keepArmor) {
+            ++armorKeepNeed[copy.form];
+        }
+        std::unordered_map<RE::TESObjectWEAP*, std::int32_t> weaponKeepNeed;
+        for (const auto& copy : keepWeapons) {
+            ++weaponKeepNeed[copy.form];
+        }
+
+        // Return surplus / non-kept armor.
+        std::int32_t armorReturned = 0;
+        for (const auto& [armor, have] : armorCounts) {
+            const auto need = armorKeepNeed.contains(armor) ? armorKeepNeed[armor] : 0;
+            const auto give = have - need;
+            if (give > 0) {
+                MoveCopies(armorContainer, player, armor, give, false);
+                armorReturned += give;
+                outReturned += give;
+            }
+        }
+
+        // Return surplus / non-kept weapons from inventory.
+        for (const auto& [weap, have] : weaponCounts) {
+            const auto need = weaponKeepNeed.contains(weap) ? weaponKeepNeed[weap] : 0;
+            const auto give = have - need;
+            if (give > 0) {
+                MoveCopies(actor, player, weap, give, false);
+                outReturned += give;
+            }
+        }
+
+        EquipOrQueue(actor, "returned unused,");
+
+        outNeedsOutfitRefresh = viaChest && (armorReturned > 0 || !keepArmor.empty());
+        logger::info("OutfitKit: keep-best {:08X} returned {} viaChest={}", followerFormId, outReturned,
+            viaChest);
+        if (outReturned <= 0 && keepArmor.empty() && keepWeapons.empty()) {
+            return "No gear to trim";
+        }
+        if (outReturned <= 0) {
+            return "Nothing unused to return";
+        }
+        return std::format("Returned {} unused to you", outReturned);
+    }
+
+    void RefreshAdventureOutfit(std::uint32_t followerFormId, std::function<void(std::string result)> done) {
+        auto* actor = ActorByFormId(followerFormId);
+        if (!actor || !IsNffFollower(actor)) {
+            if (done) {
+                done("Not an NFF follower");
+            }
+            return;
+        }
+        if (!NormalOutfitChest(actor)) {
+            if (done) {
+                done("Create an NFF Normal outfit for them first");
+            }
+            return;
+        }
+        {
+            std::lock_guard lock(g_dressMx);
+            g_waiting.erase(followerFormId);
+        }
+        if (IsBathing(actor)) {
+            {
+                std::lock_guard lock(g_dressMx);
+                g_waiting[followerFormId] = 0;
+            }
+            if (done) {
+                done("Outfit saved - they will change when they are done bathing");
+            }
+            return;
+        }
+        DressUnlessInScene(followerFormId, 0, std::move(done));
+    }
+
+    void TickOutfits() {
+        std::vector<std::pair<RE::FormID, int>> due;
+        {
+            std::lock_guard lock(g_dressMx);
+            for (const auto& [id, attempts] : g_waiting) {
+                if (!g_dressing.contains(id)) {
+                    due.emplace_back(id, attempts);
+                }
+            }
+        }
+        for (const auto& [id, attempts] : due) {
+            auto* actor = ActorByFormId(id);
+            // The chest cache is rebuilt by Papyrus shortly after a load; wait for it.
+            if (!actor || !actor->Is3DLoaded() || actor->IsDead() || actor->IsInCombat() || IsBathing(actor) ||
+                !NormalOutfitChest(actor)) {
+                continue;
+            }
+            {
+                std::lock_guard lock(g_dressMx);
+                g_waiting.erase(id);
+            }
+            DressUnlessInScene(id, attempts, {});
+        }
+
+        std::vector<RE::FormID> equips;
+        {
+            std::lock_guard lock(g_dressMx);
+            std::ranges::copy_if(
+                g_equipWaiting, std::back_inserter(equips), [](auto id) { return !g_bare.contains(id); });
+        }
+        for (const auto id : equips) {
+            auto* actor = ActorByFormId(id);
+            if (!CanEquipNow(actor)) {
+                continue;
+            }
+            {
+                std::lock_guard lock(g_dressMx);
+                g_equipWaiting.erase(id);
+            }
+            EquipBestKit(actor, "now free,");
+        }
+
+        std::vector<RE::FormID> bare;
+        {
+            std::lock_guard lock(g_dressMx);
+            bare.assign(g_bare.begin(), g_bare.end());
+        }
+        for (const auto id : bare) {
+            CheckBare(id);
+        }
+    }
+
+    void QueueIfBare(RE::FormID id) {
+        if (id >= 0xFF000000) {
+            return;  // placed copies, such as portrait clones
+        }
+        {
+            std::lock_guard lock(g_dressMx);
+            g_bare.insert(id);
+        }
+        RunOnGame([id] { CheckBare(id); });
+    }
+
+    void DressAfterTrade(RE::Actor* actor) {
+        if (IsAtHome(actor)) {
+            TraceGear(actor, "inventory closed");
+            EquipOrQueue(actor, "traded,");
+        }
+    }
+
+    std::vector<model::FormRef> WaitingEquipRefs() {
+        std::lock_guard lock(g_dressMx);
+        std::vector<model::FormRef> out;
+        for (const auto id : g_equipWaiting) {
+            out.push_back(model::RefOfRuntimeId(id));
+        }
+        return out;
+    }
+
+    void RestoreWaitingEquips(const std::vector<model::FormRef>& refs) {
+        std::lock_guard lock(g_dressMx);
+        g_equipWaiting.clear();
+        for (const auto& ref : refs) {
+            if (const auto id = model::ResolveRuntimeId(ref)) {
+                g_equipWaiting.insert(id);
+            }
+        }
+    }
+
+    std::vector<model::FormRef> WaitingOutfitRefs() {
+        std::lock_guard lock(g_dressMx);
+        std::vector<model::FormRef> out;
+        for (const auto& [id, attempts] : g_waiting) {
+            out.push_back(model::RefOfRuntimeId(id));
+        }
+        // A rebuild cut off by the save has to run again after loading it.
+        for (const auto& [id, job] : g_dressing) {
+            if (!g_waiting.contains(id)) {
+                out.push_back(model::RefOfRuntimeId(id));
+            }
+        }
+        return out;
+    }
+
+    void RestoreWaitingOutfits(const std::vector<model::FormRef>& refs) {
+        std::lock_guard lock(g_dressMx);
+        g_dressing.clear();
+        g_waiting.clear();
+        for (const auto& ref : refs) {
+            if (const auto id = model::ResolveRuntimeId(ref)) {
+                g_waiting[id] = 0;
+            }
+        }
+    }
+}

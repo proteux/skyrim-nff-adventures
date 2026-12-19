@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>NFF Adventures</title>
+<!-- Order matters: later files win ties. -->
+<link rel="stylesheet" href="css/base.css"/>
+<link rel="stylesheet" href="css/layout.css"/>
+<link rel="stylesheet" href="css/components.css"/>
+<link rel="stylesheet" href="css/toolbars.css"/>
+<link rel="stylesheet" href="css/board.css"/>
+<link rel="stylesheet" href="css/missions.css"/>
+<link rel="stylesheet" href="css/reports.css"/>
+<link rel="stylesheet" href="css/staging.css"/>
+<link rel="stylesheet" href="css/roster.css"/>
+<link rel="stylesheet" href="css/modals.css"/>
+<link rel="stylesheet" href="css/config.css"/>
+<link rel="stylesheet" href="css/history.css"/>
+<link rel="stylesheet" href="css/gallery.css"/>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <img class="seal" src="../../assets/seal-order.jpg" alt=""/>
+      <div class="text">
+        <div class="mark">Follower Order</div>
+        <h1>Adventures <span>Board</span></h1>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="board"><span class="num">I</span>Board</button>
+      <button class="tab" data-tab="roster"><span class="num">II</span>Roster</button>
+      <button class="tab" data-tab="active"><span class="num">III</span>Active Missions</button>
+      <button class="tab" data-tab="reports"><span class="num">IV</span>Reports</button>
+      <button class="tab" data-tab="settings" hidden><span class="num">V</span>History</button>
+      <button class="tab" data-tab="config"><span class="num">VI</span>Config</button>
+    </nav>
+    <div class="status">
+      <span class="pill"><img src="../../assets/icon-rank.jpg" alt=""/> Adventure <strong id="statRank">—</strong></span>
+      <span class="pill">Slots <strong id="statSlots">0/3</strong></span>
+      <button class="btn-icon" id="btnClose" title="Close">✕</button>
+    </div>
+  </header>
+
+  <div class="coach" id="coach" hidden>
+    <div class="tag">Tutorial</div>
+    <p id="coachText"></p>
+  </div>
+
+  <div class="shell">
+    <aside class="frame" id="rail">
+      <div class="frame-title">The Order <span class="sub" id="railSub">—</span></div>
+      <div class="stat-block">
+        <div class="stat-row"><span class="lbl"><img src="../../assets/icon-rank.jpg" alt=""/> Adventure</span><span class="val ember" id="railRank">0</span></div>
+        <div class="xp-meter" id="xpMeter" title="Adventure XP"><i id="xpFill"></i></div>
+        <div class="xp-caption" id="xpCaption">0 / 40 XP</div>
+        <div class="stat-row"><span class="lbl">Successes</span><span class="val" id="railWins">0</span></div>
+        <div class="stat-row"><span class="lbl">Concurrent</span><span class="val" id="railConc">0 / 3</span></div>
+        <div class="slot-meter" id="slotMeter"><i></i><i></i><i></i></div>
+      </div>
+      <div class="frame-title" style="margin-top:8px">Needs attention</div>
+      <div id="attention" class="attn empty">
+        <div class="tag">ALL CLEAR</div>
+        <p>No claims pending.</p>
+      </div>
+      <div class="toggle-row rail-toggle">
+        <div class="tog-copy">
+          <strong>Track Sera on the map</strong>
+        </div>
+        <div class="toggle" id="togTrackSera" role="switch" aria-checked="false" tabindex="0"
+             title="Quest marker on Sera Halden’s current location"></div>
+      </div>
+      <p class="hint" id="gmHint">Settle hauls with Sera Halden</p>
+    </aside>
+
+    <section class="frame" id="center">
+      <div id="pane-board" class="center-pane active">
+        <div class="frame-title">Open contracts <span class="sub" id="offersSub">refresh every 4h</span></div>
+        <div class="loot-pills" id="lootPills" role="radiogroup" aria-label="Loot type"></div>
+        <div class="pane-toolbar" id="boardToolbar">
+          <div class="field grow">
+            <div class="field-head">
+              <label for="boardSearch">Search</label>
+              <button type="button" class="filter-clear" data-clear="boardSearch" hidden title="Clear">×</button>
+            </div>
+            <input id="boardSearch" type="search" placeholder="Title or zone…" autocomplete="off"/>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardFamily">Family</label>
+              <button type="button" class="filter-clear" data-clear="boardFamily" hidden title="Clear">×</button>
+            </div>
+            <select id="boardFamily">
+              <option value="">All</option>
+              <option value="Combat">Combat</option>
+              <option value="Stealth">Stealth</option>
+              <option value="Arcane">Arcane</option>
+              <option value="Excavation">Excavation</option>
+              <option value="Social">Social</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardZone">Zone</label>
+              <button type="button" class="filter-clear" data-clear="boardZone" hidden title="Clear">×</button>
+            </div>
+            <select id="boardZone">
+              <option value="">All</option>
+              <option value="Whiterun">Whiterun</option>
+              <option value="Pale">The Pale</option>
+              <option value="Riften">Riften</option>
+              <option value="Solitude">Solitude</option>
+              <option value="Eastmarch">Eastmarch</option>
+              <option value="Winterhold">Winterhold</option>
+              <option value="Reach">The Reach</option>
+              <option value="Falkreath">Falkreath</option>
+              <option value="Haafingar">Haafingar</option>
+              <option value="Dawnstar">Dawnstar</option>
+              <option value="Blackreach">Blackreach</option>
+              <option value="Hjaalmarch">Hjaalmarch</option>
+              <option value="Markarth">Markarth</option>
+              <option value="Windhelm">Windhelm</option>
+              <option value="Riverwood">Riverwood</option>
+              <option value="Ivarstead">Ivarstead</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardTier">Tier</label>
+              <button type="button" class="filter-clear" data-clear="boardTier" hidden title="Clear">×</button>
+            </div>
+            <select id="boardTier">
+              <option value="">All</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="boardSort">Sort</label>
+              <button type="button" class="filter-clear" data-clear="boardSort" hidden title="Clear">×</button>
+            </div>
+            <select id="boardSort">
+              <option value="tier">Tier</option>
+              <option value="name">Name</option>
+              <option value="gold">Gold cost</option>
+              <option value="duration">Duration</option>
+              <option value="family">Family</option>
+            </select>
+          </div>
+        </div>
+        <div class="pane-count" id="boardCount"></div>
+        <div class="scroll" id="offers"><div class="loading">Reading the board…</div></div>
+      </div>
+      <div id="pane-roster" class="center-pane">
+        <div class="frame-title">Followers <span class="sub">click to assign</span></div>
+        <div class="pane-toolbar" id="rosterToolbar">
+          <div class="field grow">
+            <div class="field-head">
+              <label for="rosterSearch">Search</label>
+              <button type="button" class="filter-clear" data-clear="rosterSearch" hidden title="Clear">×</button>
+            </div>
+            <input id="rosterSearch" type="search" placeholder="Name…" autocomplete="off"/>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="rosterStatus">Status</label>
+              <button type="button" class="filter-clear" data-clear="rosterStatus" hidden title="Clear">×</button>
+            </div>
+            <select id="rosterStatus">
+              <option value="">All</option>
+              <option value="Available">Available</option>
+              <option value="OnMission">On mission</option>
+              <option value="Pending">Pending</option>
+              <option value="Busy">Busy</option>
+              <option value="Injured">Injured</option>
+              <option value="HasLoot">Has loot</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="rosterLocation">Location</label>
+              <button type="button" class="filter-clear" data-clear="rosterLocation" hidden title="Clear">×</button>
+            </div>
+            <select id="rosterLocation">
+              <option value="">All</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="rosterSpecialty">Specialty</label>
+              <button type="button" class="filter-clear" data-clear="rosterSpecialty" hidden title="Clear">×</button>
+            </div>
+            <select id="rosterSpecialty">
+              <option value="">All</option>
+              <option value="Combat">Combat</option>
+              <option value="Stealth">Stealth</option>
+              <option value="Arcane">Arcane</option>
+              <option value="Excavation">Excavation</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="rosterSkill">Skill</label>
+              <button type="button" class="filter-clear" data-clear="rosterSkill" hidden title="Clear">×</button>
+            </div>
+            <select id="rosterSkill">
+              <option value="">Any</option>
+              <option value="OneHanded">One-handed</option>
+              <option value="TwoHanded">Two-handed</option>
+              <option value="Archery">Archery</option>
+              <option value="Block">Block</option>
+              <option value="HeavyArmor">Heavy Armor</option>
+              <option value="LightArmor">Light Armor</option>
+              <option value="Sneak">Sneak</option>
+              <option value="Pickpocket">Pickpocket</option>
+              <option value="Lockpicking">Lockpicking</option>
+              <option value="Destruction">Destruction</option>
+              <option value="Conjuration">Conjuration</option>
+              <option value="Alteration">Alteration</option>
+              <option value="Illusion">Illusion</option>
+              <option value="Restoration">Restoration</option>
+              <option value="Smithing">Smithing</option>
+              <option value="Alchemy">Alchemy</option>
+              <option value="Enchanting">Enchanting</option>
+              <option value="Speech">Speech</option>
+              <option value="DamageResist">Damage Resist</option>
+              <option value="ResistDisease">Disease Resist</option>
+              <option value="PoisonResist">Poison Resist</option>
+              <option value="ResistFire">Fire Resist</option>
+              <option value="ResistShock">Shock Resist</option>
+              <option value="ResistFrost">Frost Resist</option>
+              <option value="ResistMagic">Magic Resist</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="rosterSort">Sort</label>
+              <button type="button" class="filter-clear" data-clear="rosterSort" hidden title="Clear">×</button>
+            </div>
+            <select id="rosterSort">
+              <option value="name">Name</option>
+              <option value="level">Level</option>
+              <option value="power">Power</option>
+              <option value="specialty">Specialty</option>
+              <option value="skill">Selected skill</option>
+            </select>
+          </div>
+          <div class="field field-toggle">
+            <div class="field-head">
+              <label id="rosterPartyLabel">Active Party</label>
+              <button type="button" class="filter-clear" data-clear="rosterParty" hidden title="Clear">×</button>
+            </div>
+            <div class="toggle" id="rosterParty" role="switch" aria-checked="false"
+                 aria-labelledby="rosterPartyLabel" tabindex="0"
+                 title="Show followers currently in your party (they can't take missions)"></div>
+          </div>
+          <div class="field field-toggle">
+            <div class="field-head">
+              <label id="rosterNearbyLabel">Nearby</label>
+              <button type="button" class="filter-clear" data-clear="rosterNearby" hidden title="Clear">×</button>
+            </div>
+            <div class="toggle" id="rosterNearby" role="switch" aria-checked="false"
+                 aria-labelledby="rosterNearbyLabel" tabindex="0"
+                 title="Only followers you can photograph"></div>
+          </div>
+        </div>
+        <div class="pane-count" id="rosterCount"></div>
+        <div class="scroll" id="roster"></div>
+      </div>
+      <div id="pane-active" class="center-pane">
+        <div class="frame-title">Active missions <span class="sub">3 mission bays</span></div>
+        <div class="field-bays" id="active"></div>
+        <div class="field-dispatch">
+          <button class="btn primary" id="btnDispatch" disabled title="Send all pending teams and close the board">Dispatch Teams</button>
+        </div>
+      </div>
+      <div id="pane-reports" class="center-pane">
+        <div class="frame-title">Field reports <span class="sub" id="reportsSub">archive</span></div>
+        <div class="pane-toolbar" id="reportsToolbar">
+          <div class="field grow">
+            <div class="field-head">
+              <label for="reportSearch">Search</label>
+              <button type="button" class="filter-clear" data-clear="reportSearch" hidden title="Clear">×</button>
+            </div>
+            <input id="reportSearch" type="search" placeholder="Title, zone, companion…" autocomplete="off"/>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <label for="reportOutcome">Outcome</label>
+              <button type="button" class="filter-clear" data-clear="reportOutcome" hidden title="Clear">×</button>
+            </div>
+            <select id="reportOutcome">
+              <option value="">All</option>
+              <option value="ok">Success</option>
+              <option value="fail">Failed</option>
+              <option value="talk">Wants a word</option>
+              <option value="haul">Unclaimed haul</option>
+            </select>
+          </div>
+        </div>
+        <div class="pane-count" id="reportsCount"></div>
+        <div class="scroll" id="reports"></div>
+      </div>
+      <div id="pane-config" class="center-pane">
+        <div class="frame-title">Configuration <span class="sub" id="configSub">soft deps</span></div>
+        <div class="config-stack">
+          <div class="config-banner" id="configOverlayBanner" role="status">
+            <span class="mark" id="configOverlayMark">Overlays</span>
+            <div id="configOverlayHint"></div>
+          </div>
+          <div class="config-section" id="configMutSection" hidden>
+            <div class="frame-title">Adventure changes</div>
+            <p class="hint">Chance a return picks up any change. Auto follows the tier table (~9–32%). Solo on a weight forces that result.</p>
+            <div class="config-gate">
+              <label class="config-mut-label" for="configMutChance">Any-change gate</label>
+              <input type="range" id="configMutChance" min="0" max="100" step="5" value="15" />
+              <span class="config-mut-val" id="configMutChanceVal">Auto</span>
+              <div class="config-seg">
+                <button type="button" id="configMutChanceAuto">Auto</button>
+              </div>
+            </div>
+            <div class="config-mut-weights-head">
+              <span class="frame-title">Mutation weights</span>
+              <div class="config-mut-weights-tools">
+                <input class="hist-search" id="configMutSearch" type="search" placeholder="Filter by name…" autocomplete="off"/>
+                <button type="button" class="btn ghost" id="configMutWeightsReset">Reset all</button>
+              </div>
+            </div>
+            <p class="hint">Auto = catalog default. Off = never. Solo = only this outcome.</p>
+            <div class="hist-scroll config-mut-weights" id="configMutWeights"></div>
+          </div>
+          <div class="config-section">
+            <div class="frame-title">Installed plugins</div>
+            <div class="hist-scroll">
+              <table class="data-table config-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Plugin</th>
+                    <th>Role</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="configPlugins"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-section">
+            <div class="frame-title">Overlay texture packs</div>
+            <p class="hint">Scars and paints use the first pack found on disk. Missing packs skip the visual only.</p>
+            <div class="hist-scroll">
+              <table class="data-table config-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Pack</th>
+                    <th>Role</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="configPacks"></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="hint" style="margin:0">Version <span id="configVersion">—</span>.</p>
+        </div>
+      </div>
+      <div id="pane-settings" class="center-pane">
+        <div class="frame-title">History &amp; diagnostics <span class="sub" id="histSubLabel">help</span></div>
+        <div class="hist">
+          <div class="hist-subtabs" id="histSubtabs" role="tablist">
+            <button type="button" class="hist-sub on" data-hist="prefs" role="tab" aria-selected="true">Help</button>
+            <button type="button" class="hist-sub" data-hist="events" role="tab" aria-selected="false" hidden>
+              Event log <span class="count" id="histCountEvents">0</span>
+            </button>
+            <button type="button" class="hist-sub" data-hist="traits" role="tab" aria-selected="false" hidden>
+              Traits <span class="count" id="histCountTraits">0</span>
+            </button>
+            <button type="button" class="hist-sub" data-hist="relationships" role="tab" aria-selected="false" hidden>
+              Relationships <span class="count" id="histCountRels">0</span>
+            </button>
+            <button type="button" class="hist-sub" data-hist="stats" role="tab" aria-selected="false" hidden>
+              Stats <span class="count" id="histCountStats">0</span>
+            </button>
+            <button type="button" class="hist-sub" data-hist="debug" role="tab" aria-selected="false" hidden>Debug</button>
+          </div>
+
+          <div class="hist-panel on" id="histPanelPrefs" data-hist-panel="prefs" role="tabpanel">
+            <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Q cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Roster → Track puts a map marker on up to three followers. Settle hauls with Sera: open the Order Haul chest (multiple returns share one chest), take what you want — emptying it finishes the claim, or ask to sell the rest.</p>
+          </div>
+
+          <div class="hist-panel" id="histPanelEvents" data-hist-panel="events" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histEventSearch" type="search" placeholder="Filter by name, mission, detail…" autocomplete="off"/>
+              <div class="hist-filters" id="histEventFilters">
+                <button type="button" class="hist-filter on" data-filter="all">All</button>
+                <button type="button" class="hist-filter" data-filter="mut">Traits</button>
+                <button type="button" class="hist-filter" data-filter="bond">Relationships</button>
+                <button type="button" class="hist-filter" data-filter="ok">Success</button>
+                <button type="button" class="hist-filter" data-filter="fail">Fail</button>
+              </div>
+            </div>
+            <div class="hist-meta" id="histEventMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table" id="histEventTable">
+                <thead>
+                  <tr>
+                    <th>When</th>
+                    <th>Who</th>
+                    <th>Kind</th>
+                    <th>Outcome</th>
+                    <th>Mission</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="mutationHistory"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hist-panel" id="histPanelTraits" data-hist-panel="traits" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histTraitSearch" type="search" placeholder="Filter traits by follower or id…" autocomplete="off"/>
+            </div>
+            <div class="hist-meta" id="histTraitMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Follower</th>
+                    <th>Traits</th>
+                    <th>Gear</th>
+                    <th>Talks</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="mutationTraits"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hist-panel" id="histPanelRels" data-hist-panel="relationships" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histRelSearch" type="search" placeholder="Filter relationships by name or kind…" autocomplete="off"/>
+            </div>
+            <div class="hist-meta" id="histRelMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Pair</th>
+                    <th>Kind</th>
+                    <th>Level</th>
+                    <th>Affinity</th>
+                    <th>Locked</th>
+                  </tr>
+                </thead>
+                <tbody id="mutationRels"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hist-panel" id="histPanelStats" data-hist-panel="stats" role="tabpanel" hidden>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="histStatSearch" type="search" placeholder="Filter by counter, follower, mission…" autocomplete="off"/>
+              <div class="hist-filters" id="histStatFilters">
+                <button type="button" class="hist-filter on" data-filter="order">Order</button>
+                <button type="button" class="hist-filter" data-filter="followers">Followers</button>
+                <button type="button" class="hist-filter" data-filter="missions">Missions</button>
+              </div>
+            </div>
+            <div class="hist-meta" id="histStatMeta"></div>
+            <div class="hist-scroll">
+              <table class="data-table">
+                <thead id="statHead"></thead>
+                <tbody id="statRows"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="hist-panel" id="histPanelDebug" data-hist-panel="debug" role="tabpanel" hidden>
+            <div class="debug-grid" id="debugBlock">
+              <div class="debug-actions">
+                <div class="debug-card">
+                  <h4>Force complete</h4>
+                  <p>Complete the mission selected on Active Missions — success or failure — without waiting for the clock.</p>
+                  <div class="debug-selected" id="debugSelected">No mission selected.</div>
+                  <div class="actions">
+                    <button class="btn" id="btnForceOk">Force success</button>
+                    <button class="btn" id="btnForceFail">Force fail</button>
+                  </div>
+                </div>
+                <div class="debug-card">
+                  <h4>Unstick followers</h4>
+                  <p>Pull every roster/parked follower who is not on a mission to you and force their 3D visible (fixes invisible markers after return).</p>
+                  <div class="actions">
+                    <button class="btn" id="btnUnstick">Unstick everyone</button>
+                  </div>
+                </div>
+                <div class="debug-card">
+                  <h4>Reset</h4>
+                  <p>Wipe offers, active missions, reports, and mutation ledger for this save’s Adventures state.</p>
+                  <div class="actions">
+                    <button class="btn ghost" id="btnReset">Reset all state</button>
+                  </div>
+                </div>
+              </div>
+              <div class="debug-card debug-card-muts">
+                <h4>Reset mutations</h4>
+                <p>Strip one follower’s mutations and restore hair / eyes / overlays / morphs / boons so you can Solo-repro a visual.</p>
+                <input class="hist-search" id="debugMutSearch" type="search" placeholder="Filter by name or mutation…" autocomplete="off"/>
+                <div class="debug-mut-list" id="debugMutFollowers"></div>
+              </div>
+            </div>
+            <p class="hint" style="margin:0; flex:none">Debug panels and the event/traits/relationships/stats tables are compile-time only (<code>NFFADVENTURES_DEBUG</code>). Players never see them.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="frame" id="staging">
+      <div class="frame-title">Staging <span class="sub" id="stagingSub">1–3 companions</span></div>
+      <div class="staged-mission" id="stagedMission" hidden>
+        <div class="sm-kicker" id="stagedKicker"></div>
+        <div class="sm-title" id="stagedTitle"></div>
+        <div class="sm-shape" id="stagedShape"></div>
+        <div class="sm-chips" id="stagedChips"></div>
+      </div>
+      <img class="zone-thumb" id="zoneThumb" alt=""/>
+      <div class="team-wells" id="wells">
+        <div class="well-col" data-slot="0">
+          <div class="well"><span class="empty-hint">+</span></div>
+          <button type="button" class="supply-chip" disabled>+ supply</button>
+        </div>
+        <div class="well-col" data-slot="1">
+          <div class="well"><span class="empty-hint">+</span></div>
+          <button type="button" class="supply-chip" disabled>+ supply</button>
+        </div>
+        <div class="well-col" data-slot="2">
+          <div class="well"><span class="empty-hint">+</span></div>
+          <button type="button" class="supply-chip" disabled>+ supply</button>
+        </div>
+      </div>
+      <div class="chance" id="chanceBox">
+        <div class="big">
+          <span class="pct" id="chancePct">—</span>
+          <span class="pct-label" id="chanceLabel">estimated<br/>success</span>
+        </div>
+        <div class="bar"><span id="chanceBar" style="width:0%"></span></div>
+        <div class="facts" id="chanceFacts">Select a contract and fill the wells.</div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btnStart" disabled>Plan Mission</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="btnSkip" style="flex:1" disabled>Skip offer</button>
+          <button class="btn ghost" id="btnClear" style="flex:1" disabled>Clear</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="dossierLightbox" class="dossier-lb" hidden role="dialog" aria-modal="true" aria-label="Portrait gallery">
+  <div class="dossier-lb-top">
+    <div class="dossier-lb-title">
+      <span class="who" id="dossierLbName">Portrait</span>
+      <span class="dossier-lb-pill" id="dossierLbLatest" hidden>Latest</span>
+      <span class="dossier-lb-count" id="dossierLbCount"></span>
+    </div>
+    <div class="dossier-lb-actions">
+      <button type="button" class="dossier-lb-del" id="dossierLbDelete" disabled>Delete</button>
+      <button type="button" class="dossier-lb-close" id="dossierLbClose" title="Close" aria-label="Close">✕</button>
+    </div>
+  </div>
+  <div class="dossier-lb-stage">
+    <button type="button" class="dossier-lb-nav" id="dossierLbPrev" aria-label="Previous" disabled>‹</button>
+    <figure class="dossier-lb-frame">
+      <img class="dossier-lb-shot" id="dossierLbImg" alt="" hidden/>
+      <div class="dossier-lb-empty" id="dossierLbEmpty">No portraits yet</div>
+    </figure>
+    <button type="button" class="dossier-lb-nav" id="dossierLbNext" aria-label="Next" disabled>›</button>
+  </div>
+  <div class="dossier-lb-cap" id="dossierLbCap"></div>
+  <div class="dossier-lb-strip-wrap">
+    <div class="dossier-lb-strip" id="dossierLbStrip"></div>
+  </div>
+  <div class="dossier-lb-confirm" id="dossierLbConfirm" hidden>
+    <div class="dossier-lb-confirm-card" role="document">
+      <h3>Delete this portrait?</h3>
+      <p>This cannot be undone. The roster will keep the most recent shot that remains.</p>
+      <div class="dossier-lb-confirm-actions">
+        <button type="button" class="btn ghost" id="dossierLbConfirmCancel">Cancel</button>
+        <button type="button" class="btn" id="dossierLbConfirmOk" style="border-color:rgba(208,112,96,0.55);color:var(--bad)">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="kitModal" role="dialog" aria-modal="true" aria-label="Send adventure kit">
+  <div class="kit-panel">
+    <h3>Send to adventure kit</h3>
+    <p class="sub" id="kitModalSub">Choose gear from your inventory.</p>
+    <div class="kit-tabs" id="kitTabs" role="tablist">
+      <button type="button" class="kit-tab on" data-kit-tab="Armor" role="tab" aria-selected="true">
+        Armor <span class="count" id="kitArmorCount">0</span>
+      </button>
+      <button type="button" class="kit-tab" data-kit-tab="Weapon" role="tab" aria-selected="false">
+        Weapons <span class="count" id="kitWeaponCount">0</span>
+      </button>
+    </div>
+    <input class="kit-search" id="kitSearch" type="search" placeholder="Search your gear…" autocomplete="off"/>
+    <div class="kit-list" id="kitList"></div>
+    <div class="kit-foot">
+      <div class="kit-fav">
+        <div class="toggle" id="kitFavorites" role="switch" aria-checked="false"
+             aria-labelledby="kitFavoritesLabel" tabindex="0"></div>
+        <label id="kitFavoritesLabel">Show favorites</label>
+      </div>
+      <button type="button" class="btn ghost" id="kitModalClose">Close</button>
+    </div>
+  </div>
+</div>
+<div id="supplyModal" role="dialog" aria-modal="true" aria-label="Pack a supply">
+  <div class="kit-panel">
+    <h3>Pack a supply</h3>
+    <p class="sub" id="supplyModalSub">Choose a potion, scroll, or edible from your inventory.</p>
+    <input class="kit-search" id="supplySearch" type="search" placeholder="Search supplies…" autocomplete="off"/>
+    <div class="kit-list" id="supplyList"></div>
+    <div class="kit-foot">
+      <button type="button" class="btn ghost" id="supplyClear" hidden>Clear slot</button>
+      <button type="button" class="btn ghost" id="supplyModalClose">Close</button>
+    </div>
+  </div>
+</div>
+<!-- Plain scripts sharing one global scope. main.js must stay last: it wires events and starts the page. -->
+<script src="js/state.js"></script>
+<script src="js/util.js"></script>
+<script src="js/formulas.js"></script>
+<script src="js/mission-parts.js"></script>
+<script src="js/follower-power.js"></script>
+<script src="js/rail.js"></script>
+<script src="js/gallery.js"></script>
+<script src="js/modals.js"></script>
+<script src="js/board.js"></script>
+<script src="js/staging.js"></script>
+<script src="js/roster.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/history.js"></script>
+<script src="js/config.js"></script>
+<script src="js/filters.js"></script>
+<script src="js/bridge.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

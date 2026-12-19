@@ -1,0 +1,100 @@
+# NFF Adventures
+
+WoW-style mission board for [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) followers.
+
+Send teams of 1–3 followers on timed missions from a Magelight UI. Success depends on level, skills, and gear from their NFF Normal outfit chest. Contracts show difficulty stars, rarity (rarer ones pay more and better loot) and reward types; hauls go to Sera’s **Order Haul** chest (multiple returns share one chest) — take what you want to finish, or sell the rest.
+
+## Requirements
+
+- SKSE64 + Address Library
+- [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 0.16.0+ — board UI and portrait Retake/Accept
+- [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) 2.8.x+ — roster, Normal outfit chests, dispatch
+
+ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Board → **Config** shows what’s detected). Missing soft-deps skip that feature; talk reveals and mission math still work.
+
+## Soft dependencies
+
+| Soft dep | Enables |
+|---|---|
+| [Legacy of the Dragonborn](https://www.nexusmods.com/skyrimspecialedition/mods/11802) | Extra gold on mission success |
+| RaceMenu + SKEE BodyMorph | BodyHeavy / BodyGaunt / BodyMuscle (and Hagraven skinny) morphs under key `NFFA` |
+| SKEE Override (RaceMenu) | Adventure scars, brands, marks, and complexion washes via RaceMenu overlay slots |
+| [OBody NG](https://www.nexusmods.com/skyrimspecialedition/mods/108885) | Portrait booth body sync with the live follower |
+| [SkFO / SFO Skin Feature Overlays](https://www.nexusmods.com/skyrimspecialedition/mods/20183) (textures) | **Start here:** enough on its own for every mutation with a visible mark. Scars, plus stand-ins for the packs below |
+| Warrior's Paints [Vol. 1](https://www.nexusmods.com/skyrimspecialedition/mods/76441) and [Vol. 2](https://www.nexusmods.com/skyrimspecialedition/mods/76608) (WP overlays) | Bones / wilderness marks (WereReal, DraugrTouched, SprigganMark) |
+| [Community Overlays 2 (31-50)](https://www.nexusmods.com/skyrimspecialedition/mods/26224), main file for CBBE and male | Ritual tattoos and pale-eyed markings (TattooRitual, PaleEyes) |
+| [Lyru's Tattoo pack collection](https://www.nexusmods.com/skyrimspecialedition/mods/75222) (the first pack, not collection 2) | Body brands (TattooBrand) |
+| [Sacrosanct](https://www.nexusmods.com/skyrimspecialedition/mods/3928) | VampireReal hemomancy ladder (starts at Blood Seed; nightlife/undead successes can unlock Brand → Garden → Scourge → Guillotine) |
+| [Better Vampires](https://www.nexusmods.com/skyrimspecialedition/mods/1925) | VampireReal stays cosmetics-only (no vanilla Sanguinare — avoids fighting BV’s turn system) |
+| [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31245) | WereReal Beastblood ladder (starts at Beastblood; wilderness successes can unlock regen / speed / racial gift) + NFFA temp Beast Form |
+| [Moonlight Tales](https://www.nexusmods.com/skyrimspecialedition/mods/3116) | WereReal cosmetics only when Growl is absent (avoids fighting MT’s turn system) |
+| Wet Function Redux (`WetFunction.esp`) | Sweaty skin for followers who are hungover or in withdrawal |
+
+NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) and a small wash DDS under `textures/.../overlays/NFFA/` for complexion muts. Let NFFA win the `skee64_custom.ini` conflict over Magic Tattoos Framework. HairShift / hair tint / eye HeadPart swaps use whatever HeadParts and ColorForms are already loaded — no extra soft-dep pack required beyond RaceMenu/Override when overlays are involved.
+
+## Quick start
+
+1. Install the mod and Magelight UI.
+2. Once you have a home and at least two followers (not counting Sera), a courier brings you a letter that starts the quest. A bought house, a Hearthfire house with at least its first room built, or any NFF home base counts as a home. Followers count if they're in your party or have an NFF home or outfit.
+3. Talk to **Sera Halden** at the Bannered Mare in Whiterun — she walks you through the Order.
+4. Open the board with the **Adventures: Missions** lesser power, or ask Sera about missions.
+5. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera for the haul chest — take everything to settle, or sell the leftovers. **Track Sera on the map** (left rail) puts a quest marker on her.
+6. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** looks for the background (subject stays framed facing you), **hold Space** for live pose/expression settle, **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Q** to cancel, then Retake/Accept (Esc on the review screen discards). The **Adventures: Photo Booth** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
+
+## Roguelike effects
+
+On mission complete (not recall), each party member may pick up a permanent change — scars, vices, trophies, rare themes, and the like. Chance of *any* effect:
+
+| Tier | Success | Failure |
+|---|---|---|
+| 1 | 9% | 16% |
+| 2 | 12% | 20% |
+| 3 | 15% | 24% |
+| 4 | 18% | 28% |
+| 5 | 21% | 32% |
+
+If one lands, a second has a flat 12% chance. Weights are skewed: light marks and trophies are common; habits uncommon; vampire/were/hagraven-tier themes are rare. Party bonds (friend/rival/lover) are separate affinity rolls, not this table.
+
+## Settings
+
+Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in `Data/SKSE/Plugins/NFFAdventures/mutations.json`. Board → **Config** lists every entry from that file. Apply logic for a brand-new id still needs a C++ `MutId`.
+
+`Data/SKSE/Plugins/NFFAdventures.ini` — `[Portrait]` keys:
+
+| Key | Default | Notes |
+|---|---|---|
+| HideFrames | 2 | Frames to hide HUD before capture |
+| OutputRoot | (empty) | Defaults to `Data/Magelight/NFFAdventures` |
+| MugshotFraction | 0.30 | Square crop as fraction of screen height |
+| MugshotSize | 256 | Output PNG size |
+| DossierWidth / DossierHeight | 800 / 1200 | Tall 2:3 art |
+
+Rebuilds do not overwrite an existing INI.
+
+## Logs
+
+`Documents/My Games/Skyrim Special Edition/SKSE/NFFAdventures.log`
+
+## Build
+
+```
+make live      # quit Skyrim first; runs tests
+make test
+make package
+```
+
+Needs Visual Studio C++ tools and vcpkg (`VCPKG_ROOT`). Set `SKYRIM_DIR` if needed. Papyrus compiler defaults to Nemesis_Engine under `Data` (`PAPYRUS_COMPILER` override).
+
+## Uninstall
+
+1. Magelight Settings → **Reset all** only if you built with debug commands, or load a save from before the mod / clear cosave state by removing the plugin.
+2. `make uninstall-live` (removes DLL/ESP/scripts/views; leaves captured portraits/dossiers).
+3. Cosave data stops applying once the SKSE plugin is gone.
+
+## License
+
+Copyright (C) 2026 proteux
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See `LICENSE` (`LICENSE.txt` in the release zip) for the full text of the GPL-3.0.
+
+The release zip lists the libraries it includes in `THIRD_PARTY_NOTICES.txt`.

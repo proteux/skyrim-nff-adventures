@@ -1,0 +1,74 @@
+{
+  "power": {
+    "perLevel": 2.0,
+    "perSkillPoint": 1.5,
+    "gear": 0.5,
+    "spells": 0.5
+  },
+  "gear": {
+    "perGold": 0.02,
+    "clothingFloor": 12.0,
+    "staffBase": 10.0,
+    "staffPerGold": 0.05,
+    "enchantBase": 4.0,
+    "enchantPerMagnitude": 0.4,
+    "enchantCap": 24.0,
+    "temperPerStep": 1.7,
+    "temperMaxSteps": 10.0,
+    "unsuited": 0.4,
+    "lightArmor": 1.8,
+    "twoHanded": 1.5,
+    "clothPerMagicSkill": 1.8
+  },
+  "spells": {
+    "novice": 5.0,
+    "apprentice": 10.0,
+    "adept": 17.0,
+    "expert": 25.0,
+    "master": 30.0,
+    "slots": 8,
+    "schools": {
+      "//": "Destruction, Conjuration, Restoration, Alteration, Illusion",
+      "Combat": [1.0, 1.0, 1.0, 0.5, 0.25],
+      "Stealth": [0.25, 0.25, 0.25, 0.5, 1.0],
+      "Arcane": [1.0, 1.0, 1.0, 1.0, 1.0],
+      "Excavation": [0.25, 0.25, 0.25, 0.5, 0.25],
+      "Social": [0.25, 0.25, 0.5, 0.25, 1.0]
+    }
+  },
+  "team": {
+    "mixedSpecialties": 1.08,
+    "unmetRequirementCost": 0.35
+  },
+  "odds": {
+    "min": 15.0,
+    "max": 95.0
+  },
+  "mission": {
+    "tiers": [370.0, 495.0, 650.0, 785.0, 1035.0],
+    "perStar": 0.08,
+    "//durationScale": "Multiplies every mission's work and travel hours (not the first mission).",
+    "durationScale": 2.0
+  },
+  "loot": {
+    "kits": [120.0, 165.0, 225.0, 280.0, 335.0],
+    "//haulShare": "Gear hauls: minPieces to maxPieces picked for the team, worth about haulShare of a kit, then randomPieces of anything.",
+    "haulShare": 0.45,
+    "minPieces": 2,
+    "maxPieces": 3,
+    "//randomPieces": "By rarity, times valueScale. Any style; randomFloor is how weak one may be.",
+    "randomPieces": [2, 2, 3, 4, 5],
+    "randomFloor": 0.3,
+    "spread": 0.15,
+    "gold": [200.0, 450.0, 700.0, 1000.0, 1400.0],
+    "materialShare": 0.8,
+    "//valueScale": "Multiplies gold, materials and random gear. Not follower training or Adventure XP.",
+    "valueScale": 2.0,
+    "//trainingScale": "Multiplies followers' skill XP from missions, and with it their level progress. Not Adventure XP.",
+    "trainingScale": 1.0,
+    "//": "Common, Uncommon, Rare, Epic, Legendary",
+    "rarityAmount": [0.8, 1.0, 1.3, 1.7, 2.5],
+    "rarityKit": [0.9, 1.0, 1.1, 1.2, 1.35],
+    "rarityRelic": [0.05, 0.1, 0.2, 0.35, 0.6]
+  }
+}

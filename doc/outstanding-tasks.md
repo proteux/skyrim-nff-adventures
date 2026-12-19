@@ -1,0 +1,17 @@
+- multiple scars to pick from for each category so that they don't all look the same and so that multiple can be applied
+- conversations in actual dialog (for translated)?
+- adventurers are limited to those who have home bases or have outfits, not everyone you've ever met... maybe that's ok?
+- full body scale (shrink / giant)
+- appearance / booth cleanup backlog → see [APPEARANCE-CLEANUP.md](APPEARANCE-CLEANUP.md)
+- board UI cleanup (files were split in 0.42.5 with no behavior change; these are the follow-ups)
+    - roster hint says "right-click sets guild master" but nothing handles right-click: add it or drop the text
+    - test `js/formulas.js` with Node, or send those numbers from C++ so they can't drift from `Progression.h` / `Chance.h`
+    - same markup or logic written twice:
+        - `updateRosterCard` and `patchRosterLive` (roster.js)
+        - the phase segment in `fillActiveCard` and `patchBayLive` (missions.js)
+        - menu building in `rebuildSelectCombo` and `enhancePaneSelects` (filters.js)
+        - the kit and supply pickers (modals.js)
+    - move the event wiring in `main.js` into the file for each tab
+    - `.offer`, `.bay`, `.report` and `.shape` each restyle the same `.reward` block; share one, then CSS order stops mattering there
+    - likely unused: `formatSkillGain`, `--asset`, `.avatar`, `.sm-meta`, `.ui-ico`, `.zone-sub`
+- primary and secondary rewards have an impact?

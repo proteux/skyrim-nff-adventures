@@ -1,0 +1,165 @@
+#include "mutation/Roll.h"
+
+#include <algorithm>
+#include <random>
+
+namespace nffa::mutation {
+    namespace {
+        // Vanilla Skyrim.esm weapon locals by rough tier.
+        struct Weap {
+            std::uint32_t id;
+        };
+        Weap PickWeapon(int tier, std::mt19937& rng, bool cursed) {
+            // Iron / Steel / Dwarven / Ebony / Daedric-ish stand-ins.
+            static constexpr std::uint32_t kPool[] = {
+                0x12EB7,   // Iron Sword
+                0x13989,   // Steel Sword
+                0x139B9,   // Orcish Sword
+                0x139A0,   // Dwarven Sword
+                0x139B1,   // Elven Sword
+                0x139AD,   // Glass Sword
+                0x139B2,   // Ebony Sword
+                0x139B6,   // Daedric Sword
+                0x2C66F,   // Ancient Nord Sword
+                0x1397E,   // Hunting Bow
+            };
+            const int n = static_cast<int>(sizeof(kPool) / sizeof(kPool[0]));
+            int idx = std::clamp(tier + static_cast<int>(rng() % 3u) - 1, 0, n - 1);
+            if (cursed) {
+                idx = std::min(n - 1, idx + 2);
+            }
+            return { kPool[idx] };
+        }
+    }
+
+    void AttachGearForMut(FollowerState& state, MutId id, int tier, std::uint32_t seed) {
+        std::mt19937 rng(seed ^ static_cast<std::uint32_t>(id) * 2654435761u);
+        if (id == MutId::TrophyWeapon || id == MutId::CursedTrophy || id == MutId::DwemerScrap) {
+            GearDelta g;
+            g.plugin = "Skyrim.esm";
+            if (id == MutId::DwemerScrap) {
+                g.localId = 0x139A0;  // Dwarven Sword as scrap-arm stand-in
+            } else {
+                g.localId = PickWeapon(tier, rng, id == MutId::CursedTrophy).id;
+            }
+            g.count = 1;
+            g.cursed = (id == MutId::CursedTrophy);
+            state.gear.push_back(g);
+        } else if (id == MutId::DamagedKit) {
+            // Marker — Apply layer removes a random weapon/armor from NFF chest.
+            GearDelta g;
+            g.removeInstead = true;
+            g.count = 1;
+            state.gear.push_back(g);
+        }
+    }
+
+    RollResult RollForFollower(FollowerState& state, const RollContext& ctx) {
+        RollResult out;
+        auto weights = BuildWeights(ctx);
+        if (ctx.maxMuts <= 0) {
+            return out;
+        }
+
+        // Config absolute weights: override catalog, or inject muts filtered out by tier/success.
+        if (!ctx.weightOverrides.empty()) {
+            for (const auto& [id, w] : ctx.weightOverrides) {
+                if (id == MutId::None) {
+                    continue;
+                }
+                auto it = std::find_if(weights.begin(), weights.end(),
+                    [id](const WeightEntry& e) { return e.id == id; });
+                if (it != weights.end()) {
+                    it->weight = w;
+                } else if (w > 0.0f) {
+                    weights.push_back({ id, w, 1, true, true, Tag::None, 1.f });
+                }
+            }
+            std::erase_if(weights, [](const WeightEntry& e) { return e.weight <= 0.0f; });
+        }
+
+        if (weights.empty()) {
+            return out;
+        }
+
+        std::mt19937 rng(ctx.rngSeed);
+        std::uniform_real_distribution<float> uni(0.0f, 1.0f);
+
+        // Chance to get any mutation at all — uncommon story beat, not every outing.
+        // Config tab can override with an absolute 0..1 (100% = every return).
+        float anyChance = ctx.success ? (0.06f + 0.03f * static_cast<float>(ctx.tier))
+                                      : (0.12f + 0.04f * static_cast<float>(ctx.tier));
+        if (ctx.anyChanceOverride >= 0.0f) {
+            anyChance = std::clamp(ctx.anyChanceOverride, 0.0f, 1.0f);
+        }
+        if (uni(rng) > anyChance) {
+            return out;
+        }
+
+        const float secondChance = ctx.secondChanceOverride >= 0.0f
+                                       ? std::clamp(ctx.secondChanceOverride, 0.0f, 1.0f)
+                                       : 0.12f;
+
+        for (int n = 0; n < ctx.maxMuts; ++n) {
+            float total = 0.0f;
+            std::vector<WeightEntry> pool;
+            for (const auto& e : weights) {
+                if (e.weight <= 0.0f || ConflictsWithState(state, e.id)) {
+                    continue;
+                }
+                bool already = false;
+                for (auto a : out.applied) {
+                    if (a == e.id || Conflicts(a, e.id)) {
+                        already = true;
+                        break;
+                    }
+                }
+                if (already) {
+                    continue;
+                }
+                pool.push_back(e);
+                total += e.weight;
+            }
+            if (pool.empty() || total <= 0.0f) {
+                break;
+            }
+            float pick = uni(rng) * total;
+            MutId chosen = MutId::None;
+            for (const auto& e : pool) {
+                pick -= e.weight;
+                if (pick <= 0.0f) {
+                    chosen = e.id;
+                    break;
+                }
+            }
+            if (chosen == MutId::None) {
+                chosen = pool.back().id;
+            }
+            if (IsBodyMorphMut(chosen)) {
+                // Additive chunk under SKEE key "NFFA" (stacks across returns until intensity cap).
+                std::uniform_real_distribution<float> bodyDelta(0.35f, 0.75f);
+                if (!state.StackBodyMorph(chosen, bodyDelta(rng))) {
+                    break;
+                }
+            } else if (state.Has(chosen) && IsOverlayMut(chosen)) {
+                // Same scar/mark again → queue another unused overlay texture.
+                state.StackOverlay(chosen);
+            } else if (!state.Add(chosen)) {
+                break;
+            } else {
+                AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
+            }
+            out.applied.push_back(chosen);
+            const std::uint8_t variant = static_cast<std::uint8_t>(rng() & 1u);
+            state.pendingTalks.push_back(PendingTalk{ TalkKind::Mutation, chosen, variant });
+
+            // Second mut is rare even when the first lands (unless Config overrides).
+            if (n + 1 < ctx.maxMuts && uni(rng) > secondChance) {
+                break;
+            }
+        }
+
+        out.reportFragment = CrypticReportFragment(out.applied);
+        return out;
+    }
+}

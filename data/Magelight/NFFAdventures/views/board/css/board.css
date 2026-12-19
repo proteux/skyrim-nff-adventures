@@ -1,0 +1,361 @@
+/* Board tab: loot pills and mission offer cards. */
+
+.loot-pills {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 2px 0 14px; flex: none;
+}
+.loot-pill {
+  --loot: 126, 184, 212;
+  appearance: none; cursor: pointer;
+  flex: 1 1 auto;
+  display: inline-flex; align-items: center; gap: 9px;
+  height: 40px; padding: 0 12px 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--loot), 0.28);
+  background: linear-gradient(180deg, rgba(18,26,36,0.95), rgba(8,12,18,0.95));
+  color: var(--muted);
+  font: 600 13px/1 var(--font-body);
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.loot-pill .ico {
+  width: 28px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: rgba(var(--loot), 0.14);
+  color: rgb(var(--loot));
+}
+.loot-pill .ico svg { width: 17px; height: 17px; display: block; }
+.loot-pill .name { flex: 1 1 auto; white-space: nowrap; }
+.loot-pill .count {
+  min-width: 22px; padding: 4px 6px; box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(var(--loot), 0.1);
+  font: 700 11px/1 var(--font-body); text-align: center;
+  color: var(--muted);
+}
+.loot-pill:hover { border-color: rgba(var(--loot), 0.6); color: var(--ink); }
+.loot-pill:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(var(--loot), 0.5); }
+.loot-pill.none { opacity: 0.45; }
+.loot-pill.on {
+  opacity: 1;
+  border-color: rgb(var(--loot));
+  background: linear-gradient(180deg, rgba(var(--loot), 0.3), rgba(var(--loot), 0.14));
+  color: var(--ink);
+}
+.loot-pill.on .ico { background: rgb(var(--loot)); color: #0a1018; }
+.loot-pill.on .count { background: rgba(0,0,0,0.35); color: var(--ink); }
+.loot-Gold { --loot: 224, 178, 90; }
+.loot-Gear { --loot: 164, 180, 198; }
+.loot-Collectables { --loot: 212, 134, 168; }
+.loot-Smithing { --loot: 218, 128, 92; }
+.loot-Alchemy { --loot: 124, 188, 138; }
+.loot-Arcane { --loot: 168, 146, 224; }
+.loot-Training { --loot: 98, 190, 186; }
+
+.offers-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+.offer {
+  --rarity: #8a9aab;
+  --rarity-rgb: 138, 154, 171;
+  --family: #d48472;
+  --family-rgb: 212, 132, 114;
+  display: flex; flex-direction: column;
+  min-height: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(var(--rarity-rgb), 0.45);
+  background:
+    linear-gradient(165deg, rgba(var(--rarity-rgb), 0.16), transparent 42%),
+    rgba(0,0,0,0.32);
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--rarity-rgb), 0.12),
+    0 0 18px rgba(var(--rarity-rgb), 0.08);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.offer:hover {
+  border-color: rgba(var(--rarity-rgb), 0.75);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--rarity-rgb), 0.2),
+    0 12px 28px rgba(0,0,0,0.38),
+    0 0 22px rgba(var(--rarity-rgb), 0.18);
+}
+.offer.selected {
+  border-color: var(--ember);
+  box-shadow:
+    0 0 0 1px rgba(224,161,90,0.4),
+    0 12px 28px rgba(0,0,0,0.4),
+    0 0 24px rgba(var(--rarity-rgb), 0.22);
+}
+.offer.rarity-common { --rarity: #9aa4b0; --rarity-rgb: 154, 164, 176; }
+.offer.rarity-uncommon { --rarity: #5fbf78; --rarity-rgb: 95, 191, 120; }
+.offer.rarity-rare { --rarity: #5a9fd4; --rarity-rgb: 90, 159, 212; }
+.offer.rarity-epic { --rarity: #b07ad4; --rarity-rgb: 176, 122, 212; }
+.offer.rarity-legendary { --rarity: #e0a15a; --rarity-rgb: 224, 161, 90; }
+.offer.family-Combat, .report.family-Combat {
+  --family: #d48472; --family-rgb: 212, 132, 114;
+}
+.offer.family-Stealth, .report.family-Stealth {
+  --family: #8aadc0; --family-rgb: 138, 173, 192;
+}
+.offer.family-Arcane, .report.family-Arcane {
+  --family: #a892e0; --family-rgb: 168, 146, 224;
+}
+.offer.family-Excavation, .report.family-Excavation,
+.offer.family-Dig, .report.family-Dig {
+  --family: #d0b060; --family-rgb: 208, 176, 96;
+}
+.offer.family-Social, .report.family-Social {
+  --family: #7cbc94; --family-rgb: 124, 188, 148;
+}
+.offer .hero {
+  position: relative;
+  height: 96px; flex: none;
+  background: #070b10;
+  border-bottom: 1px solid rgba(var(--rarity-rgb), 0.22);
+  overflow: hidden;
+}
+.offer .hero img {
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+  border: 0; border-radius: 0;
+  filter: saturate(0.92) brightness(0.88);
+  transition: transform 0.35s ease;
+}
+.offer:hover .hero img { transform: scale(1.04); }
+.offer .hero::after {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, transparent 18%, rgba(8,12,18,0.94) 100%),
+    linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%),
+    linear-gradient(0deg, rgba(var(--rarity-rgb), 0.18), transparent 55%);
+}
+/* Mission-type icon stamp — inherits --family* from .offer/.report */
+.family-stamp {
+  position: absolute;
+  top: 2px; left: -4px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 68px; height: 68px;
+  padding: 3px;
+  transform: rotate(-11deg);
+  border: 2px solid rgba(var(--family-rgb), 0.92);
+  border-radius: 4px;
+  background:
+    linear-gradient(150deg, rgba(var(--family-rgb), 0.55), rgba(6,10,14,0.9) 62%),
+    rgba(8,12,18,0.94);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,0.55),
+    0 8px 18px rgba(0,0,0,0.5),
+    inset 0 0 0 1px rgba(255,255,255,0.12),
+    0 0 22px rgba(var(--family-rgb), 0.35);
+  pointer-events: none;
+}
+.family-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px dashed rgba(var(--family-rgb), 0.5);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.family-stamp img {
+  width: 56px; height: 56px;
+  border-radius: 2px;
+  object-fit: cover;
+  position: relative;
+  z-index: 1;
+  filter: none !important;
+  transform: none !important;
+  box-shadow: 0 0 10px rgba(var(--family-rgb), 0.35);
+}
+.offer .hero .hero-pills {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  display: flex; align-items: center; gap: 5px;
+  max-width: calc(100% - 78px);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.offer .hero .family-badge {
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(var(--family-rgb), 0.65);
+  font: 700 9px/1 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgb(var(--family-rgb));
+  box-shadow: 0 0 12px rgba(var(--family-rgb), 0.28);
+  white-space: nowrap;
+}
+.offer .hero .rarity-badge {
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(var(--rarity-rgb), 0.55);
+  font: 700 9px/1 var(--font-display);
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--rarity);
+  box-shadow: 0 0 12px rgba(var(--rarity-rgb), 0.25);
+  white-space: nowrap;
+}
+/* The Order's first mission: half the Power, one hour. */
+.offer .hero .first-badge {
+  padding: 4px 8px; border-radius: 6px;
+  background: rgba(8,12,18,0.84);
+  border: 1px solid rgba(132,214,150,0.6);
+  font: 700 9px/1 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgb(132,214,150);
+  box-shadow: 0 0 12px rgba(132,214,150,0.25);
+  white-space: nowrap;
+}
+.offer .hero .tier-badge {
+  position: absolute; bottom: 8px; right: 8px; z-index: 2;
+  min-width: 40px; padding: 4px 6px;
+  text-align: center;
+  border-radius: 7px;
+  background: rgba(8,12,18,0.82);
+  border: 1px solid rgba(224,161,90,0.4);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+.offer .hero .tier-badge .n {
+  font: 700 15px/1 var(--font-display); color: var(--ember);
+}
+.offer .hero .tier-badge .l {
+  font-size: 7px; letter-spacing: 0.14em; color: var(--faint);
+  text-transform: uppercase; margin-top: 2px;
+}
+.offer .hero .zone-name {
+  position: absolute; left: 10px; right: 56px; bottom: 8px; z-index: 1;
+  font: 700 10px/1.2 var(--font-display);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--frost);
+  text-shadow: 0 1px 8px rgba(0,0,0,0.7);
+}
+.offer .body {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px 12px; flex: 1; min-height: 0;
+}
+.offer h3 {
+  margin: 0;
+  font: 700 14px/1.25 var(--font-display);
+  letter-spacing: 0.02em; color: var(--ink);
+}
+.offer .diff-row, .bay .diff-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: -2px;
+}
+.offer .diff-row .shape-l, .bay .diff-row .shape-l { font-size: 9px; }
+.offer .diff-row .shape-s, .bay .diff-row .shape-s { font-size: 11px; color: var(--rarity); }
+.offer .diff-row .shape-s .num, .bay .diff-row .shape-s .num { font-size: 11px; margin-right: 4px; }
+.offer .rewards, .bay .rewards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.offer .reward, .bay .reward {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 44px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--rarity-rgb), 0.28);
+  background: rgba(0,0,0,0.28);
+}
+.offer .reward.primary, .bay .reward.primary {
+  border-color: rgba(var(--rarity-rgb), 0.5);
+  background:
+    linear-gradient(135deg, rgba(var(--rarity-rgb), 0.18), transparent 70%),
+    rgba(0,0,0,0.3);
+}
+.offer .reward .ico, .bay .reward .ico {
+  width: 28px; height: 28px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 7px;
+  background: rgba(var(--rarity-rgb), 0.14);
+  border: 1px solid rgba(var(--rarity-rgb), 0.3);
+  color: var(--rarity);
+}
+.offer .reward .ico svg, .bay .reward .ico svg { width: 16px; height: 16px; display: block; }
+.offer .reward .txt, .bay .reward .txt { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.offer .reward .role, .bay .reward .role {
+  font-size: 8px; font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--faint);
+}
+.offer .reward .name, .bay .reward .name {
+  font: 700 12px/1.15 var(--font-body);
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.offer .reward.cost .ico, .bay .reward.cost .ico { color: var(--ember); }
+.offer .reward.cost.unaffordable .ico, .bay .reward.cost.unaffordable .ico { color: var(--bad); }
+.offer .reward.cost.unaffordable .name, .bay .reward.cost.unaffordable .name { color: var(--bad); }
+.offer .reward.effort .ico, .bay .reward.effort .ico { color: var(--frost); }
+.offer .threats, .bay .threats {
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(208,112,96,0.22);
+  background: rgba(208,112,96,0.06);
+}
+.offer .threats { margin-top: auto; }
+.offer .threats-label, .bay .threats-label {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #c8887a;
+  margin: 0 0 6px;
+}
+.offer .threats-list, .bay .threats-list {
+  display: flex; flex-wrap: wrap; gap: 5px;
+}
+.offer .threat, .bay .threat {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 8px; border-radius: 6px;
+  background: rgba(0,0,0,0.28);
+  border: 1px solid rgba(126,184,212,0.16);
+  font-size: 11px; color: var(--muted);
+}
+.offer .threat .ico, .bay .threat .ico {
+  width: 18px; height: 18px; flex: none;
+  display: grid; place-items: center;
+  color: #d4a090;
+}
+.offer .threat .ico svg, .bay .threat .ico svg { width: 14px; height: 14px; display: block; }
+.offer .threat .val, .bay .threat .val { font-weight: 600; color: var(--ink); }
+.offer .threat.met, .bay .threat.met {
+  background: rgba(124,184,138,0.15);
+  border-color: rgba(124,184,138,0.35);
+  color: var(--ok);
+}
+.offer .threat.met .ico, .bay .threat.met .ico { color: var(--ok); }
+.offer .threat.met .val, .bay .threat.met .val { color: var(--ok); }
+.offer .threat.unmet, .bay .threat.unmet {
+  background: rgba(208,112,96,0.15);
+  border-color: rgba(208,112,96,0.4);
+  color: var(--bad);
+}
+.offer .threat.unmet .ico, .bay .threat.unmet .ico { color: var(--bad); }
+.offer .threat.unmet .val, .bay .threat.unmet .val { color: var(--bad); }
+.offer .threats.empty, .bay .threats.empty {
+  border-color: rgba(126,184,212,0.12);
+  background: rgba(126,184,212,0.04);
+}
+.offer .threats.empty .threats-label, .bay .threats.empty .threats-label { color: var(--faint); }
+
+.offer::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px; z-index: 2;
+  background: var(--rarity);
+}
+.offer.selected::before { background: var(--ember); }
+
+.offer .body h3 .stem { display: block; }
+.offer .body h3 .zone-sub {
+  display: block; margin-top: 3px;
+  font: 600 11px/1.2 var(--font-body);
+  letter-spacing: 0.04em; color: var(--muted); text-transform: none;
+}

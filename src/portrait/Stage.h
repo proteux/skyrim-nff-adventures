@@ -1,0 +1,171 @@
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace nffa::portrait {
+    // Standing idle presets on the clone only (no Magelight required).
+    enum class Pose : std::uint8_t {
+        IdleStand = 0,
+        IdleWarmHands,
+        IdleStudy,
+        IdleExamine,
+        IdleGetAttention,
+        IdleNervous,
+        IdleNoteRead,
+        Count
+    };
+
+    // FaceGen Mood* overrides on the clone.
+    enum class Expression : std::uint8_t {
+        Neutral = 0,
+        Happy,
+        Anger,
+        Fear,
+        Sad,
+        Surprise,
+        Puzzled,
+        Disgusted,
+        Count
+    };
+
+    // Clone-at-player portrait session: AI-off copy, first-person (no free-cam).
+    // Subject faces the camera; player look picks the background. World time stays
+    // running (FaceGen KeyframesUpdate needs dt). Hold Space = live AI + UpdateAnimation
+    // settle + reassert expression; DoNothing package (no AI reset) blocks pathing.
+    // Release = AI off. Enter/Photograph = Take, Q = Quit. Magelight is review-only.
+    class Stage {
+    public:
+        static Stage& Get();
+
+        bool Begin(RE::Actor* real, std::string& error);
+        void End();       // leave scene + delete clone (keeps lastTargetId for Retake)
+        void Abandon();   // load-safe teardown + clear lastTargetId
+        void OnSave();    // drop temps before save
+
+        void Pump();  // poll clone 3D; chained from Begin
+
+        // Present-thread safe: schedule at most one game-thread tick (reframe / live settle).
+        void ScheduleBoothTick();
+
+        // Idle orphan sweep (TickEngine): drain stuck deletes + faction-tagged leftovers.
+        void SweepOrphans();
+
+        [[nodiscard]] bool Active() const { return active_; }
+        [[nodiscard]] bool Ready() const { return active_ && copyReady_; }
+        [[nodiscard]] bool Live() const { return live_; }
+        [[nodiscard]] RE::FormID TargetId() const { return targetId_; }
+        [[nodiscard]] RE::FormID LastTargetId() const { return lastTargetId_; }
+        [[nodiscard]] RE::FormID CopyId() const { return copyId_; }
+
+        // True for this mod's portrait clones (faction tag or tracked/disabled pointer).
+        [[nodiscard]] bool IsPortraitClone(const RE::Actor* actor) const;
+
+        bool Take();  // Capture::Request for the real actor stem
+        void Quit();  // End + clear reopen + notify
+        // Re-enable Movement/Activate/Fighting even if End's early-return skipped LeaveScene.
+        void ForceUnlockControls();
+
+        void SetPose(Pose pose);
+        void SetExpression(Expression expression);
+        void CyclePose(int delta);
+        void CycleExpression(int delta);
+        void SetLive(bool live);  // hold-Space: AI on + settle while world time runs
+
+        [[nodiscard]] Pose CurrentPose() const { return pose_; }
+        [[nodiscard]] Expression CurrentExpression() const { return expression_; }
+
+        [[nodiscard]] static const char* PoseName(Pose pose);
+        [[nodiscard]] static const char* ExpressionName(Expression expression);
+
+        [[nodiscard]] std::string TargetDisplayName() const;
+
+    private:
+        Stage() = default;
+
+        bool SpawnCopy(RE::Actor* target, std::string& error);
+        void PlaceCopyInFront(RE::Actor* copy);
+        void ForceFadeVisible(RE::Actor* copy);
+        bool EnsureCopy3D();
+        void OnCopyReady();
+        // Early body-ready passes; BoothTick finishes tint once FaceGen head exists.
+        void ScheduleCloneAppearanceResync();
+        void TrySettleCloneAppearance();
+        void FailCopy(const char* reason);
+        void DeleteCopy();          // silence+cull, delay Disable, delay SetDelete
+        void FlushDisabledCopies(); // force-finish pending delayed deletes (save/load/End)
+        void TrackClone(RE::Actor* copy);
+        void ForgetClone(RE::Actor* copy);
+        void MarkCloneFaction(RE::Actor* copy);
+        void UnmarkCloneFaction(RE::Actor* copy);
+        void QueueHardDelete(RE::NiPointer<RE::Actor> copy);  // Disable now, SetDelete next task
+        void SweepFactionClones();
+        void CopyWornArmor(RE::Actor* from, RE::Actor* to);
+        // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
+        // clones headless. Clear that bit for the booth session / strip helmets, soft
+        // Update3DModel only — DoReset3D does not raise headGeoms and kills the anim graph.
+        // Never FaceGen-off remesh — shared ActorBase + INI flip wrecks the live NPC.
+        [[nodiscard]] bool EnsureCloneFaceHead(RE::Actor* copy);
+        void RestoreSkinHeadSlots();
+        void HealSubjectFace();
+        void ApplyPose();
+        void ApplyExpression();
+        [[nodiscard]] bool WriteExpression();
+        void WakeCloneAi();
+        void FreezeClone();  // AI off only — does not freeze world time
+        void PinDoNothing();  // stop package pathing without EvaluatePackage(reset)
+        [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;
+        void EnsurePoseHeld();  // re-PlayIdle only if a different idle stole the slot
+        void SettleAnim(int steps);
+        void BoothTick();
+        void FaceSubject(bool forcePlace);
+        void EnsureFirstPerson();
+        void ClearTimeFrozen();  // safety: never leave Main::freezeTime on after booth
+        void EnterScene();
+        void LeaveScene();
+        void HideOthers();
+        void ShowHidden();
+        void LockControls(bool on);
+        void QueuePump();
+        void RefreshHints();
+
+        mutable std::recursive_mutex copyMx_;
+
+        bool active_ = false;
+        bool copyReady_ = false;
+        bool controlsLocked_ = false;
+        bool wasFirstPerson_ = false;
+        bool live_ = false;
+        bool faceGenReady_ = false;
+        bool cloneAppearanceSettled_ = false;
+        bool cloneFaceRepairDone_ = false;
+        bool doNothingPinned_ = false;
+        std::atomic<bool> boothTickPending_{ false };
+        Pose pose_ = Pose::IdleStand;
+        Expression expression_ = Expression::Neutral;
+        float lastPlaceYaw_ = 0.0F;
+        int liveTicksSinceSmp_ = 0;
+        int cloneAppearanceWaitTicks_ = 0;
+
+        RE::FormID targetId_ = 0;
+        RE::FormID lastTargetId_ = 0;
+        RE::FormID copyId_ = 0;
+
+        RE::NiPointer<RE::Actor> target_;
+        RE::NiPointer<RE::Actor> copy_;
+        std::vector<RE::NiPointer<RE::NiAVObject>> hidden_;
+        std::vector<std::pair<RE::NiPointer<RE::Actor>, std::chrono::steady_clock::time_point>> disabledCopies_;
+        std::vector<RE::NiPointer<RE::Actor>> trackedClones_;
+        // Skin forms whose head biped bit we cleared for the booth; restored on End.
+        std::vector<std::pair<RE::TESObjectARMO*, std::uint32_t>> skinHeadRestores_;
+
+        std::chrono::steady_clock::time_point copyRequestedAt_{};
+        std::uint32_t pumpGen_ = 0;
+        std::uint32_t boothGen_ = 0;
+    };
+}
