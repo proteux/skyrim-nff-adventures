@@ -5,7 +5,6 @@ Paste into the Nexus Mods upload form for Skyrim Special Edition.
 ## Before the first release
 
 - [ ] Make the GitHub repo public. The description links it. Check the history first.
-- [ ] Test on 1.5.97, or drop it from the description and file description.
 - [ ] Finish the rows still open in `doc/TESTING.md` for anything the description promises.
 - [ ] Take the screenshots listed below.
 
@@ -62,7 +61,7 @@ Leave the optional mods in the description. Don't list them as requirements.
 
 **File description:**
 
-> SKSE plugin + ESP (ESL-flagged). Install with Vortex or MO2. Built for Skyrim SE/AE 1.6.1170 and 1.5.97.
+> SKSE plugin + ESP (ESL-flagged). Install with Vortex or MO2. Built for Skyrim SE/AE 1.6.1170.
 
 ## Images
 
