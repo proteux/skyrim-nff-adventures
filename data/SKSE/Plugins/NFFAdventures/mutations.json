@@ -756,11 +756,13 @@
         "body": [
           {
             "kind": "wp-body",
-            "name": "006_Bonesy"
+            "name": "006_Bonesy",
+            "tint": "0x5A0000"
           },
           {
             "kind": "wp-body",
-            "name": "017_Bugs"
+            "name": "022_Horns",
+            "tint": "0x5A0000"
           },
           {
             "kind": "sfo-body",
@@ -798,11 +800,17 @@
         "body": [
           {
             "kind": "wp-body",
-            "name": "006_Bonesy"
+            "name": "024_DevilEyes",
+            "tint": "0x6CBCC1",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
-            "kind": "wp-body",
-            "name": "012_Plates"
+            "kind": "texture",
+            "name": "Overlays/Community Overlays/CO 2/36 Body Base {sex}",
+            "tint": "0x6CBCC1",
+            "glow": "0xFFFFFF",
+            "glowStrength": 1.0
           },
           {
             "kind": "sfo-body",
@@ -818,14 +826,6 @@
           }
         ],
         "face": [
-          {
-            "kind": "wp-head",
-            "name": "006_Bonesy"
-          },
-          {
-            "kind": "wp-head",
-            "name": "012_Plates"
-          },
           {
             "kind": "sfo-face",
             "name": "Face Scar Nose",
@@ -857,14 +857,16 @@
       "tagBias": 4.0,
       "overlays": {
         "priority": 1,
-        "face": [
+        "body": [
           {
-            "kind": "sfo-face",
-            "name": "Face Scar Eye"
+            "kind": "sfo-body",
+            "name": "Scars Back Slashes 3.dds",
+            "tint": "0x757575"
           },
           {
-            "kind": "sfo-face",
-            "name": "Face Scar Mysterious"
+            "kind": "sfo-body",
+            "name": "Scars Slashed Shoulder.dds",
+            "tint": "0x757575"
           }
         ]
       }
@@ -1074,28 +1076,18 @@
         "priority": 1,
         "body": [
           {
-            "kind": "wp-body",
-            "name": "018_Grass"
-          },
-          {
-            "kind": "wp-body",
-            "name": "017_Bugs"
+            "kind": "sfo-body",
+            "name": "Freckles Body Pattern 3.dds",
+            "tint": "0x60FF37",
+            "glow": "0x099B00",
+            "glowStrength": 6.0
           },
           {
             "kind": "sfo-body",
-            "name": "Freckles Body Pattern 5.dds",
-            "tint": "0x5FD04A",
-            "glow": "0x5FD04A",
-            "glowStrength": 0.5,
-            "backup": true
-          },
-          {
-            "kind": "sfo-body",
-            "name": "Freckles Body Pattern 13.dds",
-            "tint": "0x5FD04A",
-            "glow": "0x5FD04A",
-            "glowStrength": 0.5,
-            "backup": true
+            "name": "Freckles Body Pattern 7.dds",
+            "tint": "0x60FF37",
+            "glow": "0x099B00",
+            "glowStrength": 6.0
           }
         ]
       }

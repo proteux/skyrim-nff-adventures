@@ -1465,8 +1465,6 @@ int main() {
             "Actors/Character/overlays/SFO/Face/Face Scar Slashed Cheek M.dds",
             "Actors/Character/overlays/SFO/Face/Face Scar Eye.dds",
             "Actors/Character/overlays/SFO/Scars Clawed Back.dds",
-            "Actors/Character/overlays/WP/006_Bonesy_femalehead.dds",
-            "Actors/Character/overlays/WP/006_Bonesy_femalehead_m.dds",
             "Actors/Character/Character Assets/Overlays/LyruTattooPack/EsdeathTattoo.dds",
             "Actors/Character/Overlays/Community Overlays/CO 2/39 Hands F.dds",
             "Actors/Character/Overlays/Community Overlays/CO 2/39 Hands M.dds",
@@ -1480,8 +1478,10 @@ int main() {
         auto cheekM = ResolveOverlayPath(MutId::ScarFace, OverlayArea::Face, false, exists, 1);
         // "M" files are warpaint masks with no transparency, so males use the plain file too.
         CHECK(cheekM == cheekF);
-        auto bonesM = ResolveOverlayPath(MutId::DraugrTouched, OverlayArea::Face, false, exists, 1);
-        CHECK(bonesM.ends_with("006_Bonesy_femalehead.dds"));
+        // An area with only backups always uses them.
+        auto noseM = ResolveOverlayPath(MutId::DraugrTouched, OverlayArea::Face, false,
+            [](std::string_view p) { return p.ends_with("SFO/Face/Face Scar Nose.dds"); }, 1);
+        CHECK(noseM.ends_with("Face Scar Nose.dds"));
 
         auto eye = ResolveOverlayPath(MutId::MissingEye, OverlayArea::Face, true, exists, 1);
         CHECK(eye.find("Face Scar Eye.dds") != std::string::npos);
@@ -1506,7 +1506,7 @@ int main() {
             using nffa::mutation::ListOverlayPaths;
             const std::string sfo = "Actors/Character/overlays/SFO/";
             std::unordered_set<std::string> sfoOnly = { sfo + "Scars Full Body 1.dds", sfo + "Scars Full Body 2.dds",
-                sfo + "Scars Engraved Count.dds", sfo + "Birthmark Major 2.dds", sfo + "Freckles Body Pattern 5.dds",
+                sfo + "Scars Engraved Count.dds", sfo + "Birthmark Major 2.dds", sfo + "Freckles Body Pattern 3.dds",
                 sfo + "Hands/Hand Scars 1.dds" };
             auto has = [&](std::string_view p) { return sfoOnly.count(std::string(p)) > 0; };
             for (auto id : { MutId::TattooRitual, MutId::PaleEyes, MutId::DraugrTouched, MutId::SprigganMark }) {
@@ -1515,10 +1515,10 @@ int main() {
             }
             CHECK(ListOverlayPaths(MutId::TattooRitual, OverlayArea::Hands, true, has).size() == 1);
             CHECK(ListOverlayPaths(MutId::DraugrTouched, OverlayArea::Body, true, has).size() == 2);
-            sfoOnly.insert("Actors/Character/overlays/WP/012_Plates_femalebody.dds");
+            sfoOnly.insert("Actors/Character/overlays/WP/024_DevilEyes_femalebody.dds");
             const auto main = ListOverlayPaths(MutId::DraugrTouched, OverlayArea::Body, true, has);
             CHECK(main.size() == 1);
-            CHECK(main[0].ends_with("012_Plates_femalebody.dds"));
+            CHECK(main[0].ends_with("024_DevilEyes_femalebody.dds"));
         }
 
         // A design's own color and glow beat the mutation's.
@@ -1532,6 +1532,12 @@ int main() {
         CHECK(glowing.tint == 0x76E3F0);
         CHECK(glowing.glow == 0xFFFFFF);
         CHECK(glowing.glowStrength == 1.0f);
+        // Glow can be stronger than full.
+        const auto frecklesExist = [](std::string_view p) { return p.ends_with("Freckles Body Pattern 3.dds"); };
+        const auto spriggan = OverlayLookFor(MutId::SprigganMark, OverlayArea::Body, true,
+            ResolveOverlayPath(MutId::SprigganMark, OverlayArea::Body, true, frecklesExist, 1), frecklesExist);
+        CHECK(spriggan.glow == 0x099B00);
+        CHECK(spriggan.glowStrength == 6.0f);
         CHECK(OverlayLookFor(MutId::TattooBrand, OverlayArea::Body, true, brand, exists).tint == 0x830000);
         CHECK(OverlayLookFor(MutId::ScarFace, OverlayArea::Face, true, cheekF, exists).tint == -1);
         CHECK(OverlayLookFor(MutId::FelTouched, OverlayArea::Face, true, "", exists).alpha == 0.15f);

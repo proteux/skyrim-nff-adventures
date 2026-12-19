@@ -110,8 +110,8 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | [ ] | **MissingEye** | fail (tier ≥3) | SFO face eye scar. Stealth up / other down. |
 | [ ] | **PaleEyes** | either (tier ≥3) | TC head + tint. |
 | [ ] | **WereReal** (looks) | either (tier ≥3) | WP marks + dark brown hair + glowing yellow/amber eyes + SpeedMult +20. Combat / wilderness score bump. |
-| [ ] | **DraugrTouched** | either (tier ≥3) | WP bones/plates. Undead tag bump. |
-| [ ] | **SprigganMark** | either (tier ≥3) | WP body grass/bugs. Wilderness bump. |
+| [ ] | **DraugrTouched** | either (tier ≥3) | Pale blue glowing WP devil eyes / CO2 corruption on the body; SFO nose/mouth scars on the face. Undead tag bump. |
+| [ ] | **SprigganMark** | either (tier ≥3) | Bright green glowing SFO body freckles. Wilderness bump. |
 | [ ] | **HagravenBargain** | either (tier ≥4) | Mild Skinny 0.25 + sickly grey-olive hair tint + Arcane up / Social down. |
 | [ ] | **Limp** | fail (tier ≥2) | No limp anim — SpeedMult −8 once + talk. |
 

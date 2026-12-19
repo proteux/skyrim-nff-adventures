@@ -44,16 +44,16 @@ A follower gets one random design for each area a mutation lists. Getting the sa
 | PaleEyes | Face | TC | 003_Warrior | pale blue | CO2-body CO extra trethasi body female #76E3F0, 1.0 glow white| ✅ |
 | WereReal | Face | WP | 006_Bonesy | as drawn | SFO body - scars clawed back #4d0d0d | ✅ |
 | WereReal | Face | WP | 017_Bugs | as drawn | SFO face - face scars neck #4d0d0d | ✅ |
-| WereReal | Body | WP | 006_Bonesy | as drawn | | |
-| WereReal | Body | WP | 017_Bugs | as drawn | | |
-| DraugrTouched | Face | WP | 006_Bonesy | as drawn | | |
-| DraugrTouched | Face | WP | 012_Plates | as drawn | | |
-| DraugrTouched | Body | WP | 006_Bonesy | as drawn | | |
-| DraugrTouched | Body | WP | 012_Plates | as drawn | | |
-| FalmerScarred | Face | SFO | Face Scar Eye | as drawn | | |
-| FalmerScarred | Face | SFO | Face Scar Mysterious | as drawn | | |
-| SprigganMark | Body | WP | 018_Grass | as drawn | | |
-| SprigganMark | Body | WP | 017_Bugs | as drawn | | |
+| WereReal | Body | WP | 006_Bonesy | as drawn | change to tint #5A0000 | ✅ |
+| WereReal | Body | WP | 017_Bugs | as drawn | change to 022 horns #5A0000 | ✅ |
+| DraugrTouched | Face | WP | 006_Bonesy | as drawn | remove | ✅ |
+| DraugrTouched | Face | WP | 012_Plates | as drawn | remove | ✅ |
+| DraugrTouched | Body | WP | 006_Bonesy | as drawn | change to body 024 devil eyes, #6cbcc1, 1.0 #FFFFFF glow | ✅ |
+| DraugrTouched | Body | WP | 012_Plates | as drawn | change to CO2 body 036 corruption body, #6cbcc1, 1.0 #FFFFFF glow | ✅ |
+| FalmerScarred | Face | SFO | Face Scar Eye | as drawn | body scars back slashes 3 #757575 | ✅ |
+| FalmerScarred | Face | SFO | Face Scar Mysterious | as drawn | body scars slashed shoulder #757575 | ✅ |
+| SprigganMark | Body | WP | 018_Grass | as drawn | SFO freckles body pattern 3, #60ff37, 6.0 glow #099b00  | ✅ |
+| SprigganMark | Body | WP | 017_Bugs | as drawn | SFO freckles body pattern 7, #60ff37, 6.0 glow #099b00 | ✅ |
 
 ## SFO backups
 
@@ -71,8 +71,6 @@ Only used when none of the mutation's main designs for that area are installed, 
 | DraugrTouched | Body | Scars Full Body 2 | `#A8B8B8` |  | |
 | DraugrTouched | Face | Face Scar Nose | `#A8B8B8` |  | |
 | DraugrTouched | Face | Face Scar Mouth | `#A8B8B8` |  | |
-| SprigganMark | Body | Freckles Body Pattern 5 | `#5FD04A` | 0.5 #5FD04A | |
-| SprigganMark | Body | Freckles Body Pattern 13 | `#5FD04A` | 0.5 #5FD04A | |
 
 ## Skin tints
 
