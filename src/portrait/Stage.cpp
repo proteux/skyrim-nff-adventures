@@ -650,19 +650,31 @@ namespace nffa::portrait {
             // Body + head/hair = SkinNaked claiming face slots with no head ARMA
             // (MinMin, Neria SkinNakedMiki). Keep bits cleared for the whole booth.
             if ((mask & static_cast<std::uint32_t>(Slot::kBody)) != 0) {
-                if ((mask & static_cast<std::uint32_t>(Slot::kHead)) != 0) {
-                    armor->RemoveSlotFromMask(Slot::kHead);
+                // Leave slots the skin draws something into: some skins carry the hair
+                // itself as an addon (Sanguine's Trade Brenna). Clearing that bit drops it.
+                std::uint32_t drawn = 0;
+                auto* race = copy->GetRace();
+                for (auto* addon : armor->armorAddons) {
+                    if (addon && (!race || addon->IsValidRace(race))) {
+                        drawn |= static_cast<std::uint32_t>(addon->GetSlotMask().get());
+                    }
                 }
-                if ((mask & static_cast<std::uint32_t>(Slot::kHair)) != 0) {
-                    armor->RemoveSlotFromMask(Slot::kHair);
+                const std::uint32_t clear = mask & kSkinFaceBlockMask & ~drawn;
+                if (clear == 0) {
+                    logger::info("Portrait stage: skin-like {:08X} (mask {:08X}) draws into its face slots; left as is",
+                        armor->GetFormID(), mask);
+                    return;
                 }
-                if ((mask & static_cast<std::uint32_t>(Slot::kLongHair)) != 0) {
-                    armor->RemoveSlotFromMask(Slot::kLongHair);
+                for (const auto slot : { Slot::kHead, Slot::kHair, Slot::kLongHair }) {
+                    if ((clear & static_cast<std::uint32_t>(slot)) != 0) {
+                        armor->RemoveSlotFromMask(slot);
+                    }
                 }
                 skinHeadRestores_.push_back({ armor, mask });
                 changed = true;
-                logger::info("Portrait stage: cleared face slots on skin-like {:08X} (was {:08X}) for clone {:08X}",
-                    armor->GetFormID(), mask, copy->GetFormID());
+                logger::info(
+                    "Portrait stage: cleared face slots {:08X} on skin-like {:08X} (was {:08X}, addons {:08X}) for clone {:08X}",
+                    clear, armor->GetFormID(), mask, drawn, copy->GetFormID());
                 return;
             }
             // Pure head/hair gear (helmet, hood) — unequip so FaceGen can show.
