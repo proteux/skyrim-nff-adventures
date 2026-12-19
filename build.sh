@@ -127,11 +127,13 @@ export PATH
 export MSYS_NO_PATHCONV=1
 MSVC="$ROOT/tools/msvc.cmd"
 cd "$ROOT"
-# Release zips never get debug logging or the board's Debug commands. Other targets follow the preset,
-# which sets the value again on every configure.
+# Release zips never get debug logging or the board's Debug commands; live builds always do.
+# Other targets follow the preset, which sets the value again on every configure.
 DEBUG_ARGS=()
 if [[ "$TARGET" == "package" ]]; then
   DEBUG_ARGS=(-DNFFADVENTURES_DEBUG=OFF)
+elif [[ "$TARGET" == "live" ]]; then
+  DEBUG_ARGS=(-DNFFADVENTURES_DEBUG=ON)
 fi
 "$MSVC" cmake --preset release "${DEBUG_ARGS[@]}"
 "$MSVC" cmake --build --preset release
