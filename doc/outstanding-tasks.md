@@ -3,11 +3,6 @@
 - adventurers are limited to those who have home bases or have outfits, not everyone you've ever met... maybe that's ok?
 - full body scale (shrink / giant)
 - appearance / booth cleanup backlog → see [APPEARANCE-CLEANUP.md](APPEARANCE-CLEANUP.md)
-- try to make gear other than plate meaningful?
-    - cloth gear acts as a multiplier for spells
-    - leather gear acts as a multiplier for stealth
-    - "equip" takes the highest score with these factors in mind
-- rivals and infighting
 - board UI cleanup (files were split in 0.42.5 with no behavior change; these are the follow-ups)
     - roster hint says "right-click sets guild master" but nothing handles right-click: add it or drop the text
     - test `js/formulas.js` with Node, or send those numbers from C++ so they can't drift from `Progression.h` / `Chance.h`
@@ -19,3 +14,4 @@
     - move the event wiring in `main.js` into the file for each tab
     - `.offer`, `.bay`, `.report` and `.shape` each restyle the same `.reward` block; share one, then CSS order stops mattering there
     - likely unused: `formatSkillGain`, `--asset`, `.avatar`, `.sm-meta`, `.ui-ico`, `.zone-sub`
+- primary and secondary rewards have an impact?

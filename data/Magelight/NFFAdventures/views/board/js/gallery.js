@@ -39,6 +39,8 @@ const gallery = {
   fading: false,
   confirm: false,
   pendingList: false,
+  // Portrait file to open on once the list arrives; empty opens on the latest.
+  pick: '',
 };
 
 function dossierLightboxOpen() {
@@ -59,10 +61,17 @@ function formatPortraitWhen(id) {
   }
 }
 
-function openDossierLightbox(formId, name) {
+// Compare portraits by file name: the URLs differ in their ?v= and may in their base.
+function portraitFileName(url) {
+  return String(url || '').split('?')[0].split('/').pop();
+}
+
+// pick: a portrait URL to open on, such as the one a report shows.
+function openDossierLightbox(formId, name, pick) {
   const lb = document.getElementById('dossierLightbox');
   if (!lb || !formId) return;
   gallery.open = true;
+  gallery.pick = portraitFileName(pick);
   gallery.formId = formId;
   gallery.name = name || '';
   gallery.list = [];
@@ -102,6 +111,13 @@ function onPortraitList(list) {
   if (!gallery.open) return;
   gallery.pendingList = false;
   gallery.list = list || [];
+  if (gallery.pick) {
+    const i = gallery.list.findIndex(e =>
+      portraitFileName(e.mug) === gallery.pick || portraitFileName(e.dossier) === gallery.pick);
+    if (i >= 0) gallery.index = i;
+    // Later lists (after a delete) keep the player's own place.
+    gallery.pick = '';
+  }
   if (gallery.index >= gallery.list.length) gallery.index = Math.max(0, gallery.list.length - 1);
   if (!gallery.list.length) {
     renderGalleryChrome();

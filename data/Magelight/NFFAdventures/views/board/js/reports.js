@@ -39,6 +39,7 @@ function reportCrew(r) {
     return details.map(md => {
       const f = roster.find(x => (md.formId && x.formId === md.formId) || (md.name && x.name === md.name));
       return {
+        formId: md.formId || f?.formId || 0,
         name: md.name || f?.name || 'Companion',
         formIdHex: f?.formIdHex,
         portraitRev: f?.portraitRev || 0,
@@ -56,6 +57,7 @@ function reportCrew(r) {
   return (r.members || []).map(id => {
     const f = roster.find(x => x.formId === id);
     return {
+      formId: id,
       name: f?.name || 'Companion',
       formIdHex: f?.formIdHex,
       portraitRev: f?.portraitRev || 0,
@@ -89,7 +91,11 @@ function reportCrewHtml(r) {
     const spells = (c.learnedSpells || []).map(s =>
       `<span class="sk-pill spell">learned ${esc(s)}</span>`
     ).join('');
-    return `<div class="mate${c.wantsTalk ? ' talk' : ''}">
+    const pick = c.portraitMug || (c.formIdHex ? portrait(c.formIdHex, c.portraitRev) : '');
+    const zoom = c.formId && !c.portraitGone && pick
+      ? ` data-zoom="${esc(String(c.formId))}" data-name="${esc(c.name)}" data-pick="${esc(pick)}" title="View ${esc(c.name)}'s portraits"`
+      : '';
+    return `<div class="mate${c.wantsTalk ? ' talk' : ''}${zoom ? ' zoom' : ''}"${zoom}>
       ${shot}
       <div class="nm" title="${esc(c.name)}">${esc(c.name)}</div>
       ${(levelPill || skills || spells) ? `<div class="sk">${levelPill}${skills}${spells}</div>` : ''}
@@ -203,6 +209,16 @@ function fillReportCard(el, r) {
         ${reportClaimHtml(r)}
       </div>
     </div>`;
+  // Open the gallery on the portrait this report shows, which may not be the latest.
+  el.querySelectorAll('.mate.zoom').forEach(mate => {
+    const shot = mate.firstElementChild;
+    if (!shot) return;
+    shot.onclick = (e) => {
+      if (shot.tagName !== 'IMG') return;
+      e.stopPropagation();
+      openDossierLightbox(Number(mate.dataset.zoom), mate.dataset.name, mate.dataset.pick);
+    };
+  });
 }
 
 function filteredReports() {
