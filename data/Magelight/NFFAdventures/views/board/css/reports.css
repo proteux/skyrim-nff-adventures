@@ -287,25 +287,6 @@
   max-width: 100%;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.report-bonds {
-  display: flex; flex-direction: column; gap: 4px;
-}
-.report-bonds .role {
-  font-size: 10px; font-weight: 700; letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--faint);
-}
-.report-bonds .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.bond-shift {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 2px 8px; border-radius: 999px;
-  border: 1px solid var(--line); background: rgba(0,0,0,0.28);
-  font-size: 11px; color: var(--ink); white-space: nowrap;
-}
-.bond-shift em { font-style: normal; font-weight: 700; }
-.bond-shift.up { border-color: rgba(124,184,138,0.4); }
-.bond-shift.up em { color: var(--ok); }
-.bond-shift.down { border-color: rgba(208,112,96,0.4); }
-.bond-shift.down em { color: var(--bad); }
 .report-talk, .report-claim {
   padding: 7px 9px; border-radius: 8px;
   font-size: 12px; line-height: 1.35;

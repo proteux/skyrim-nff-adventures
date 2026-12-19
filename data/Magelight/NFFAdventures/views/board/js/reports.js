@@ -141,18 +141,6 @@ function reportLootHtml(r) {
   return `<div class="report-loot">${blocks}</div>`;
 }
 
-// Pairs who grew closer (+) or apart (−) on this mission.
-function reportBondsHtml(r) {
-  const shifts = (r.bondShifts || []).filter(s => s.dir);
-  if (!shifts.length) return '';
-  const chips = shifts.map(s => {
-    const up = s.dir > 0;
-    const tip = up ? 'Grew closer on this mission' : 'Grew apart on this mission';
-    return `<span class="bond-shift ${up ? 'up' : 'down'}" title="${tip}">${esc(s.a)} &amp; ${esc(s.b)} <em>${up ? '+' : '−'}</em></span>`;
-  }).join('');
-  return `<div class="report-bonds"><span class="role">Relationships</span><span class="chips">${chips}</span></div>`;
-}
-
 function reportTalkHtml(r) {
   const talkers = (r.memberDetails || []).filter(m => m.wantsTalk).map(m => m.name).filter(Boolean);
   if (!talkers.length) return '';
@@ -203,7 +191,6 @@ function fillReportCard(el, r) {
         ${rewardsHtml(r)}
         ${reportStatsHtml(r)}
         ${reportLootHtml(r)}
-        ${reportBondsHtml(r)}
         ${reportTalkHtml(r)}
         ${reportClaimHtml(r)}
       </div>

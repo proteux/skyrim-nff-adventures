@@ -174,8 +174,6 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Friend affinity rises on shared success
 - [ ] Rival / lover thresholds fire talk
 - [ ] Married → gold rings on both + marriage talk
-- [ ] Report card lists each pair that moved: `A & B +` (closer) or `−` (apart, or a deeper rivalry); a solo report has no Relationships line
-- [ ] Save → reload: the Relationships line is still on the report
 
 ---
 

@@ -558,10 +558,6 @@ namespace nffa::ui {
                 for (auto id : r.members) {
                     memIds.push_back(id);
                 }
-                nlohmann::json shifts = nlohmann::json::array();
-                for (const auto& s : r.bondShifts) {
-                    shifts.push_back({ { "a", s.a }, { "b", s.b }, { "dir", s.dir } });
-                }
                 j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
                     { "claimed", r.claimed }, { "recalled", r.recalled }, { "summary", r.summary },
                     { "when", r.whenGameDays }, { "adventureXpGain", r.adventureXpGain },
@@ -571,8 +567,7 @@ namespace nffa::ui {
                     { "memberDetails", std::move(details) }, { "loot", std::move(loot) },
                     { "goldLoot", r.goldLoot }, { "members", std::move(memIds) }, { "zone", r.zone },
                     { "family", mission::FamilyName(r.family) }, { "tier", r.tier },
-                    { "difficulty", r.difficulty }, { "rarity", r.rarity }, { "rewardTypes", std::move(types) },
-                    { "bondShifts", std::move(shifts) } });
+                    { "difficulty", r.difficulty }, { "rarity", r.rarity }, { "rewardTypes", std::move(types) } });
             }
             return j;
         }
