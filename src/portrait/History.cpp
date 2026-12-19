@@ -184,6 +184,23 @@ namespace nffa::portrait {
         return out;
     }
 
+    std::uint64_t LatestRev(const std::filesystem::path& root, std::string_view stem) {
+        const auto list = ListPortraits(root, stem);
+        return (!list.empty() && list.front().id.empty()) ? list.front().rev : 0;
+    }
+
+    const PortraitEntry* FindByRev(const std::vector<PortraitEntry>& list, std::uint64_t rev) {
+        if (rev == 0) {
+            return nullptr;
+        }
+        for (const auto& e : list) {
+            if (e.rev == rev) {
+                return &e;
+            }
+        }
+        return nullptr;
+    }
+
     bool DeletePending(const std::filesystem::path& root, std::string_view stem) {
         if (stem.empty()) {
             return false;

@@ -535,6 +535,10 @@ namespace nffa::ui {
             j["draftConsumables"] = eng.DraftConsumablesJson();
             j["reports"] = nlohmann::json::array();
             const auto reports = eng.Reports();
+            // Each report shows the portrait the member had when sent; deleted since means no picture.
+            const auto portraitRoot = portrait::ActiveRoot();
+            const auto portraitBase = portrait::MagelightPortraitBase();
+            std::unordered_map<std::string, std::vector<portrait::PortraitEntry>> portraitsByStem;
             for (const auto& r : reports) {
                 nlohmann::json details = nlohmann::json::array();
                 for (const auto& md : r.memberDetails) {
@@ -542,9 +546,29 @@ namespace nffa::ui {
                     for (const auto& g : md.skills) {
                         skills.push_back({ { "skill", g.skill }, { "amount", g.amount } });
                     }
-                    details.push_back({ { "formId", md.formId }, { "name", md.name }, { "skills", std::move(skills) },
+                    nlohmann::json row = { { "formId", md.formId }, { "name", md.name }, { "skills", std::move(skills) },
                         { "learnedSpells", md.learnedSpells }, { "levelsGained", md.levelsGained },
-                        { "wantsTalk", md.wantsTalk } });
+                        { "wantsTalk", md.wantsTalk } };
+                    if (md.portraitRecorded) {
+                        const portrait::PortraitEntry* shot = nullptr;
+                        if (md.portraitRev != 0) {
+                            const auto stem = portrait::StemForId(md.formId);
+                            auto it = portraitsByStem.find(stem);
+                            if (it == portraitsByStem.end()) {
+                                it = portraitsByStem.emplace(stem, portrait::ListPortraits(portraitRoot, stem)).first;
+                            }
+                            shot = portrait::FindByRev(it->second, md.portraitRev);
+                        }
+                        if (shot) {
+                            const auto q = std::format("?v={}", shot->rev);
+                            row["portraitMug"] = std::format("{}portraits/{}{}", portraitBase, shot->mug.filename().string(), q);
+                            row["portraitDossier"] =
+                                std::format("{}dossiers/{}{}", portraitBase, shot->dossier.filename().string(), q);
+                        } else {
+                            row["portraitGone"] = true;
+                        }
+                    }
+                    details.push_back(std::move(row));
                 }
                 nlohmann::json loot = nlohmann::json::array();
                 for (const auto& line : r.loot) {

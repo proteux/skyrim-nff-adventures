@@ -42,6 +42,10 @@ function reportCrew(r) {
         name: md.name || f?.name || 'Companion',
         formIdHex: f?.formIdHex,
         portraitRev: f?.portraitRev || 0,
+        // The portrait they had when sent; gone = it was deleted since.
+        portraitMug: md.portraitMug,
+        portraitDossier: md.portraitDossier,
+        portraitGone: !!md.portraitGone,
         skills: md.skills || [],
         learnedSpells: md.learnedSpells || [],
         levelsGained: md.levelsGained || 0,
@@ -67,7 +71,11 @@ function reportCrewHtml(r) {
   const crew = reportCrew(r);
   if (!crew.length) return '';
   const parts = crew.map(c => {
-    const shot = c.formIdHex
+    const shot = c.portraitGone
+      ? `<div class="ph">NPC</div>`
+      : c.portraitMug
+      ? `<img src="${esc(c.portraitMug)}" alt="" data-mug="${esc(c.portraitDossier || '')}" onerror="fallbackShot(this)"/>`
+      : c.formIdHex
       ? `<img src="${esc(portrait(c.formIdHex, c.portraitRev))}" alt="" data-mug="${esc(dossier(c.formIdHex, c.portraitRev))}" onerror="fallbackShot(this)"/>`
       : `<div class="ph">NPC</div>`;
     const skills = (c.skills || []).map(g => {

@@ -47,7 +47,9 @@
 .staged-mission .sm-shape { margin: 0 0 8px; }
 .staged-mission .sm-chips {
   display: flex; flex-wrap: wrap; gap: 6px;
+  justify-content: center;
 }
+.staged-mission .sm-chips .chip-break { flex-basis: 100%; height: 0; }
 .chance .fact-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   margin-top: 8px;

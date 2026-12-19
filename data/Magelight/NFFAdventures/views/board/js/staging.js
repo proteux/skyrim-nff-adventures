@@ -191,10 +191,12 @@ function updateStagedMeta() {
   const pending = editingPending();
   const alreadyCharged = !!(pending && (pending.goldSpent > 0));
   const costBroke = !alreadyCharged && !canAffordCost(cost);
+  // Time and cost on the first row; what it pays on the second.
   chips.innerHTML = `
-    <span class="chip xp" title="Adventure XP on success">${esc(xp.label)}</span>
     <span class="chip${longCls}" title="${esc(dur.note)}"><img src="${ASSET}icon-clock.jpg" alt=""/>${esc(dur.chip)}</span>
-    <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${alreadyCharged ? 'Already paid on dispatch' : costBroke ? 'Not enough gold' : 'Dispatch cost'}"><img src="${ASSET}icon-gold.jpg" alt=""/>${cost}g ${alreadyCharged ? 'paid' : 'cost'}</span>
+    <span class="chip${costBroke ? ' bad' : ''}" title="${alreadyCharged ? 'Already paid on dispatch' : costBroke ? 'Not enough gold' : 'Dispatch cost'}"><img src="${ASSET}icon-gold.jpg" alt=""/>${cost}g ${alreadyCharged ? 'paid' : 'cost'}</span>
+    <span class="chip-break"></span>
+    <span class="chip" title="Adventure XP on success">${esc(xp.label)}</span>
     ${estHaulChip(offer)}
     <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
 }

@@ -34,7 +34,9 @@
 #include "mutation/ScoreMods.h"
 #include "mutation/SoftDeps.h"
 #include "mutation/ViceApply.h"
+#include "portrait/History.h"
 #include "portrait/Settings.h"
+#include "portrait/Stem.h"
 
 #include <algorithm>
 #include <chrono>
@@ -109,6 +111,15 @@ namespace nffa::mission {
             report.difficulty = m.difficulty;
             report.rarity = m.rarity;
             report.rewardTypes = m.rewardTypes;
+        }
+
+        // The portrait member mi had on at Dispatch, if this mission recorded one.
+        void CopyPortraitToReport(MemberReport& mr, const ActiveMission& m, std::size_t mi) {
+            if (m.memberPortraitRevs.size() != m.memberFormIds.size() || mi >= m.memberPortraitRevs.size()) {
+                return;
+            }
+            mr.portraitRecorded = true;
+            mr.portraitRev = m.memberPortraitRevs[mi];
         }
 
         std::vector<std::uint32_t> DedupeIds(const std::vector<std::uint32_t>& in) {
@@ -1222,6 +1233,11 @@ namespace nffa::mission {
         std::vector<std::pair<std::vector<std::uint32_t>, std::string>>* outDeparts) {
         // Gear may have changed since they were staged; the odds are fixed from here on.
         RefreshPendingOddsUnlocked();
+        // Reports show the portrait each member had when sent. ActiveRoot() would take mx_.
+        if (!ValidPortraitScope(portraitScope_)) {
+            portraitScope_ = MintPortraitScope();
+        }
+        const auto portraitRoot = portrait::ScopedRoot(portrait::Settings::Get().outputRoot, portraitScope_);
         const float now = NowDays();
         for (auto& m : active_) {
             if (!m.pending || m.completed) {
@@ -1276,6 +1292,10 @@ namespace nffa::mission {
             m.endGameDays = now + hours / 24.0f;
             if (outDeparts) {
                 outDeparts->emplace_back(m.memberFormIds, m.zone);
+            }
+            m.memberPortraitRevs.clear();
+            for (auto id : m.memberFormIds) {
+                m.memberPortraitRevs.push_back(portrait::LatestRev(portraitRoot, portrait::StemForId(id)));
             }
             m.pending = false;
         }
@@ -1550,6 +1570,7 @@ namespace nffa::mission {
             MemberReport mr;
             mr.formId = id;
             mr.name = FollowerDisplayName(id);
+            CopyPortraitToReport(mr, m, mi);
             const auto& key = keys[mi];
             if (!key.empty()) {
                 const auto& st = mutations_.Ensure(key);
@@ -1781,10 +1802,12 @@ namespace nffa::mission {
             rec.summary = "Recalled - rewards forfeited, 50% cost refunded";
             CopyContractToReport(rec, *m);
             rec.memberDetails.reserve(m->memberFormIds.size());
-            for (auto id : m->memberFormIds) {
+            for (std::size_t mi = 0; mi < m->memberFormIds.size(); ++mi) {
+                const auto id = m->memberFormIds[mi];
                 MemberReport mr;
                 mr.formId = id;
                 mr.name = FollowerDisplayName(id);
+                CopyPortraitToReport(mr, *m, mi);
                 rec.memberDetails.push_back(std::move(mr));
             }
             reports_.push_back(std::move(rec));
@@ -2743,7 +2766,7 @@ namespace nffa::mission {
                 { "delayReturn", m.delayReturn }, { "setbackOutbound", m.setbackOutbound },
                 { "setbackWork", m.setbackWork }, { "setbackReturn", m.setbackReturn },
                 { "baseGold", m.baseGold }, { "demands", dem }, { "consumables", cons },
-                { "firstMission", m.firstMission } });
+                { "firstMission", m.firstMission }, { "portraitRevs", m.memberPortraitRevs } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -2764,6 +2787,9 @@ namespace nffa::mission {
                 details.push_back({ { "actor", FormRefOrLegacy(md.formId) }, { "name", md.name },
                     { "skills", std::move(skills) }, { "learnedSpells", md.learnedSpells },
                     { "levelsGained", md.levelsGained }, { "wantsTalk", md.wantsTalk } });
+                if (md.portraitRecorded) {
+                    details.back()["portraitRev"] = md.portraitRev;
+                }
             }
             nlohmann::json loot = nlohmann::json::array();
             for (const auto& line : r.loot) {
@@ -2929,10 +2955,25 @@ namespace nffa::mission {
                 m.family = static_cast<Family>(a.value("family", 0));
                 m.tier = a.value("tier", 1);
                 m.memberFormIds.clear();
+                m.memberPortraitRevs.clear();
                 if (a.contains("members")) {
+                    // portraitRevs runs alongside members; drop a rev with its lost member.
+                    std::vector<std::uint64_t> revs;
+                    if (a.contains("portraitRevs") && a["portraitRevs"].is_array()) {
+                        for (const auto& r : a["portraitRevs"]) {
+                            revs.push_back(r.is_number_unsigned() ? r.get<std::uint64_t>() : 0);
+                        }
+                    }
+                    const bool haveRevs = revs.size() == a["members"].size();
+                    std::size_t mi = 0;
                     for (const auto& mem : a["members"]) {
+                        const auto rev = haveRevs ? revs[mi] : 0;
+                        ++mi;
                         if (auto id = parseId(mem)) {
                             m.memberFormIds.push_back(id);
+                            if (haveRevs) {
+                                m.memberPortraitRevs.push_back(rev);
+                            }
                         } else {
                             logger::warn("Load: mission {} ({}) lost a member, not found: {}", m.id, m.title,
                                 mem.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
@@ -3128,6 +3169,10 @@ namespace nffa::mission {
                         mr.name = md.value("name", "");
                         mr.wantsTalk = md.value("wantsTalk", false);
                         mr.levelsGained = md.value("levelsGained", 0);
+                        if (md.contains("portraitRev") && md["portraitRev"].is_number_unsigned()) {
+                            mr.portraitRecorded = true;
+                            mr.portraitRev = md["portraitRev"].get<std::uint64_t>();
+                        }
                         if (md.contains("skills")) {
                             for (const auto& g : md["skills"]) {
                                 mr.skills.push_back({ g.value("skill", ""), g.value("amount", 0.0f) });

@@ -31,6 +31,14 @@ namespace nffa::portrait {
     // Newest first: latest (id "") then archives by ms descending.
     std::vector<PortraitEntry> ListPortraits(const std::filesystem::path& root, std::string_view stem);
 
+    // Rev of the Accepted portrait (<stem>.png) right now; 0 when there is none.
+    std::uint64_t LatestRev(const std::filesystem::path& root, std::string_view stem);
+
+    // The entry of a ListPortraits result whose rev is `rev`; null when it was deleted (or rev is 0).
+    // Archiving and promoting rename files, which keeps their write time, so a rev keeps
+    // pointing at the same picture.
+    const PortraitEntry* FindByRev(const std::vector<PortraitEntry>& list, std::uint64_t rev);
+
     // Delete stem.pending.png in both folders. True if at least one removed or neither existed.
     bool DeletePending(const std::filesystem::path& root, std::string_view stem);
 

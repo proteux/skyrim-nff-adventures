@@ -28,6 +28,7 @@
 #include "stats/Stats.h"
 
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
@@ -1776,6 +1777,58 @@ int main() {
         CHECK(ListPortraits(root, stem).empty());
 
         std::filesystem::remove_all(root, ec);
+
+        // A report keeps the portrait from Dispatch by rev, through archiving, promotion and deletion.
+        {
+            using nffa::portrait::FindByRev;
+            using nffa::portrait::LatestRev;
+            std::filesystem::create_directories(root / "portraits", ec);
+            std::filesystem::create_directories(root / "dossiers", ec);
+            CHECK(LatestRev(root, stem) == 0);
+            CHECK(FindByRev(ListPortraits(root, stem), 0) == nullptr);
+
+            const auto accept = [&](const char* body, std::filesystem::file_time_type when) {
+                touch("portraits", PendingFileName(stem), body);
+                touch("dossiers", PendingFileName(stem), body);
+                std::filesystem::last_write_time(root / "portraits" / PendingFileName(stem), when, ec);
+                std::filesystem::last_write_time(root / "dossiers" / PendingFileName(stem), when, ec);
+                CHECK(AcceptPending(root, stem));
+            };
+            const auto t0 = std::filesystem::file_time_type::clock::now() - std::chrono::hours(2);
+            accept("first", t0);
+            const auto sent = LatestRev(root, stem);
+            CHECK(sent != 0);
+            {
+                const auto list = ListPortraits(root, stem);
+                const auto* e = FindByRev(list, sent);
+                CHECK(e && e->id.empty());
+            }
+
+            // Retake: the sent picture is now an archive and still found.
+            accept("second", t0 + std::chrono::hours(1));
+            CHECK(LatestRev(root, stem) != sent);
+            {
+                const auto list = ListPortraits(root, stem);
+                const auto* e = FindByRev(list, sent);
+                CHECK(e && !e->id.empty());
+                std::ifstream in(e ? e->dossier : root / "missing");
+                std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+                CHECK(body == "first");
+            }
+
+            // Delete the latest: the archive is promoted and the sent picture is still found.
+            CHECK(DeleteEntry(root, stem, ""));
+            {
+                const auto list = ListPortraits(root, stem);
+                const auto* e = FindByRev(list, sent);
+                CHECK(e && e->id.empty());
+            }
+
+            // Delete the sent picture itself: nothing to show.
+            CHECK(DeleteEntry(root, stem, ""));
+            CHECK(FindByRev(ListPortraits(root, stem), sent) == nullptr);
+            std::filesystem::remove_all(root, ec);
+        }
 
         using nffa::portrait::ImportUnscopedLatest;
         using nffa::portrait::MagelightBaseForScope;

@@ -76,6 +76,10 @@ namespace nffa::mission {
         std::vector<std::string> learnedSpells;
         int levelsGained = 0;    // 0 or 1 character level from this mission
         bool wantsTalk = false;  // pendingTalks queued — talk quest / WantsWord dialogue
+        // Portrait they had on when sent (portrait::FindByRev). Not recorded on older reports:
+        // those show the current portrait. Recorded with rev 0: they had none.
+        bool portraitRecorded = false;
+        std::uint64_t portraitRev = 0;
     };
 
     struct LootLine {
@@ -103,6 +107,8 @@ namespace nffa::mission {
         Family family = Family::Combat;
         int tier = 1;
         std::vector<std::uint32_t> memberFormIds;
+        // Per member, the portrait rev at Dispatch (portrait::LatestRev). Empty until dispatched.
+        std::vector<std::uint64_t> memberPortraitRevs;
         float startGameDays = 0.0f;
         float endGameDays = 0.0f;
         // Total length (travel + work). Clock starts when pending clears on Dispatch.
