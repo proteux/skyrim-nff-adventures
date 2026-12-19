@@ -48,10 +48,6 @@
 .staged-mission .sm-chips {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
-.staged-mission .sm-note {
-  margin: 8px 0 0;
-  font-size: 11px; color: var(--muted); line-height: 1.35;
-}
 .chance .fact-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   margin-top: 8px;
@@ -70,10 +66,6 @@
 .shape { margin: 0 0 10px; display: grid; gap: 8px; }
 .shape-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .shape-l { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
-.shape-l .hint-inline {
-  display: block; font-size: 9px; letter-spacing: 0.04em; text-transform: none;
-  color: var(--faint); opacity: 0.85; margin-top: 1px; font-weight: 500;
-}
 .shape-s { font-size: 13px; letter-spacing: 0.06em; color: var(--ember); white-space: nowrap; }
 .shape-s .num {
   display: inline-block; min-width: 1.6em; text-align: right;

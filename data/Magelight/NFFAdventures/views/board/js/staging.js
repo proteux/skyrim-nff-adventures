@@ -176,7 +176,6 @@ function updateStagedMeta() {
   const title = document.getElementById('stagedTitle');
   const shape = document.getElementById('stagedShape');
   const chips = document.getElementById('stagedChips');
-  const note = document.getElementById('stagedNote');
 
   kicker.textContent = `${offer.family || 'Contract'} · Tier ${offer.tier}`;
   title.textContent = parts.stem || offer.title;
@@ -198,10 +197,6 @@ function updateStagedMeta() {
     <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${alreadyCharged ? 'Already paid on dispatch' : costBroke ? 'Not enough gold' : 'Dispatch cost'}"><img src="${ASSET}icon-gold.jpg" alt=""/>${cost}g ${alreadyCharged ? 'paid' : 'cost'}</span>
     ${estHaulChip(offer)}
     <span class="chip">${esc(parts.zone || offer.zone || '')}</span>`;
-
-  note.hidden = false;
-  const haulNote = offer.estHaulGold != null ? ` · haul gold ${offer.estHaulGold}g on success` : '';
-  note.textContent = (dur.note || '') + haulNote;
 }
 
 function syncStagingActions() {

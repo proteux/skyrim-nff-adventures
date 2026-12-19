@@ -270,11 +270,11 @@ function threatsHtml(demands, demPreview) {
 function contractShapeHtml(o) {
   return `<div class="shape">
       <div class="shape-row">
-        <span class="shape-l">Difficulty<span class="hint-inline">harder · longer · more XP</span></span>
+        <span class="shape-l">Difficulty</span>
         ${starCell(o.difficulty, 'Raises requirement, duration, and Adventure XP')}
       </div>
       <div class="shape-row">
-        <span class="shape-l">Rarity<span class="hint-inline">${esc(rarityLabel(o.rarity))} · ${esc(rarityLoot(o.rarity))}</span></span>
+        <span class="shape-l">Rarity</span>
         ${starCell(o.rarity, rarityHint(o.rarity))}
       </div>
       ${rewardsHtml(o)}
