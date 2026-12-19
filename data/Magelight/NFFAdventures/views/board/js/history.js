@@ -1,10 +1,10 @@
-// History tab: event log, traits, relationships, stats, debug.
+// History tab (debug builds only): help, event log, traits, relationships, stats, debug.
 
 function histQuery(s) {
   return String(s || '').trim().toLowerCase();
 }
 
-// Everything but preferences is a debug view.
+// Everything but the help panel is a debug view.
 function setHistSub(sub) {
   const debugOn = !!(state.data && state.data.debugCommands);
   const allowed = debugOn
@@ -27,8 +27,25 @@ function setHistSub(sub) {
   if (label) label.textContent = HIST_SUB_LABEL[sub] || sub;
 }
 
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+
+// The History tab is a debug tool: release builds hide it and number the other tabs without a gap.
+function syncHistTabVisibility(debugOn) {
+  const tab = document.querySelector('.tab[data-tab="settings"]');
+  if (tab) tab.hidden = !debugOn;
+  if (!debugOn && state.tab === 'settings') setTab('board');
+  let n = 0;
+  document.querySelectorAll('#tabs .tab').forEach(t => {
+    if (t.hidden) return;
+    const num = t.querySelector('.num');
+    if (num) num.textContent = ROMAN[n] || String(n + 1);
+    n++;
+  });
+}
+
 function syncHistDebugVisibility() {
   const debugOn = !!(state.data && state.data.debugCommands);
+  syncHistTabVisibility(debugOn);
   document.querySelectorAll('.hist-sub').forEach(btn => {
     if (btn.dataset.hist === 'prefs') {
       btn.hidden = false;

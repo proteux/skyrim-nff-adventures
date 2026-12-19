@@ -420,7 +420,6 @@ namespace nffa::ui {
             j["gm"] = eng.GuildMasterId();
             j["tut"] = eng.TutorialStep();
             j["tutDone"] = eng.TutorialDone();
-            j["chance"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
             nlohmann::json offers = nlohmann::json::array();
             for (const auto& o : eng.Offers()) {
@@ -490,7 +489,6 @@ namespace nffa::ui {
                 j["rarityAmount"] = cfg->loot.rarityAmount;
                 j["durationScale"] = cfg->mission.durationScale;
             }
-            j["showChanceDetails"] = eng.ShowChanceDetails();
             j["trackSera"] = eng.TrackSera();
             j["mutationChancePercent"] = eng.MutationChancePercent();
             j["mutationWeights"] = eng.MutationWeightConfigJson();
@@ -560,6 +558,10 @@ namespace nffa::ui {
                 for (auto id : r.members) {
                     memIds.push_back(id);
                 }
+                nlohmann::json shifts = nlohmann::json::array();
+                for (const auto& s : r.bondShifts) {
+                    shifts.push_back({ { "a", s.a }, { "b", s.b }, { "dir", s.dir } });
+                }
                 j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
                     { "claimed", r.claimed }, { "recalled", r.recalled }, { "summary", r.summary },
                     { "when", r.whenGameDays }, { "adventureXpGain", r.adventureXpGain },
@@ -569,7 +571,8 @@ namespace nffa::ui {
                     { "memberDetails", std::move(details) }, { "loot", std::move(loot) },
                     { "goldLoot", r.goldLoot }, { "members", std::move(memIds) }, { "zone", r.zone },
                     { "family", mission::FamilyName(r.family) }, { "tier", r.tier },
-                    { "difficulty", r.difficulty }, { "rarity", r.rarity }, { "rewardTypes", std::move(types) } });
+                    { "difficulty", r.difficulty }, { "rarity", r.rarity }, { "rewardTypes", std::move(types) },
+                    { "bondShifts", std::move(shifts) } });
             }
             return j;
         }
@@ -800,12 +803,8 @@ namespace nffa::ui {
 #endif
                 return;
             }
-            if (cmd == "setShowChance") {
-                eng.SetShowChanceDetails(req.text == "1" || req.text == "true");
-                SendState();
-                return;
-            }
             if (cmd == "setMutationChance") {
+#ifdef NFFADVENTURES_DEBUG
                 int pct = -1;
                 try {
                     pct = std::stoi(req.text);
@@ -814,9 +813,11 @@ namespace nffa::ui {
                 }
                 eng.SetMutationChancePercent(pct);
                 SendState();
+#endif
                 return;
             }
             if (cmd == "setMutationWeight") {
+#ifdef NFFADVENTURES_DEBUG
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
                     const auto id = j.value("id", "");
@@ -828,20 +829,25 @@ namespace nffa::ui {
                 } catch (...) {
                 }
                 SendState();
+#endif
                 return;
             }
             if (cmd == "soloMutationWeight") {
+#ifdef NFFADVENTURES_DEBUG
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
                     eng.SoloMutationWeight(j.value("id", ""), j.value("weight", 100.0f));
                 } catch (...) {
                 }
                 SendState();
+#endif
                 return;
             }
             if (cmd == "clearMutationWeights") {
+#ifdef NFFADVENTURES_DEBUG
                 eng.ClearMutationWeightOverrides();
                 SendState();
+#endif
                 return;
             }
             if (cmd == "setTrackSera") {

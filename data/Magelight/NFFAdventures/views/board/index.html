@@ -34,7 +34,7 @@
       <button class="tab" data-tab="roster"><span class="num">II</span>Roster</button>
       <button class="tab" data-tab="active"><span class="num">III</span>Active Missions</button>
       <button class="tab" data-tab="reports"><span class="num">IV</span>Reports</button>
-      <button class="tab" data-tab="settings"><span class="num">V</span>History</button>
+      <button class="tab" data-tab="settings" hidden><span class="num">V</span>History</button>
       <button class="tab" data-tab="config"><span class="num">VI</span>Config</button>
     </nav>
     <div class="status">
@@ -64,6 +64,13 @@
       <div id="attention" class="attn empty">
         <div class="tag">ALL CLEAR</div>
         <p>No claims pending.</p>
+      </div>
+      <div class="toggle-row rail-toggle">
+        <div class="tog-copy">
+          <strong>Track Sera on the map</strong>
+        </div>
+        <div class="toggle" id="togTrackSera" role="switch" aria-checked="false" tabindex="0"
+             title="Quest marker on Sera Halden’s current location"></div>
       </div>
       <p class="hint" id="gmHint">Settle hauls with Sera Halden</p>
     </aside>
@@ -307,7 +314,7 @@
             <span class="mark" id="configOverlayMark">Overlays</span>
             <div id="configOverlayHint"></div>
           </div>
-          <div class="config-section">
+          <div class="config-section" id="configMutSection" hidden>
             <div class="frame-title">Adventure changes</div>
             <p class="hint">Chance a return picks up any change. Auto follows the tier table (~9–32%). Solo on a weight forces that result.</p>
             <div class="config-gate">
@@ -365,10 +372,10 @@
         </div>
       </div>
       <div id="pane-settings" class="center-pane">
-        <div class="frame-title">History &amp; diagnostics <span class="sub" id="histSubLabel">preferences</span></div>
+        <div class="frame-title">History &amp; diagnostics <span class="sub" id="histSubLabel">help</span></div>
         <div class="hist">
           <div class="hist-subtabs" id="histSubtabs" role="tablist">
-            <button type="button" class="hist-sub on" data-hist="prefs" role="tab" aria-selected="true">Preferences</button>
+            <button type="button" class="hist-sub on" data-hist="prefs" role="tab" aria-selected="true">Help</button>
             <button type="button" class="hist-sub" data-hist="events" role="tab" aria-selected="false" hidden>
               Event log <span class="count" id="histCountEvents">0</span>
             </button>
@@ -385,24 +392,6 @@
           </div>
 
           <div class="hist-panel on" id="histPanelPrefs" data-hist-panel="prefs" role="tabpanel">
-            <div class="settings-block" style="margin:0">
-              <p>Board preferences for this playthrough. Economy, injury, and duration stay at code defaults.</p>
-              <div class="toggle-row">
-                <div class="tog-copy">
-                  <strong>Show success % details</strong>
-                  <span>Expand the staging chance breakdown with modifiers.</span>
-                </div>
-                <div class="toggle" id="togChance" role="switch" aria-checked="false" tabindex="0"></div>
-              </div>
-              <div class="toggle-row">
-                <div class="tog-copy">
-                  <strong>Track Sera on the map</strong>
-                  <span>Quest marker on Sera Halden’s current location.</span>
-                </div>
-                <div class="toggle" id="togTrackSera" role="switch" aria-checked="false" tabindex="0"
-                     title="Quest marker on Sera Halden"></div>
-              </div>
-            </div>
             <p class="hint" style="margin:0">Portraits: Roster → Photograph (same cell/worldspace only) opens a face-framed clone booth. Mouse aim, Enter or Photograph to shoot, Q cancel, then Retake/Accept. Photograph power opens the booth for whoever is under the reticle. Roster → Track puts a map marker on up to three followers. Settle hauls with Sera: open the Order Haul chest (multiple returns share one chest), take what you want — emptying it finishes the claim, or ask to sell the rest.</p>
           </div>
 

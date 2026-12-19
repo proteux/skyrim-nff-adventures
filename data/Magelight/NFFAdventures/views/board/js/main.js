@@ -38,9 +38,6 @@ function render() {
   document.querySelectorAll('#slotMeter i').forEach((i, idx) => i.classList.toggle('on', idx < running));
   document.getElementById('gmHint').textContent = 'Settle hauls with ' + gmName();
 
-  const tog = document.getElementById('togChance');
-  tog.classList.toggle('on', !!d.showChanceDetails);
-  tog.setAttribute('aria-checked', d.showChanceDetails ? 'true' : 'false');
   const togTrack = document.getElementById('togTrackSera');
   if (togTrack) {
     togTrack.classList.toggle('on', !!d.trackSera);
@@ -168,12 +165,6 @@ document.getElementById('btnReset').onclick = (e) => {
   if (confirmClick(e.currentTarget, 'Click again to reset everything')) call('resetAll', '');
 };
 bindMutChanceControls();
-document.getElementById('togChance').onclick = () => {
-  call('setShowChance', state.data && state.data.showChanceDetails ? '0' : '1');
-};
-document.getElementById('togChance').onkeydown = (e) => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.getElementById('togChance').click(); }
-};
 (() => {
   const tog = document.getElementById('togTrackSera');
   if (!tog) return;

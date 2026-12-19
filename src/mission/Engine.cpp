@@ -228,16 +228,6 @@ namespace nffa::mission {
         return injuries_;
     }
 
-    bool Engine::ShowChanceDetails() const {
-        std::lock_guard lock(mx_);
-        return showChanceDetails_;
-    }
-
-    void Engine::SetShowChanceDetails(bool v) {
-        std::lock_guard lock(mx_);
-        showChanceDetails_ = v;
-    }
-
     int Engine::MutationChancePercent() const {
         std::lock_guard lock(mx_);
         return mutationChancePercent_;
@@ -381,7 +371,6 @@ namespace nffa::mission {
             nextRefreshDays_ = 0.0f;
             poolSeed_ = 1;
             nextMissionSeq_ = 1;
-            showChanceDetails_ = false;
             trackSera_ = false;
             rosterTrackKeys_.clear();
             skillFocusByKey_.clear();
@@ -1362,6 +1351,20 @@ namespace nffa::mission {
             talkCountBefore.push_back(key.empty() ? 0 : mutations_.Ensure(key).pendingTalks.size());
         }
 
+        // Affinity per pair before the mission, so the report can say who grew closer or apart.
+        auto pairAffinity = [&](std::size_t i, std::size_t j) {
+            const auto* e = mutations_.FindBond(keys[i], keys[j]);
+            return e ? e->affinity : 0.0f;
+        };
+        std::vector<std::tuple<std::size_t, std::size_t, float>> affinityBefore;
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            for (std::size_t j = i + 1; j < keys.size(); ++j) {
+                if (!keys[i].empty() && !keys[j].empty()) {
+                    affinityBefore.emplace_back(i, j, pairAffinity(i, j));
+                }
+            }
+        }
+
         // Bonds for every pair.
         std::mt19937 bondRng(static_cast<std::uint32_t>(NowDays() * 100000) ^ (m.tier * 17u));
         std::uniform_real_distribution<float> uni(0.0f, 1.0f);
@@ -1439,6 +1442,14 @@ namespace nffa::mission {
                         }
                     }
                 }
+            }
+        }
+        std::vector<BondShift> bondShifts;
+        for (const auto& [i, j, before] : affinityBefore) {
+            const float delta = pairAffinity(i, j) - before;
+            if (std::abs(delta) >= 0.05f) {
+                bondShifts.push_back({ FollowerDisplayName(m.memberFormIds[i]), FollowerDisplayName(m.memberFormIds[j]),
+                    delta > 0.0f ? 1 : -1 });
             }
         }
 
@@ -1554,6 +1565,7 @@ namespace nffa::mission {
         report.adventureLevelBefore = orderRank_;
         report.adventureLevelAfter = orderRank_;
         CopyContractToReport(report, m);
+        report.bondShifts = std::move(bondShifts);
 
         report.memberDetails.reserve(m.memberFormIds.size());
         for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
@@ -2633,7 +2645,6 @@ namespace nffa::mission {
         j["poolSeed"] = poolSeed_;
         j["takenOffers"] = takenOffers_;
         j["nextMissionSeq"] = nextMissionSeq_;
-        j["showChanceDetails"] = showChanceDetails_;
         j["trackSera"] = trackSera_;
         if (!ValidPortraitScope(portraitScope_)) {
             portraitScope_ = MintPortraitScope();
@@ -2785,13 +2796,18 @@ namespace nffa::mission {
             for (auto rt : r.rewardTypes) {
                 types.push_back(static_cast<int>(rt));
             }
+            nlohmann::json shifts = nlohmann::json::array();
+            for (const auto& s : r.bondShifts) {
+                shifts.push_back({ { "a", s.a }, { "b", s.b }, { "dir", s.dir } });
+            }
             j["reports"].push_back({ { "missionId", r.missionId }, { "title", r.title }, { "success", r.success },
                 { "claimed", r.claimed }, { "when", r.whenGameDays }, { "summary", r.summary }, { "members", members },
                 { "adventureXpGain", r.adventureXpGain }, { "adventureLevelBefore", r.adventureLevelBefore },
                 { "adventureLevelAfter", r.adventureLevelAfter }, { "memberDetails", std::move(details) },
                 { "loot", std::move(loot) }, { "goldLoot", r.goldLoot }, { "zone", r.zone },
                 { "family", static_cast<int>(r.family) }, { "tier", r.tier }, { "difficulty", r.difficulty },
-                { "rarity", r.rarity }, { "rewardTypes", std::move(types) }, { "recalled", r.recalled } });
+                { "rarity", r.rarity }, { "rewardTypes", std::move(types) }, { "recalled", r.recalled },
+                { "bondShifts", std::move(shifts) } });
         }
         j["parked"] = nlohmann::json::array();
         for (const auto& ref : game::ParkedRefs()) {
@@ -2851,7 +2867,6 @@ namespace nffa::mission {
         poolSeed_ = j.value("poolSeed", 1u);
         takenOffers_ = j.value("takenOffers", std::vector<std::string>{});
         nextMissionSeq_ = j.value("nextMissionSeq", 1u);
-        showChanceDetails_ = j.value("showChanceDetails", false);
         trackSera_ = j.value("trackSera", false);
         portraitScope_ = j.value("portraitScope", "");
         if (!ValidPortraitScope(portraitScope_)) {
@@ -3159,6 +3174,11 @@ namespace nffa::mission {
                 if (r.contains("loot")) {
                     for (const auto& line : r["loot"]) {
                         e.loot.push_back({ line.value("name", ""), line.value("category", ""), line.value("count", 1) });
+                    }
+                }
+                if (const auto it = r.find("bondShifts"); it != r.end() && it->is_array()) {
+                    for (const auto& s : *it) {
+                        e.bondShifts.push_back({ s.value("a", ""), s.value("b", ""), s.value("dir", 0) });
                     }
                 }
                 reports_.push_back(std::move(e));

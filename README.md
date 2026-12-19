@@ -38,7 +38,7 @@ NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) 
 2. Once you have a home and at least two followers (not counting Sera), a courier brings you a letter that starts the quest. A bought house, a Hearthfire house with at least its first room built, or any NFF home base counts as a home. Followers count if they're in your party or have an NFF home or outfit.
 3. Talk to **Sera Halden** at the Bannered Mare in Whiterun — she walks you through the Order.
 4. Open the board with the **Adventures: Missions** lesser power, or ask Sera about missions.
-5. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera for the haul chest — take everything to settle, or sell the leftovers. History → **Track Sera on the map** puts a quest marker on her.
+5. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera for the haul chest — take everything to settle, or sell the leftovers. **Track Sera on the map** (left rail) puts a quest marker on her.
 6. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** looks for the background (subject stays framed facing you), **hold Space** for live pose/expression settle, **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Q** to cancel, then Retake/Accept (Esc on the review screen discards). The **Adventures: Photo Booth** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
 
 ## Roguelike effects

@@ -1,6 +1,6 @@
 # Mutation testing checklist
 
-Force one outcome at a time from Board → **Config**: set **any-change chance** to 100%, hit **Solo** on the id, start a short mission, then History → Debug → **force complete** (success or fail as noted). Talk the follower for the reveal. Reset Solo/chance when done.
+In a debug build (`NFFADVENTURES_DEBUG` ON; release hides these controls), force one outcome at a time from Board → **Config**: set **any-change chance** to 100%, hit **Solo** on the id, start a short mission, then History → Debug → **force complete** (success or fail as noted). Talk the follower for the reveal. Reset Solo/chance when done.
 
 Soft deps for visuals: RaceMenu / SKEE Override + BodyMorph; overlay packs SFO / WP / CO2 / Lyru as listed. Config shows which packs are present. Missing textures skip paint only — talk still fires. Log: `Documents/My Games/Skyrim Special Edition/SKSE/NFFAdventures.log`.
 
@@ -24,6 +24,8 @@ Save/reload once after any visual mut: morphs, overlays, hair, and boon abilitie
 - [ ] Followers plop nearby on return (when at their home)
 - [ ] Body Mods decay
 - [ ] Roster and Mission Filters
+- [ ] Left rail: **Track Sera on the map** toggles her quest marker and stays set after reload
+- [ ] Release build (`make package` DLL): no History tab, tabs numbered I–V, Config has no Adventure changes section, Supplies row shows in the chance panel when packed supplies add Power
 
 ### Sera's letter
 
@@ -172,6 +174,8 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Friend affinity rises on shared success
 - [ ] Rival / lover thresholds fire talk
 - [ ] Married → gold rings on both + marriage talk
+- [ ] Report card lists each pair that moved: `A & B +` (closer) or `−` (apart, or a deeper rivalry); a solo report has no Relationships line
+- [ ] Save → reload: the Relationships line is still on the report
 
 ---
 

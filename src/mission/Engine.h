@@ -153,8 +153,6 @@ namespace nffa::mission {
         // Re-read scoring.json and re-rate the open contracts.
         void ReloadScoring();
 
-        bool ShowChanceDetails() const;
-        void SetShowChanceDetails(bool v);
 
         // -1 = default tier table; 0..100 = absolute any-change percent (100 also forces a second try).
         int MutationChancePercent() const;
@@ -247,7 +245,6 @@ namespace nffa::mission {
         std::vector<ActiveMission> active_;
         std::vector<ReportEntry> reports_;
         std::vector<InjuryRecord> injuries_;
-        bool showChanceDetails_ = false;
         bool trackSera_ = false;
         std::vector<std::string> rosterTrackKeys_;  // stable ActorKey order; max kMaxRosterTracks
         std::unordered_map<std::string, std::string> skillFocusByKey_;  // ActorKey → SkillFocus key

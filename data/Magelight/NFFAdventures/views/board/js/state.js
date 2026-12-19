@@ -18,7 +18,7 @@ const state = {
 };
 
 const HIST_SUB_LABEL = {
-  prefs: 'preferences',
+  prefs: 'help',
   events: 'event log',
   traits: 'traits',
   relationships: 'relationships',

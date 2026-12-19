@@ -78,6 +78,13 @@ namespace nffa::mission {
         bool wantsTalk = false;  // pendingTalks queued — talk quest / WantsWord dialogue
     };
 
+    // A pair whose relationship moved on a mission: +1 closer, -1 apart (or a deeper rivalry).
+    struct BondShift {
+        std::string a;  // display names at the time
+        std::string b;
+        int dir = 0;
+    };
+
     struct LootLine {
         std::string name;
         std::string category;
@@ -159,6 +166,7 @@ namespace nffa::mission {
         int adventureLevelAfter = 0;
         std::vector<MemberReport> memberDetails;
         std::vector<LootLine> loot;
+        std::vector<BondShift> bondShifts;
         std::int32_t goldLoot = 0;
         // Contract snapshot so the archive matches the board after the offer is gone.
         std::string zone;

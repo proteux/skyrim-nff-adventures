@@ -137,10 +137,8 @@ function renderChance() {
   }
   const dem = demandChipsHtml(p.demands || [], p.requirement);
   const consPower = Number(p.consumablePower || 0);
-  const detail = state.data?.showChanceDetails && consPower > 0
-    ? factRowHtml('Supplies', `+${Math.round(consPower)}`)
-    : '';
-  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${detail}`;
+  const supplies = consPower > 0 ? factRowHtml('Supplies', `+${Math.round(consPower)}`) : '';
+  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${supplies}`;
   bindStagingDemandClicks(facts);
 }
 

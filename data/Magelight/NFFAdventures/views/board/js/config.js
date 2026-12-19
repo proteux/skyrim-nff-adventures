@@ -37,6 +37,7 @@ function renderConfigRows(tbodyId, rows) {
 function renderConfig() {
   const cfg = state.data?.config || {};
   const overlays = cfg.overlays || {};
+  const debugOn = !!state.data?.debugCommands;
   const banner = document.getElementById('configOverlayBanner');
   const hint = document.getElementById('configOverlayHint');
   const mark = document.getElementById('configOverlayMark');
@@ -69,12 +70,18 @@ function renderConfig() {
   if (sub) {
     const missing = (cfg.plugins || []).filter(p => p.role === 'required' && !p.ok).length;
     const mutPct = state.data?.mutationChancePercent;
-    const mutLabel = (mutPct == null || mutPct < 0) ? 'auto odds' : (mutPct + '% odds');
+    const mutLabel = !debugOn ? 'soft deps'
+      : (mutPct == null || mutPct < 0) ? 'auto odds' : (mutPct + '% odds');
     sub.textContent = missing ? (missing + ' required missing') : mutLabel;
   }
 
-  syncMutChanceControls(state.data?.mutationChancePercent);
-  renderMutationWeightControls(state.data?.mutationWeights || cfg.mutationWeights || []);
+  // Change odds and weights are testing tools: debug builds only.
+  const mutSection = document.getElementById('configMutSection');
+  if (mutSection) mutSection.hidden = !debugOn;
+  if (debugOn) {
+    syncMutChanceControls(state.data?.mutationChancePercent);
+    renderMutationWeightControls(state.data?.mutationWeights || cfg.mutationWeights || []);
+  }
   renderConfigRows('configPlugins', cfg.plugins || []);
   renderConfigRows('configPacks', cfg.packs || []);
 }
