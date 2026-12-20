@@ -24,6 +24,7 @@
 #include "mutation/State.h"
 #include "mutation/Vice.h"
 #include "portrait/Crop.h"
+#include "portrait/Hdr.h"
 #include "portrait/History.h"
 #include "stats/Stats.h"
 
@@ -1699,6 +1700,53 @@ int main() {
     CheckRect("dossier 4K", DossierRect(3840, 2160), { 1380, 540, 1080, 1620 });
     CheckRect("dossier narrow screen", DossierRect(400, 1080), { 0, 340, 400, 600 });
     CheckRect("dossier empty screen", DossierRect(0, 0), {});
+
+    {
+        using namespace nffa::portrait;
+        CHECK(ParseHdrMode("") == HdrMode::kAuto);
+        CHECK(ParseHdrMode("Auto") == HdrMode::kAuto);
+        CHECK(ParseHdrMode("junk") == HdrMode::kAuto);
+        CHECK(ParseHdrMode(" On ") == HdrMode::kOn);
+        CHECK(ParseHdrMode("1") == HdrMode::kOn);
+        CHECK(ParseHdrMode("OFF") == HdrMode::kOff);
+        CHECK(ParseHdrMode("0") == HdrMode::kOff);
+
+        const auto on = ParseHdrDisplay(R"({"HDR Display":{"enableHDR":true,"hdrPaperWhite":250,"hdrPeakNits":800}})");
+        CHECK(on.enabled && on.paperWhite == 250.0f && on.peakNits == 800.0f);
+        const auto partial = ParseHdrDisplay(R"({"HDR Display":{"enableHDR":true,"hdrAutoDetected":true}})");
+        CHECK(partial.enabled && partial.paperWhite == 203.0f && partial.peakNits == 1000.0f);
+        for (const char* text : { "", "{", "[]", "{}", R"({"HDR Display":3})", R"({"HDR Display":{"enableHDR":"x"}})",
+                 R"({"HDR Display":{"enableHDR":false}})" }) {
+            CHECK(!ParseHdrDisplay(text).enabled);
+        }
+
+        const HdrDisplay off;
+        // SDR stays SDR: 8-bit frames always, 10-bit ones while the shader mod has HDR off or is not loaded.
+        CHECK(!ShouldDecodeHdr(HdrMode::kAuto, false, true, on));
+        CHECK(!ShouldDecodeHdr(HdrMode::kOn, false, true, on));
+        CHECK(!ShouldDecodeHdr(HdrMode::kAuto, true, true, off));
+        CHECK(!ShouldDecodeHdr(HdrMode::kAuto, true, false, on));
+        CHECK(!ShouldDecodeHdr(HdrMode::kOff, true, true, on));
+        CHECK(ShouldDecodeHdr(HdrMode::kAuto, true, true, on));
+        CHECK(ShouldDecodeHdr(HdrMode::kOn, true, false, off));
+
+        const auto near = [](float a, float b) { return std::abs(a - b) < 0.005f; };
+        const HdrDisplay display;
+        const auto gray = [&](float pq) { return HdrToSdr({ pq, pq, pq }, display); };
+        CHECK(near(gray(0.0f).r, 0.0f));
+        // PQ 0.4401 is 50 nits: under the knee, so plain sRGB of 50/203, and still neutral.
+        const auto mid = gray(0.4401f);
+        CHECK(near(mid.r, 0.5333f) && near(mid.g, mid.r) && near(mid.b, mid.r));
+        // Paper white (PQ 0.5807) leaves room for highlights; peak (PQ 0.7518) is white.
+        CHECK(gray(0.5807f).r > 0.85f && gray(0.5807f).r < 0.95f);
+        CHECK(near(gray(0.7518f).r, 1.0f) && near(gray(1.0f).r, 1.0f));
+        for (int i = 1; i <= 1000; ++i) {
+            CHECK(gray(i / 1000.0f).r >= gray((i - 1) / 1000.0f).r - 1e-5f);
+        }
+        // Wide-gamut colors stay in range and keep their hue.
+        const auto red = HdrToSdr({ 0.7f, 0.2f, 0.2f }, display);
+        CHECK(red.r > 0.9f && red.r <= 1.0f && red.g >= 0.0f && red.g < 0.2f && red.b >= 0.0f);
+    }
 
     {
         using nffa::portrait::AcceptPending;

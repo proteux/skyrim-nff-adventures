@@ -1,0 +1,10 @@
+Version: 0.52.1
+New: HDR support for follower photos (Community Shaders and Open Shaders)
+Fix: New follower photos no longer look washed out on the board
+
+Version: 0.51.9
+Fix: Sera's dialogue no longer disappears if you hire her before her intro
+Fix: Sera's dialogue now works on first load, without a save and reload
+
+Version: 0.51.8
+New: Initial release

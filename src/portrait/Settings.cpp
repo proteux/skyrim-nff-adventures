@@ -41,8 +41,14 @@ namespace nffa::portrait {
         dossierWidth = std::clamp(static_cast<int>(ini.GetLongValue(L"Portrait", L"DossierWidth", dossierWidth)), 16, 8192);
         dossierHeight = std::clamp(static_cast<int>(ini.GetLongValue(L"Portrait", L"DossierHeight", dossierHeight)), 16, 8192);
 
+        std::string hdrText;
+        std::ranges::transform(std::wstring_view(ini.GetValue(L"Portrait", L"HDR", L"Auto")), std::back_inserter(hdrText),
+            [](wchar_t c) { return c < 128 ? static_cast<char>(c) : '?'; });
+        hdr = ParseHdrMode(hdrText);
+
         logger::info("Portrait hide frames {}, mugshot {} of height at {}px, dossier {}x{}", hideFrames,
             mugshotFraction, mugshotSize, dossierWidth, dossierHeight);
+        logger::info("Portrait HDR {}", hdr == HdrMode::kOn ? "on" : hdr == HdrMode::kOff ? "off" : "auto");
         logger::info("Portrait output {}", outputRoot.string());
     }
 
