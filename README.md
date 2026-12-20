@@ -6,7 +6,8 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 
 ## Requirements
 
-- SKSE64 + Address Library
+- Skyrim SE/AE 1.6.1170 or 1.7.104 (one DLL for both; 1.7.104 is still being tested)
+- SKSE64 and Address Library for your game version
 - [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 0.16.0+ — board UI and portrait Retake/Accept
 - [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) 2.8.x+ — roster, Normal outfit chests, dispatch
 
@@ -84,7 +85,7 @@ make test
 make package
 ```
 
-Needs Visual Studio C++ tools and vcpkg (`VCPKG_ROOT`). Set `SKYRIM_DIR` if needed. Papyrus compiler defaults to Nemesis_Engine under `Data` (`PAPYRUS_COMPILER` override).
+Needs Visual Studio C++ tools and vcpkg (`VCPKG_ROOT`). Set `SKYRIM_DIR` if needed. Papyrus compiler: the Creation Kit's in the game folder, else Nemesis_Engine's under `Data` (`PAPYRUS_COMPILER` overrides).
 
 ## Uninstall
 

@@ -14,11 +14,12 @@
 namespace nffa::game {
     namespace {
         // Takes everything off, puts the default outfit on, then picks weapons (and, for teammates, armor)
-        // from inventory. Address Library ID for 1.6+.
+        // from inventory. Address Library ID, missing before 1.6.629.
         constexpr std::uint64_t kDressNpc = 418622;
 
         // Its callers, with how far to search each for the call. Left out on purpose: inventory resets
-        // and console commands, which are meant to change gear.
+        // and console commands, which are meant to change gear. Sizes are from 1.6.1170; on 1.7.104 two are
+        // a little smaller and every call is still in range.
         struct Caller {
             std::uint64_t id;
             std::size_t size;
@@ -28,7 +29,7 @@ namespace nffa::game {
             Caller{ 24725, 800, "body built" },
             Caller{ 39800, 272, "sleep" },  // package with other clothing rules starts or ends
             Caller{ 40080, 688, "AI reset" },  // during one
-            Caller{ 40083, 1104, "package" },  // package procedures: 1.6.1170 sizes
+            Caller{ 40083, 1104, "package" },  // package procedures
             Caller{ 39653, 3088, "package" },
             Caller{ 39654, 2128, "package" },
             Caller{ 39671, 1888, "package" },
@@ -126,8 +127,11 @@ namespace nffa::game {
     }
 
     void InstallKeepGear() {
-        if (!REL::Module::IsAE()) {
-            logger::warn("KeepGear: needs game version 1.6 or later; followers may come home undressed");
+        // Looking up an ID the game version doesn't have ends the game, so check first.
+        const auto version = REL::Module::get().version();
+        if (version < SKSE::RUNTIME_SSE_1_6_629) {
+            logger::warn("KeepGear: needs game version 1.6.629 or later, this is {}; followers may come home undressed",
+                version.string("."));
             return;
         }
         const auto target = REL::ID(kDressNpc).address();

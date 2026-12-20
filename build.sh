@@ -196,7 +196,21 @@ else
   echo "Copied Sera FaceGen 00000820"
 fi
 
-COMPILER="$(cygpath -w "${PAPYRUS_COMPILER:-$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe}")"
+# The Creation Kit's compiler sits in the game folder, so it doesn't depend on which mod manager profile is deployed.
+COMPILER="${PAPYRUS_COMPILER:-}"
+if [[ -z "$COMPILER" ]]; then
+  for candidate in "$GAME/Papyrus Compiler/PapyrusCompiler.exe" "$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe"; do
+    if [[ -f "$candidate" ]]; then
+      COMPILER="$candidate"
+      break
+    fi
+  done
+fi
+if [[ -z "$COMPILER" || ! -f "$COMPILER" ]]; then
+  echo "PapyrusCompiler.exe not found: install the Creation Kit, or set PAPYRUS_COMPILER" >&2
+  exit 1
+fi
+COMPILER="$(cygpath -w "$COMPILER")"
 FLAGS=""
 for flg in "$DATA/Source/Scripts/TESV_Papyrus_Flags.flg" "$DATA/Scripts/Source/TESV_Papyrus_Flags.flg"; do
   if [[ -f "$flg" ]]; then

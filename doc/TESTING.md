@@ -18,6 +18,21 @@ Save/reload once after any visual mut: morphs, overlays, hair, and boon abilitie
 
 ---
 
+## Game versions
+
+Run this on 1.6.1170 and on 1.7.104. For 1.7, use a separate mod manager profile and a new save, with SKSE 2.3.x and 1.7 versions of PapyrusUtil and ConsoleUtilSSE (NFF's scripts use both). Turn Skyrim Runtime Swapper off with the game closed. Leave Engine Fixes, its preloader and Splash Screen out unless they have 1.7 versions: the preloader can load plugins before SKSE checks them.
+
+- [ ] Log: `starting, runtime` shows the version you meant to test, then `KeepGear: installed` (debug builds: `logging 4 of 4 other places`)
+- [ ] Board opens; Config lists the right mods
+- [ ] Send a team, finish the mission, collect the haul
+- [ ] Follower comes home dressed, and still is after you leave and re-enter
+- [ ] Portrait booth: take, retake and accept a photo
+- [ ] Save, quit, reload: missions and portraits are still there
+- [ ] Without RaceMenu: no crash, overlays are skipped
+- [ ] With RaceMenu and OBody for that game version: overlays, body morphs and booth body sync work
+
+---
+
 ## Features
 
 - [ ] Followers leave after UI closes

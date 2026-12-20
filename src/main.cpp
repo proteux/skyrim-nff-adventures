@@ -157,7 +157,7 @@ namespace {
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     InitLogging();
-    logger::info("NFF Adventures {} starting", nffa::kVersion);
+    logger::info("NFF Adventures {} starting, runtime {}", nffa::kVersion, REL::Module::get().version().string("."));
     SKSE::InitInfo init;
     init.log = false;  // or it replaces our log with its own, which drops [debug] lines
     init.trampoline = true;
