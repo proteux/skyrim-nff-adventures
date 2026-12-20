@@ -7,7 +7,6 @@
 #include "game/Papyrus.h"
 #include "game/Park.h"
 #include "game/Rewards.h"
-#include "game/SeraHair.h"
 #include "game/Task.h"
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
@@ -95,7 +94,6 @@ namespace {
     void OnDataLoaded() {
         nffa::mutation::NoteArchivesMounted();
         nffa::game::RegisterActivateSink();
-        nffa::game::RegisterSeraHairSink();
         nffa::game::InitGearTrace();
         nffa::mutation::RegisterBeastFormSink();
         nffa::ui::InitMagelight();
@@ -139,7 +137,6 @@ namespace {
             nffa::game::GearTraceAudit("save loaded");
             nffa::mission::Engine::Get().ReconcileAfterLoad();
             nffa::portrait::OnLoadGame();
-            nffa::game::ApplySeraHairNow();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             nffa::game::GearTraceBeforeLoad();

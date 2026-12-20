@@ -31,6 +31,28 @@ Run this on 1.6.1170 and on 1.7.104. For 1.7, use a separate mod manager profile
 - [ ] Without RaceMenu: no crash, overlays are skipped
 - [ ] With RaceMenu and OBody for that game version: overlays, body morphs and booth body sync work
 
+### Optional mods on 1.7
+
+Before the Nexus page can say these work on 1.7. Add one mod (or one group) at a time to the 1.7 profile, using its 1.7 build, then check the Config tab lists it and the log has no errors or crash. A mod with no 1.7 build: leave it out and note that on the page.
+
+Mods with an SKSE plugin can crash 1.7 if only their plugin is installed, with no 1.7 DLL, or with a 1.6-only DLL. Test that case on purpose where noted.
+
+- [ ] **RaceMenu** (skee64 for 1.7): a scar or mark mutation shows on the follower and survives save and reload. Booth photo shows it. Log has no `Failed to dispatch message to skee`.
+- [ ] **RaceMenu plugin with no working skee64 DLL:** no crash; overlays and morphs are skipped. Papyrus log may show NiOverride errors, which is fine
+- [ ] **Skin Feature Overlays, Warrior's Paints, Community Overlays 2, Lyru's Tattoos** (texture-only, with RaceMenu): marks use their textures, not the shipped fallback
+- [ ] **OBody NG** (1.7 DLL): booth clone matches the follower's body shape (log: `BodySync: … obody=true`)
+- [ ] **Legacy of the Dragonborn:** a mission can return a display item, and it's added to the haul
+- [ ] **Sacrosanct** and **Growl:** a follower who comes home a vampire or werewolf gets the new powers over time
+- [ ] **Better Vampires** or **Moonlight Tales** (without Sacrosanct or Growl): vampire and werewolf followers only change how they look
+- [ ] **Wet Function Redux:** the alcohol habit's 8 am sweat works (`set gamehour to 8`)
+- [ ] **New Day New Duds** (needs a 1.7 PapyrusUtil): follower outfits sync without Papyrus errors
+- [ ] **Diziet's bathing** (`dz_undress_common.esp`): a follower who bathes is dressed again afterwards
+- [ ] **OStim** (1.7 DLL): no re-dressing during a scene. Then **`OStim.esp` with no `OStim.dll`**: no crash, and followers are dressed as if OStim weren't installed (the scene check needs the DLL)
+- [ ] **HDT-SMP** (1.7 build): booth hair and cloth settle (log has no `hdtSMP64 not loaded`)
+- [ ] **Community Shaders** (1.7 build), HDR on and off: photos look right, not washed out or too dark (log: `Portrait frame format`)
+- [ ] **Relationship Dialogue Overhaul:** Sera shows one "Follow me" and her follower commands
+- [ ] **HairShift on a follower** (any follower, 1.7): the new hair shows and the face isn't dark. A head part changed at runtime made Sera's face dark on 1.7
+
 ---
 
 ## Features
@@ -65,10 +87,9 @@ Needs a new game, or a save from before the mod was installed. Requirements are 
 Her face is exported in the 1.7 Creation Kit (Ctrl+F4 on `nffa_StarterNpc`, with only Skyrim.esm and NFFAdventures.esp loaded), then staged with `make sera-face`. The build log says whether her FaceGen shipped.
 - [ ] No dark face, no neck seam, no grey skin; updo, light blue eyes
 - [ ] Walk into the Bannered Mare on 1.6.1170 and on 1.7.104: no crash (1.7 can't read faces from the 1.6 Creation Kit)
-- [ ] `KS Hairdo's.esp` on: Fontana Di Trevi with its hairline (log: `Sera: hair HairFemaleNord17 -> 0FontanaDiTrevi`)
-- [ ] `KS Hairdo's.esp` off: vanilla updo, no errors
+- [ ] Fontana Di Trevi with its hairline and scalp, with and without KS Hairdo's installed (it's bundled)
 - [ ] Save and reload, and walk out and back into the Bannered Mare: the hair stays
-- [ ] HairShift on Sera: her mutation hair wins over KS
+- [ ] HairShift on Sera: her mutation hair replaces Fontana Di Trevi
 - [ ] Portrait booth photo of Sera shows the same face and hair
 - [ ] Change her face in PluginGen without exporting again: build warns the FaceGen is stale and ships none
 

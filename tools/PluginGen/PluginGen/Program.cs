@@ -220,11 +220,38 @@ starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
 KeepSkinToneTintsOnly(starterNpc, skyrimMod);
 Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");
 
-// Her face, all vanilla so the CK-exported FaceGen ships with no hard deps. The DLL swaps the hair
-// for KS Fontana Di Trevi when KS Hairdo's.esp is loaded (src/game/SeraHair.cpp keeps these ids).
+// Her hair is KS Hairdo's Fontana Di Trevi, bundled under our own paths (data/meshes/NFFAdventures/Sera,
+// data/textures/NFFAdv_Sera) so her CK FaceGen is exported with it and there is no dependency. KS allows
+// its hairs in free follower and NPC mods, with credit. Not playable, so RaceMenu doesn't list a copy.
+HeadPart MakeSeraHairPart(uint id, string editorId, string model, string tri, HeadPart.TypeEnum type,
+    HeadPart.Flag flags, uint validRaces)
+{
+    var part = new HeadPart(Key(id), SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorId,
+        Name = "Fontana Di Trevi",
+        Model = new Model { File = model },
+        Flags = flags,
+        Type = type,
+    };
+    part.Parts.Add(new Part { PartType = Part.PartTypeEnum.Tri, FileName = tri });
+    part.ValidRaces.SetTo(SkyrimForm(validRaces));
+    return part;
+}
+var seraHairScalp = MakeSeraHairPart(0x8B3, "nffa_SeraHairScalp", @"NFFAdventures\Sera\straightscalpHUMAN.nif",
+    @"NFFAdventures\Sera\straightscalpHUMAN.tri", HeadPart.TypeEnum.Misc,
+    HeadPart.Flag.Female | HeadPart.Flag.IsExtraPart, 0x0A8023);
+var seraHairline = MakeSeraHairPart(0x8B2, "nffa_SeraHairline", @"NFFAdventures\Sera\FontanaDiTreviHL.nif",
+    @"NFFAdventures\Sera\FontanaDiTrevi.tri", HeadPart.TypeEnum.Misc,
+    HeadPart.Flag.Female | HeadPart.Flag.IsExtraPart, 0x0A803F);
+var seraHair = MakeSeraHairPart(0x8B1, "nffa_SeraHair", @"NFFAdventures\Sera\FontanaDiTrevi.nif",
+    @"NFFAdventures\Sera\FontanaDiTrevi.tri", HeadPart.TypeEnum.Hair, HeadPart.Flag.Female, 0x0F5BDF);
+seraHair.ExtraParts.Add(new FormLink<IHeadPartGetter>(seraHairScalp.FormKey));  // KS's order
+seraHair.ExtraParts.Add(new FormLink<IHeadPartGetter>(seraHairline.FormKey));
+
+// The rest of her face is vanilla.
 string[] seraHeadParts =
 [
-    "HairFemaleNord17",          // updo (0xEAA74)
     "FemaleEyesHumanLightBlue",  // 0x7291C
     "FemaleBrowsHuman04",
     "MarksFemaleHumanoid02LeftGash", // left cheek scar (0xE4E30)
@@ -236,6 +263,7 @@ foreach (var edid in seraHeadParts)
         ?? throw new InvalidOperationException($"Missing head part {edid} in Skyrim.esm");
     starterNpc.HeadParts.Add(new FormLink<IHeadPartGetter>(part.FormKey));
 }
+starterNpc.HeadParts.Insert(0, new FormLink<IHeadPartGetter>(seraHair.FormKey));
 
 // Persistent ACHR inside the Bannered Mare (interior overrides are reliable; WhiterunWorld
 // TopCell ACHRs do not show up in the exterior). No PlaceActorAtMe / MoveTo on load.
@@ -804,6 +832,9 @@ AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 AttachTalkRevealScript(talkTopicWord);
 
+mod.HeadParts.Add(seraHair);
+mod.HeadParts.Add(seraHairline);
+mod.HeadParts.Add(seraHairScalp);
 mod.Npcs.Add(starterNpc);
 mod.Books.Add(inviteLetter);
 mod.Containers.Add(haulChestBase);

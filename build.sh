@@ -30,7 +30,7 @@ case "$TARGET" in
       "$DATA/SKSE/Plugins/NFFAdventuresPortrait.ini" \
       "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
       "$DATA/Scripts/NFFAdventures.pex" "$DATA/Scripts/nffa_"*.pex
-    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT"
+    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT" "$DATA/meshes/NFFAdventures" "$DATA/textures/NFFAdv_Sera"
     rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
     # Keep player portraits/dossiers; only strip shipped views + assets.
     rm -rf "$DATA/Magelight/NFFAdventures/views" "$DATA/Magelight/NFFAdventures/assets"
@@ -170,6 +170,11 @@ if [[ -d "$ROOT/data/Magelight/NFFAdventures/assets" ]]; then
 fi
 touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
+
+# Sera's hair: KS Hairdo's Fontana Di Trevi under our own paths (her FaceGen is exported with it).
+mkdir -p "$DIST/meshes/NFFAdventures" "$DIST/textures/NFFAdv_Sera"
+cp -a "$ROOT/data/meshes/NFFAdventures/." "$DIST/meshes/NFFAdventures/"
+cp -a "$ROOT/data/textures/NFFAdv_Sera/." "$DIST/textures/NFFAdv_Sera/"
 
 # NFFA wash overlay DDS (FelTouched etc.)
 WASH_SRC="$ROOT/data/textures/actors/character/overlays/NFFA"
