@@ -128,7 +128,7 @@ starterNpc.Factions.Add(new RankPlacement
     Rank = -1,
 });
 starterNpc.Configuration.DispositionBase = 75;
-// FemaleNord shares DialogueFollower "Follow me" topics (0x13AE6 is MaleNord).
+// FemaleNord has no vanilla follower lines of its own (only Mjoll's), so Sera gets copies: see AddSeraLines.
 starterNpc.Voice.SetTo(SkyrimForm(0x13AE7)); // FemaleNord
 starterNpc.AIData ??= new AIData();
 starterNpc.AIData.Aggression = Aggression.Unaggressive;
@@ -144,6 +144,62 @@ var seraPlayerRela = new Relationship(Key(0x822), SkyrimRelease.SkyrimSE)
 };
 seraPlayerRela.Parent.SetTo(starterNpc.FormKey);
 seraPlayerRela.Child.SetTo(SkyrimForm(0x7)); // Player
+
+// Sera's follower lines. Vanilla follower dialogue is split by voice type, and FemaleNord has only
+// Mjoll's lines, which check that the speaker is her: recruiting (DialogueFavorGenericFollowBranchTopic)
+// and every DialogueFollower topic (wait, follow, trade, favors, part ways, hellos). RDO and the like
+// widen Mjoll's lines to the voice type, which hid this. Sera gets a copy of each that checks for her
+// and shares Mjoll's line, so it plays her audio and runs the vanilla fragment; no vanilla line is
+// overridden. Mjoll's idle chatter (HirelingIdles) is hers alone and is left out.
+// FormIDs live in saves: the recruit pair keeps 89B-89C, the rest take 8A0 up in topic and line order.
+const uint mjollId = 0x1336B;
+var seraFollowerTopics = new List<DialogTopic>();
+uint nextSeraLineId = 0x8A0;
+void AddSeraLines(IDialogTopicGetter vanillaTopic, Func<IDialogResponsesGetter, uint> lineId)
+{
+    var topic = vanillaTopic.DeepCopy();
+    var mjollLines = topic.Responses
+        .Where(r => r.Conditions.Select(c => c.Data).OfType<IGetIsIDConditionDataGetter>()
+            .Any(d => d.Object.Link.FormKey == SkyrimForm(mjollId)))
+        .OrderBy(r => r.FormKey.ID)
+        .ToList();
+    topic.Responses.Clear();
+    foreach (var shared in mjollLines)
+    {
+        var info = shared.Duplicate(Key(lineId(shared)));
+        info.EditorID = $"nffa_Sera_{vanillaTopic.EditorID ?? vanillaTopic.FormKey.ID.ToString("X6")}_{shared.FormKey.ID:X6}";
+        foreach (var isMjoll in info.Conditions.Select(c => c.Data).OfType<GetIsIDConditionData>()
+                     .Where(d => d.Object.Link.FormKey == SkyrimForm(mjollId)))
+            isMjoll.Object.Link.SetTo(starterNpc.FormKey);
+        info.Responses.Clear();
+        info.ResponseData.SetTo(shared.FormKey);
+        info.PreviousDialog.Clear();
+        topic.Responses.Add(info);
+    }
+    if (topic.Responses.Count > 0)
+        seraFollowerTopics.Add(topic);
+}
+
+var recruitTopic = skyrimMod.DialogTopics.First(t => t.FormKey == SkyrimForm(0xB0EE6));
+AddSeraLines(recruitTopic, shared => shared.FormKey.ID switch
+{
+    0xFE6F6 => 0x89B, // no follower yet
+    0xFE6F7 => 0x89C, // already has one
+    _ => throw new InvalidOperationException($"Unexpected Mjoll recruit line {shared.FormKey}"),
+});
+if (seraFollowerTopics.Single().Responses.Count != 2)
+    throw new InvalidOperationException("Mjoll's recruit lines (FE6F6, FE6F7) not found");
+
+var dialogueFollower = SkyrimForm(0x750BA);
+var hirelingIdles = SkyrimForm(0x55DEB);
+foreach (var t in skyrimMod.DialogTopics
+             .Where(t => t.Quest.FormKey == dialogueFollower && t.FormKey != hirelingIdles)
+             .OrderBy(t => t.FormKey.ID))
+    AddSeraLines(t, _ => nextSeraLineId++);
+const int seraFollowerLineCount = 17;
+if (nextSeraLineId - 0x8A0 != seraFollowerLineCount)
+    throw new InvalidOperationException(
+        $"Expected {seraFollowerLineCount} Mjoll follower lines, found {nextSeraLineId - 0x8A0}: Skyrim.esm changed, so check the FormIDs");
 
 // Prefer the simplest farm outfits (poor civilian clothes).
 string[] farmPrefs =
@@ -880,6 +936,8 @@ mod.DialogTopics.Add(openHaulTopic);
 mod.DialogTopics.Add(sellHaulTopic);
 mod.DialogTopics.Add(skipTopic);
 mod.DialogTopics.Add(talkTopicWord);
+foreach (var t in seraFollowerTopics)
+    mod.DialogTopics.Add(t);
 mod.DialogBranches.Add(introBranch);
 mod.DialogBranches.Add(openBoardBranch);
 mod.DialogBranches.Add(openHaulBranch);
@@ -925,6 +983,10 @@ using (var writer = new BinaryWriter(seq))
     writer.Write(seqPrefix | rosterTrackQuest.FormKey.ID);
     writer.Write(seqPrefix | departQuest.FormKey.ID);
     writer.Write(seqPrefix | bedQuest.FormKey.ID);
+    // Vanilla start-game quests we add lines to; Skyrim.esm is index 0.
+    foreach (var vanillaQuest in seraFollowerTopics.Select(t => t.Quest.FormKey).Distinct().OrderBy(k => k.ID))
+        if (skyrimMod.Quests.First(q => q.FormKey == vanillaQuest).Flags.HasFlag(Quest.Flag.StartGameEnabled))
+            writer.Write(vanillaQuest.ID);
 }
 Console.WriteLine($"Wrote {seqPath}");
 

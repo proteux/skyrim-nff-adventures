@@ -57,10 +57,14 @@ Needs a new game, or a save from before the mod was installed. Requirements are 
 - [ ] Hire Sera before her intro and wait an hour: the line stays, also after dismissing her. A save where it was already lost gets it back within 15 game minutes
 - [ ] Older save with the "Talk to Sera" objective: still there, and her intro works without a letter
 - [ ] Older save with the board unlocked: no letter
+- [ ] Without Relationship Dialogue Overhaul: Sera offers "Follow me. I need your help." in Mjoll's voice, and hiring her works. With a follower already and NFF off, she gives the "you already have someone" reply
+- [ ] With RDO: still one "Follow me" line, and hiring works
+- [ ] Hired Sera, without RDO: Wait, Follow me, trade, "I need you to do something" (and its commands) and "It's time for us to part ways" all show, in Mjoll's voice
 
 ### Sera's face and hair
-Her face is exported in the Creation Kit (Ctrl+F4 on `nffa_StarterNpc`, with only Skyrim.esm and NFFAdventures.esp loaded), then staged with `make sera-face`. The build log says whether her FaceGen shipped.
+Her face is exported in the 1.7 Creation Kit (Ctrl+F4 on `nffa_StarterNpc`, with only Skyrim.esm and NFFAdventures.esp loaded), then staged with `make sera-face`. The build log says whether her FaceGen shipped.
 - [ ] No dark face, no neck seam, no grey skin; updo, light blue eyes
+- [ ] Walk into the Bannered Mare on 1.6.1170 and on 1.7.104: no crash (1.7 can't read faces from the 1.6 Creation Kit)
 - [ ] `KS Hairdo's.esp` on: Fontana Di Trevi with its hairline (log: `Sera: hair HairFemaleNord17 -> 0FontanaDiTrevi`)
 - [ ] `KS Hairdo's.esp` off: vanilla updo, no errors
 - [ ] Save and reload, and walk out and back into the Bannered Mare: the hair stays
