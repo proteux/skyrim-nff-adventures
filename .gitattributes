@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# build.sh compares this byte for byte; CRLF makes Sera's FaceGen look stale and it is not shipped
+*.facehash text eol=lf

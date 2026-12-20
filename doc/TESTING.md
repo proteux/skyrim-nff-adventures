@@ -38,6 +38,8 @@ Needs a new game, or a save from before the mod was installed. Requirements are 
 - [ ] NFF home base with no house counts
 - [ ] Save → reload while the letter is on its way: still arrives, only once
 - [ ] Sera's intro then unlocks the powers as before
+- [ ] Save from before the mod was installed: Sera's "additional work" line is there on first load, with no save and reload
+- [ ] Hire Sera before her intro and wait an hour: the line stays, also after dismissing her. A save where it was already lost gets it back within 15 game minutes
 - [ ] Older save with the "Talk to Sera" objective: still there, and her intro works without a letter
 - [ ] Older save with the board unlocked: no letter
 
