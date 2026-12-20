@@ -61,7 +61,7 @@ Leave the optional mods in the description. Don't list them as requirements.
 
 **File description:**
 
-> SKSE plugin + ESP (ESL-flagged). Install with Vortex or MO2. Built for Skyrim SE/AE 1.6.1170.
+> SKSE plugin + ESP (ESL-flagged). Install with Vortex or MO2. For Skyrim SE/AE 1.6.1170 and 1.7.104.
 
 ## Images
 

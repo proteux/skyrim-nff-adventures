@@ -6,7 +6,7 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 
 ## Requirements
 
-- Skyrim SE/AE 1.6.1170 or 1.7.104 (one DLL for both; 1.7.104 is still being tested)
+- Skyrim SE/AE 1.6.1170 or 1.7.104 (one DLL for both; other versions from 1.6.629 should work but are untested)
 - SKSE64 and Address Library for your game version
 - [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 0.16.0+ — board UI and portrait Retake/Accept
 - [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) 2.8.x+ — roster, Normal outfit chests, dispatch
