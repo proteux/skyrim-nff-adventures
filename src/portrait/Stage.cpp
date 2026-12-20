@@ -263,8 +263,10 @@ namespace nffa::portrait {
         RestoreSkinHeadSlots();
         LeaveScene();
         HealSubjectFace();
-        DeleteCopy();
+        // Older leftovers first: flushing after DeleteCopy would hard-delete this clone in the frame it
+        // is disabled, while the AI thread still moves it (crash in MovementControllerNPC on 1.7).
         FlushDisabledCopies();
+        DeleteCopy();
         target_.reset();
         targetId_ = 0;
         active_ = false;
@@ -1263,20 +1265,24 @@ namespace nffa::portrait {
             logger::info("Portrait stage: disabled copy {:08X}", copy->GetFormID());
         }
         const auto id = copy->GetFormID();
-        auto* tasks = SKSE::GetTaskInterface();
-        if (!tasks) {
-            return;
-        }
-        tasks->AddTask([this, copy = std::move(copy), id]() mutable {
-            if (!copy || copy->IsDeleted()) {
-                ForgetClone(copy.get());
+        // Give the engine time to drop a disabled actor from processing before deleting it.
+        std::thread([this, copy = std::move(copy), id]() mutable {
+            std::this_thread::sleep_for(kCopySetDeleteDelay);
+            auto* tasks = SKSE::GetTaskInterface();
+            if (!tasks) {
                 return;
             }
-            copy->SetDelete(true);
-            UnmarkCloneFaction(copy.get());
-            ForgetClone(copy.get());
-            logger::info("Portrait stage: deleted copy {:08X}", id);
-        });
+            tasks->AddTask([this, copy = std::move(copy), id]() mutable {
+                if (!copy || copy->IsDeleted()) {
+                    ForgetClone(copy.get());
+                    return;
+                }
+                copy->SetDelete(true);
+                UnmarkCloneFaction(copy.get());
+                ForgetClone(copy.get());
+                logger::info("Portrait stage: deleted copy {:08X}", id);
+            });
+        }).detach();
     }
 
     bool Stage::IsPortraitClone(const RE::Actor* actor) const {
