@@ -7,6 +7,7 @@ namespace nffa::game {
     namespace {
         constexpr const char* kEsp = "NFFAdventures.esp";
         constexpr RE::FormID kBoardTalkFac = 0x804;
+        constexpr RE::FormID kSeraRef = 0x821;
 
         RE::TESFaction* BoardTalkFaction() {
             auto* data = RE::TESDataHandler::GetSingleton();
@@ -18,6 +19,11 @@ namespace nffa::game {
         auto* fac = BoardTalkFaction();
         if (!fac) {
             return;
+        }
+        // Her id is only stored once her intro is done. Hired before that, she would lose the faction
+        // (and every line she has) along with the other followers.
+        if (seraId == 0) {
+            seraId = RE::TESDataHandler::GetSingleton()->LookupFormID(kSeraRef, kEsp);
         }
 
         for (auto* a : EnumerateStoredFollowers()) {

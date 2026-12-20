@@ -914,14 +914,17 @@ Console.WriteLine($"Sera face hash {File.ReadAllText(faceHashPath).Trim()}");
 var seqDir = Path.Combine(outputDir, "Seq");
 Directory.CreateDirectory(seqDir);
 var seqPath = Path.Combine(seqDir, "NFFAdventures.seq");
+// SEQ ids are file-relative: the top byte is our own index, after the masters. Without it they point
+// into Skyrim.esm, and dialogue is missing until the player saves and reloads.
+var seqPrefix = (uint)mod.ModHeader.MasterReferences.Count << 24;
 using (var seq = File.Create(seqPath))
 using (var writer = new BinaryWriter(seq))
 {
-    writer.Write(quest.FormKey.ID);
-    writer.Write(talkQuest.FormKey.ID);
-    writer.Write(rosterTrackQuest.FormKey.ID);
-    writer.Write(departQuest.FormKey.ID);
-    writer.Write(bedQuest.FormKey.ID);
+    writer.Write(seqPrefix | quest.FormKey.ID);
+    writer.Write(seqPrefix | talkQuest.FormKey.ID);
+    writer.Write(seqPrefix | rosterTrackQuest.FormKey.ID);
+    writer.Write(seqPrefix | departQuest.FormKey.ID);
+    writer.Write(seqPrefix | bedQuest.FormKey.ID);
 }
 Console.WriteLine($"Wrote {seqPath}");
 
