@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -103,7 +104,9 @@ namespace nffa::portrait {
         void ForgetClone(RE::Actor* copy);
         void MarkCloneFaction(RE::Actor* copy);
         void UnmarkCloneFaction(RE::Actor* copy);
-        void QueueHardDelete(RE::NiPointer<RE::Actor> copy);  // Disable now, SetDelete next task
+        // Disable now, SetDelete after kCopySetDeleteDelay. Skips a clone already being torn down unless force.
+        void QueueHardDelete(RE::NiPointer<RE::Actor> copy, bool force = false);
+        bool BeginTeardown(RE::FormID id);  // false if already tearing down
         void SweepFactionClones();
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
@@ -161,6 +164,7 @@ namespace nffa::portrait {
         std::vector<RE::NiPointer<RE::NiAVObject>> hidden_;
         std::vector<std::pair<RE::NiPointer<RE::Actor>, std::chrono::steady_clock::time_point>> disabledCopies_;
         std::vector<RE::NiPointer<RE::Actor>> trackedClones_;
+        std::unordered_set<RE::FormID> tearingDown_;  // clones with a delete on the way (copyMx_)
         // Skin forms whose head biped bit we cleared for the booth; restored on End.
         std::vector<std::pair<RE::TESObjectARMO*, std::uint32_t>> skinHeadRestores_;
 

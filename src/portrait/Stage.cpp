@@ -309,7 +309,7 @@ namespace nffa::portrait {
             }
         }
         for (auto& copy : pending) {
-            if (!copy || copy->IsDeleted()) {
+            if (!copy || copy->IsDeleted() || !copy->IsDynamicForm()) {
                 continue;
             }
             SilenceCloneAudio(copy.get());
@@ -1046,6 +1046,14 @@ namespace nffa::portrait {
     }
 
     void Stage::BoothTick() {
+        // Retake reopens the booth before Magelight finishes leaving the review's UI mode, and that
+        // exit turns the stored controls back on: Space jumps instead of going live. Lock again.
+        if (controlsLocked_) {
+            if (auto* map = RE::ControlMap::GetSingleton(); map && map->IsMovementControlsEnabled()) {
+                map->ToggleControls(kLockFlags, false, true);
+                logger::info("Portrait stage: controls came back on during the booth; locked again");
+            }
+        }
         // Keep the subject in the player's current look so mouse aim picks the background.
         FaceSubject(false);
         if (!faceGenReady_) {
@@ -1224,8 +1232,16 @@ namespace nffa::portrait {
         }
     }
 
+    bool Stage::BeginTeardown(RE::FormID id) {
+        std::lock_guard lock{copyMx_};
+        return tearingDown_.insert(id).second;
+    }
+
     void Stage::ForgetClone(RE::Actor* copy) {
         std::lock_guard lock{copyMx_};
+        if (copy) {
+            tearingDown_.erase(copy->GetFormID());
+        }
         std::erase_if(trackedClones_, [copy](const auto& p) {
             return !p || p->IsDeleted() || (copy && p.get() == copy);
         });
@@ -1251,16 +1267,27 @@ namespace nffa::portrait {
         copy->RemoveFromFaction(fac);
     }
 
-    void Stage::QueueHardDelete(RE::NiPointer<RE::Actor> copy) {
+    void Stage::QueueHardDelete(RE::NiPointer<RE::Actor> copy, bool force) {
         if (!copy || copy->IsDeleted()) {
             ForgetClone(copy.get());
             return;
         }
-        SilenceCloneAudio(copy.get());
-        if (auto* object = copy->Get3D()) {
-            object->SetAppCulled(true);
+        // Clones are PlaceAtMe refs (FF......). Never delete anything else, whatever marks it.
+        if (!copy->IsDynamicForm()) {
+            logger::error("Portrait stage: refusing to delete {:08X}, not a portrait clone", copy->GetFormID());
+            ForgetClone(copy.get());
+            return;
+        }
+        // A clone already on its way out is left to that teardown: a second pass would silence a
+        // disabled actor, whose sound data is gone (crash in the engine's dialogue stop on 1.7).
+        if (!BeginTeardown(copy->GetFormID()) && !force) {
+            return;
         }
         if (!copy->IsDisabled()) {
+            SilenceCloneAudio(copy.get());
+            if (auto* object = copy->Get3D()) {
+                object->SetAppCulled(true);
+            }
             copy->Disable();
             logger::info("Portrait stage: disabled copy {:08X}", copy->GetFormID());
         }
@@ -1286,7 +1313,7 @@ namespace nffa::portrait {
     }
 
     bool Stage::IsPortraitClone(const RE::Actor* actor) const {
-        if (!actor || actor->IsPlayerRef()) {
+        if (!actor || actor->IsPlayerRef() || !actor->IsDynamicForm()) {
             return false;
         }
         if (auto* fac = PortraitCloneFaction(); fac && actor->IsInFaction(fac)) {
@@ -1312,6 +1339,21 @@ namespace nffa::portrait {
         const auto liveId = copyId_;
         lists->ForAllActors([this, fac, liveId](RE::Actor* actor) {
             if (!actor || actor->IsPlayerRef() || actor->IsDeleted() || !actor->IsInFaction(fac)) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            if (!actor->IsDynamicForm()) {
+                // A real NPC carrying the clone mark: never sweep them. Log once where the mark sits.
+                static std::unordered_set<RE::FormID> reported;
+                if (reported.insert(actor->GetFormID()).second) {
+                    bool onBase = false;
+                    if (auto* base = actor->GetActorBase()) {
+                        for (const auto& rank : base->factions) {
+                            onBase = onBase || rank.faction == fac;
+                        }
+                    }
+                    logger::error("Portrait stage: real actor {:08X} has the clone faction ({}); not sweeping",
+                        actor->GetFormID(), onBase ? "on its base record" : "on the reference");
+                }
                 return RE::BSContainer::ForEachResult::kContinue;
             }
             if (liveId != 0 && actor->GetFormID() == liveId) {
@@ -1351,7 +1393,7 @@ namespace nffa::portrait {
             }
             for (auto& copy : stale) {
                 logger::info("Portrait stage: force-finishing stale delete {:08X}", copy->GetFormID());
-                QueueHardDelete(std::move(copy));
+                QueueHardDelete(std::move(copy), /*force=*/true);
             }
             return;
         }
@@ -1377,6 +1419,12 @@ namespace nffa::portrait {
             std::erase_if(trackedClones_, [](const auto& p) { return !p || p->IsDeleted(); });
         }
         for (auto& copy : pending) {
+            {
+                std::lock_guard lock{copyMx_};
+                if (tearingDown_.contains(copy->GetFormID())) {
+                    continue;
+                }
+            }
             logger::info("Portrait stage: sweeping tracked orphan clone {:08X}", copy->GetFormID());
             QueueHardDelete(std::move(copy));
         }
@@ -1397,6 +1445,7 @@ namespace nffa::portrait {
             object->SetAppCulled(true);
         }
         const auto id = copy->GetFormID();
+        BeginTeardown(id);
         {
             std::lock_guard lock{copyMx_};
             disabledCopies_.emplace_back(copy, std::chrono::steady_clock::now());
