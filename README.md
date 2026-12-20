@@ -68,6 +68,7 @@ Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in 
 | MugshotFraction | 0.30 | Square crop as fraction of screen height |
 | MugshotSize | 256 | Output PNG size |
 | DossierWidth / DossierHeight | 800 / 1200 | Tall 2:3 art |
+| HDR | Auto | Converts HDR frames from Community Shaders / Open Shaders to normal photos. Auto follows the shader mod's saved HDR Display setting, so save its settings after switching HDR. `On` if photos look washed out, `Off` if too dark |
 
 Rebuilds do not overwrite an existing INI.
 

@@ -187,6 +187,8 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; opposing zeals)
 - [x] Portrait booth clone shows current hair / overlays / morphs
 - [ ] Portrait booth clone shows MTF tattoos (NiOverride textures + live alpha/tint)
+- [ ] Photo with HDR Display on (Open Shaders or Community Shaders) matches the screen, not washed out; log says `Portrait frame format 24: HDR`
+- [ ] Photo with HDR Display off, settings saved, looks as before; log says `SDR`
 - [ ] Second mutation on same return (~12%) when not Solo’d
 
 ---

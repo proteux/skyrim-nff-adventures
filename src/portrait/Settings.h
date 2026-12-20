@@ -1,5 +1,7 @@
 #pragma once
 
+#include "portrait/Hdr.h"
+
 namespace nffa::portrait {
     struct Settings {
         int hideFrames = 2;
@@ -9,6 +11,7 @@ namespace nffa::portrait {
         int mugshotSize = 256;
         int dossierWidth = 800;
         int dossierHeight = 1200;
+        HdrMode hdr = HdrMode::kAuto;
 
         static Settings& Get();
         void Load();
