@@ -55,7 +55,8 @@ var haulReadyGlobal = new GlobalShort(Key(0x89A), SkyrimRelease.SkyrimSE)
 };
 var haulReadyKey = haulReadyGlobal.FormKey;
 
-// Ref-level tag on PlaceAtMe portrait clones (ExtraFactionChanges — not on ActorBase).
+// Old tag for portrait clones, no longer added: on 1.7 it landed on the follower's base record.
+// Kept so the DLL can clean it off saves that have it (CleanLegacyCloneFaction).
 var portraitCloneFac = new Faction(Key(0x876), SkyrimRelease.SkyrimSE)
 {
     EditorID = "nffa_PortraitCloneFac",
