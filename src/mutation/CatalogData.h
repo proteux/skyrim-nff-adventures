@@ -52,6 +52,10 @@ namespace nffa::mutation {
         std::int32_t hairTint = -1;
         // Optional eye HeadPart keyword (e.g. "blue", "green", "white", "vampire"); empty = none.
         std::string eyesKeyword;
+        // HairShift only: plugins whose playable hairs it picks from, and whether base game hairs stand in
+        // when none of those fit (or none are installed). "hairFallback": "vanilla" | "none".
+        std::vector<std::string> hairPlugins;
+        bool hairVanillaFallback = true;
     };
 
     // Catalog hairTint for a mut; -1 if unset / unknown.

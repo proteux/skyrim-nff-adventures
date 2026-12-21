@@ -10,6 +10,7 @@ Send teams of 1–3 followers on timed missions from a Magelight UI. Success dep
 - SKSE64 and Address Library for your game version
 - [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 0.16.0+ — board UI and portrait Retake/Accept
 - [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) 2.8.x+ — roster, Normal outfit chests, dispatch
+- [Face Discoloration Fix SE](https://www.nexusmods.com/skyrimspecialedition/mods/42441) (`FaceGenFixes.dll`; 1.0.4+ on 1.7) — a face rebuilt in game for new hair or eyes turns dark without it, so those looks are skipped until it's installed
 
 ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Board → **Config** shows what’s detected). Missing soft-deps skip that feature; talk reveals and mission math still work.
 
@@ -30,8 +31,9 @@ ESP masters `Skyrim.esm` only. Everything below is optional and soft-probed (Boa
 | [Growl](https://www.nexusmods.com/skyrimspecialedition/mods/31245) | WereReal Beastblood ladder (starts at Beastblood; wilderness successes can unlock regen / speed / racial gift) + NFFA temp Beast Form |
 | [Moonlight Tales](https://www.nexusmods.com/skyrimspecialedition/mods/3116) | WereReal cosmetics only when Growl is absent (avoids fighting MT’s turn system) |
 | Wet Function Redux (`WetFunction.esp`) | Sweaty skin for followers who are hungover or in withdrawal |
+| KS Hairdo's (`KS Hairdo's.esp`) | New hairstyles when an adventure changes a follower's hair. Without it, they get base game hair. The SMP version (`KSHairdosSMP.esp`) isn't used |
 
-NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) and a small wash DDS under `textures/.../overlays/NFFA/` for complexion muts. Let NFFA win the `skee64_custom.ini` conflict over Magic Tattoos Framework. HairShift / hair tint / eye HeadPart swaps use whatever HeadParts and ColorForms are already loaded — no extra soft-dep pack required beyond RaceMenu/Override when overlays are involved.
+NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) and a small wash DDS under `textures/.../overlays/NFFA/` for complexion muts. Let NFFA win the `skee64_custom.ini` conflict over Magic Tattoos Framework. HairShift picks a playable hair from the plugins in its `hairPlugins` list in `mutations.json` (default `KS Hairdo's.esp`), or from the base game when none fit the follower (`"hairFallback": "none"` turns that off). Hair tint and eye swaps use whatever HeadParts and ColorForms are already loaded.
 
 ## Quick start
 

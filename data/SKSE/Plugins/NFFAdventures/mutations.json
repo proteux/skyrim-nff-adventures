@@ -120,6 +120,10 @@
       "onSuccess": true,
       "onFail": true,
       "group": "Appearance",
+      "hairPlugins": [
+        "KS Hairdo's.esp"
+      ],
+      "hairFallback": "vanilla",
       "cryptic": "Their hair isn't quite how you remember it.",
       "reveal": [
         "I know, the hair looks different. Cut it on the road when it kept catching in my helm. Still getting used to it.",

@@ -51,7 +51,10 @@ Mods with an SKSE plugin can crash 1.7 if only their plugin is installed, with n
 - [ ] **HDT-SMP** (1.7 build): booth hair and cloth settle (log has no `hdtSMP64 not loaded`)
 - [ ] **Community Shaders** (1.7 build), HDR on and off: photos look right, not washed out or too dark (log: `Portrait frame format`)
 - [ ] **Relationship Dialogue Overhaul:** Sera shows one "Follow me" and her follower commands
-- [ ] **HairShift on a follower** (any follower, 1.7): the new hair shows and the face isn't dark. A head part changed at runtime made Sera's face dark on 1.7
+- [ ] **Face Discoloration Fix SE** (required; 1.0.4 on 1.7, 1.0.3 only loads on 1.6): Config lists it as found. **Without it:** Config shows it missing, the log warns at load, and HairShift changes nobody's hair (no dark faces)
+- [ ] **HairShift on a follower** (any follower, 1.7), with Face Discoloration Fix: the new hair shows and the face isn't dark. Without the fix, any hair or eye change at runtime turns the face dark, on vanilla hair too
+- [ ] **HairShift with KS Hairdo's:** the log's `Hair:` line names `KS Hairdo's.esp`, never `KSHairdosSMP.esp` or another mod. Config lists KS Hairdo's as found
+- [ ] **HairShift without KS Hairdo's**, or on a Khajiit or Argonian: the `Hair:` line names a base game master and says `fallback`
 
 ---
 
