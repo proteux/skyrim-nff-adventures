@@ -41,6 +41,7 @@ Confirm the zip has `NFFAdventures.esp`, `Seq/NFFAdventures.seq`, `SKSE/Plugins/
 | [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444) | |
 | [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) | 0.16.0 or later |
 | [Nether's Follower Framework](https://www.nexusmods.com/skyrimspecialedition/mods/55653) | 2.8 or later |
+| [Face Discoloration Fix SE](https://www.nexusmods.com/skyrimspecialedition/mods/42441) | 1.0.4 or later on 1.7; keeps faces from turning dark after hair and eye changes |
 
 Off-site:
 
@@ -61,7 +62,7 @@ Leave the optional mods in the description. Don't list them as requirements.
 
 **File description:**
 
-> SKSE plugin + ESP (ESL-flagged). Install with Vortex or MO2. Built for Skyrim SE/AE 1.6.1170.
+> SKSE plugin + ESP (ESL-flagged). Install with Vortex or MO2. For Skyrim SE/AE 1.6.1170 and 1.7.104.
 
 ## Images
 

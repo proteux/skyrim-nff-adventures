@@ -33,6 +33,8 @@ namespace nffa::portrait {
         constexpr auto kCopySetDeleteDelay = 500ms; // after Disable, before SetDelete
         constexpr auto kDisabledCopyStale = 5s;     // orphan pump force-finishes past this
         constexpr const char* kEsp = "NFFAdventures.esp";
+        // Clones used to be tagged with this faction. On 1.7 the tag lands on the NPC's base record, which
+        // the real follower shares, so clones are now tracked in memory only and the faction is cleaned off.
         constexpr RE::FormID kPortraitCloneFac = 0x876;
 
         RE::TESFaction* PortraitCloneFaction() {
@@ -263,8 +265,10 @@ namespace nffa::portrait {
         RestoreSkinHeadSlots();
         LeaveScene();
         HealSubjectFace();
-        DeleteCopy();
+        // Older leftovers first: flushing after DeleteCopy would hard-delete this clone in the frame it
+        // is disabled, while the AI thread still moves it (crash in MovementControllerNPC on 1.7).
         FlushDisabledCopies();
+        DeleteCopy();
         target_.reset();
         targetId_ = 0;
         active_ = false;
@@ -285,6 +289,7 @@ namespace nffa::portrait {
         End();
         FlushDisabledCopies();
         lastTargetId_ = 0;
+        legacyBasesPending_ = true;  // the loaded save may carry the old clone tag on its NPCs
     }
 
     void Stage::OnSave() {
@@ -307,7 +312,7 @@ namespace nffa::portrait {
             }
         }
         for (auto& copy : pending) {
-            if (!copy || copy->IsDeleted()) {
+            if (!copy || copy->IsDeleted() || !copy->IsDynamicForm()) {
                 continue;
             }
             SilenceCloneAudio(copy.get());
@@ -315,11 +320,10 @@ namespace nffa::portrait {
                 copy->Disable();
             }
             copy->SetDelete(true);
-            UnmarkCloneFaction(copy.get());
             ForgetClone(copy.get());
             logger::info("Portrait stage: save-path deleted copy {:08X}", copy->GetFormID());
         }
-        SweepFactionClones();
+        CleanLegacyCloneFaction();
     }
 
     void Stage::QueuePump() {
@@ -374,7 +378,6 @@ namespace nffa::portrait {
         // 3D is still loading on a worker thread: no rebuilds until TrySettleCloneAppearance.
         SyncCloneBody(target, copy, /*mirrorOBody=*/true, /*allowRebuild=*/false);
         CopyWornArmor(target, copy);
-        MarkCloneFaction(copy);
         TrackClone(copy);
         PlaceCopyInFront(copy);
         EnsureCopy3D();
@@ -1044,6 +1047,14 @@ namespace nffa::portrait {
     }
 
     void Stage::BoothTick() {
+        // Retake reopens the booth before Magelight finishes leaving the review's UI mode, and that
+        // exit turns the stored controls back on: Space jumps instead of going live. Lock again.
+        if (controlsLocked_) {
+            if (auto* map = RE::ControlMap::GetSingleton(); map && map->IsMovementControlsEnabled()) {
+                map->ToggleControls(kLockFlags, false, true);
+                logger::info("Portrait stage: controls came back on during the booth; locked again");
+            }
+        }
         // Keep the subject in the player's current look so mouse aim picks the background.
         FaceSubject(false);
         if (!faceGenReady_) {
@@ -1222,8 +1233,16 @@ namespace nffa::portrait {
         }
     }
 
+    bool Stage::BeginTeardown(RE::FormID id) {
+        std::lock_guard lock{copyMx_};
+        return tearingDown_.insert(id).second;
+    }
+
     void Stage::ForgetClone(RE::Actor* copy) {
         std::lock_guard lock{copyMx_};
+        if (copy) {
+            tearingDown_.erase(copy->GetFormID());
+        }
         std::erase_if(trackedClones_, [copy](const auto& p) {
             return !p || p->IsDeleted() || (copy && p.get() == copy);
         });
@@ -1233,58 +1252,53 @@ namespace nffa::portrait {
         });
     }
 
-    void Stage::MarkCloneFaction(RE::Actor* copy) {
-        auto* fac = PortraitCloneFaction();
-        if (!copy || !fac || copy->IsInFaction(fac)) {
-            return;
-        }
-        copy->AddToFaction(fac, 0);
-    }
-
-    void Stage::UnmarkCloneFaction(RE::Actor* copy) {
-        auto* fac = PortraitCloneFaction();
-        if (!copy || !fac || !copy->IsInFaction(fac)) {
-            return;
-        }
-        copy->RemoveFromFaction(fac);
-    }
-
-    void Stage::QueueHardDelete(RE::NiPointer<RE::Actor> copy) {
+    void Stage::QueueHardDelete(RE::NiPointer<RE::Actor> copy, bool force) {
         if (!copy || copy->IsDeleted()) {
             ForgetClone(copy.get());
             return;
         }
-        SilenceCloneAudio(copy.get());
-        if (auto* object = copy->Get3D()) {
-            object->SetAppCulled(true);
+        // Clones are PlaceAtMe refs (FF......). Never delete anything else, whatever marks it.
+        if (!copy->IsDynamicForm()) {
+            logger::error("Portrait stage: refusing to delete {:08X}, not a portrait clone", copy->GetFormID());
+            ForgetClone(copy.get());
+            return;
+        }
+        // A clone already on its way out is left to that teardown: a second pass would silence a
+        // disabled actor, whose sound data is gone (crash in the engine's dialogue stop on 1.7).
+        if (!BeginTeardown(copy->GetFormID()) && !force) {
+            return;
         }
         if (!copy->IsDisabled()) {
+            SilenceCloneAudio(copy.get());
+            if (auto* object = copy->Get3D()) {
+                object->SetAppCulled(true);
+            }
             copy->Disable();
             logger::info("Portrait stage: disabled copy {:08X}", copy->GetFormID());
         }
         const auto id = copy->GetFormID();
-        auto* tasks = SKSE::GetTaskInterface();
-        if (!tasks) {
-            return;
-        }
-        tasks->AddTask([this, copy = std::move(copy), id]() mutable {
-            if (!copy || copy->IsDeleted()) {
-                ForgetClone(copy.get());
+        // Give the engine time to drop a disabled actor from processing before deleting it.
+        std::thread([this, copy = std::move(copy), id]() mutable {
+            std::this_thread::sleep_for(kCopySetDeleteDelay);
+            auto* tasks = SKSE::GetTaskInterface();
+            if (!tasks) {
                 return;
             }
-            copy->SetDelete(true);
-            UnmarkCloneFaction(copy.get());
-            ForgetClone(copy.get());
-            logger::info("Portrait stage: deleted copy {:08X}", id);
-        });
+            tasks->AddTask([this, copy = std::move(copy), id]() mutable {
+                if (!copy || copy->IsDeleted()) {
+                    ForgetClone(copy.get());
+                    return;
+                }
+                copy->SetDelete(true);
+                ForgetClone(copy.get());
+                logger::info("Portrait stage: deleted copy {:08X}", id);
+            });
+        }).detach();
     }
 
     bool Stage::IsPortraitClone(const RE::Actor* actor) const {
-        if (!actor || actor->IsPlayerRef()) {
+        if (!actor || actor->IsPlayerRef() || !actor->IsDynamicForm()) {
             return false;
-        }
-        if (auto* fac = PortraitCloneFaction(); fac && actor->IsInFaction(fac)) {
-            return true;
         }
         std::lock_guard lock{copyMx_};
         if (copyId_ != 0 && actor->GetFormID() == copyId_) {
@@ -1297,24 +1311,61 @@ namespace nffa::portrait {
                                    [actor](const auto& entry) { return entry.first.get() == actor; });
     }
 
-    void Stage::SweepFactionClones() {
+    void Stage::CleanLegacyCloneFaction() {
         auto* fac = PortraitCloneFaction();
         auto* lists = RE::ProcessLists::GetSingleton();
         if (!fac || !lists) {
             return;
         }
+
+        // Base records first, once per load: every follower photographed on 1.7 carries the tag there.
+        // The change flag makes the save keep the cleaned list.
+        const auto cleanBase = [fac](RE::TESNPC* npc) {
+            if (!npc) {
+                return;
+            }
+            auto& factions = npc->factions;
+            bool removed = false;
+            for (std::uint32_t i = factions.size(); i-- > 0;) {
+                if (factions[i].faction == fac) {
+                    factions.erase(factions.begin() + i);
+                    removed = true;
+                }
+            }
+            if (removed) {
+                npc->AddChange(RE::TESNPC::ChangeFlags::kFactions);
+                logger::info("Portrait stage: removed the old clone faction from {} ({:08X})",
+                    npc->GetName(), npc->GetFormID());
+            }
+        };
+        if (legacyBasesPending_) {
+            legacyBasesPending_ = false;
+            if (auto* data = RE::TESDataHandler::GetSingleton()) {
+                for (auto* npc : data->GetFormArray<RE::TESNPC>()) {
+                    cleanBase(npc);
+                }
+            }
+        }
+
         const auto liveId = copyId_;
-        lists->ForAllActors([this, fac, liveId](RE::Actor* actor) {
-            if (!actor || actor->IsPlayerRef() || actor->IsDeleted() || !actor->IsInFaction(fac)) {
+        lists->ForAllActors([this, fac, liveId, &cleanBase](RE::Actor* actor) {
+            if (!actor || actor->IsPlayerRef() || actor->IsDeleted()) {
                 return RE::BSContainer::ForEachResult::kContinue;
             }
-            if (liveId != 0 && actor->GetFormID() == liveId) {
+            cleanBase(actor->GetActorBase());  // runtime-made bases are not in the form array
+            if (!actor->IsInFaction(fac)) {
                 return RE::BSContainer::ForEachResult::kContinue;
             }
-            if (active_ && copy_.get() == actor) {
+            // Still tagged with every base clean: the tag is on the reference, as on an old clone.
+            if (!actor->IsDynamicForm()) {
+                actor->RemoveFromFaction(fac);
+                logger::info("Portrait stage: removed the old clone faction from {:08X}", actor->GetFormID());
                 return RE::BSContainer::ForEachResult::kContinue;
             }
-            logger::info("Portrait stage: sweeping faction orphan clone {:08X}", actor->GetFormID());
+            if ((liveId != 0 && actor->GetFormID() == liveId) || (active_ && copy_.get() == actor)) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            logger::info("Portrait stage: sweeping old tagged clone {:08X}", actor->GetFormID());
             TrackClone(actor);
             {
                 std::lock_guard lock{copyMx_};
@@ -1345,7 +1396,7 @@ namespace nffa::portrait {
             }
             for (auto& copy : stale) {
                 logger::info("Portrait stage: force-finishing stale delete {:08X}", copy->GetFormID());
-                QueueHardDelete(std::move(copy));
+                QueueHardDelete(std::move(copy), /*force=*/true);
             }
             return;
         }
@@ -1371,10 +1422,16 @@ namespace nffa::portrait {
             std::erase_if(trackedClones_, [](const auto& p) { return !p || p->IsDeleted(); });
         }
         for (auto& copy : pending) {
+            {
+                std::lock_guard lock{copyMx_};
+                if (tearingDown_.contains(copy->GetFormID())) {
+                    continue;
+                }
+            }
             logger::info("Portrait stage: sweeping tracked orphan clone {:08X}", copy->GetFormID());
             QueueHardDelete(std::move(copy));
         }
-        SweepFactionClones();
+        CleanLegacyCloneFaction();
     }
 
     void Stage::DeleteCopy() {
@@ -1391,6 +1448,7 @@ namespace nffa::portrait {
             object->SetAppCulled(true);
         }
         const auto id = copy->GetFormID();
+        BeginTeardown(id);
         {
             std::lock_guard lock{copyMx_};
             disabledCopies_.emplace_back(copy, std::chrono::steady_clock::now());
@@ -1426,7 +1484,6 @@ namespace nffa::portrait {
                             return;
                         }
                         copy->SetDelete(true);
-                        UnmarkCloneFaction(copy.get());
                         ForgetClone(copy.get());
                         logger::info("Portrait stage: deleted copy {:08X}", id);
                     });

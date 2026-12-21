@@ -55,7 +55,8 @@ var haulReadyGlobal = new GlobalShort(Key(0x89A), SkyrimRelease.SkyrimSE)
 };
 var haulReadyKey = haulReadyGlobal.FormKey;
 
-// Ref-level tag on PlaceAtMe portrait clones (ExtraFactionChanges — not on ActorBase).
+// Old tag for portrait clones, no longer added: on 1.7 it landed on the follower's base record.
+// Kept so the DLL can clean it off saves that have it (CleanLegacyCloneFaction).
 var portraitCloneFac = new Faction(Key(0x876), SkyrimRelease.SkyrimSE)
 {
     EditorID = "nffa_PortraitCloneFac",
@@ -128,7 +129,7 @@ starterNpc.Factions.Add(new RankPlacement
     Rank = -1,
 });
 starterNpc.Configuration.DispositionBase = 75;
-// FemaleNord shares DialogueFollower "Follow me" topics (0x13AE6 is MaleNord).
+// FemaleNord has no vanilla follower lines of its own (only Mjoll's), so Sera gets copies: see AddSeraLines.
 starterNpc.Voice.SetTo(SkyrimForm(0x13AE7)); // FemaleNord
 starterNpc.AIData ??= new AIData();
 starterNpc.AIData.Aggression = Aggression.Unaggressive;
@@ -144,6 +145,62 @@ var seraPlayerRela = new Relationship(Key(0x822), SkyrimRelease.SkyrimSE)
 };
 seraPlayerRela.Parent.SetTo(starterNpc.FormKey);
 seraPlayerRela.Child.SetTo(SkyrimForm(0x7)); // Player
+
+// Sera's follower lines. Vanilla follower dialogue is split by voice type, and FemaleNord has only
+// Mjoll's lines, which check that the speaker is her: recruiting (DialogueFavorGenericFollowBranchTopic)
+// and every DialogueFollower topic (wait, follow, trade, favors, part ways, hellos). RDO and the like
+// widen Mjoll's lines to the voice type, which hid this. Sera gets a copy of each that checks for her
+// and shares Mjoll's line, so it plays her audio and runs the vanilla fragment; no vanilla line is
+// overridden. Mjoll's idle chatter (HirelingIdles) is hers alone and is left out.
+// FormIDs live in saves: the recruit pair keeps 89B-89C, the rest take 8A0 up in topic and line order.
+const uint mjollId = 0x1336B;
+var seraFollowerTopics = new List<DialogTopic>();
+uint nextSeraLineId = 0x8A0;
+void AddSeraLines(IDialogTopicGetter vanillaTopic, Func<IDialogResponsesGetter, uint> lineId)
+{
+    var topic = vanillaTopic.DeepCopy();
+    var mjollLines = topic.Responses
+        .Where(r => r.Conditions.Select(c => c.Data).OfType<IGetIsIDConditionDataGetter>()
+            .Any(d => d.Object.Link.FormKey == SkyrimForm(mjollId)))
+        .OrderBy(r => r.FormKey.ID)
+        .ToList();
+    topic.Responses.Clear();
+    foreach (var shared in mjollLines)
+    {
+        var info = shared.Duplicate(Key(lineId(shared)));
+        info.EditorID = $"nffa_Sera_{vanillaTopic.EditorID ?? vanillaTopic.FormKey.ID.ToString("X6")}_{shared.FormKey.ID:X6}";
+        foreach (var isMjoll in info.Conditions.Select(c => c.Data).OfType<GetIsIDConditionData>()
+                     .Where(d => d.Object.Link.FormKey == SkyrimForm(mjollId)))
+            isMjoll.Object.Link.SetTo(starterNpc.FormKey);
+        info.Responses.Clear();
+        info.ResponseData.SetTo(shared.FormKey);
+        info.PreviousDialog.Clear();
+        topic.Responses.Add(info);
+    }
+    if (topic.Responses.Count > 0)
+        seraFollowerTopics.Add(topic);
+}
+
+var recruitTopic = skyrimMod.DialogTopics.First(t => t.FormKey == SkyrimForm(0xB0EE6));
+AddSeraLines(recruitTopic, shared => shared.FormKey.ID switch
+{
+    0xFE6F6 => 0x89B, // no follower yet
+    0xFE6F7 => 0x89C, // already has one
+    _ => throw new InvalidOperationException($"Unexpected Mjoll recruit line {shared.FormKey}"),
+});
+if (seraFollowerTopics.Single().Responses.Count != 2)
+    throw new InvalidOperationException("Mjoll's recruit lines (FE6F6, FE6F7) not found");
+
+var dialogueFollower = SkyrimForm(0x750BA);
+var hirelingIdles = SkyrimForm(0x55DEB);
+foreach (var t in skyrimMod.DialogTopics
+             .Where(t => t.Quest.FormKey == dialogueFollower && t.FormKey != hirelingIdles)
+             .OrderBy(t => t.FormKey.ID))
+    AddSeraLines(t, _ => nextSeraLineId++);
+const int seraFollowerLineCount = 17;
+if (nextSeraLineId - 0x8A0 != seraFollowerLineCount)
+    throw new InvalidOperationException(
+        $"Expected {seraFollowerLineCount} Mjoll follower lines, found {nextSeraLineId - 0x8A0}: Skyrim.esm changed, so check the FormIDs");
 
 // Prefer the simplest farm outfits (poor civilian clothes).
 string[] farmPrefs =
@@ -163,11 +220,38 @@ starterNpc.DefaultOutfit.SetTo(farmOutfit.FormKey);
 KeepSkinToneTintsOnly(starterNpc, skyrimMod);
 Console.WriteLine($"Outfit {farmOutfit.EditorID} ({farmOutfit.FormKey})");
 
-// Her face, all vanilla so the CK-exported FaceGen ships with no hard deps. The DLL swaps the hair
-// for KS Fontana Di Trevi when KS Hairdo's.esp is loaded (src/game/SeraHair.cpp keeps these ids).
+// Her hair is KS Hairdo's Fontana Di Trevi, bundled under our own paths (data/meshes/NFFAdventures/Sera,
+// data/textures/NFFAdv_Sera) so her CK FaceGen is exported with it and there is no dependency. KS allows
+// its hairs in free follower and NPC mods, with credit. Not playable, so RaceMenu doesn't list a copy.
+HeadPart MakeSeraHairPart(uint id, string editorId, string model, string tri, HeadPart.TypeEnum type,
+    HeadPart.Flag flags, uint validRaces)
+{
+    var part = new HeadPart(Key(id), SkyrimRelease.SkyrimSE)
+    {
+        EditorID = editorId,
+        Name = "Fontana Di Trevi",
+        Model = new Model { File = model },
+        Flags = flags,
+        Type = type,
+    };
+    part.Parts.Add(new Part { PartType = Part.PartTypeEnum.Tri, FileName = tri });
+    part.ValidRaces.SetTo(SkyrimForm(validRaces));
+    return part;
+}
+var seraHairScalp = MakeSeraHairPart(0x8B3, "nffa_SeraHairScalp", @"NFFAdventures\Sera\straightscalpHUMAN.nif",
+    @"NFFAdventures\Sera\straightscalpHUMAN.tri", HeadPart.TypeEnum.Misc,
+    HeadPart.Flag.Female | HeadPart.Flag.IsExtraPart, 0x0A8023);
+var seraHairline = MakeSeraHairPart(0x8B2, "nffa_SeraHairline", @"NFFAdventures\Sera\FontanaDiTreviHL.nif",
+    @"NFFAdventures\Sera\FontanaDiTrevi.tri", HeadPart.TypeEnum.Misc,
+    HeadPart.Flag.Female | HeadPart.Flag.IsExtraPart, 0x0A803F);
+var seraHair = MakeSeraHairPart(0x8B1, "nffa_SeraHair", @"NFFAdventures\Sera\FontanaDiTrevi.nif",
+    @"NFFAdventures\Sera\FontanaDiTrevi.tri", HeadPart.TypeEnum.Hair, HeadPart.Flag.Female, 0x0F5BDF);
+seraHair.ExtraParts.Add(new FormLink<IHeadPartGetter>(seraHairScalp.FormKey));  // KS's order
+seraHair.ExtraParts.Add(new FormLink<IHeadPartGetter>(seraHairline.FormKey));
+
+// The rest of her face is vanilla.
 string[] seraHeadParts =
 [
-    "HairFemaleNord17",          // updo (0xEAA74)
     "FemaleEyesHumanLightBlue",  // 0x7291C
     "FemaleBrowsHuman04",
     "MarksFemaleHumanoid02LeftGash", // left cheek scar (0xE4E30)
@@ -179,6 +263,7 @@ foreach (var edid in seraHeadParts)
         ?? throw new InvalidOperationException($"Missing head part {edid} in Skyrim.esm");
     starterNpc.HeadParts.Add(new FormLink<IHeadPartGetter>(part.FormKey));
 }
+starterNpc.HeadParts.Insert(0, new FormLink<IHeadPartGetter>(seraHair.FormKey));
 
 // Persistent ACHR inside the Bannered Mare (interior overrides are reliable; WhiterunWorld
 // TopCell ACHRs do not show up in the exterior). No PlaceActorAtMe / MoveTo on load.
@@ -747,6 +832,9 @@ AttachTopicScript(sellHaulTopic, "nffa_SellHaulFragment", questLink);
 AttachTopicScript(skipTopic, "nffa_SkipFragment", questLink);
 AttachTalkRevealScript(talkTopicWord);
 
+mod.HeadParts.Add(seraHair);
+mod.HeadParts.Add(seraHairline);
+mod.HeadParts.Add(seraHairScalp);
 mod.Npcs.Add(starterNpc);
 mod.Books.Add(inviteLetter);
 mod.Containers.Add(haulChestBase);
@@ -880,6 +968,8 @@ mod.DialogTopics.Add(openHaulTopic);
 mod.DialogTopics.Add(sellHaulTopic);
 mod.DialogTopics.Add(skipTopic);
 mod.DialogTopics.Add(talkTopicWord);
+foreach (var t in seraFollowerTopics)
+    mod.DialogTopics.Add(t);
 mod.DialogBranches.Add(introBranch);
 mod.DialogBranches.Add(openBoardBranch);
 mod.DialogBranches.Add(openHaulBranch);
@@ -925,6 +1015,10 @@ using (var writer = new BinaryWriter(seq))
     writer.Write(seqPrefix | rosterTrackQuest.FormKey.ID);
     writer.Write(seqPrefix | departQuest.FormKey.ID);
     writer.Write(seqPrefix | bedQuest.FormKey.ID);
+    // Vanilla start-game quests we add lines to; Skyrim.esm is index 0.
+    foreach (var vanillaQuest in seraFollowerTopics.Select(t => t.Quest.FormKey).Distinct().OrderBy(k => k.ID))
+        if (skyrimMod.Quests.First(q => q.FormKey == vanillaQuest).Flags.HasFlag(Quest.Flag.StartGameEnabled))
+            writer.Write(vanillaQuest.ID);
 }
 Console.WriteLine($"Wrote {seqPath}");
 

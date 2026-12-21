@@ -7,6 +7,7 @@
 #include "mutation/Ids.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SKEEOverlay.h"
+#include "mutation/SoftDeps.h"
 
 #include <RE/B/BSLightingShaderProperty.h>
 #include <RE/B/BSVisit.h>
@@ -435,6 +436,10 @@ namespace nffa::mutation {
             }
             // No TNAM on HeadPart — remesh is the only option.
             if (!TextureForEyes(eyes)) {
+                if (!FaceRebuildSafe()) {
+                    NFFA_DEBUG("Eyes: remesh skipped on {:08X}, no Face Discoloration Fix", actor->GetFormID());
+                    return;
+                }
                 auto* cur = CurrentEyes(actor);
                 WriteEyeSwapRemesh(actor, cur, eyes);
                 logger::info("Eyes: remesh fallback (no TextureSet) on {:08X}", actor->GetFormID());

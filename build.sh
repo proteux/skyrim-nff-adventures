@@ -30,7 +30,7 @@ case "$TARGET" in
       "$DATA/SKSE/Plugins/NFFAdventuresPortrait.ini" \
       "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
       "$DATA/Scripts/NFFAdventures.pex" "$DATA/Scripts/nffa_"*.pex
-    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT"
+    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT" "$DATA/meshes/NFFAdventures" "$DATA/textures/NFFAdv_Sera"
     rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
     # Keep player portraits/dossiers; only strip shipped views + assets.
     rm -rf "$DATA/Magelight/NFFAdventures/views" "$DATA/Magelight/NFFAdventures/assets"
@@ -171,6 +171,11 @@ fi
 touch "$DIST/Magelight/NFFAdventures/portraits/.gitkeep"
 touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 
+# Sera's hair: KS Hairdo's Fontana Di Trevi under our own paths (her FaceGen is exported with it).
+mkdir -p "$DIST/meshes/NFFAdventures" "$DIST/textures/NFFAdv_Sera"
+cp -a "$ROOT/data/meshes/NFFAdventures/." "$DIST/meshes/NFFAdventures/"
+cp -a "$ROOT/data/textures/NFFAdv_Sera/." "$DIST/textures/NFFAdv_Sera/"
+
 # NFFA wash overlay DDS (FelTouched etc.)
 WASH_SRC="$ROOT/data/textures/actors/character/overlays/NFFA"
 if [[ -d "$WASH_SRC" ]]; then
@@ -196,7 +201,21 @@ else
   echo "Copied Sera FaceGen 00000820"
 fi
 
-COMPILER="$(cygpath -w "${PAPYRUS_COMPILER:-$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe}")"
+# The Creation Kit's compiler sits in the game folder, so it doesn't depend on which mod manager profile is deployed.
+COMPILER="${PAPYRUS_COMPILER:-}"
+if [[ -z "$COMPILER" ]]; then
+  for candidate in "$GAME/Papyrus Compiler/PapyrusCompiler.exe" "$DATA/Nemesis_Engine/Papyrus Compiler/PapyrusCompiler.exe"; do
+    if [[ -f "$candidate" ]]; then
+      COMPILER="$candidate"
+      break
+    fi
+  done
+fi
+if [[ -z "$COMPILER" || ! -f "$COMPILER" ]]; then
+  echo "PapyrusCompiler.exe not found: install the Creation Kit, or set PAPYRUS_COMPILER" >&2
+  exit 1
+fi
+COMPILER="$(cygpath -w "$COMPILER")"
 FLAGS=""
 for flg in "$DATA/Source/Scripts/TESV_Papyrus_Flags.flg" "$DATA/Scripts/Source/TESV_Papyrus_Flags.flg"; do
   if [[ -f "$flg" ]]; then

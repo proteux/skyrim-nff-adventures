@@ -196,7 +196,7 @@ namespace nffa::mutation {
             if (booth) {
                 const bool hairShift =
                     !state.hairChosen.empty() || state.Has(MutId::HairShift);
-                if (hairShift && canRebuild) {
+                if (hairShift && canRebuild && FaceRebuildSafe()) {
                     RefreshFaceGenAppearance(actor);
                     actor->DoReset3D(false);
                     actor->Update3DModel();

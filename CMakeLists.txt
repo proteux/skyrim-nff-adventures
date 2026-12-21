@@ -67,7 +67,6 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/WantsWord.cpp
         src/game/Papyrus.cpp
         src/game/ActivateSink.cpp
-        src/game/SeraHair.cpp
         src/game/TutorialNotify.cpp
         src/game/Task.cpp
         src/model/FormRef.cpp

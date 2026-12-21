@@ -1597,6 +1597,34 @@ int main() {
         CHECK(StablePickHairFormId("x", 0x10, { 0x10 }) == 0);
         CHECK(StablePickHairFormId("x", 0, {}) == 0);
 
+        using nffa::mutation::HairPool;
+        using nffa::mutation::HairPoolFor;
+        const std::vector<std::string> ks = { "KS Hairdo's.esp" };
+        CHECK(HairPoolFor("KS Hairdo's.esp", ks, true) == HairPool::Listed);
+        CHECK(HairPoolFor("ks hairdo's.ESP", ks, false) == HairPool::Listed);
+        CHECK(HairPoolFor("KSHairdosSMP.esp", ks, true) == HairPool::None);
+        CHECK(HairPoolFor("NFFAdventures.esp", ks, true) == HairPool::None);
+        CHECK(HairPoolFor("Skyrim.esm", ks, true) == HairPool::Fallback);
+        CHECK(HairPoolFor("dragonborn.esm", ks, true) == HairPool::Fallback);
+        CHECK(HairPoolFor("Skyrim.esm", ks, false) == HairPool::None);
+        CHECK(HairPoolFor("", ks, true) == HairPool::None);
+        CHECK(HairPoolFor("Skyrim.esm", { "Skyrim.esm" }, false) == HairPool::Listed);
+
+        {
+            // The shipped catalog limits HairShift to KS Hairdo's, with base game hair as the fallback.
+            nffa::mutation::LoadEmbeddedMutationCatalog();
+            const auto* hair = nffa::mutation::FindMutDef(nffa::mutation::MutId::HairShift);
+            CHECK(hair != nullptr);
+            CHECK(hair && hair->hairPlugins == ks);
+            CHECK(hair && hair->hairVanillaFallback);
+            std::string err;
+            CHECK(nffa::mutation::LoadMutationCatalogJson(
+                R"({"mutations":[{"id":"HairShift","hairFallback":"none"}]})", &err));
+            hair = nffa::mutation::FindMutDef(nffa::mutation::MutId::HairShift);
+            CHECK(hair && hair->hairPlugins.empty() && !hair->hairVanillaFallback);
+            nffa::mutation::LoadEmbeddedMutationCatalog();
+        }
+
         // Cosave round-trip for hair FormRefs.
         using nffa::mutation::FollowerState;
         using nffa::mutation::Ledger;

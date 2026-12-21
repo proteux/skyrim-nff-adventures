@@ -18,6 +18,45 @@ Save/reload once after any visual mut: morphs, overlays, hair, and boon abilitie
 
 ---
 
+## Game versions
+
+Run this on 1.6.1170 and on 1.7.104. For 1.7, use a separate mod manager profile and a new save, with SKSE 2.3.x. PapyrusUtil and ConsoleUtilSSE aren't needed: NFF checks for ConsoleUtil before using it, and NFF Adventures only uses PapyrusUtil to work with New Day New Duds. Any SKSE plugin built only for 1.6 can crash 1.7, so leave those out. Turn Skyrim Runtime Swapper off with the game closed. Leave Engine Fixes, its preloader and Splash Screen out unless they have 1.7 versions: the preloader can load plugins before SKSE checks them.
+
+- [ ] Log: `starting, runtime` shows the version you meant to test, then `KeepGear: installed` (debug builds: `logging 4 of 4 other places`)
+- [ ] Board opens; Config lists the right mods
+- [ ] Send a team, finish the mission, collect the haul
+- [ ] Follower comes home dressed, and still is after you leave and re-enter
+- [ ] Portrait booth: take, retake and accept a photo
+- [ ] Save, quit, reload: missions and portraits are still there
+- [ ] Without RaceMenu: no crash, overlays are skipped
+- [ ] With RaceMenu and OBody for that game version: overlays, body morphs and booth body sync work
+
+### Optional mods on 1.7
+
+Before the Nexus page can say these work on 1.7. Add one mod (or one group) at a time to the 1.7 profile, using its 1.7 build, then check the Config tab lists it and the log has no errors or crash. A mod with no 1.7 build: leave it out and note that on the page.
+
+Mods with an SKSE plugin can crash 1.7 if only their plugin is installed, with no 1.7 DLL, or with a 1.6-only DLL. Test that case on purpose where noted.
+
+- [ ] **RaceMenu** (skee64 for 1.7): a scar or mark mutation shows on the follower and survives save and reload. Booth photo shows it. Log has no `Failed to dispatch message to skee`.
+- [ ] **RaceMenu plugin with no working skee64 DLL:** no crash; overlays and morphs are skipped. Papyrus log may show NiOverride errors, which is fine
+- [ ] **Skin Feature Overlays, Warrior's Paints, Community Overlays 2, Lyru's Tattoos** (texture-only, with RaceMenu): marks use their textures, not the shipped fallback
+- [ ] **OBody NG** (1.7 DLL): booth clone matches the follower's body shape (log: `BodySync: … obody=true`)
+- [ ] **Legacy of the Dragonborn:** a mission can return a display item, and it's added to the haul
+- [ ] **Sacrosanct** and **Growl:** a follower who comes home a vampire or werewolf gets the new powers over time
+- [ ] **Better Vampires** or **Moonlight Tales** (without Sacrosanct or Growl): vampire and werewolf followers only change how they look
+- [ ] **Wet Function Redux:** the alcohol habit's 8 am sweat works (`set gamehour to 8`)
+- [ ] **New Day New Duds** (needs a 1.7 PapyrusUtil): follower outfits sync without Papyrus errors
+- [ ] **Diziet's bathing** (`dz_undress_common.esp`): a follower who bathes is dressed again afterwards
+- [ ] **HDT-SMP** (1.7 build): booth hair and cloth settle (log has no `hdtSMP64 not loaded`)
+- [ ] **Community Shaders** (1.7 build), HDR on and off: photos look right, not washed out or too dark (log: `Portrait frame format`)
+- [ ] **Relationship Dialogue Overhaul:** Sera shows one "Follow me" and her follower commands
+- [ ] **Face Discoloration Fix SE** (required; 1.0.4 on 1.7, 1.0.3 only loads on 1.6): Config lists it as found. **Without it:** Config shows it missing, the log warns at load, and HairShift changes nobody's hair (no dark faces)
+- [ ] **HairShift on a follower** (any follower, 1.7), with Face Discoloration Fix: the new hair shows and the face isn't dark. Without the fix, any hair or eye change at runtime turns the face dark, on vanilla hair too
+- [ ] **HairShift with KS Hairdo's:** the log's `Hair:` line names `KS Hairdo's.esp`, never `KSHairdosSMP.esp` or another mod. Config lists KS Hairdo's as found
+- [ ] **HairShift without KS Hairdo's**, or on a Khajiit or Argonian: the `Hair:` line names a base game master and says `fallback`
+
+---
+
 ## Features
 
 - [ ] Followers leave after UI closes
@@ -42,14 +81,17 @@ Needs a new game, or a save from before the mod was installed. Requirements are 
 - [ ] Hire Sera before her intro and wait an hour: the line stays, also after dismissing her. A save where it was already lost gets it back within 15 game minutes
 - [ ] Older save with the "Talk to Sera" objective: still there, and her intro works without a letter
 - [ ] Older save with the board unlocked: no letter
+- [ ] Without Relationship Dialogue Overhaul: Sera offers "Follow me. I need your help." in Mjoll's voice, and hiring her works. With a follower already and NFF off, she gives the "you already have someone" reply
+- [ ] With RDO: still one "Follow me" line, and hiring works
+- [ ] Hired Sera, without RDO: Wait, Follow me, trade, "I need you to do something" (and its commands) and "It's time for us to part ways" all show, in Mjoll's voice
 
 ### Sera's face and hair
-Her face is exported in the Creation Kit (Ctrl+F4 on `nffa_StarterNpc`, with only Skyrim.esm and NFFAdventures.esp loaded), then staged with `make sera-face`. The build log says whether her FaceGen shipped.
+Her face is exported in the 1.7 Creation Kit (Ctrl+F4 on `nffa_StarterNpc`, with only Skyrim.esm and NFFAdventures.esp loaded), then staged with `make sera-face`. The build log says whether her FaceGen shipped.
 - [ ] No dark face, no neck seam, no grey skin; updo, light blue eyes
-- [ ] `KS Hairdo's.esp` on: Fontana Di Trevi with its hairline (log: `Sera: hair HairFemaleNord17 -> 0FontanaDiTrevi`)
-- [ ] `KS Hairdo's.esp` off: vanilla updo, no errors
+- [ ] Walk into the Bannered Mare on 1.6.1170 and on 1.7.104: no crash (1.7 can't read faces from the 1.6 Creation Kit)
+- [ ] Fontana Di Trevi with its hairline and scalp, with and without KS Hairdo's installed (it's bundled)
 - [ ] Save and reload, and walk out and back into the Bannered Mare: the hair stays
-- [ ] HairShift on Sera: her mutation hair wins over KS
+- [ ] HairShift on Sera: her mutation hair replaces Fontana Di Trevi
 - [ ] Portrait booth photo of Sera shows the same face and hair
 - [ ] Change her face in PluginGen without exporting again: build warns the FaceGen is stale and ships none
 
@@ -71,7 +113,7 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 
 ### Equipped means best gear
 
-- [ ] Follower bathing (Diziet), in an OStim scene, or undressed far away: the card, Power and odds look the same as when dressed
+- [ ] Follower bathing (Diziet) or undressed far away: the card, Power and odds look the same as when dressed
 - [ ] Send gear to someone bathing or in a scene: it goes on after they are done, not during
 - [ ] Undressed when dispatched: dressed again soon after you are near them back home
 - [ ] **Take unused**, then open Equipment: everything left says Equipped. Their Power doesn't change

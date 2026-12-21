@@ -5,6 +5,7 @@
 #include "mutation/CatalogData.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SKEEOverlay.h"
+#include "mutation/SoftDeps.h"
 
 #include <RE/B/BSLightingShaderMaterialHairTint.h>
 #include <RE/B/BSLightingShaderProperty.h>
@@ -453,7 +454,7 @@ namespace nffa::mutation {
             // and soft path cannot run (keeps FaceGen hair for RaceMenu users). Never remesh for
             // booth soft tint — FaceGen head may still be attaching.
             if (!bypassGrace && AppearanceWritesAllowed() && !GetOverrideApi() &&
-                actor->Get3D(false) == nullptr) {
+                actor->Get3D(false) == nullptr && FaceRebuildSafe()) {
                 WriteHairColorRemesh(actor, tintForm);
                 logger::info("HairTint: {} -> {:06X} (remesh fallback)", state.key, rgb);
             } else {

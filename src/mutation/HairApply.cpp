@@ -2,7 +2,9 @@
 
 #include "Debug.h"
 #include "model/FormRef.h"
+#include "mutation/CatalogData.h"
 #include "mutation/HairCatalog.h"
+#include "mutation/SoftDeps.h"
 
 #include <algorithm>
 #include <vector>
@@ -42,7 +44,17 @@ namespace nffa::mutation {
             if (const_cast<RE::BGSHeadPart*>(hp)->IsExtraPart()) {
                 return false;
             }
+            // Non-playable hairs are one NPC's own (and Sera's bundled copy).
+            if (!hp->flags.any(RE::BGSHeadPart::Flag::kPlayable)) {
+                return false;
+            }
             return SexMatches(hp, female) && RaceMatches(hp, race);
+        }
+
+        // The plugin that adds the hair, not the last to edit it: a patch can't move a hair into the pool.
+        std::string_view DefiningPlugin(RE::BGSHeadPart* hp) {
+            auto* file = hp ? hp->GetFile(0) : nullptr;
+            return file ? file->GetFilename() : std::string_view{};
         }
 
         RE::BGSHeadPart* CurrentHair(RE::Actor* actor) {
@@ -77,18 +89,34 @@ namespace nffa::mutation {
             actor->Update3DModel();
         }
 
-        std::vector<std::uint32_t> CollectHairCandidates(bool female, RE::TESRace* race) {
-            std::vector<std::uint32_t> out;
+        // Hairs from the catalog's hairPlugins (KS Hairdo's by default) that fit this follower; base game
+        // hairs only when none do, so random mod hairs never show up.
+        std::vector<std::uint32_t> CollectHairCandidates(bool female, RE::TESRace* race, bool& usedFallback) {
+            usedFallback = false;
+            std::vector<std::uint32_t> listed;
+            std::vector<std::uint32_t> fallback;
             auto* data = RE::TESDataHandler::GetSingleton();
-            if (!data) {
-                return out;
+            const auto* def = FindMutDef(MutId::HairShift);
+            if (!data || !def) {
+                return listed;
             }
             for (auto* hp : data->GetFormArray<RE::BGSHeadPart>()) {
                 if (!IsHairCandidate(hp, female, race)) {
                     continue;
                 }
-                out.push_back(hp->GetFormID());
+                switch (HairPoolFor(DefiningPlugin(hp), def->hairPlugins, def->hairVanillaFallback)) {
+                case HairPool::Listed:
+                    listed.push_back(hp->GetFormID());
+                    break;
+                case HairPool::Fallback:
+                    fallback.push_back(hp->GetFormID());
+                    break;
+                case HairPool::None:
+                    break;
+                }
             }
+            auto& out = listed.empty() ? fallback : listed;
+            usedFallback = listed.empty() && !fallback.empty();
             std::sort(out.begin(), out.end());
             out.erase(std::unique(out.begin(), out.end()), out.end());
             return out;
@@ -114,7 +142,8 @@ namespace nffa::mutation {
             auto* current = CurrentHair(actor);
             const auto currentId = current ? current->GetFormID() : 0u;
             const auto key = state.key.empty() ? model::RefOf(actor).key() : state.key;
-            const auto candidates = CollectHairCandidates(female, race);
+            bool usedFallback = false;
+            const auto candidates = CollectHairCandidates(female, race, usedFallback);
             const auto pickedId = StablePickHairFormId(key, currentId, candidates);
             if (!pickedId) {
                 NFFA_DEBUG("Hair: no alternate HeadPart for {}", key);
@@ -130,14 +159,21 @@ namespace nffa::mutation {
                 state.hairOriginal = {};
             }
             state.hairChosen = model::RefOf(picked);
-            logger::info("Hair: {} {} -> {} ({:08X})", key, current ? current->GetFormEditorID() : "(none)",
-                picked->GetFormEditorID(), pickedId);
+            logger::info("Hair: {} {} -> {} ({:08X}, {}{})", key, current ? current->GetFormEditorID() : "(none)",
+                picked->GetFormEditorID(), pickedId, DefiningPlugin(picked), usedFallback ? ", fallback" : "");
             return true;
         }
     }
 
     void ApplyHair(RE::Actor* actor, FollowerState& state) {
         if (!actor) {
+            return;
+        }
+        // Any swap (or putting the old hair back) rebuilds the head, dark without the fix. The state waits.
+        if (!FaceRebuildSafe()) {
+            if (state.Has(MutId::HairShift) || !state.hairChosen.empty()) {
+                NFFA_DEBUG("Hair: {} skipped, no Face Discoloration Fix", state.key);
+            }
             return;
         }
 

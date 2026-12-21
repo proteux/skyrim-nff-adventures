@@ -533,7 +533,10 @@ namespace nffa::game {
         bool AskInScene(RE::Actor* actor, std::function<void(bool)> done) {
             auto* data = RE::TESDataHandler::GetSingleton();
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-            if (!vm || !data || !data->LookupModByName("OStim.esp")) {
+            // OActor.IsInOStim is native to OStim.dll. Calling it with only the plugin loaded (no DLL, or one
+            // built for another game version) crashes the game on 1.7 instead of failing the call.
+            static const bool ostimDll = GetModuleHandleW(L"OStim.dll") != nullptr;
+            if (!vm || !data || !ostimDll || !data->LookupModByName("OStim.esp")) {
                 return false;
             }
             RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(

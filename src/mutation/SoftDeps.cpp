@@ -25,6 +25,11 @@ namespace nffa::mutation {
         return d;
     }
 
+    bool FaceRebuildSafe() {
+        static const bool loaded = GetModuleHandleA("FaceGenFixes.dll") != nullptr;
+        return loaded;
+    }
+
     void ProbeSoftDeps() {
         auto& d = Deps();
         d.nff = game::NffPresent();
@@ -38,6 +43,8 @@ namespace nffa::mutation {
         d.growl = ModPresent("Growl - Werebeasts of Skyrim.esp");
         d.moonlightTales = ModPresent("Moonlight Tales Special Edition.esp") || ModPresent("MoonlightTalesEssentials.esp");
         d.wetFunction = ModPresent("WetFunction.esp");
+        d.ksHairdos = ModPresent("KS Hairdo's.esp");
+        d.faceFix = FaceRebuildSafe();
 
         d.sfoTextures = OverlayTextureExists("Actors/Character/overlays/SFO/Face/Face Scar Slashed Cheek.dds") ||
                         OverlayTextureExists("Actors/Character/overlays/SFO/Face/Face Scar Eye.dds");
@@ -53,9 +60,12 @@ namespace nffa::mutation {
         const auto& d = Deps();
         logger::info(
             "Soft-deps: NFF={} Magelight={} RaceMenu={} Override={} OBody={} LotD={} "
-            "SFO={} WP={} CO2={} Lyru={} Sacrosanct={} BetterVampires={} Growl={} Moonlight={} WetFunction={}",
+            "SFO={} WP={} CO2={} Lyru={} Sacrosanct={} BetterVampires={} Growl={} Moonlight={} WetFunction={} KSHairdos={} FaceFix={}",
             d.nff, d.magelight, d.raceMenu, d.skeeOverride, d.obody, d.lotd, d.sfoTextures, d.wpTextures, d.co2Textures,
-            d.lyruTextures, d.sacrosanct, d.betterVampires, d.growl, d.moonlightTales, d.wetFunction);
+            d.lyruTextures, d.sacrosanct, d.betterVampires, d.growl, d.moonlightTales, d.wetFunction, d.ksHairdos, d.faceFix);
+        if (!d.faceFix) {
+            logger::warn("Face Discoloration Fix (FaceGenFixes.dll) not loaded: new hair and eye looks are skipped");
+        }
     }
 
     nlohmann::json ConfigStatusJson() {
@@ -83,6 +93,10 @@ namespace nffa::mutation {
             d.growl ? "Growl present — NFFA Beast Form armed" : "WereReal cosmetics only (no transform)"));
         plugins.push_back(PluginRow("wetFunction", "Wet Function Redux", d.wetFunction, "soft",
             "Sweaty skin for hangovers and withdrawal"));
+        plugins.push_back(PluginRow("ksHairdos", "KS Hairdo's", d.ksHairdos, "soft",
+            d.ksHairdos ? "New hairstyles after adventures" : "New hairstyles use base game hair"));
+        plugins.push_back(PluginRow("faceFix", "Face Discoloration Fix", d.faceFix, "required",
+            d.faceFix ? "Hair and eye changes" : "Hair and eye changes skipped (1.0.4+ on 1.7)"));
 
         nlohmann::json packs = nlohmann::json::array();
         packs.push_back(PluginRow("sfo", "SFO Skin Feature Overlays", d.sfoTextures, "overlay", "Scar textures"));

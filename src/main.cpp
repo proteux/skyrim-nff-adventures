@@ -7,7 +7,6 @@
 #include "game/Papyrus.h"
 #include "game/Park.h"
 #include "game/Rewards.h"
-#include "game/SeraHair.h"
 #include "game/Task.h"
 #include "mission/Engine.h"
 #include "mission/Serialize.h"
@@ -95,7 +94,6 @@ namespace {
     void OnDataLoaded() {
         nffa::mutation::NoteArchivesMounted();
         nffa::game::RegisterActivateSink();
-        nffa::game::RegisterSeraHairSink();
         nffa::game::InitGearTrace();
         nffa::mutation::RegisterBeastFormSink();
         nffa::ui::InitMagelight();
@@ -139,7 +137,6 @@ namespace {
             nffa::game::GearTraceAudit("save loaded");
             nffa::mission::Engine::Get().ReconcileAfterLoad();
             nffa::portrait::OnLoadGame();
-            nffa::game::ApplySeraHairNow();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             nffa::game::GearTraceBeforeLoad();
@@ -157,7 +154,7 @@ namespace {
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse) {
     InitLogging();
-    logger::info("NFF Adventures {} starting", nffa::kVersion);
+    logger::info("NFF Adventures {} starting, runtime {}", nffa::kVersion, REL::Module::get().version().string("."));
     SKSE::InitInfo init;
     init.log = false;  // or it replaces our log with its own, which drops [debug] lines
     init.trampoline = true;

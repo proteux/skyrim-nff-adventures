@@ -162,6 +162,14 @@ namespace nffa::mutation {
                 if (row.contains("eyes") && row["eyes"].is_string()) {
                     def.eyesKeyword = row["eyes"].get<std::string>();
                 }
+                if (row.contains("hairPlugins") && row["hairPlugins"].is_array()) {
+                    for (const auto& p : row["hairPlugins"]) {
+                        if (p.is_string() && !p.get<std::string>().empty()) {
+                            def.hairPlugins.push_back(p.get<std::string>());
+                        }
+                    }
+                }
+                def.hairVanillaFallback = row.value("hairFallback", std::string("vanilla")) != "none";
                 next.push_back(std::move(def));
             }
 
