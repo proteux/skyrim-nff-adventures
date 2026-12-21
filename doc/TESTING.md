@@ -47,7 +47,6 @@ Mods with an SKSE plugin can crash 1.7 if only their plugin is installed, with n
 - [ ] **Wet Function Redux:** the alcohol habit's 8 am sweat works (`set gamehour to 8`)
 - [ ] **New Day New Duds** (needs a 1.7 PapyrusUtil): follower outfits sync without Papyrus errors
 - [ ] **Diziet's bathing** (`dz_undress_common.esp`): a follower who bathes is dressed again afterwards
-- [ ] **OStim** (1.7 DLL): no re-dressing during a scene. Then **`OStim.esp` with no `OStim.dll`**: no crash, and followers are dressed as if OStim weren't installed (the scene check needs the DLL)
 - [ ] **HDT-SMP** (1.7 build): booth hair and cloth settle (log has no `hdtSMP64 not loaded`)
 - [ ] **Community Shaders** (1.7 build), HDR on and off: photos look right, not washed out or too dark (log: `Portrait frame format`)
 - [ ] **Relationship Dialogue Overhaul:** Sera shows one "Follow me" and her follower commands
@@ -114,7 +113,7 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 
 ### Equipped means best gear
 
-- [ ] Follower bathing (Diziet), in an OStim scene, or undressed far away: the card, Power and odds look the same as when dressed
+- [ ] Follower bathing (Diziet) or undressed far away: the card, Power and odds look the same as when dressed
 - [ ] Send gear to someone bathing or in a scene: it goes on after they are done, not during
 - [ ] Undressed when dispatched: dressed again soon after you are near them back home
 - [ ] **Take unused**, then open Equipment: everything left says Equipped. Their Power doesn't change

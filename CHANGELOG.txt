@@ -1,3 +1,12 @@
+Version: 0.52.14
+New: Skyrim 1.7.104 support. The same download works on 1.6.1170 and 1.7.104
+New: Face Discoloration Fix SE is now required (1.0.4 or later on 1.7). Without it, new hair and some eye changes are skipped, because they would turn the follower's face dark
+New: Sera always has her own hairstyle, with or without KS Hairdo's installed
+Change: When an adventure changes a follower's hair, the new style comes from KS Hairdo's, or from the base game if KS Hairdo's isn't installed or has nothing that fits. Hair from other mods is no longer used. Followers keep hair they already have
+Fix: Sera can now be recruited, given orders and dismissed without Relationship Dialogue Overhaul
+Fix: Crashes after taking or retaking a follower photo
+Fix: Holding Space after choosing Retake no longer makes you jump
+
 Version: 0.52.1
 New: HDR support for follower photos (Community Shaders and Open Shaders)
 Fix: New follower photos no longer look washed out on the board
