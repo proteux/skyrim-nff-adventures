@@ -15,3 +15,8 @@
     - `.offer`, `.bay`, `.report` and `.shape` each restyle the same `.reward` block; share one, then CSS order stops mattering there
     - likely unused: `formatSkillGain`, `--asset`, `.avatar`, `.sm-meta`, `.ui-ico`, `.zone-sub`
 - primary and secondary rewards have an impact?
+- idea: prison, capture on failure. you have to go get 'em
+- idea: support Horde in addition to NFF (https://www.nexusmods.com/skyrimspecialedition/mods/175589)
+- modular mutation framework, let people add their own positive/negative effects
+- idea: photo effects?
+- horses: let them get there and return faster (unless they're overloaded?)
