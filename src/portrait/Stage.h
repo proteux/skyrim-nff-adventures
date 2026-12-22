@@ -122,6 +122,7 @@ namespace nffa::portrait {
         void PinDoNothing();  // stop package pathing without EvaluatePackage(reset)
         [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;
         void EnsurePoseHeld();  // re-PlayIdle only if a different idle stole the slot
+        void StopPlayedIdle(const char* forPose);  // IdleStop + settle if we played an idle
         void SettleAnim(int steps);
         void BoothTick();
         void FaceSubject(bool forcePlace);
@@ -148,6 +149,7 @@ namespace nffa::portrait {
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
         Pose pose_ = Pose::IdleStand;
+        RE::TESIdleForm* playedIdle_ = nullptr;  // last idle PlayIdle accepted on this clone
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;

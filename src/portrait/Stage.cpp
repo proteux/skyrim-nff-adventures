@@ -114,6 +114,7 @@ namespace nffa::portrait {
         }
         constexpr int kSettleBurstSteps = 12;  // brief AI-on settle when not holding Space
         constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
+        constexpr int kStopIdleSteps = 45;     // ~0.75 s: Warm Hands exits slowly, next idle is dropped
         constexpr float kSettleStep = 1.0F / 60.0F;
         constexpr int kSmpRebindEvery = 12;
 
@@ -122,14 +123,15 @@ namespace nffa::portrait {
 
         struct PoseDef {
             Pose pose;
-            const char* editorId;  // TESIdleForm editor ID (always PlayIdle — never stop-only)
+            const char* editorId;  // TESIdleForm editor ID; nullptr = stop the idle and just stand
         };
 
-        // IdleStand: IdleStop_Loose PlayIdle always failed (0.34.27 logs). Use a real
-        // standing idle that PlayIdle accepts. Soft SMP rebind after pose — full
-        // DynamicHDT reload was wiping bones right after PlayIdle.
+        // IdleStand plays no idle: ApplyPose sends IdleStop to end the one we played. Not
+        // IdleStop_Loose (PlayIdle always failed, 0.34.27 logs) and not IdleForceDefaultState
+        // (its idle needs IsExitingInstant, and the raw event left clones in T-pose, 0.52.17).
+        // Soft SMP rebind after pose — full DynamicHDT reload was wiping bones right after PlayIdle.
         constexpr PoseDef kPoses[] = {
-            { Pose::IdleStand, "IdleWarmHands" },
+            { Pose::IdleStand, nullptr },
             { Pose::IdleWarmHands, "IdleWarmHands" },
             { Pose::IdleStudy, "IdleStudy" },
             { Pose::IdleExamine, "IdleExamine" },
@@ -225,6 +227,7 @@ namespace nffa::portrait {
         lastTargetId_ = targetId_;
         copyReady_ = false;
         pose_ = Pose::IdleStand;
+        playedIdle_ = nullptr;
         expression_ = Expression::Neutral;
         live_ = false;
         faceGenReady_ = false;
@@ -969,9 +972,7 @@ namespace nffa::portrait {
 
         auto* process = copy->GetActorRuntimeData().currentProcess;
         if (!editorId) {
-            if (process) {
-                process->StopCurrentIdle(copy, true);
-            }
+            StopPlayedIdle(editorId);
             if (!live_) {
                 SettleAnim(kSettleBurstSteps);
                 FreezeClone();
@@ -985,15 +986,20 @@ namespace nffa::portrait {
         auto* idle = RE::TESForm::LookupByEditorID<RE::TESIdleForm>(editorId);
         if (!idle || !process) {
             logger::warn("Portrait pose {}: idle form missing or no AI process", editorId);
-            if (process) {
-                process->StopCurrentIdle(copy, true);
-            }
+            StopPlayedIdle(editorId);
             if (!live_) {
                 SettleAnim(kSettleBurstSteps);
                 FreezeClone();
                 RebindPhysics(copy, false);
             }
             return;
+        }
+
+        // The graph drops most idle events while another idle is playing (PlayIdle still returns
+        // true), so the clone kept its old pose. Stop the old idle first. Never the same idle:
+        // replaying it would restart the loop.
+        if (playedIdle_ != idle) {
+            StopPlayedIdle(editorId);
         }
 
         bool played = process->PlayIdle(copy, idle, nullptr);
@@ -1006,6 +1012,9 @@ namespace nffa::portrait {
         } else {
             NFFA_DEBUG("Portrait pose {}: PlayIdle ok", editorId);
         }
+        if (played) {
+            playedIdle_ = idle;
+        }
 
         if (!live_) {
             SettleAnim(kSettleBurstSteps);
@@ -1014,6 +1023,20 @@ namespace nffa::portrait {
         } else {
             copy->StopMoving(0.0F);
         }
+    }
+
+    void Stage::StopPlayedIdle(const char* forPose) {
+        auto* copy = copy_.get();
+        if (!copy || !playedIdle_) {
+            return;
+        }
+        // Plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never records the
+        // clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
+        const bool sent = copy->NotifyAnimationGraph("IdleStop");
+        SettleAnim(kStopIdleSteps);
+        NFFA_DEBUG("Portrait pose {}: IdleStop after {} -> {}", forPose ? forPose : "IdleStand",
+            playedIdle_->GetFormEditorID(), sent);
+        playedIdle_ = nullptr;
     }
 
     void Stage::SettleAnim(int steps) {

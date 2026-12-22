@@ -1,3 +1,7 @@
+Version: 0.52.19
+Fix: Every pose in the photo booth now plays. Before, most poses left the follower in the pose they were already in
+Fix: The photo booth's standing pose is now a plain stance, instead of a copy of Warm Hands
+
 Version: 0.52.15
 Fix: Taking a follower photo no longer crashes the game with older versions of HDT-SMP
 
