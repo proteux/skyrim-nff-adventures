@@ -4,6 +4,7 @@
 #include "game/GearTrace.h"
 #include "game/Nff.h"
 #include "game/Park.h"
+#include "game/ScriptCheck.h"
 #include "game/Task.h"
 #include "mission/GearLoot.h"
 #include "mission/Score.h"
@@ -536,7 +537,8 @@ namespace nffa::game {
             // OActor.IsInOStim is native to OStim.dll. Calling it with only the plugin loaded (no DLL, or one
             // built for another game version) crashes the game on 1.7 instead of failing the call.
             static const bool ostimDll = GetModuleHandleW(L"OStim.dll") != nullptr;
-            if (!vm || !data || !ostimDll || !data->LookupModByName("OStim.esp")) {
+            if (!vm || !data || !ostimDll || !data->LookupModByName("OStim.esp") ||
+                !HasGlobalFunction("OActor", "IsInOStim")) {
                 return false;
             }
             RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(

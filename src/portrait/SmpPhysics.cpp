@@ -1,6 +1,7 @@
 #include "portrait/SmpPhysics.h"
 
 #include "Debug.h"
+#include "game/ScriptCheck.h"
 
 namespace nffa::portrait {
     namespace {
@@ -10,6 +11,7 @@ namespace nffa::portrait {
         }
 
         bool g_loggedAbsent = false;
+        bool g_loggedNoReset = false;
         bool g_loggedDynamicOk = false;
         bool g_loggedConsoleFallback = false;
         bool g_useConsoleOnly = false;
@@ -17,6 +19,15 @@ namespace nffa::portrait {
         bool TryDynamicHdtReload(RE::Actor* actor, bool full) {
             auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
             if (!vm) {
+                return false;
+            }
+            // HDT-SMP before 3.0.0 has the DynamicHDT script without ResetPhysics.
+            if (!game::HasGlobalFunction("DynamicHDT", "ResetPhysics")) {
+                if (!g_loggedNoReset) {
+                    g_loggedNoReset = true;
+                    logger::warn("Portrait: DynamicHDT.ResetPhysics not found; update HDT-SMP to 3.0.0 or later, or "
+                                 "check for a mod overwriting DynamicHDT.pex");
+                }
                 return false;
             }
             // Pack as TESObjectREFR* — Actor* isn't always is_return_convertible for MakeFunctionArguments.

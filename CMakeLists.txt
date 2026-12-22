@@ -69,6 +69,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/ActivateSink.cpp
         src/game/TutorialNotify.cpp
         src/game/Task.cpp
+        src/game/ScriptCheck.cpp
         src/model/FormRef.cpp
         src/ui/Board.cpp
         src/mission/Score.cpp

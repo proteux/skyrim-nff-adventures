@@ -47,7 +47,8 @@ Mods with an SKSE plugin can crash 1.7 if only their plugin is installed, with n
 - [ ] **Wet Function Redux:** the alcohol habit's 8 am sweat works (`set gamehour to 8`)
 - [ ] **New Day New Duds** (needs a 1.7 PapyrusUtil): follower outfits sync without Papyrus errors
 - [ ] **Diziet's bathing** (`dz_undress_common.esp`): a follower who bathes is dressed again afterwards
-- [ ] **HDT-SMP** (1.7 build): booth hair and cloth settle (log has no `hdtSMP64 not loaded`)
+- [ ] **HDT-SMP** (1.7 build): booth hair and cloth settle (log has no `hdtSMP64 not loaded` or `DynamicHDT.ResetPhysics not found`)
+- [ ] **HDT-SMP older than 3.0.0** (or its `DynamicHDT.pex`): changing pose in the booth doesn't crash, and the log says `DynamicHDT.ResetPhysics not found`
 - [ ] **Community Shaders** (1.7 build), HDR on and off: photos look right, not washed out or too dark (log: `Portrait frame format`)
 - [ ] **Relationship Dialogue Overhaul:** Sera shows one "Follow me" and her follower commands
 - [ ] **Face Discoloration Fix SE** (required; 1.0.4 on 1.7, 1.0.3 only loads on 1.6): Config lists it as found. **Without it:** Config shows it missing, the log warns at load, and HairShift changes nobody's hair (no dark faces)
