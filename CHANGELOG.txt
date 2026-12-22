@@ -1,3 +1,6 @@
+Version: 0.52.15
+Fix: Taking a follower photo no longer crashes the game with older versions of HDT-SMP
+
 Version: 0.52.14
 New: Skyrim 1.7.104 support. The same download works on 1.6.1170 and 1.7.104
 New: Face Discoloration Fix SE is now required (1.0.4 or later on 1.7). Without it, new hair and some eye changes are skipped, because they would turn the follower's face dark
