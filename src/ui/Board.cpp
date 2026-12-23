@@ -18,6 +18,8 @@
 #include "mission/Score.h"
 #include "model/FormRef.h"
 #include "model/Slots.h"
+#include "mutation/PackLoad.h"
+#include "mutation/Packs.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/BoothUi.h"
 #include "portrait/History.h"
@@ -579,6 +581,7 @@ namespace nffa::ui {
             j["config"] = mutation::ConfigStatusJson();
             j["config"]["mutationChancePercent"] = eng.MutationChancePercent();
             j["config"]["mutationWeights"] = eng.MutationWeightConfigJson();
+            j["config"]["addons"] = mutation::AddonsJson();
 #ifdef NFFADVENTURES_DEBUG
             j["debugCommands"] = true;
             j["mutationsDebug"] = eng.MutationsDebugJson();
@@ -586,6 +589,17 @@ namespace nffa::ui {
             j["debugCommands"] = false;
 #endif
             j["roster"] = RosterJson();
+            j["config"]["authorControls"] = mutation::AuthorControls();
+            if (mutation::AuthorControls()) {
+                auto& held = j["config"]["held"] = nlohmann::json::object();
+                for (const auto& row : j["roster"]) {
+                    const auto id = row.value("formId", 0u);
+                    for (const auto& name : eng.MutationsOf(id)) {
+                        held[std::to_string(id)].push_back(
+                            { { "id", name }, { "label", mutation::MutLabel(mutation::MutIdFromName(name)) } });
+                    }
+                }
+            }
             auto* calendar = RE::Calendar::GetSingleton();
             const float nowDays = calendar ? calendar->GetCurrentGameTime() : 0.0f;
 
@@ -907,7 +921,9 @@ namespace nffa::ui {
                 return;
             }
             if (cmd == "setMutationChance") {
-#ifdef NFFADVENTURES_DEBUG
+                if (!mutation::AuthorControls()) {
+                    return;
+                }
                 int pct = -1;
                 try {
                     pct = std::stoi(req.text);
@@ -916,11 +932,12 @@ namespace nffa::ui {
                 }
                 eng.SetMutationChancePercent(pct);
                 SendState();
-#endif
                 return;
             }
             if (cmd == "setMutationWeight") {
-#ifdef NFFADVENTURES_DEBUG
+                if (!mutation::AuthorControls()) {
+                    return;
+                }
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
                     const auto id = j.value("id", "");
@@ -932,25 +949,53 @@ namespace nffa::ui {
                 } catch (...) {
                 }
                 SendState();
-#endif
                 return;
             }
             if (cmd == "soloMutationWeight") {
-#ifdef NFFADVENTURES_DEBUG
+                if (!mutation::AuthorControls()) {
+                    return;
+                }
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
                     eng.SoloMutationWeight(j.value("id", ""), j.value("weight", 100.0f));
                 } catch (...) {
                 }
                 SendState();
-#endif
                 return;
             }
             if (cmd == "clearMutationWeights") {
-#ifdef NFFADVENTURES_DEBUG
+                if (!mutation::AuthorControls()) {
+                    return;
+                }
                 eng.ClearMutationWeightOverrides();
                 SendState();
-#endif
+                return;
+            }
+            if (cmd == "reloadPacks") {
+                if (mutation::AuthorControls()) {
+                    eng.ReloadMutationPacks();
+                    Notify("Mutation packs reloaded");
+                    SendState();
+                }
+                return;
+            }
+            if (cmd == "giveMutation" || cmd == "removeMutation") {
+                if (!mutation::AuthorControls()) {
+                    return;
+                }
+                const auto j = nlohmann::json::parse(req.text, nullptr, false);
+                if (!j.is_object()) {
+                    return;
+                }
+                const auto id = j.value("formId", 0u);
+                const auto name = j.value("id", "");
+                if (cmd == "giveMutation") {
+                    const auto result = eng.AddMutation(id, name, true);
+                    Notify(result == "ok" ? "Given" : result);
+                } else {
+                    Notify(eng.RemoveMutation(id, name) ? "Removed" : "They don't have it, or it can't be removed");
+                }
+                SendState();
                 return;
             }
             if (cmd == "setUiScale") {

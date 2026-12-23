@@ -1,5 +1,7 @@
 #include "mutation/OverlayApply.h"
 
+#include "mutation/Facts.h"
+
 #include "Debug.h"
 #include "model/FormRef.h"
 #include "mutation/OverlayCatalog.h"
@@ -320,9 +322,13 @@ namespace nffa::mutation {
                 return true;
             };
 
+            const auto facts = FactsOf(actor, state);
+            const DesignFilter allows = [&](const Who& who) {
+                return who.empty() || WhoMatches(who, actor ? &facts : nullptr, state);
+            };
             auto tryPlace = [&](MutId mut, OverlayArea area, std::uint32_t seed) -> bool {
                 auto exclude = pathsUsedBy(mut, area);
-                auto path = ResolveOverlayPath(mut, area, female, ExistsForward, seed, exclude);
+                auto path = ResolveOverlayPath(mut, area, female, ExistsForward, seed, exclude, allows);
                 if (path.empty()) {
                     return false;
                 }

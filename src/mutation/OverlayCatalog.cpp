@@ -43,9 +43,9 @@ namespace nffa::mutation {
         }
 
         // Any pack's texture. Some designs only come in a female version, so males fall back to that.
-        std::string PickTexture(bool female, const std::function<bool(SV)>& exists, SV name) {
+        std::string PickTexture(bool female, const std::function<bool(SV)>& exists, SV folder, SV name) {
             constexpr SV kSex = "{sex}";
-            const std::string path = "Actors/Character/" + std::string(name) + ".dds";
+            const std::string path = std::string(folder) + std::string(name) + ".dds";
             const auto at = path.find(kSex);
             if (at == std::string::npos) {
                 return FirstExisting(exists, { path });
@@ -95,7 +95,10 @@ namespace nffa::mutation {
                 return PickBody(exists, "TC/NA", c.name);
             }
             if (c.kind == "texture") {
-                return PickTexture(female, exists, c.name);
+                return PickTexture(female, exists, "Actors/Character/", c.name);
+            }
+            if (c.kind == "file") {
+                return PickTexture(female, exists, "", c.name);
             }
             if (c.kind == "nffa-wash") {
                 const std::string path =
@@ -189,7 +192,7 @@ namespace nffa::mutation {
     }
 
     std::vector<std::string> ListOverlayPaths(MutId id, OverlayArea area, bool female,
-        const std::function<bool(std::string_view)>& exists) {
+        const std::function<bool(std::string_view)>& exists, const DesignFilter& allows) {
         std::vector<std::string> out;
         const auto* def = exists ? FindMutDef(id) : nullptr;
         if (!def) {
@@ -197,7 +200,7 @@ namespace nffa::mutation {
         }
         for (const bool backup : { false, true }) {
             for (const auto& c : CandidatesFor(*def, area)) {
-                if (c.backup != backup) {
+                if (c.backup != backup || (allows && !allows(c.who))) {
                     continue;
                 }
                 if (auto p = ResolveCandidate(c, area, female, exists); !p.empty()) {
@@ -236,8 +239,8 @@ namespace nffa::mutation {
 
     std::string ResolveOverlayPath(MutId id, OverlayArea area, bool female,
         const std::function<bool(std::string_view)>& exists, std::uint32_t rngSeed,
-        const std::vector<std::string>& exclude) {
-        auto paths = ListOverlayPaths(id, area, female, exists);
+        const std::vector<std::string>& exclude, const DesignFilter& allows) {
+        auto paths = ListOverlayPaths(id, area, female, exists, allows);
         std::erase_if(paths, [&](const std::string& p) { return Excluded(p, exclude); });
         if (paths.empty()) {
             return {};

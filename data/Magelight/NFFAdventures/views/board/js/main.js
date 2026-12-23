@@ -167,6 +167,7 @@ document.getElementById('btnReset').onclick = (e) => {
   if (confirmClick(e.currentTarget, 'Click again to reset everything')) call('resetAll', '');
 };
 bindMutChanceControls();
+bindAddonControls();
 bindPoses();
 (() => {
   const tog = document.getElementById('togTrackSera');

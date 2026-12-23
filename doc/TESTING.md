@@ -250,6 +250,32 @@ Send 2–3 followers together repeatedly (no Solo needed).
 
 ---
 
+## Mutation packs
+
+`make live` here, then `make live` in `../skyrim-nffa-blood-and-dirt` (our test pack), and enable `NFFA_BloodAndDirt.esp`. `make remove` there takes it out. Give and Reload are in Config → Add-ons.
+
+- [ ] Config → Add-ons: Blood and Dirt with no warnings and every row Ready
+- [ ] Solo Grimy, finish a mission: dirt on face, body, hands and feet, also in the booth photo; no talk; the Power tooltip says "Caked in dirt"
+- [ ] Give Bloodsoaked to someone Grimy: blood replaces dirt, Sneak -5, "Reek of blood" in active effects
+- [ ] Give Grimy to an Argonian: refused, with the reason
+- [ ] Land Grimy twice on someone (Solo): they turn Filthy, with one talk
+- [ ] Give Bloodsoaked to an Orc: they use their own line
+- [ ] Bathe while Grimy: gone (`endsOnEffect`; `0x2F` was read from the plugin, never seen active). Bathe while Bloodsoaked: gone through the script. Look, stat and ability go too. With Papyrus logging on, `[BloodAndDirt] gained` / `lost` lines
+- [ ] A follower Bathing in Skyrim tracks: how bad is the double dirt?
+- [ ] Wait 3 days without bathing: Grimy wears off
+- [ ] Edit the JSON, press Reload packs: the change shows without a restart
+- [ ] Release build: no odds, Solo, Give or Reload. With `[Packs] AuthorMode=1`: all of them
+- [ ] Bathing in Skyrim off: its rows say Missing, Grimy still lands without the look
+- [ ] Sample ESP off: its row says Missing and names Bloodsoaked, which no longer lands
+- [ ] Remove the sample's JSON and load: look, stat and ability go. Put it back: they return
+- [ ] No packs: Add-ons says so in one line
+- [ ] Save and reload twice: stats don't grow
+- [ ] A save from 0.55.2 with Limp and a boon: speed and spells are unchanged
+- [ ] A throwaway row with `items` and `hairColorForm`: given once, color shows
+- [ ] `AddMutation` and `GetMutations` from a temporary line in the sample script
+
+---
+
 ## Not ready / skip for now
 
 - Hair **color** (HairShift is cut/style only) — see `outstanding-tasks.md`

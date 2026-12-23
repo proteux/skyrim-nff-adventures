@@ -33,7 +33,7 @@ namespace nffa::mutation {
     struct PendingTalk {
         TalkKind kind = TalkKind::Mutation;
         MutId mutId = MutId::None;  // unused when kind == Marriage / Hemomancy / Beastblood
-        std::uint8_t variant = 0;   // mut/marriage: 0|1; hemomancy/beastblood: unlocked rank
+        std::uint8_t variant = 0;   // mut: which reveal line; marriage: 0|1; hemomancy/beastblood: unlocked rank
     };
 
     // Stable RaceMenu overlay write — path relative under Data/Textures (NiOverride form).
@@ -46,6 +46,13 @@ namespace nffa::mutation {
         float alpha = 1.0f;
         std::int32_t glow = -1;  // -1 = none; not saved, the catalog fills it in on every apply
         float glowStrength = 1.0f;
+    };
+
+    // Game-days deadlines of one held mutation; 0 = none.
+    struct MutClock {
+        MutId id = MutId::None;
+        float endsAt = 0.0f;
+        float becomesAt = 0.0f;
     };
 
     struct FollowerState {
@@ -86,6 +93,15 @@ namespace nffa::mutation {
         float highUntilDays = 0.0f;        // skooma just taken
         bool drunkApplied = false;         // we put their animation graph in the drunk state
         bool sweatApplied = false;         // we forced Wet Function wetness on them
+        std::vector<MutId> freshMuts;      // gained, one-time gifts not handed over yet
+        std::vector<MutClock> clocks;
+        // What we have put on the actor. Each apply changes only the difference (Lifecycle.h), so it can be
+        // taken off again, also after the pack that asked for it is gone.
+        std::vector<std::pair<std::string, float>> statsApplied;
+        std::vector<model::FormRef> spellsApplied;
+        std::vector<std::string> morphsApplied;
+        bool opacityApplied = false;
+        bool legacyApplied = false;  // read from a save without these records; not saved
 
         bool Has(MutId id) const {
             return std::find(muts.begin(), muts.end(), id) != muts.end();
@@ -96,6 +112,7 @@ namespace nffa::mutation {
                 return false;
             }
             muts.push_back(id);
+            freshMuts.push_back(id);
             needsApply = true;
             return true;
         }
@@ -116,6 +133,7 @@ namespace nffa::mutation {
             }
             if (!Has(id)) {
                 muts.push_back(id);
+                freshMuts.push_back(id);
             }
             bodyIntensity = std::min(1.0f, bodyIntensity + delta);
             needsApply = true;
@@ -279,10 +297,10 @@ namespace nffa::mutation {
 
     inline void from_json(const nlohmann::json& j, PendingTalk& t) {
         t.kind = TalkKindFromName(j.value("kind", "mut"));
-        t.mutId = MutIdFromName(j.value("mut", ""));
+        t.mutId = MutIdFromSave(j.value("mut", ""));
         const int raw = j.value("variant", 0);
-        // Hemomancy / Beastblood store unlocked rank in variant; other kinds only use 0|1 dialogue picks.
-        if (t.kind == TalkKind::Hemomancy || t.kind == TalkKind::Beastblood) {
+        // Marriage and generic talks only have two lines.
+        if (t.kind != TalkKind::Marriage && t.kind != TalkKind::Generic) {
             t.variant = static_cast<std::uint8_t>(std::clamp(raw, 0, 255));
         } else {
             t.variant = static_cast<std::uint8_t>(raw & 1);
@@ -299,7 +317,7 @@ namespace nffa::mutation {
     }
 
     inline void from_json(const nlohmann::json& j, OverlayAssignment& a) {
-        a.mutId = MutIdFromName(j.value("mut", ""));
+        a.mutId = MutIdFromSave(j.value("mut", ""));
         a.area = OverlayAreaFromName(j.value("area", "face"));
         a.slot = static_cast<std::uint8_t>(j.value("slot", 0));
         a.path = j.value("path", "");
@@ -307,17 +325,43 @@ namespace nffa::mutation {
         a.alpha = j.value("alpha", 1.0f);
     }
 
+    inline void to_json(nlohmann::json& j, const MutClock& c) {
+        j = nlohmann::json{ { "mut", MutIdName(c.id) }, { "ends", c.endsAt }, { "becomes", c.becomesAt } };
+    }
+
+    inline void from_json(const nlohmann::json& j, MutClock& c) {
+        c.id = MutIdFromSave(j.value("mut", ""));
+        c.endsAt = j.value("ends", 0.0f);
+        c.becomesAt = j.value("becomes", 0.0f);
+    }
+
+    inline nlohmann::json MutIdsToJson(const std::vector<MutId>& ids) {
+        auto out = nlohmann::json::array();
+        for (auto id : ids) {
+            out.push_back(MutIdName(id));
+        }
+        return out;
+    }
+
+    inline std::vector<MutId> MutIdsFromJson(const nlohmann::json& j, const char* key) {
+        std::vector<MutId> out;
+        if (const auto it = j.find(key); it != j.end() && it->is_array()) {
+            for (const auto& m : *it) {
+                if (const auto id = m.is_string() ? MutIdFromSave(m.get<std::string>()) : MutId::None; id != MutId::None) {
+                    out.push_back(id);
+                }
+            }
+        }
+        return out;
+    }
+
     inline void to_json(nlohmann::json& j, const FollowerState& s) {
-        nlohmann::json muts = nlohmann::json::array();
-        for (auto m : s.muts) {
-            muts.push_back(MutIdName(m));
+        auto stats = nlohmann::json::object();
+        for (const auto& [name, amount] : s.statsApplied) {
+            stats[name] = amount;
         }
-        nlohmann::json stacks = nlohmann::json::array();
-        for (auto m : s.pendingOverlayStacks) {
-            stacks.push_back(MutIdName(m));
-        }
-        j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
-            { "overlays", s.overlays }, { "pendingOverlayStacks", stacks }, { "hairOriginal", s.hairOriginal },
+        j = nlohmann::json{ { "key", s.key }, { "muts", MutIdsToJson(s.muts) }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
+            { "overlays", s.overlays }, { "pendingOverlayStacks", MutIdsToJson(s.pendingOverlayStacks) }, { "hairOriginal", s.hairOriginal },
             { "hairChosen", s.hairChosen }, { "hairColorOriginal", s.hairColorOriginal },
             { "hairTintRgb", s.hairTintRgb }, { "eyesOriginal", s.eyesOriginal }, { "eyesChosen", s.eyesChosen },
             { "bodyIntensity", s.bodyIntensity }, { "vampHemomancyRank", s.vampHemomancyRank },
@@ -327,22 +371,15 @@ namespace nffa::mutation {
             { "wereSpeedApplied", s.wereSpeedApplied }, { "needsApply", s.needsApply },
             { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
             { "withdrawalUntil", s.withdrawalUntilDays }, { "highUntil", s.highUntilDays },
-            { "drunkApplied", s.drunkApplied }, { "sweatApplied", s.sweatApplied } };
+            { "drunkApplied", s.drunkApplied }, { "sweatApplied", s.sweatApplied },
+            { "freshMuts", MutIdsToJson(s.freshMuts) }, { "clocks", s.clocks }, { "statsApplied", stats },
+            { "spellsApplied", s.spellsApplied }, { "morphsApplied", s.morphsApplied },
+            { "opacityApplied", s.opacityApplied } };
     }
 
     inline void from_json(const nlohmann::json& j, FollowerState& s) {
         s.key = j.value("key", "");
-        s.muts.clear();
-        if (j.contains("muts")) {
-            for (const auto& m : j["muts"]) {
-                if (m.is_string()) {
-                    auto id = MutIdFromName(m.get<std::string>());
-                    if (id != MutId::None) {
-                        s.muts.push_back(id);
-                    }
-                }
-            }
-        }
+        s.muts = MutIdsFromJson(j, "muts");
         s.gear.clear();
         if (j.contains("gear")) {
             for (const auto& g : j["gear"]) {
@@ -377,17 +414,7 @@ namespace nffa::mutation {
                 }
             }
         }
-        s.pendingOverlayStacks.clear();
-        if (j.contains("pendingOverlayStacks")) {
-            for (const auto& m : j["pendingOverlayStacks"]) {
-                if (m.is_string()) {
-                    auto id = MutIdFromName(m.get<std::string>());
-                    if (id != MutId::None) {
-                        s.pendingOverlayStacks.push_back(id);
-                    }
-                }
-            }
-        }
+        s.pendingOverlayStacks = MutIdsFromJson(j, "pendingOverlayStacks");
         s.hairOriginal = {};
         s.hairChosen = {};
         s.hairColorOriginal = {};
@@ -443,6 +470,24 @@ namespace nffa::mutation {
         s.highUntilDays = j.value("highUntil", 0.0f);
         s.drunkApplied = j.value("drunkApplied", false);
         s.sweatApplied = j.value("sweatApplied", false);
+        s.freshMuts = MutIdsFromJson(j, "freshMuts");
+        s.clocks.clear();
+        for (const auto& row : j.value("clocks", nlohmann::json::array())) {
+            if (MutClock c = row.get<MutClock>(); c.id != MutId::None) {
+                s.clocks.push_back(c);
+            }
+        }
+        s.legacyApplied = !j.contains("statsApplied");
+        s.statsApplied.clear();
+        for (const auto& [name, amount] : j.value("statsApplied", nlohmann::json::object()).items()) {
+            s.statsApplied.emplace_back(name, amount.get<float>());
+        }
+        s.spellsApplied.clear();
+        for (const auto& row : j.value("spellsApplied", nlohmann::json::array())) {
+            from_json(row, s.spellsApplied.emplace_back());
+        }
+        s.morphsApplied = j.value("morphsApplied", std::vector<std::string>{});
+        s.opacityApplied = j.value("opacityApplied", false);
     }
 
     inline void to_json(nlohmann::json& j, const BondEdge& e) {

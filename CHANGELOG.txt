@@ -1,3 +1,9 @@
+Version: 0.56.0
+New: Other mods can add their own ways for followers to change on missions, with one JSON file. The guide for mod authors is README.md in Data/SKSE/Plugins/NFFAdventures/mutations
+New: Add-ons in Config lists those mods and shows whether what they need is installed
+Fix: Stat bonuses and penalties from a follower's changes no longer pile up each time they change again. Any that piled up before stay
+Fix: A skill quirk gives its training once, not again with every later change
+
 Version: 0.55.2
 New: Hide a follower's shield in photos. On the board, open Config and tick it under Photo booth poses
 New: Animations from your mods can be imported and used in the photo booth

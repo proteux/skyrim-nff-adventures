@@ -167,6 +167,25 @@
 }
 .config-table .detail { color: var(--muted); }
 
+/* Add-ons. */
+#addonList { display: flex; flex-direction: column; gap: 14px; }
+.addon-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.addon-head .name { color: var(--ink); font-size: 14px; font-weight: 600; }
+.addon-head .by { color: var(--muted); font-size: 12px; }
+.addon-note { margin: 0 0 6px; padding: 0; list-style: none; color: var(--ember); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.addon-note.bad { color: var(--bad-text); }
+.addon-author { display: flex; flex-direction: column; gap: 8px; }
+.addon-author[hidden] { display: none; }
+.addon-author .btn { padding: 7px 10px; font-size: 11px; letter-spacing: 0.06em; }
+.addon-author .combo { flex: 1 1 160px; min-width: 0; }
+.addon-held { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.addon-held button {
+  appearance: none; cursor: pointer; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(var(--shade-rgb), 0.28);
+  color: var(--ink); font: 600 11px/1.2 var(--font-body);
+}
+.addon-held button:hover { color: var(--bad-text); border-color: rgba(var(--danger-rgb), 0.5); }
+
 /* Booth poses. */
 .pose-scroll { flex: none; max-height: min(50vh, 440px); }
 .data-table.pose-table { table-layout: fixed; }

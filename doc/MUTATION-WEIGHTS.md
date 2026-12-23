@@ -2,7 +2,7 @@
 
 Source of truth: `data/SKSE/Plugins/NFFAdventures/mutations.json` (shipped to `Data/SKSE/Plugins/NFFAdventures/mutations.json`). Embedded into the DLL at build time as a fallback.
 
-Board → **Config** builds its weight sliders from that file (grouped by `group`). Editing the JSON and restarting Skyrim updates rolls + Config without a UI change. New effects still need a `MutId` + apply hook in C++.
+Board → **Config** builds its weight sliders from that file (grouped by `group`). Editing the JSON and restarting Skyrim updates rolls + Config without a UI change. Mutation packs add their own rows from `mutations/*.json` (see [MUTATION-PACKS.md](MUTATION-PACKS.md)); a row with `chance` rolls by itself, outside these weights. Overrides set in Config apply only in debug builds or with `[Packs] AuthorMode=1`.
 
 Used only after the any-effect gate succeeds (see README). Relative share among entries still in the pool after tier / success-fail filters; matching offer tags multiply weight by `tagBias`. `familyBias` and `failWeightMult` apply as listed in the JSON.
 

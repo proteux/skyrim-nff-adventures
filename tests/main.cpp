@@ -46,6 +46,8 @@
 #include <unordered_set>
 #include <vector>
 
+int RunPackTests();  // packs.cpp; returns how many failed
+
 namespace {
     int failures = 0;
 
@@ -2344,6 +2346,8 @@ int main() {
         CHECK(ParseUiScale("900") == 300);
         CHECK(UiScaleText(0) == "Auto" && UiScaleText(125) == "125");
     }
+
+    failures += RunPackTests();
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

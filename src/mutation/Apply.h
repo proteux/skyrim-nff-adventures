@@ -8,7 +8,7 @@
 namespace nffa::mutation {
     void InitAppearanceApis();
 
-    // Morphs + gear always; AV/skill bumps only when state.needsApply (fresh mut).
+    // Brings the actor in line with what the state holds: looks, gear, abilities, stats. Safe to repeat.
     void ApplyFollower(RE::Actor* actor, FollowerState& state);
 
     // Live vs portrait-booth visual apply. Every appearance mut must go through

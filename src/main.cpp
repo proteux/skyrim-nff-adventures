@@ -14,6 +14,7 @@
 #include "mutation/BeastForm.h"
 #include "mutation/CatalogData.h"
 #include "mutation/OverlayApply.h"
+#include "mutation/PackLoad.h"
 #include "mutation/SoftDeps.h"
 #include "portrait/Settings.h"
 #include "portrait/Portrait.h"
@@ -93,6 +94,7 @@ namespace {
 
     void OnDataLoaded() {
         nffa::mutation::NoteArchivesMounted();
+        nffa::mutation::LoadInstalledPacks();  // before any save is read
         nffa::game::RegisterActivateSink();
         nffa::game::InitGearTrace();
         nffa::mutation::RegisterBeastFormSink();

@@ -38,6 +38,11 @@ add_library(nffa_core STATIC
     src/mutation/Bonds.cpp
     src/mutation/Catalog.cpp
     src/mutation/CatalogData.cpp
+    src/mutation/CatalogRow.cpp
+    src/mutation/Ids.cpp
+    src/mutation/Lifecycle.cpp
+    src/mutation/Packs.cpp
+    src/mutation/Who.cpp
     src/mutation/OverlayCatalog.cpp
     src/mutation/HairCatalog.cpp
     src/mutation/Hemomancy.cpp
@@ -81,6 +86,8 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mission/Serialize.cpp
         src/mutation/SoftDeps.cpp
         src/mutation/Apply.cpp
+        src/mutation/Facts.cpp
+        src/mutation/PackLoad.cpp
         src/mutation/BeastForm.cpp
         src/mutation/ViceApply.cpp
         src/mutation/OverlayApply.cpp
@@ -121,9 +128,10 @@ if(NFFADVENTURES_DEBUG)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(nffa_tests tests/main.cpp)
+    add_executable(nffa_tests tests/main.cpp tests/packs.cpp)
     target_include_directories(nffa_tests PRIVATE src)
     target_link_libraries(nffa_tests PRIVATE nffa_core nlohmann_json::nlohmann_json)
-    target_compile_definitions(nffa_tests PRIVATE NFFA_SCORING_JSON="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/scoring.json")
+    target_compile_definitions(nffa_tests PRIVATE NFFA_SCORING_JSON="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/scoring.json"
+        NFFA_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     add_test(NAME nffa_tests COMMAND nffa_tests)
 endif()

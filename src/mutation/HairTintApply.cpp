@@ -71,6 +71,11 @@ namespace nffa::mutation {
                 auto* form = data->LookupForm(t.localId, kEsp);
                 return form ? form->As<RE::BGSColorForm>() : nullptr;
             }
+            for (const auto& def : MutationCatalog()) {
+                if (def.hairTint == static_cast<std::int32_t>(want) && !def.hairColorForm.empty()) {
+                    return ResolveColor(def.hairColorForm);
+                }
+            }
             return nullptr;
         }
 
@@ -84,7 +89,9 @@ namespace nffa::mutation {
                     return true;
                 }
             }
-            return false;
+            return std::ranges::any_of(MutationCatalog(), [&](const auto& def) {
+                return !def.hairColorForm.empty() && ResolveColor(def.hairColorForm) == color;
+            });
         }
 
         // Most recently acquired hair-tint mut wins when several are present.

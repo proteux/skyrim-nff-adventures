@@ -9,6 +9,10 @@
 #include <vector>
 
 namespace nffa::mutation {
+    struct Who;
+    // Whether a design's "who" lets this follower have it. Unset = every design, for checking ones already worn.
+    using DesignFilter = std::function<bool(const Who&)>;
+
     enum class OverlayArea : std::uint8_t { Face = 0, Body = 1, Hands = 2, Feet = 3 };
 
     inline const char* OverlayAreaName(OverlayArea a) {
@@ -44,12 +48,12 @@ namespace nffa::mutation {
     // All candidate paths that exist on disk for this mut/area (NiOverride backslash form).
     // `exists` receives a relative path using forward slashes (Actors/Character/overlays/...).
     std::vector<std::string> ListOverlayPaths(MutId id, OverlayArea area, bool female,
-        const std::function<bool(std::string_view)>& exists);
+        const std::function<bool(std::string_view)>& exists, const DesignFilter& allows = {});
 
     // Soft-map: random among existing candidates, skipping `exclude` (Ni paths). Empty if none left.
     std::string ResolveOverlayPath(MutId id, OverlayArea area, bool female,
         const std::function<bool(std::string_view)>& exists, std::uint32_t rngSeed = 0,
-        const std::vector<std::string>& exclude = {});
+        const std::vector<std::string>& exclude = {}, const DesignFilter& allows = {});
 
     struct OverlayLook {
         std::int32_t tint = -1;  // 0x00RRGGBB; -1 = as drawn

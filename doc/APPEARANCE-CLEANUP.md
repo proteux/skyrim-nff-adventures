@@ -13,7 +13,7 @@ Parked work from the portrait-booth mut sync effort (through ~0.31.8). Come back
 | `AppearanceKind::Booth` flags | Safer opts only: no overlay rebuild, grace bypass, no eye remesh, HairShift-only remesh |
 | BodySync mirrors | Foreign layers PlaceAtMe does not inherit: OBody preset, non-OBody SKEE morphs, MTF overlays, MTF eye glow, subject alpha |
 
-Do **not** introduce `IMutation` / virtual `Apply()` per MutId unless we need runtime-registered muts from other DLLs. Score/AV/boons/gear stay in switches (`ScoreMods`, `ApplyFollower`); those are intentionally off the booth.
+Do **not** introduce `IMutation` / virtual `Apply()` per MutId. Other mods add muts as data ([MUTATION-PACKS.md](MUTATION-PACKS.md)), and score, stats and abilities are data too; those are intentionally off the booth.
 
 Enforcement for new muts: [MUTATIONS.md](MUTATIONS.md) Extending checklist — “looks different?” must go through `ApplyAppearanceVisuals` (or a helper it already calls).
 
@@ -41,8 +41,8 @@ Do these when next in this area; not blocking.
 
 Prefer catalog fields over one-off `Has(MutId)` when a *family* of looks grows:
 
-- [ ] Haunted-style opacity → optional `MutDef` / JSON `opacity` (or similar) applied in `ApplyAppearanceVisuals`, so new fade muts don’t need a dedicated switch.
-- [ ] Body morph targets → data-driven morph list on `MutDef` instead of hard-coded Heavy/Gaunt/Muscle blocks in `ApplyBody` (only if we add more body shapes).
+- [x] (0.56.0) Haunted-style opacity → optional `MutDef` / JSON `opacity` (or similar) applied in `ApplyAppearanceVisuals`, so new fade muts don’t need a dedicated switch.
+- [x] (0.56.0, `morphs`; the three stacking shapes stay in code) Body morph targets → data-driven morph list on `MutDef` instead of hard-coded Heavy/Gaunt/Muscle blocks in `ApplyBody` (only if we add more body shapes).
 - [ ] New eye *tokens* still need `AliasesFor` / curated TextureSets in `EyesApply.cpp` — keep that as the extension point; don’t special-case booth.
 
 ### Booth / foreign layers

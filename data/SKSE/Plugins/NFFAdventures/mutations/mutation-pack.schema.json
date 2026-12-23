@@ -1,0 +1,1073 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NFF Adventures mutation pack",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "description": "Never change it after release",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]+$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "author": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "requires": {
+      "description": "Plugins the whole pack needs",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "uses": {
+      "description": "Optional things to list under Config, Add-ons",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "type": "string"
+          },
+          "dll": {
+            "type": "string"
+          },
+          "texture": {
+            "description": "Path under Data/Textures",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "mutations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "description": "Never change it after release",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "label": {
+            "description": "Name on the board",
+            "type": "string"
+          },
+          "group": {
+            "description": "Heading on the board. Defaults to the pack's name",
+            "type": "string"
+          },
+          "weight": {
+            "description": "Share of the common pool",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "minTier": {
+            "description": "Lowest mission tier",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "onSuccess": {
+            "type": "boolean",
+            "default": true
+          },
+          "onFail": {
+            "type": "boolean",
+            "default": true
+          },
+          "tag": {
+            "description": "More likely on missions with this tag",
+            "$ref": "#/$defs/tag"
+          },
+          "tagBias": {
+            "description": "How much more likely",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 2
+          },
+          "familyBias": {
+            "description": "Multiplier by mission type",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "Combat": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Stealth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Arcane": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Dig": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Social": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          },
+          "failWeightMult": {
+            "description": "Extra multiplier after a failure",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "chance": {
+            "description": "Its own roll instead of the pool",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "success": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "fail": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "skillFamily": {
+            "description": "Only on missions of this type",
+            "$ref": "#/$defs/family"
+          },
+          "config": {
+            "description": "false hides it from the odds list",
+            "type": "boolean"
+          },
+          "who": {
+            "description": "Which followers can get it",
+            "$ref": "#/$defs/who"
+          },
+          "requires": {
+            "description": "Plugins it needs",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "cryptic": {
+            "description": "One vague line",
+            "type": "string"
+          },
+          "reveal": {
+            "description": "What the follower says when asked",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/line"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/line"
+                }
+              }
+            ]
+          },
+          "talk": {
+            "description": "false: no conversation",
+            "type": "boolean",
+            "default": true
+          },
+          "power": {
+            "description": "Changes their Power on missions",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/power"
+            }
+          },
+          "stats": {
+            "description": "Flat bonuses while they have it",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "Health": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Magicka": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Stamina": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "CarryWeight": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "SpeedMult": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "ResistFire": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "ResistFrost": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "ResistShock": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "ResistMagic": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "ResistPoison": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "ResistDisease": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "OneHanded": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "TwoHanded": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Archery": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Block": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Smithing": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "HeavyArmor": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "LightArmor": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Pickpocket": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Lockpicking": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Sneak": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Alchemy": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Speech": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Alteration": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Conjuration": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Destruction": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Illusion": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Restoration": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              },
+              "Enchanting": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 500
+              }
+            }
+          },
+          "abilities": {
+            "description": "Constant abilities",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/form"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/form"
+                }
+              }
+            ]
+          },
+          "skillXp": {
+            "description": "One-time training",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "family": {
+                "$ref": "#/$defs/family"
+              },
+              "points": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            },
+            "required": [
+              "family"
+            ]
+          },
+          "items": {
+            "description": "One-time gifts",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "form": {
+                  "$ref": "#/$defs/form"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "form"
+              ]
+            }
+          },
+          "overlays": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "priority": {
+                "description": "Lower wins when slots run out",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 98,
+                "default": 3
+              },
+              "tint": {
+                "$ref": "#/$defs/color"
+              },
+              "alpha": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "face": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              },
+              "body": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              },
+              "hands": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              },
+              "feet": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              }
+            }
+          },
+          "morphs": {
+            "description": "Body sliders by name",
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": -3,
+              "maximum": 3
+            }
+          },
+          "opacity": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 1
+          },
+          "hairTint": {
+            "description": "Built-in colors only. Use hairColorForm for your own",
+            "$ref": "#/$defs/color"
+          },
+          "hairColorForm": {
+            "$ref": "#/$defs/form"
+          },
+          "eyes": {
+            "description": "blue, green, white, yellow, vampire, or part of an eye part's editor id",
+            "type": "string"
+          },
+          "lastsDays": {
+            "description": "Wears off after this many game days",
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 1000
+          },
+          "endsOnEffect": {
+            "description": "Ends while one of these magic effects is active",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/form"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/form"
+                }
+              }
+            ]
+          },
+          "becomes": {
+            "description": "Turns into another mutation of this pack",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "afterDays": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 1000
+              },
+              "onRepeat": {
+                "type": "boolean"
+              },
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 1
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "conflicts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "exclusive": {
+            "description": "One mutation per group. skin, body and grime are shared by all packs",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "extend": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "description": "A built-in mutation",
+            "type": "string"
+          },
+          "weight": {
+            "description": "Share of the common pool",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "minTier": {
+            "description": "Lowest mission tier",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "onSuccess": {
+            "type": "boolean",
+            "default": true
+          },
+          "onFail": {
+            "type": "boolean",
+            "default": true
+          },
+          "tag": {
+            "description": "More likely on missions with this tag",
+            "$ref": "#/$defs/tag"
+          },
+          "tagBias": {
+            "description": "How much more likely",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 2
+          },
+          "familyBias": {
+            "description": "Multiplier by mission type",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "Combat": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Stealth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Arcane": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Dig": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "Social": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          },
+          "failWeightMult": {
+            "description": "Extra multiplier after a failure",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "reveal": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/line"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/line"
+                }
+              }
+            ]
+          },
+          "overlays": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "face": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              },
+              "body": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              },
+              "hands": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              },
+              "feet": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/design"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "form": {
+      "description": "Plugin and record id",
+      "type": "string",
+      "pattern": "^.+\\.[eE][sS][pPmMlL]\\|(0[xX])?[0-9A-Fa-f]{1,8}$"
+    },
+    "color": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^0[xX][0-9A-Fa-f]{1,6}$"
+        },
+        {
+          "type": "integer"
+        }
+      ]
+    },
+    "family": {
+      "enum": [
+        "Combat",
+        "Stealth",
+        "Arcane",
+        "Dig",
+        "Social"
+      ]
+    },
+    "tag": {
+      "enum": [
+        "undead",
+        "falmer",
+        "dwemer",
+        "nightlife",
+        "wilderness",
+        "cave",
+        "fire",
+        "frost",
+        "daedra",
+        "divine",
+        "Undead",
+        "Falmer",
+        "Dwemer",
+        "Nightlife",
+        "Wilderness",
+        "Cave",
+        "Fire",
+        "Frost",
+        "Daedra",
+        "Divine"
+      ]
+    },
+    "line": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "who": {
+              "$ref": "#/$defs/who"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "power": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "$ref": "#/$defs/family"
+        },
+        "tags": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/tag"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tag"
+              }
+            }
+          ]
+        },
+        "mult": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "otherwise": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "fear": {
+          "type": "boolean"
+        }
+      }
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "file",
+            "texture",
+            "sfo-face",
+            "sfo-body",
+            "wp-head",
+            "wp-body",
+            "tc-head",
+            "tc-body",
+            "nffa-wash"
+          ]
+        },
+        "name": {
+          "description": "Without .dds. {sex} becomes F or M",
+          "type": "string"
+        },
+        "tint": {
+          "$ref": "#/$defs/color"
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "glow": {
+          "$ref": "#/$defs/color"
+        },
+        "glowStrength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "backup": {
+          "description": "Only when no other design here is installed",
+          "type": "boolean"
+        },
+        "who": {
+          "$ref": "#/$defs/who"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ]
+    },
+    "who": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "race": {
+          "description": "Race editor ids, like KhajiitRace",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "keyword": {
+          "description": "Keyword editor ids",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "sex": {
+          "enum": [
+            "female",
+            "male"
+          ]
+        },
+        "faction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/form"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/form"
+              }
+            }
+          ]
+        },
+        "spell": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/form"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/form"
+              }
+            }
+          ]
+        },
+        "follower": {
+          "description": "The placed actor or its base",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/form"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/form"
+              }
+            }
+          ]
+        },
+        "mutation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "not": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "race": {
+              "description": "Race editor ids, like KhajiitRace",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "keyword": {
+              "description": "Keyword editor ids",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "sex": {
+              "enum": [
+                "female",
+                "male"
+              ]
+            },
+            "faction": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/form"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/form"
+                  }
+                }
+              ]
+            },
+            "spell": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/form"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/form"
+                  }
+                }
+              ]
+            },
+            "follower": {
+              "description": "The placed actor or its base",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/form"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/form"
+                  }
+                }
+              ]
+            },
+            "mutation": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

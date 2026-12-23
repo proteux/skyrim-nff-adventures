@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "bloodanddirt", "name": "Blood and Dirt", "author": "NFFA sample", "version": "0.1",
+  "uses": [
+    { "plugin": "Bathing in Skyrim.esp", "label": "Bathing in Skyrim", "note": "Washing off dirt and blood" },
+    { "texture": "mzin/Bathe/Set1/F/DirtFXBody.dds", "label": "Bathing in Skyrim dirt textures", "note": "The dirt and blood you see" }
+  ],
+  "mutations": [
+    {
+      "id": "Grimy", "label": "Caked in dirt", "group": "Blood and Dirt",
+      "chance": { "success": 0.35, "fail": 0.5 }, "tag": "Cave", "tagBias": 1.5,
+      "talk": false, "lastsDays": 3,
+      "who": { "not": { "race": ["ArgonianRace", "ArgonianRaceVampire"] } },
+      "becomes": { "id": "Filthy", "onRepeat": true },
+      "endsOnEffect": ["Bathing in Skyrim.esp|0x2F"],
+      "power": [
+        { "family": "Social", "mult": 0.92 },
+        { "tags": ["wilderness"], "mult": 1.04 }
+      ],
+      "exclusive": ["grime"],
+      "overlays": {
+        "priority": 3, "alpha": 0.8,
+        "face":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXFace" }],
+        "body":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXBody" }],
+        "hands": [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXHands" }],
+        "feet":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXFeet" }]
+      }
+    },
+    {
+      "id": "Filthy", "label": "Filthy", "group": "Blood and Dirt",
+      "weight": 0, "lastsDays": 3,
+      "endsOnEffect": ["Bathing in Skyrim.esp|0x2F"],
+      "cryptic": "You can smell them before you see them.",
+      "reveal": ["All right. All right! I'll find a river."],
+      "power": [{ "family": "Social", "mult": 0.85 }, { "family": "Stealth", "mult": 0.95 }],
+      "exclusive": ["grime"],
+      "overlays": {
+        "priority": 3, "alpha": 1.0,
+        "face":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXFace" }],
+        "body":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXBody" }],
+        "hands": [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXHands" }],
+        "feet":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXFeet" }]
+      }
+    },
+    {
+      "id": "Bloodsoaked", "label": "Soaked in blood", "group": "Blood and Dirt",
+      "requires": ["NFFA_BloodAndDirt.esp"],
+      "chance": { "success": 0.08, "fail": 0.12 }, "minTier": 2, "familyBias": { "Combat": 2.5 },
+      "lastsDays": 2, "replaces": ["Grimy", "Filthy"],
+      "cryptic": "People step out of their way.",
+      "reveal": [
+        "Most of it isn't mine.",
+        "You should see the other side. Actually, don't.",
+        { "text": "Malacath likes his followers honest about their work.", "who": { "race": ["OrcRace"] } }
+      ],
+      "power": [
+        { "family": "Combat", "mult": 1.05 },
+        { "family": "Social", "mult": 0.85 }
+      ],
+      "abilities": ["NFFA_BloodAndDirt.esp|0x800"],
+      "stats": { "Sneak": -5 },
+      "exclusive": ["grime"], "conflicts": ["PhobiaUndead"],
+      "overlays": {
+        "priority": 3, "tint": "0x5A0A0A", "alpha": 0.9,
+        "face":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXFace" }],
+        "body":  [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXBody" }],
+        "hands": [{ "kind": "file", "name": "mzin/Bathe/Set1/{sex}/DirtFXHands" }]
+      }
+    }
+  ],
+  "extend": [
+    { "id": "ScarClaw", "reveal": ["Cleaned it out with river water. Still found mud in it a week later."] }
+  ]
+}

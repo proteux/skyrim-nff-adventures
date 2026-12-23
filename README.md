@@ -75,7 +75,9 @@ If one lands, a second has a flat 12% chance. Weights are skewed: light marks an
 
 ## Settings
 
-Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in `Data/SKSE/Plugins/NFFAdventures/mutations.json`. Board → **Config** lists every entry from that file. Apply logic for a brand-new id still needs a C++ `MutId`.
+Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in `Data/SKSE/Plugins/NFFAdventures/mutations.json`. Board → **Config** lists every entry from that file.
+
+Other mods can add mutations with a JSON file in `Data/SKSE/Plugins/NFFAdventures/mutations/`. [doc/MUTATION-PACKS.md](doc/MUTATION-PACKS.md) explains how (installed as `README.md` in that folder). Board → **Config** → **Add-ons** lists installed packs and whether the mods they look for are there.
 
 `Data/SKSE/Plugins/NFFAdventures.ini` — `[Portrait]` keys:
 
@@ -87,6 +89,12 @@ Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in 
 | MugshotSize | 256 | Output PNG size |
 | DossierWidth / DossierHeight | 800 / 1200 | Tall 2:3 art |
 | HDR | Auto | Converts HDR frames from Community Shaders / Open Shaders to normal photos. Auto follows the shader mod's saved HDR Display setting, so save its settings after switching HDR. `On` if photos look washed out, `Off` if too dark |
+
+`[Packs]` keys:
+
+| Key | Default | Notes |
+|---|---|---|
+| AuthorMode | 0 | For people making mutation packs: `1` shows odds, Solo, Give and Reload packs in Board → **Config**. While `0`, odds set with those controls are ignored |
 
 `[UI]` keys:
 

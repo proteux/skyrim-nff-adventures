@@ -5,6 +5,8 @@
 
 namespace nffa::mutation {
     // Stable string ids persisted in cosave — never renumber meaning; add new names only.
+    // Mutations from packs have no enumerator: Ids.cpp hands them values above Count at runtime, so their
+    // number differs between sessions and only their name ("pack:Name") may be saved.
     enum class MutId : std::uint16_t {
         None = 0,
         // Appearance
@@ -88,7 +90,7 @@ namespace nffa::mutation {
         Divine,
     };
 
-    inline const char* MutIdName(MutId id) {
+    inline const char* BuiltinMutName(MutId id) {
         switch (id) {
         case MutId::HairShift: return "HairShift";
         case MutId::ScarFace: return "ScarFace";
@@ -144,14 +146,26 @@ namespace nffa::mutation {
         }
     }
 
-    inline MutId MutIdFromName(std::string_view name) {
-        for (std::uint16_t i = 1; i < static_cast<std::uint16_t>(MutId::Count); ++i) {
-            const auto id = static_cast<MutId>(i);
-            if (MutIdName(id) == name) {
-                return id;
-            }
+    // Never null, and valid until the game exits. "None" for an id nobody registered.
+    const char* MutIdName(MutId id);
+    // Built-in or already registered; None otherwise.
+    MutId MutIdFromName(std::string_view name);
+    // "pack:Name", both parts letters, digits and underscores.
+    bool IsPackMutName(std::string_view name);
+    // The id for a pack mutation, registering the name the first time. None if it isn't a pack name.
+    MutId RegisterMutName(std::string_view name);
+    // For names read from a save: registers pack names, so a missing pack's mutations are kept, not lost.
+    MutId MutIdFromSave(std::string_view name);
+
+    inline bool IsPackMut(MutId id) { return static_cast<std::uint16_t>(id) > static_cast<std::uint16_t>(MutId::Count); }
+
+    // Old saves hold the cosmetic ids until they are applied; their rules are the real one's.
+    inline MutId CanonicalMut(MutId id) {
+        switch (id) {
+        case MutId::VampireCosmetic: return MutId::VampireReal;
+        case MutId::WereCosmetic: return MutId::WereReal;
+        default: return id;
         }
-        return MutId::None;
     }
 
     // BodyHeavy / BodyGaunt / BodyMuscle — keyed SKEE morphs that stack intensity under "NFFA".

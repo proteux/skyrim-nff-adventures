@@ -30,7 +30,7 @@ Each holds an amount and the first and last game day it changed. "Both" means an
 | `skillLevels` | Both | Skill levels gained, with fractions. Also by skill, e.g. `.OneHanded` |
 | `followerXp`, `followerLevels` | Both | Points toward character levels (catch-up bonus included) and levels gained |
 | `spellsLearned`, `injuries` | Both | From missions |
-| `trait.<MutId name>` | Both | Times a trait was gained, e.g. `trait.ScarFace`. Repeats count |
+| `trait.<MutId name>` | Both | Times a trait was gained, e.g. `trait.ScarFace`, or `trait.mypack:Name` from a mutation pack. Repeats count. Mission rolls only, not ones given by a script or a `becomes` stage |
 | `talksHeard` | Both | Confessions heard. Also by kind: `.mut`, `.marriage`, `.hemomancy`, `.beastblood`, `.generic` |
 | `beastFormCombat`, `beastFormLunar` | Both | Transformations (not the debug buttons) |
 | `skoomaGiven`, `aleGiven`, `vicesRefused` | Both | Answers to a follower asking for a fix |

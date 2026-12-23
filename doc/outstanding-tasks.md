@@ -17,6 +17,12 @@
 - primary and secondary rewards have an impact?
 - idea: prison, capture on failure. you have to go get 'em
 - idea: support Horde in addition to NFF (https://www.nexusmods.com/skyrimspecialedition/mods/175589)
-- modular mutation framework, let people add their own positive/negative effects
+- mutation packs (0.56.0) → try it in game with the checklist in [TESTING.md](TESTING.md#mutation-packs); left out for now:
+    - vampire and werewolf ladders as data
+    - custom mission tags or missions
+    - overlay designs per body (CBBE, BHUNP, UBE)
+    - translated pack text
 - idea: photo effects?
 - horses: let them get there and return faster (unless they're overloaded?)
+- dirt and R&R missions
+- have spells shown on the skills page

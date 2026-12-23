@@ -396,6 +396,21 @@
               </table>
             </div>
           </div>
+          <div class="config-section" id="configAddons">
+            <div class="frame-title">Add-ons <span class="sub" id="addonCount"></span></div>
+            <p class="hint">Mutation packs from other mods, and what each one looks for.</p>
+            <div class="addon-author" id="addonAuthor" hidden>
+              <div class="config-gate">
+                <span class="config-mut-label">Try a mutation</span>
+                <select id="addonFollower" aria-label="Follower"></select>
+                <select id="addonMutation" aria-label="Mutation"></select>
+                <button type="button" class="btn ghost" id="addonGive">Give</button>
+                <button type="button" class="btn ghost" id="addonReload">Reload packs</button>
+              </div>
+              <div class="addon-held" id="addonHeld"></div>
+            </div>
+            <div id="addonList"></div>
+          </div>
           <div class="config-section">
             <div class="frame-title">Overlay texture packs</div>
             <p class="hint">Scars and paints use the first pack found on disk. Missing packs skip the visual only.</p>

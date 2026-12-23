@@ -131,6 +131,18 @@ namespace nffa::mission {
         // Prefer stable ledger `key` (plugin:localId); formId is a fallback. Returns "ok" or a short error.
         std::string ClearFollowerMutations(const std::string& key, std::uint32_t formId = 0);
 
+        // Scripts and author mode. Names are full ids ("ScarFace", "pack:Name"). Any thread: the actor itself is
+        // changed a moment later on the game's.
+        // Returns "ok" or why not.
+        std::string AddMutation(std::uint32_t formId, const std::string& name, bool tellPlayer);
+        // False if they don't have it, and always for vampirism and lycanthropy.
+        bool RemoveMutation(std::uint32_t formId, const std::string& name);
+        std::string WhyNotMutation(std::uint32_t formId, const std::string& name) const;  // empty = nothing in the way
+        bool HasMutation(std::uint32_t formId, const std::string& name) const;
+        std::vector<std::string> MutationsOf(std::uint32_t formId) const;
+        // Author mode: read the packs again and redo everyone's looks and effects.
+        void ReloadMutationPacks();
+
         // WereReal temp Beast Form — combat sink / debug board.
         void TryWereBeastForm(std::uint32_t formId);
         std::string ForceWereBeastForm(const std::string& key, std::uint32_t formId, bool enter);
@@ -252,6 +264,18 @@ namespace nffa::mission {
         int mutationChancePercent_ = -1;  // -1 auto; 0..100 absolute
         std::unordered_map<std::string, float> mutationWeightOverrides_;
         mutation::Ledger mutations_;
+        std::mt19937 lifecycleRng_{ std::random_device{}() };
+
+        // Wearing off, turning into the next stage, washing off.
+        void TickMutationsUnlocked();
+        // Puts a change on the actor, tells scripts and notes it in the history.
+        void AfterMutationChangeUnlocked(const std::string& key, mutation::FollowerState& st, RE::Actor* actor,
+            const std::vector<mutation::MutId>& before, const std::vector<mutation::MutId>& after, const char* cause);
+        void ApplyMutationsLater(std::uint32_t formId, std::vector<mutation::MutId> before,
+            std::vector<mutation::MutId> after);
+        // Sends NFFA_MutationGained / NFFA_MutationLost for the difference.
+        void AnnounceMutationsUnlocked(std::uint32_t formId, const std::vector<mutation::MutId>& before,
+            const std::vector<mutation::MutId>& after, int tier);
         stats::Stats stats_;
         // mutable: ToJson may mint on first save while remaining const.
         mutable std::string portraitScope_;  // 16 lowercase hex; empty until Ensure / load

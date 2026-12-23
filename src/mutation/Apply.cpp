@@ -9,8 +9,10 @@
 #include "mutation/EyesApply.h"
 #include "mutation/HairApply.h"
 #include "mutation/HairTintApply.h"
+#include "mutation/CatalogData.h"
 #include "mutation/Hemomancy.h"
 #include "mutation/Ids.h"
+#include "mutation/Lifecycle.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 #include "mutation/Vice.h"
@@ -28,13 +30,6 @@ namespace nffa::mutation {
         constexpr RE::FormID kSkooma = 0x57A7A;
         constexpr RE::FormID kAle = 0x34C5E;
         constexpr RE::FormID kSanguinareVampiris = 0xB8780;
-
-        // PluginGen local IDs — Constant Ability + FX Persist Hit Shader (vanilla EFSH).
-        constexpr const char* kEsp = "NFFAdventures.esp";
-        constexpr RE::FormID kDivineFavorAb = 0x841;
-        constexpr RE::FormID kArcaneAttunedAb = 0x843;
-        constexpr RE::FormID kShadowSoftAb = 0x845;
-        constexpr RE::FormID kWoodswalkerAb = 0x847;
 
         // Sacrosanct hemomancy ladder — local IDs in Sacrosanct - Vampires of Skyrim.esp
         // (Blood Seed / Brand / Garden / Scourge / Guillotine; same set as Sacrosanct NPC DISTR).
@@ -97,13 +92,16 @@ namespace nffa::mutation {
             }
         }
 
-        void ApplyBody(RE::Actor* actor, const FollowerState& state) {
+        void ApplyBody(RE::Actor* actor, FollowerState& state, bool booth) {
             if (!g_morph || !actor) {
                 NFFA_DEBUG("BodyMorph: skip {} (morphApi={} actor={})", state.key, g_morph != nullptr,
                     actor != nullptr);
                 return;
             }
             ClearOurMorphs(actor);
+            for (const auto& name : state.morphsApplied) {
+                g_morph->ClearMorph(actor, name.c_str(), kMorphKey);
+            }
             // bodyIntensity 0..1 scales ~2× BodySlide targets under "NFFA" so a single
             // mid-intensity hit still reads under armor. Immediate FlushMorphs after.
             // Additive vs OBody/RaceMenu keys — same pattern as MTF's proteux-mtf.racemenu key.
@@ -130,9 +128,15 @@ namespace nffa::mutation {
                 SetMorph(actor, "Shoulders", 1.8f * t);
                 SetMorph(actor, "Arms", 1.4f * t);
             }
-            if (state.Has(MutId::HagravenBargain)) {
-                const float skinny = g_morph->GetMorph(actor, "Skinny", kMorphKey);
-                SetMorph(actor, "Skinny", skinny + 0.25f);
+            const auto morphs = WantedMorphs(state);
+            for (const auto& [name, amount] : morphs) {
+                SetMorph(actor, name.c_str(), g_morph->GetMorph(actor, name.c_str(), kMorphKey) + amount);
+            }
+            if (!booth) {
+                state.morphsApplied.clear();
+                for (const auto& [name, _] : morphs) {
+                    state.morphsApplied.push_back(name);
+                }
             }
             FlushMorphs(actor);
             NFFA_DEBUG("BodyMorph: {} {} intensity={:.2f}", state.key, kind, t);
@@ -166,7 +170,17 @@ namespace nffa::mutation {
             logger::info("Mutation: WereCosmetic -> WereReal (coalesce)");
         }
 
-        void SyncHauntedOpacity(RE::Actor* actor, const FollowerState& state);
+        // Re-assert on every apply — alpha does not survive load / cell transitions the way abilities do. Do not
+        // force 1.0 unless we lowered it — other systems may own alpha.
+        void SyncOpacity(RE::Actor* actor, FollowerState& state, bool booth) {
+            if (const float opacity = WantedOpacity(state); opacity >= 0.0f) {
+                actor->SetAlpha(opacity);
+                state.opacityApplied |= !booth;
+            } else if (state.opacityApplied && !booth) {
+                actor->SetAlpha(1.0f);
+                state.opacityApplied = false;
+            }
+        }
 
         // Single appearance pipeline for live followers and portrait clones.
         // Add new *visual* mut effects here (or in a helper this calls) — never live-only.
@@ -178,7 +192,7 @@ namespace nffa::mutation {
 
             const bool booth = kind == AppearanceKind::Booth;
             const bool canRebuild = !booth || (allowRebuild && actor->Is3DLoaded());
-            ApplyBody(actor, state);
+            ApplyBody(actor, state, booth);
             ApplyOverlays(actor, state, /*rebuildAssignments=*/!booth);
             if (canRebuild) {
                 ApplyHair(actor, state);  // resets 3D when the hair part changes
@@ -190,7 +204,7 @@ namespace nffa::mutation {
                     .remeshFallback = !booth,
                     .restoreIfNone = !booth,
                 });
-            SyncHauntedOpacity(actor, state);
+            SyncOpacity(actor, state, booth);
 
             // HairShift remesh is intentional; soft tint/eyes never remesh FaceGen hair.
             if (booth) {
@@ -202,10 +216,10 @@ namespace nffa::mutation {
                     actor->Update3DModel();
                 }
                 logger::info(
-                    "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={} rebuild={} haunted={}",
+                    "Mutation: booth appearance {:08X} key={} hairTintRgb={} eyes={} hairShift={} rebuild={} opacity={:.2f}",
                     actor->GetFormID(), state.key, state.hairTintRgb, !state.eyesChosen.empty(), hairShift,
                     hairShift && canRebuild,
-                    state.Has(MutId::Haunted));
+                    WantedOpacity(state));
             }
         }
 
@@ -213,84 +227,77 @@ namespace nffa::mutation {
             ApplyAppearanceVisualsImpl(actor, state, AppearanceKind::Live);
         }
 
-        void ApplyAvTweaksOnce(RE::Actor* actor, FollowerState& state) {
-            if (!actor) {
-                return;
-            }
+        RE::ActorValue StatActorValue(std::string_view name) {
+            using AV = RE::ActorValue;
+            static constexpr std::pair<std::string_view, AV> kStats[] = {
+                { "Health", AV::kHealth }, { "Magicka", AV::kMagicka }, { "Stamina", AV::kStamina },
+                { "CarryWeight", AV::kCarryWeight }, { "SpeedMult", AV::kSpeedMult }, { "ResistFire", AV::kResistFire },
+                { "ResistFrost", AV::kResistFrost }, { "ResistShock", AV::kResistShock },
+                { "ResistMagic", AV::kResistMagic }, { "ResistPoison", AV::kPoisonResist },
+                { "ResistDisease", AV::kResistDisease }, { "OneHanded", AV::kOneHanded },
+                { "TwoHanded", AV::kTwoHanded }, { "Archery", AV::kArchery }, { "Block", AV::kBlock },
+                { "Smithing", AV::kSmithing }, { "HeavyArmor", AV::kHeavyArmor }, { "LightArmor", AV::kLightArmor },
+                { "Pickpocket", AV::kPickpocket }, { "Lockpicking", AV::kLockpicking }, { "Sneak", AV::kSneak },
+                { "Alchemy", AV::kAlchemy }, { "Speech", AV::kSpeech }, { "Alteration", AV::kAlteration },
+                { "Conjuration", AV::kConjuration }, { "Destruction", AV::kDestruction },
+                { "Illusion", AV::kIllusion }, { "Restoration", AV::kRestoration }, { "Enchanting", AV::kEnchanting },
+            };
+            const auto it = std::ranges::find(kStats, name, &std::pair<std::string_view, AV>::first);
+            return it == std::end(kStats) ? AV::kNone : it->second;
+        }
+
+        // Adds or takes only what changed since last time, so reapplying never piles up.
+        void SyncStats(RE::Actor* actor, FollowerState& state) {
             auto* av = actor->AsActorValueOwner();
             if (!av) {
                 return;
             }
-            if (state.Has(MutId::Limp)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, -8.0f);
+            for (const auto& [name, change] : StatChanges(state)) {
+                const auto stat = StatActorValue(name);
+                if (stat == RE::ActorValue::kNone) {
+                    continue;
+                }
+                // Losing a health bonus while hurt must not kill them.
+                if (stat == RE::ActorValue::kHealth && change < 0.0f &&
+                    av->GetActorValue(stat) + change < 1.0f) {
+                    av->RestoreActorValue(stat, -change);
+                }
+                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, stat, change);
+                logger::info("Mutation: {} {} {:+}", state.key, name, change);
             }
-            // WereReal anti-limp (+20 SpeedMult) — SyncWereSpeed is idempotent via wereSpeedApplied.
-            SyncWereSpeed(actor, state);
-            if (state.Has(MutId::FelTouched)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFire, 25.0f);
-            }
-            if (state.Has(MutId::Frostbitten)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFrost, 25.0f);
-            }
-            if (state.Has(MutId::DaedraTouched)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistMagic, 25.0f);
-            }
-            if (state.Has(MutId::SkillQuirkCombat)) {
-                game::ApplySkillXp(actor, mission::Family::Combat, 2);
-            }
-            if (state.Has(MutId::SkillQuirkStealth)) {
-                game::ApplySkillXp(actor, mission::Family::Stealth, 2);
-            }
-            if (state.Has(MutId::SkillQuirkArcane)) {
-                game::ApplySkillXp(actor, mission::Family::Arcane, 2);
-            }
-            if (state.Has(MutId::SkillQuirkDig)) {
-                game::ApplySkillXp(actor, mission::Family::Dig, 2);
-            }
-            if (state.Has(MutId::SkillQuirkSocial)) {
-                game::ApplySkillXp(actor, mission::Family::Social, 2);
-            }
-            if (state.Has(MutId::BattleHardened)) {
-                game::ApplySkillXp(actor, mission::Family::Combat, 2);
-            }
+            state.statsApplied = WantedStats(state);
         }
 
-        void SyncBoonAbility(RE::Actor* actor, bool hasMut, RE::FormID localId) {
-            if (!actor) {
-                return;
+        void SyncAbilities(RE::Actor* actor, FollowerState& state) {
+            const auto spellOf = [](const model::FormRef& ref) -> RE::SpellItem* {
+                auto* data = RE::TESDataHandler::GetSingleton();
+                auto* form = data ? data->LookupForm(ref.localId, ref.plugin) : nullptr;
+                return form ? form->As<RE::SpellItem>() : nullptr;
+            };
+            const auto listed = [](const std::vector<model::FormRef>& list, const model::FormRef& ref) {
+                return std::ranges::contains(list, ref.key(), &model::FormRef::key);
+            };
+            const auto wanted = WantedSpells(state);
+            std::vector<model::FormRef> applied;
+            for (const auto& ref : state.spellsApplied) {
+                auto* spell = spellOf(ref);  // null: its plugin is gone, and the ability with it
+                if (listed(wanted, ref)) {
+                    applied.push_back(ref);
+                } else if (spell && actor->HasSpell(spell)) {
+                    actor->RemoveSpell(spell);
+                }
             }
-            auto* data = RE::TESDataHandler::GetSingleton();
-            if (!data) {
-                return;
-            }
-            auto* form = data->LookupForm(localId, kEsp);
-            auto* spell = form ? form->As<RE::SpellItem>() : nullptr;
-            if (!spell) {
-                return;
-            }
-            const bool hasSpell = actor->HasSpell(spell);
-            if (hasMut && !hasSpell) {
+            for (const auto& ref : wanted) {
+                auto* spell = spellOf(ref);
+                if (!spell || actor->HasSpell(spell)) {
+                    continue;  // had it from somewhere else: not ours to take away later
+                }
                 actor->AddSpell(spell);
-            } else if (!hasMut && hasSpell) {
-                actor->RemoveSpell(spell);
+                if (!listed(applied, ref)) {
+                    applied.push_back(ref);
+                }
             }
-        }
-
-        void ApplyBoonAbilities(RE::Actor* actor, const FollowerState& state) {
-            SyncBoonAbility(actor, state.Has(MutId::DivineFavor), kDivineFavorAb);
-            SyncBoonAbility(actor, state.Has(MutId::ArcaneAttuned), kArcaneAttunedAb);
-            SyncBoonAbility(actor, state.Has(MutId::ShadowSoft), kShadowSoftAb);
-            SyncBoonAbility(actor, state.Has(MutId::Woodswalker), kWoodswalkerAb);
-        }
-
-        // Haunted: keep the follower at 65% opacity. Re-assert on every apply — alpha
-        // does not survive load / cell transitions the way abilities do. Do not force
-        // 1.0 when absent — other systems may own alpha.
-        void SyncHauntedOpacity(RE::Actor* actor, const FollowerState& state) {
-            if (!actor || !state.Has(MutId::Haunted)) {
-                return;
-            }
-            actor->SetAlpha(0.65f);
+            state.spellsApplied = std::move(applied);
         }
 
         // Trophies / rings go on the follower themselves — NFF Normal chest is outfit kit, not loot.
@@ -299,6 +306,26 @@ namespace nffa::mutation {
                 return;
             }
             actor->AddObjectToContainer(bound, nullptr, count, nullptr);
+        }
+
+        // What a mutation gives once, when it is gained.
+        void GiveFreshGifts(RE::Actor* actor, FollowerState& state) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            const auto fresh = std::move(state.freshMuts);
+            state.freshMuts.clear();
+            for (const auto id : fresh) {
+                const auto* def = state.Has(id) ? FindMutDef(CanonicalMut(id)) : nullptr;
+                if (!def) {
+                    continue;
+                }
+                if (def->skillXp) {
+                    game::ApplySkillXp(actor, def->skillXp->family, def->skillXp->points);
+                }
+                for (const auto& item : def->items) {
+                    auto* form = data ? data->LookupForm(item.form.localId, item.form.plugin) : nullptr;
+                    AddToActorInventory(actor, form ? form->As<RE::TESBoundObject>() : nullptr, item.count);
+                }
+            }
         }
 
         void ApplyGear(RE::Actor* actor, FollowerState& state) {
@@ -484,8 +511,9 @@ namespace nffa::mutation {
             if (!actor) {
                 return;
             }
-            const bool wasHaunted = state.Has(MutId::Haunted);
             state.muts.clear();
+            state.freshMuts.clear();
+            state.clocks.clear();
             state.gear.clear();
             state.pendingTalks.clear();
             state.pendingOverlayStacks.clear();
@@ -505,16 +533,14 @@ namespace nffa::mutation {
 
             // Overlays first while assignments are still known — never drop them without ClearOne.
             ForceClearOverlays(actor, state);
-            ApplyBody(actor, state);
+            ApplyBody(actor, state, false);
             ApplyHair(actor, state);
             ApplyHairTint(actor, state);
             ApplyEyes(actor, state);
             ApplyVampireWere(actor, state);
-            ApplyBoonAbilities(actor, state);
-            // Undo our opacity only when we had set it.
-            if (wasHaunted) {
-                actor->SetAlpha(1.0f);
-            }
+            SyncAbilities(actor, state);
+            SyncStats(actor, state);
+            SyncOpacity(actor, state, false);
 
             // Magelight can delay Papyrus QueueNiNodeUpdate; force a mesh rebuild now.
             CallHairUtilRefresh(actor);
@@ -564,7 +590,6 @@ namespace nffa::mutation {
         if (!actor) {
             return;
         }
-        const bool fresh = state.needsApply;
         // BodyMorph ApplyBodyMorphs / NiOverride.AddOverlays during PostLoad CTD in skee
         // (SKSETaskInstallOverlay null). Defer until TickAppearanceWrites grace finishes.
         if (AppearanceWritesAllowed() && actor->Is3DLoaded()) {
@@ -574,11 +599,12 @@ namespace nffa::mutation {
         }
         ApplyGear(actor, state);
         ApplyVampireWere(actor, state);
-        ApplyBoonAbilities(actor, state);
-        SyncHauntedOpacity(actor, state);
-        if (fresh) {
-            ApplyAvTweaksOnce(actor, state);
-        }
+        SyncAbilities(actor, state);
+        SyncOpacity(actor, state, false);
+        SyncStats(actor, state);
+        // WereReal anti-limp (+20 SpeedMult) — idempotent via wereSpeedApplied.
+        SyncWereSpeed(actor, state);
+        GiveFreshGifts(actor, state);
         state.needsApply = false;
     }
 

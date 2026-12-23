@@ -10,6 +10,8 @@
 #include "portrait/Portrait.h"
 #include "portrait/Stage.h"
 #include "ui/Board.h"
+#include "mutation/Ids.h"
+#include "mutation/CatalogData.h"
 
 namespace nffa::game {
     namespace {
@@ -129,6 +131,43 @@ namespace nffa::game {
         std::int32_t GetRosterTrackSignature(RE::StaticFunctionTag*) {
             return mission::Engine::Get().RosterTrackSignature();
         }
+
+        // nffa_Mutations: for other mods. Bump the version when it gains a function.
+        constexpr std::int32_t kMutationApiVersion = 1;
+
+        std::uint32_t IdOf(RE::Actor* actor) { return actor ? actor->GetFormID() : 0; }
+
+        std::int32_t MutationApiVersion(RE::StaticFunctionTag*) { return kMutationApiVersion; }
+
+        bool MutationIsKnown(RE::StaticFunctionTag*, RE::BSFixedString id) {
+            return mutation::FindMutDef(mutation::MutIdFromName(id.c_str())) != nullptr;
+        }
+
+        bool MutationHas(RE::StaticFunctionTag*, RE::Actor* actor, RE::BSFixedString id) {
+            return actor && mission::Engine::Get().HasMutation(IdOf(actor), id.c_str());
+        }
+
+        std::vector<RE::BSFixedString> MutationList(RE::StaticFunctionTag*, RE::Actor* actor) {
+            std::vector<RE::BSFixedString> out;
+            if (actor) {
+                for (const auto& name : mission::Engine::Get().MutationsOf(IdOf(actor))) {
+                    out.emplace_back(name);
+                }
+            }
+            return out;
+        }
+
+        bool MutationAdd(RE::StaticFunctionTag*, RE::Actor* actor, RE::BSFixedString id, bool tellPlayer) {
+            return actor && mission::Engine::Get().AddMutation(IdOf(actor), id.c_str(), tellPlayer) == "ok";
+        }
+
+        bool MutationRemove(RE::StaticFunctionTag*, RE::Actor* actor, RE::BSFixedString id) {
+            return actor && mission::Engine::Get().RemoveMutation(IdOf(actor), id.c_str());
+        }
+
+        RE::BSFixedString MutationWhyNot(RE::StaticFunctionTag*, RE::Actor* actor, RE::BSFixedString id) {
+            return actor ? mission::Engine::Get().WhyNotMutation(IdOf(actor), id.c_str()) : "No actor";
+        }
     }
 
     bool RegisterPapyrus(RE::BSScript::IVirtualMachine* vm) {
@@ -159,6 +198,14 @@ namespace nffa::game {
         vm->RegisterFunction("GetRosterTrackCount", "NFFAdventures", GetRosterTrackCount);
         vm->RegisterFunction("GetRosterTrackActor", "NFFAdventures", GetRosterTrackActor);
         vm->RegisterFunction("GetRosterTrackSignature", "NFFAdventures", GetRosterTrackSignature);
+
+        vm->RegisterFunction("GetVersion", "nffa_Mutations", MutationApiVersion);
+        vm->RegisterFunction("IsKnown", "nffa_Mutations", MutationIsKnown);
+        vm->RegisterFunction("HasMutation", "nffa_Mutations", MutationHas);
+        vm->RegisterFunction("GetMutations", "nffa_Mutations", MutationList);
+        vm->RegisterFunction("AddMutation", "nffa_Mutations", MutationAdd);
+        vm->RegisterFunction("RemoveMutation", "nffa_Mutations", MutationRemove);
+        vm->RegisterFunction("WhyNot", "nffa_Mutations", MutationWhyNot);
         return true;
     }
 }

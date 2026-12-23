@@ -5,6 +5,7 @@
 #include "mutation/Hemomancy.h"
 #include "mutation/Ids.h"
 
+#include <algorithm>
 #include <cctype>
 
 namespace nffa::mutation {
@@ -31,60 +32,53 @@ namespace nffa::mutation {
         if (a == b) {
             return true;
         }
-        if (IsBodyMorphMut(a) && IsBodyMorphMut(b)) {
-            return true;
+        const auto* x = FindMutDef(CanonicalMut(a));
+        const auto* y = FindMutDef(CanonicalMut(b));
+        if (!x || !y) {
+            return false;  // dormant: its pack isn't here to say
         }
-        auto vamp = [](MutId m) {
-            return m == MutId::VampireReal || m == MutId::VampireCosmetic || m == MutId::PaleEyes ||
-                   m == MutId::BloodThirst;
-        };
-        auto were = [](MutId m) { return IsWereMut(m); };
-        if ((vamp(a) && were(b)) || (vamp(b) && were(a))) {
-            return true;
-        }
-        // WereReal/WereCosmetic coalesce on apply — do not conflict-block (same as vamp).
-        auto phobia = [](MutId m) {
-            return m == MutId::PhobiaCaves || m == MutId::PhobiaFire || m == MutId::PhobiaFalmer ||
-                   m == MutId::PhobiaUndead;
-        };
-        // Allow multiple phobias; zeal exclusive.
-        if ((a == MutId::ZealDivine && b == MutId::ZealDaedra) || (b == MutId::ZealDivine && a == MutId::ZealDaedra)) {
-            return true;
-        }
-        if ((a == MutId::DivineFavor && b == MutId::ZealDaedra) || (b == MutId::DivineFavor && a == MutId::ZealDaedra)) {
-            return true;
-        }
-        // Wash-resist complexion muts are exclusive (one skin wash). Include VampireCosmetic
-        // so legacy cosaves still block other washes before coalesce upgrades them to Real.
-        auto washResist = [](MutId m) {
-            return m == MutId::FelTouched || m == MutId::Frostbitten || m == MutId::DaedraTouched ||
-                   m == MutId::VampireReal || m == MutId::VampireCosmetic;
-        };
-        if (washResist(a) && washResist(b)) {
-            return true;
-        }
-        (void)phobia;
-        return false;
+        return std::ranges::any_of(x->exclusive, [&](const auto& g) { return std::ranges::contains(y->exclusive, g); }) ||
+               std::ranges::contains(x->conflicts, y->id) || std::ranges::contains(y->conflicts, x->id);
     }
 
-    bool ConflictsWithState(const FollowerState& s, MutId id) {
+    MutId BlockedBy(const FollowerState& s, MutId id) {
+        const auto* def = FindMutDef(id);
         for (auto m : s.muts) {
             if (m == id) {
-                // Overlay muts may re-trigger to stack another unused texture.
-                if (IsOverlayMut(id)) {
-                    continue;
+                const bool again = (def && (def->lastsDays > 0.0f || (def->becomes && def->becomes->onRepeat))) ||
+                                   // Overlay muts may re-trigger to stack another unused texture.
+                                   IsOverlayMut(id) ||
+                                   // Body morphs may re-trigger until intensity hits the 1.0 cap.
+                                   (IsBodyMorphMut(id) && s.bodyIntensity < 0.999f);
+                if (!again) {
+                    return m;
                 }
-                // Body morphs may re-trigger until intensity hits the 1.0 cap.
-                if (IsBodyMorphMut(id) && s.bodyIntensity < 0.999f) {
-                    continue;
-                }
-                return true;
-            }
-            if (Conflicts(m, id)) {
-                return true;
+            } else if (!(def && std::ranges::contains(def->replaces, m)) && Conflicts(m, id)) {
+                return m;
             }
         }
-        return false;
+        return MutId::None;
+    }
+
+    bool ConflictsWithState(const FollowerState& s, MutId id) { return BlockedBy(s, id) != MutId::None; }
+
+    float OddsMultiplier(const MutDef& def, const RollContext& ctx) {
+        float mult = 1.0f;
+        if (def.biasTag != Tag::None && std::ranges::contains(ctx.offerTags, def.biasTag, &TagFromString)) {
+            mult *= def.biasMult;
+        }
+        if (!ctx.success && def.failWeightMult > 1.0f) {
+            mult *= def.failWeightMult;
+        }
+        if (auto it = def.familyBias.find(ctx.family); it != def.familyBias.end()) {
+            mult *= it->second;
+        }
+        return mult;
+    }
+
+    bool CanLand(const MutDef& def, const RollContext& ctx) {
+        return def.rollable && !(def.hasSkillFamily && def.skillFamily != ctx.family) && ctx.tier >= def.minTier &&
+               (ctx.success ? def.onSuccess : def.onFail);
     }
 
     MutId SkillQuirkFor(mission::Family f) {
@@ -99,35 +93,13 @@ namespace nffa::mutation {
 
     std::vector<WeightEntry> BuildWeights(const RollContext& ctx) {
         std::vector<WeightEntry> out;
-        const auto& tags = ctx.offerTags;
         for (const auto& def : MutationCatalog()) {
-            if (def.hasSkillFamily && def.skillFamily != ctx.family) {
+            if (def.ownRoll || !CanLand(def, ctx)) {
                 continue;
             }
-            if (ctx.tier < def.minTier) {
-                continue;
-            }
-            if (ctx.success && !def.onSuccess) {
-                continue;
-            }
-            if (!ctx.success && !def.onFail) {
-                continue;
-            }
+            // Multiplied in the same order as OddsMultiplier, one at a time.
             WeightEntry e{ def.id, def.weight, def.minTier, def.onSuccess, def.onFail, def.biasTag, def.biasMult };
-            if (e.biasTag != Tag::None) {
-                for (const auto& t : tags) {
-                    if (TagFromString(t) == e.biasTag) {
-                        e.weight *= e.biasMult;
-                        break;
-                    }
-                }
-            }
-            if (!ctx.success && def.failWeightMult > 1.0f) {
-                e.weight *= def.failWeightMult;
-            }
-            if (auto it = def.familyBias.find(ctx.family); it != def.familyBias.end()) {
-                e.weight *= it->second;
-            }
+            e.weight *= OddsMultiplier(def, ctx);
             out.push_back(e);
         }
         return out;
@@ -153,11 +125,11 @@ namespace nffa::mutation {
 
     std::string RevealDialogue(MutId id, std::uint8_t variant) {
         if (const auto* def = FindMutDef(id)) {
-            return def->reveal[(variant & 1) != 0 ? 1 : 0];
+            if (!def->reveal.empty()) {
+                return def->reveal[variant % def->reveal.size()].text;
+            }
         }
-        return (variant & 1)
-            ? "I came back different. Hard to name. Sit with it a moment - you'll see."
-            : "Something changed on the road. I'm still sorting it. Thanks for asking instead of staring.";
+        return GenericRevealDialogue(variant);
     }
 
     const char* MarriageCrypticHint() { return "They keep glancing at a new ring."; }

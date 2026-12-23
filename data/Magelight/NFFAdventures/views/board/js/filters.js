@@ -124,7 +124,7 @@ function refreshComboLabel(combo, sel) {
 // The OS draws native select popups, so wrap each one in a .combo that matches the board.
 // The select stays as the source of truth.
 function enhancePaneSelects() {
-  document.querySelectorAll('.pane-toolbar select, .pose-source select').forEach(sel => {
+  document.querySelectorAll('.pane-toolbar select, .pose-source select, .addon-author select').forEach(sel => {
     if (sel.dataset.enhanced) return;
     sel.dataset.enhanced = '1';
     sel.classList.add('combo-native');

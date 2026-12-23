@@ -8,6 +8,7 @@
 #include "game/OutfitKit.h"
 #include "game/Park.h"
 #include "game/Rewards.h"
+#include "game/Task.h"
 #include "game/Travel.h"
 #include "game/WantsWord.h"
 #include "mission/Catalog.h"
@@ -28,7 +29,10 @@
 #include "mutation/Ids.h"
 #include "mutation/BeastForm.h"
 #include "mutation/Beastblood.h"
+#include "mutation/Facts.h"
 #include "mutation/Hemomancy.h"
+#include "mutation/Lifecycle.h"
+#include "mutation/PackLoad.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
 #include "mutation/ScoreMods.h"
@@ -314,6 +318,9 @@ namespace nffa::mission {
                 { "minTier", def.minTier },
                 { "onSuccess", def.onSuccess },
                 { "onFail", def.onFail },
+                { "ownRoll", def.ownRoll },
+                { "chanceSuccess", def.chanceSuccess },
+                { "chanceFail", def.chanceFail },
             });
         }
         return rows;
@@ -584,7 +591,8 @@ namespace nffa::mission {
         }
         rec.goldSpent = m.goldSpent;
         rec.orderLevel = orderRank_;
-        rec.customTraitOdds = mutationChancePercent_ >= 0 || !mutationWeightOverrides_.empty();
+        rec.customTraitOdds = mutation::AuthorControls() &&
+                              (mutationChancePercent_ >= 0 || !mutationWeightOverrides_.empty());
         for (auto id : m.memberFormIds) {
             stats::MemberRecord mr;
             mr.key = ActorKeyUnlocked(id);
@@ -678,7 +686,8 @@ namespace nffa::mission {
                                         return t.kind == mutation::TalkKind::Mutation && t.mutId == r.id;
                                     });
                 const char* name = r.id == mutation::MutId::None ? "Withdrawal" : mutation::MutIdName(r.id);
-                traits.push_back({ { "id", untold ? "Untold" : name }, { "mult", r.mult } });
+                traits.push_back({ { "id", untold ? "Untold" : name }, { "mult", r.mult },
+                    { "label", untold || r.id == mutation::MutId::None ? "" : mutation::MutLabel(r.id) } });
             }
 
             // Once the team is full nobody else can join, so only its members have bonds that count.
@@ -1463,7 +1472,10 @@ namespace nffa::mission {
             }
             auto& st = mutations_.Ensure(key);
             // Silent Heavy/Gaunt heal toward baseline before any new roll this return.
+            const auto heldBefore = st.muts;
             const bool bodyDecayed = st.DecayBodyTowardBaseline();
+            auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
+            const auto facts = mutation::FactsOf(actor, st);
             mutation::RollContext ctx;
             ctx.family = m.family;
             ctx.tier = m.tier;
@@ -1471,14 +1483,18 @@ namespace nffa::mission {
             ctx.offerTags = tags;
             ctx.rngSeed = seedBase + static_cast<std::uint32_t>(mi) * 97u;
             ctx.maxMuts = 2;
-            if (mutationChancePercent_ >= 0) {
+            ctx.facts = actor ? &facts : nullptr;
+            ctx.nowGameDays = NowDays();
+            // Saved odds only count while the board shows the controls to change them back.
+            const bool customOdds = mutation::AuthorControls();
+            if (customOdds && mutationChancePercent_ >= 0) {
                 ctx.anyChanceOverride = static_cast<float>(mutationChancePercent_) / 100.0f;
                 // At 100%, also force the second-mut roll so testing overlays is fast.
                 if (mutationChancePercent_ >= 100) {
                     ctx.secondChanceOverride = 1.0f;
                 }
             }
-            for (const auto& [name, w] : mutationWeightOverrides_) {
+            for (const auto& [name, w] : customOdds ? mutationWeightOverrides_ : decltype(mutationWeightOverrides_){}) {
                 const auto id = mutation::MutIdFromName(name);
                 if (id != mutation::MutId::None) {
                     ctx.weightOverrides[id] = w;
@@ -1529,10 +1545,10 @@ namespace nffa::mission {
                 }
             }
 
-            auto* actor = game::ActorByFormId(m.memberFormIds[mi]);
             if (bodyDecayed || !rolled.applied.empty() || hemoAdvanced || beastAdvanced) {
                 mutation::ApplyFollower(actor, st);
             }
+            AnnounceMutationsUnlocked(m.memberFormIds[mi], heldBefore, st.muts, m.tier);
             if (!rolled.applied.empty()) {
                 std::string detail;
                 for (std::size_t k = 0; k < rolled.applied.size(); ++k) {
@@ -1869,6 +1885,7 @@ namespace nffa::mission {
                     return !m.completed && std::ranges::find(m.memberFormIds, id) != m.memberFormIds.end();
                 });
             });
+        TickMutationsUnlocked();
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
 
@@ -2349,14 +2366,197 @@ namespace nffa::mission {
 
         // Strip mesh/state while the row still holds overlay/hair originals, then drop the row
         // so History → Debug removes them immediately.
+        const auto heldBefore = it->second.muts;
         mutation::StripFollowerMutations(actor, it->second);
         mutations_.followers.erase(it);
+        AnnounceMutationsUnlocked(actor->GetFormID(), heldBefore, {}, 0);
         SyncTalkTrackUnlocked();
         logger::info("Debug: cleared mutations for {} ({})", actor->GetDisplayFullName()
                 ? actor->GetDisplayFullName()
                 : key.c_str(),
             key);
         return "ok";
+    }
+
+    void Engine::AnnounceMutationsUnlocked(std::uint32_t formId, const std::vector<mutation::MutId>& before,
+        const std::vector<mutation::MutId>& after, int tier) {
+        std::vector<std::pair<const char*, std::string>> events;
+        const auto compare = [&](const char* event, const auto& has, const auto& lacks) {
+            for (const auto id : has) {
+                // Old saves' cosmetic ids turn into the real ones; nothing was gained or lost by that.
+                if (!std::ranges::contains(lacks, mutation::CanonicalMut(id), &mutation::CanonicalMut)) {
+                    events.emplace_back(event, mutation::MutIdName(id));
+                }
+            }
+        };
+        compare("NFFA_MutationLost", before, after);
+        compare("NFFA_MutationGained", after, before);
+        if (events.empty()) {
+            return;
+        }
+        // Outside our lock: whoever listens may call straight back in.
+        game::RunOnGame([formId, tier, events = std::move(events)] {
+            auto* source = SKSE::GetModCallbackEventSource();
+            auto* actor = game::ActorByFormId(formId);
+            for (const auto& [name, id] : events) {
+                SKSE::ModCallbackEvent event{ name, id.c_str(), static_cast<float>(tier), actor };
+                if (source) {
+                    source->SendEvent(&event);
+                }
+            }
+        });
+    }
+
+    void Engine::TickMutationsUnlocked() {
+        if (!mutation::AppearanceWritesAllowed()) {
+            return;  // still loading in
+        }
+        bool talksChanged = false;
+        for (auto& [key, st] : mutations_.followers) {
+            if (st.wereTransformed || !mutation::HasLifecycle(st)) {
+                continue;
+            }
+            auto* actor = ActorFromKeyUnlocked(key);
+            const auto formId = actor ? actor->GetFormID() : 0u;
+            if (std::ranges::any_of(active_, [&](const ActiveMission& m) {
+                    return !m.completed && !m.pending && std::ranges::contains(m.memberFormIds, formId);
+                })) {
+                continue;
+            }
+            const auto facts = mutation::FactsOf(actor, st);
+            const auto before = st.muts;
+            mutation::LifecycleContext ctx{ .facts = actor ? &facts : nullptr, .nowGameDays = NowDays() };
+            if (actor && actor->Is3DLoaded()) {
+                ctx.effectActive = [actor](const model::FormRef& ref) { return mutation::HasActiveEffect(actor, ref); };
+            }
+            if (!mutation::TickLifecycle(st, lifecycleRng_, ctx)) {
+                continue;
+            }
+            AfterMutationChangeUnlocked(key, st, actor, before, std::vector(st.muts), "Over time");
+            talksChanged = true;
+        }
+        if (talksChanged) {
+            SyncTalkTrackUnlocked();
+        }
+    }
+
+    void Engine::AfterMutationChangeUnlocked(const std::string& key, mutation::FollowerState& st, RE::Actor* actor,
+        const std::vector<mutation::MutId>& before, const std::vector<mutation::MutId>& after, const char* cause) {
+        if (actor) {
+            mutation::ApplyFollower(actor, st);
+            AnnounceMutationsUnlocked(actor->GetFormID(), before, after, 0);
+        }
+        std::string detail;
+        const auto list = [&](const char* sign, const auto& has, const auto& lacks) {
+            for (const auto id : has) {
+                if (!std::ranges::contains(lacks, id)) {
+                    detail += std::format("{}{}{}", detail.empty() ? "" : ", ", sign, mutation::MutIdName(id));
+                }
+            }
+        };
+        list("-", before, after);
+        list("+", after, before);
+        const char* who = actor ? actor->GetDisplayFullName() : nullptr;
+        logger::info("Mutation: {} {}: {}", key, cause, detail);
+        if (!detail.empty()) {
+            mutations_.PushHistory({ NowDays(), NowGameTimestamp(), cause, true, who ? who : key, key, "mut", detail });
+        }
+    }
+
+    std::string Engine::WhyNotMutation(std::uint32_t formId, const std::string& name) const {
+        std::lock_guard lock(mx_);
+        auto* actor = game::ActorByFormId(formId);
+        if (!actor || !game::IsNffFollower(actor)) {
+            return "Not a follower managed by Nether's Follower Framework";
+        }
+        const auto it = mutations_.followers.find(ActorKeyUnlocked(formId));
+        const auto& st = it == mutations_.followers.end() ? mutation::FollowerState{} : it->second;
+        const auto facts = mutation::FactsOf(actor, st);
+        return mutation::WhyNot(st, mutation::MutIdFromName(name), &facts);
+    }
+
+    std::string Engine::AddMutation(std::uint32_t formId, const std::string& name, bool tellPlayer) {
+        std::lock_guard lock(mx_);
+        if (auto why = WhyNotMutation(formId, name); !why.empty()) {
+            return why;
+        }
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return "This follower can't be saved";
+        }
+        auto& st = mutations_.Ensure(key);
+        const auto facts = mutation::FactsOf(game::ActorByFormId(formId), st);
+        const auto before = st.muts;
+        const auto gain = mutation::Gain(st, mutation::MutIdFromName(name), lifecycleRng_,
+            mutation::GainContext{ .facts = &facts, .nowGameDays = NowDays(), .tier = 1,
+                .seed = static_cast<std::uint32_t>(lifecycleRng_()), .talk = tellPlayer });
+        if (gain.kind == mutation::GainResult::Kind::Refused) {
+            return "Refused";
+        }
+        ApplyMutationsLater(formId, before, st.muts);
+        return "ok";
+    }
+
+    bool Engine::RemoveMutation(std::uint32_t formId, const std::string& name) {
+        std::lock_guard lock(mx_);
+        const auto id = mutation::MutIdFromName(name);
+        const auto it = mutations_.followers.find(ActorKeyUnlocked(formId));
+        // Those two have ladders and a second body of their own.
+        if (it == mutations_.followers.end() || mutation::IsVampMut(id) || mutation::IsWereMut(id)) {
+            return false;
+        }
+        const auto before = it->second.muts;
+        if (!mutation::RemoveMut(it->second, id)) {
+            return false;
+        }
+        ApplyMutationsLater(formId, before, it->second.muts);
+        return true;
+    }
+
+    void Engine::ApplyMutationsLater(std::uint32_t formId, std::vector<mutation::MutId> before,
+        std::vector<mutation::MutId> after) {
+        // Scripts call from their own thread; the actor may only be touched from the game's.
+        game::RunOnGame([this, formId, before = std::move(before), after = std::move(after)] {
+            std::lock_guard lock(mx_);
+            const auto key = ActorKeyUnlocked(formId);
+            const auto it = mutations_.followers.find(key);
+            if (it == mutations_.followers.end()) {
+                return;
+            }
+            AfterMutationChangeUnlocked(key, it->second, game::ActorByFormId(formId), before, after,
+                "Added or removed");
+            SyncTalkTrackUnlocked();
+        });
+    }
+
+    bool Engine::HasMutation(std::uint32_t formId, const std::string& name) const {
+        const auto held = MutationsOf(formId);
+        return std::ranges::contains(held, name);
+    }
+
+    std::vector<std::string> Engine::MutationsOf(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
+        std::vector<std::string> out;
+        if (const auto it = mutations_.followers.find(ActorKeyUnlocked(formId)); it != mutations_.followers.end()) {
+            for (const auto id : it->second.muts) {
+                // Dormant ones have no effect, so for a script they aren't there.
+                if (mutation::FindMutDef(mutation::CanonicalMut(id))) {
+                    out.emplace_back(mutation::MutIdName(mutation::CanonicalMut(id)));
+                }
+            }
+        }
+        return out;
+    }
+
+    void Engine::ReloadMutationPacks() {
+        std::lock_guard lock(mx_);
+        mutation::LoadInstalledPacks();
+        for (auto& [key, st] : mutations_.followers) {
+            // Everyone, not only those with pack mutations: "extend" can change a built-in's designs.
+            if (auto* actor = st.muts.empty() || st.wereTransformed ? nullptr : ActorFromKeyUnlocked(key)) {
+                mutation::ApplyFollower(actor, st);
+            }
+        }
     }
 
     void Engine::TryWereBeastForm(std::uint32_t formId) {
@@ -2941,7 +3141,7 @@ namespace nffa::mission {
                 if (!it.value().is_number()) {
                     continue;
                 }
-                if (mutation::MutIdFromName(it.key()) == mutation::MutId::None) {
+                if (mutation::MutIdFromSave(it.key()) == mutation::MutId::None) {
                     continue;
                 }
                 mutationWeightOverrides_[it.key()] = it.value().get<float>();
@@ -3231,6 +3431,7 @@ namespace nffa::mission {
         mutations_.clear();
         if (j.contains("mutations")) {
             mutation::LedgerFromJson(j["mutations"], mutations_);
+            mutation::SeedLegacyApplied(mutations_);
             mutation::SanitizePendingTalks(mutations_);
         }
         if (const auto it = j.find("stats"); it != j.end() && it->is_object()) {

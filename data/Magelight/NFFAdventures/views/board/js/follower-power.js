@@ -77,7 +77,7 @@ function powerTooltip(f) {
   const lines = [base];
   const supplies = Math.round(suppliesPowerOf(f));
   if (supplies) lines.push(`+${supplies} packed supplies`);
-  a.traits.forEach(t => lines.push(`${signedPct(t.mult - 1)} ${TRAIT_REASON[t.id] || t.id}`));
+  a.traits.forEach(t => lines.push(`${signedPct(t.mult - 1)} ${TRAIT_REASON[t.id] || t.label || t.id}`));
   if (a.traitsCapped) lines.push(`Traits limited to ${signedPct(a.traitMult - 1)} in total`);
   a.bonds.forEach(b => lines.push(`${signedPct(b.bonus)} ${BOND_LABEL[b.kind] || b.kind} with ${b.name} (level ${b.level})`));
   if (lines.length === 1) lines.push('No trait or bond changes it on this contract');

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build NFF Adventures: SKSE DLL (missions + portraits), Papyrus, ESP, Magelight UI.
-# Usage: build.sh [live|package|test|esp|uninstall-live]
+# Usage: build.sh [live|package|test|esp|sera-face|uninstall-live]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -37,6 +37,9 @@ case "$TARGET" in
     rm -f "$DATA/SKSE/Plugins/NFFAdventures/README.md" \
       "$DATA/SKSE/Plugins/NFFAdventures/mutations.json" \
       "$DATA/SKSE/Plugins/NFFAdventures/scoring.json"
+    # Other mods keep their packs in this folder: only our own two files go.
+    rm -f "$DATA/SKSE/Plugins/NFFAdventures/mutations/README.md" \
+      "$DATA/SKSE/Plugins/NFFAdventures/mutations/mutation-pack.schema.json"
     echo "Removed NFF Adventures from $DATA (portraits/dossiers left in place)"
     exit 0
     ;;
@@ -77,6 +80,9 @@ pex_headers() {
   done
   plugin_gen "$1" "${files[@]}"
 }
+
+# Files in Data may be Vortex hardlinks: replace the link, or the copy would also rewrite Vortex's own file.
+cp() { command cp --remove-destination "$@"; }
 
 if [[ "$TARGET" == "esp" ]]; then
   build_esp
@@ -230,7 +236,7 @@ fi
 
 INC="$(cygpath -w "$ROOT/Scripts/Source");$(cygpath -w "$ROOT/Scripts/CompileStubs")"
 OUT="$(cygpath -w "$DIST/Scripts")"
-SCRIPTS=(NFFAdventures nffa_OverlayUtil nffa_HairUtil nffa_EyesUtil nffa_DepartUtil nffa_SweatUtil nffa_MainQuest nffa_TrackSera nffa_TalkFollowers nffa_TrackFollowers nffa_TalkRevealFragment nffa_OpenEffect nffa_PortraitEffect nffa_GuildContact nffa_OpenBoardFragment nffa_OpenHaulFragment nffa_SellHaulFragment nffa_IntroFragment nffa_SkipFragment nffa_PlayerAlias)
+SCRIPTS=(NFFAdventures nffa_Mutations nffa_OverlayUtil nffa_HairUtil nffa_EyesUtil nffa_DepartUtil nffa_SweatUtil nffa_MainQuest nffa_TrackSera nffa_TalkFollowers nffa_TrackFollowers nffa_TalkRevealFragment nffa_OpenEffect nffa_PortraitEffect nffa_GuildContact nffa_OpenBoardFragment nffa_OpenHaulFragment nffa_SellHaulFragment nffa_IntroFragment nffa_SkipFragment nffa_PlayerAlias)
 export MSYS_NO_PATHCONV=1
 for script in "${SCRIPTS[@]}"; do
   "$COMPILER" "$script.psc" -f="$FLAGS" -i="$INC" -o="$OUT" -op
@@ -281,6 +287,11 @@ deploy_tree() {
   cp -f "$ROOT/README.md" "$dest/SKSE/Plugins/NFFAdventures/README.md"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures/mutations.json" "$dest/SKSE/Plugins/NFFAdventures/"
   cp -f "$DIST/SKSE/Plugins/NFFAdventures/scoring.json" "$dest/SKSE/Plugins/NFFAdventures/"
+  # Mutation packs from other mods live here too, so never clear it.
+  mkdir -p "$dest/SKSE/Plugins/NFFAdventures/mutations"
+  cp -f "$ROOT/doc/MUTATION-PACKS.md" "$dest/SKSE/Plugins/NFFAdventures/mutations/README.md"
+  cp -f "$ROOT/data/SKSE/Plugins/NFFAdventures/mutations/mutation-pack.schema.json" \
+    "$dest/SKSE/Plugins/NFFAdventures/mutations/"
   # Drop legacy split portrait plugin if present
   rm -f "$dest/SKSE/Plugins/NFFAdventuresPortrait.dll" "$dest/SKSE/Plugins/NFFAdventuresPortrait.pdb" \
     "$dest/SKSE/Plugins/NFFAdventuresPortrait.ini"

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mission/Types.h"
+#include "mutation/CatalogData.h"
 #include "mutation/Ids.h"
 #include "mutation/State.h"
 
@@ -32,12 +33,21 @@ namespace nffa::mutation {
         float anyChanceOverride = -1.0f;
         float secondChanceOverride = -1.0f;
         // Absolute weight overrides from Config (missing = catalog). 0 excludes; >0 injects even if tier/success filtered.
+        // For mutations with their own roll it is a percentage instead.
         std::unordered_map<MutId, float> weightOverrides;
+        const FollowerFacts* facts = nullptr;  // for "who"; null = the actor isn't there to ask
+        float nowGameDays = 0.0f;
     };
 
     Tag TagFromString(std::string_view s);
     bool Conflicts(MutId a, MutId b);
+    // What this follower has that keeps the mutation out (itself, when it can't land twice); None = nothing.
+    MutId BlockedBy(const FollowerState& s, MutId id);
     bool ConflictsWithState(const FollowerState& s, MutId id);
+    // Tier, result and mission type allow it.
+    bool CanLand(const MutDef& def, const RollContext& ctx);
+    // Tag, mission type and failure biases together.
+    float OddsMultiplier(const MutDef& def, const RollContext& ctx);
     std::vector<WeightEntry> BuildWeights(const RollContext& ctx);
     // Catalog defaults for Config UI (from mutations.json / embedded).
     std::vector<WeightEntry> CatalogBaseWeights();
@@ -46,7 +56,7 @@ namespace nffa::mutation {
     const char* MarriageCrypticHint();
     MutId MutIdFromCrypticHint(std::string_view hint);
     std::string CrypticReportFragment(const std::vector<MutId>& applied);
-    // First-person reveal prose for talk dialogue (variant 0 or 1).
+    // First-person reveal prose for talk dialogue. Variant picks the line; past the end wraps around.
     std::string RevealDialogue(MutId id, std::uint8_t variant);
     std::string MarriageRevealDialogue(std::uint8_t variant);
     std::string GenericRevealDialogue(std::uint8_t variant);

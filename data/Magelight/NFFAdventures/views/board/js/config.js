@@ -10,15 +10,8 @@ function configStatusLabel(ok, warn) {
   return ok ? 'Ready' : 'Missing';
 }
 
-function renderConfigRows(tbodyId, rows) {
-  const body = document.getElementById(tbodyId);
-  if (!body) return;
-  const list = rows || [];
-  if (!list.length) {
-    body.innerHTML = '<tr><td class="empty-cell" colspan="4">No data</td></tr>';
-    return;
-  }
-  body.innerHTML = list.map(row => {
+function configRowsHtml(rows) {
+  return rows.map(row => {
     const st = configStatusClass(!!row.ok, !!row.warn);
     const role = String(row.role || '').trim();
     const roleClass = role.toLowerCase() === 'required' ? ' required' : '';
@@ -34,10 +27,93 @@ function renderConfigRows(tbodyId, rows) {
   }).join('');
 }
 
+function renderConfigRows(tbodyId, rows) {
+  const body = document.getElementById(tbodyId);
+  if (!body) return;
+  const list = rows || [];
+  body.innerHTML = list.length ? configRowsHtml(list)
+    : '<tr><td class="empty-cell" colspan="4">No data</td></tr>';
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function addonHtml(a) {
+  const by = [a.version && `v${a.version}`, a.author && `by ${a.author}`,
+    !a.error && plural(a.mutations, 'mutation', 'mutations'), a.name !== a.file && a.file].filter(Boolean).join(' · ');
+  const notes = a.error
+    ? `<p class="addon-note bad">Not loaded. ${esc(a.error)}</p>`
+    : (a.warnings || []).length
+      ? `<ul class="addon-note">${a.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '';
+  const rows = (a.rows || []).length
+    ? `<div class="hist-scroll"><table class="data-table config-table">
+        <thead><tr><th>Status</th><th>Needs</th><th>Role</th><th>Notes</th></tr></thead>
+        <tbody>${configRowsHtml(a.rows)}</tbody></table></div>`
+    : a.error ? '' : '<p class="hint">Needs nothing else.</p>';
+  return `<div class="addon"><div class="addon-head"><span class="name">${esc(a.name)}</span><span class="by">${esc(by)}</span></div>${notes}${rows}</div>`;
+}
+
+function renderAddons(cfg) {
+  const list = cfg.addons || [];
+  const host = document.getElementById('addonList');
+  if (host) host.innerHTML = list.length ? list.map(addonHtml).join('') : '<p class="hint">No add-ons installed.</p>';
+  const count = document.getElementById('addonCount');
+  if (count) count.textContent = list.length ? `${list.length} installed` : '';
+  const author = document.getElementById('addonAuthor');
+  if (author) author.hidden = !cfg.authorControls;
+  if (cfg.authorControls) renderAddonAuthor(cfg);
+}
+
+// Keeps the choice when the options are rebuilt.
+function fillSelect(select, options) {
+  const html = options.map(o => `<option value="${esc(String(o.value))}">${esc(o.label)}</option>`).join('');
+  if (select.dataset.html === html) return;
+  const was = select.value;
+  select.innerHTML = html;
+  select.dataset.html = html;
+  if (options.some(o => String(o.value) === was)) select.value = was;
+  rebuildSelectCombo(select);
+}
+
+function renderAddonAuthor() {
+  const who = document.getElementById('addonFollower');
+  const what = document.getElementById('addonMutation');
+  if (!who || !what) return;
+  fillSelect(who, (state.data?.roster || []).map(f => ({ value: f.formId, label: f.name })));
+  // Packs come after the built-ins; authors want theirs first.
+  const rows = (state.data?.mutationWeights || []).slice()
+    .sort((a, b) => Number(b.id.includes(':')) - Number(a.id.includes(':')));
+  fillSelect(what, rows.map(r => ({ value: r.id, label: `${r.label} (${r.group || 'other'})` })));
+  renderAddonHeld();
+}
+
+function renderAddonHeld() {
+  const host = document.getElementById('addonHeld');
+  const fid = document.getElementById('addonFollower')?.value;
+  if (!host) return;
+  const held = state.data?.config?.held?.[fid] || [];
+  host.innerHTML = held.length
+    ? 'Has: ' + held.map(m => `<button type="button" data-mut="${esc(m.id)}" title="Click to remove">${esc(m.label)} ×</button>`).join('')
+    : 'No mutations';
+}
+
+function bindAddonControls() {
+  const who = document.getElementById('addonFollower');
+  const what = document.getElementById('addonMutation');
+  who?.addEventListener('change', renderAddonHeld);
+  document.getElementById('addonGive')?.addEventListener('click', () => {
+    if (who.value && what.value) call('giveMutation', { formId: Number(who.value), id: what.value });
+  });
+  document.getElementById('addonReload')?.addEventListener('click', () => call('reloadPacks', ''));
+  document.getElementById('addonHeld')?.addEventListener('click', e => {
+    const mut = e.target.closest('[data-mut]');
+    if (mut) call('removeMutation', { formId: Number(who.value), id: mut.dataset.mut });
+  });
+}
+
 function renderConfig() {
   const cfg = state.data?.config || {};
   const overlays = cfg.overlays || {};
-  const debugOn = !!state.data?.debugCommands;
+  const oddsOn = !!cfg.authorControls;
   const banner = document.getElementById('configOverlayBanner');
   const hint = document.getElementById('configOverlayHint');
   const mark = document.getElementById('configOverlayMark');
@@ -70,19 +146,22 @@ function renderConfig() {
   if (sub) {
     const missing = (cfg.plugins || []).filter(p => p.role === 'required' && !p.ok).length;
     const mutPct = state.data?.mutationChancePercent;
-    const mutLabel = !debugOn ? 'soft deps'
+    const attention = (cfg.addons || []).filter(a => a.attention).length;
+    const mutLabel = attention ? plural(attention, 'add-on needs', 'add-ons need') + ' attention'
+      : !oddsOn ? 'soft deps'
       : (mutPct == null || mutPct < 0) ? 'auto odds' : (mutPct + '% odds');
     sub.textContent = missing ? (missing + ' required missing') : mutLabel;
   }
 
-  // Change odds and weights are testing tools: debug builds only.
+  // Change odds and weights are testing tools: debug builds and [Packs] AuthorMode only.
   const mutSection = document.getElementById('configMutSection');
-  if (mutSection) mutSection.hidden = !debugOn;
-  if (debugOn) {
+  if (mutSection) mutSection.hidden = !oddsOn;
+  if (oddsOn) {
     syncMutChanceControls(state.data?.mutationChancePercent);
     renderMutationWeightControls(state.data?.mutationWeights || cfg.mutationWeights || []);
   }
   renderConfigRows('configPlugins', cfg.plugins || []);
+  renderAddons(cfg);
   renderConfigRows('configPacks', cfg.packs || []);
 }
 
@@ -148,10 +227,10 @@ function bindMutChanceControls() {
   }
 }
 
-function mutWeightLabel(w, defW) {
+function mutWeightLabel(w, ownRoll) {
   if (w == null || w < 0) return 'Auto';
   if (w === 0) return 'Off';
-  return String(Math.round(w * 10) / 10);
+  return String(Math.round(w * 10) / 10) + (ownRoll ? '%' : '');
 }
 
 // Weights below 0 mean "use the catalog default"; 100 and up means "only this one".
@@ -197,19 +276,23 @@ function renderMutationWeightControls(rows) {
       lastGroup = group;
       html += `<div class="config-mut-group">${esc(group)}</div>`;
     }
-    const defW = Number(row.defaultWeight || 0);
+    // Some packs' mutations roll by themselves: then these are percentages.
+    const own = !!row.ownRoll;
+    const pct = x => Math.round(Number(x || 0) * 100);
+    const defW = own ? pct(Math.max(row.chanceSuccess, row.chanceFail)) : Number(row.defaultWeight || 0);
     const w = row.weight;
     const auto = (w == null || w < 0);
     const mode = mutWeightMode(w);
     const shown = auto ? Math.min(100, Math.max(0, defW)) : Math.min(100, Math.max(0, Number(w)));
-    const title = `Catalog default: ${defW}`;
-    html += `<div class="config-mut-weight-row" data-id="${esc(id)}" title="${esc(title)}">
+    const title = own ? `Its own roll: ${pct(row.chanceSuccess)}% on success, ${pct(row.chanceFail)}% on failure`
+      : `Catalog default: ${defW}`;
+    html += `<div class="config-mut-weight-row" data-id="${esc(id)}" data-own="${own ? 1 : 0}" title="${esc(title)}">
       <div class="meta">
         <div class="id">${esc(label)}</div>
         ${mutWeightChips(row)}
       </div>
       <input type="range" min="0" max="100" step="1" value="${shown}" ${auto ? 'data-auto="1"' : ''} />
-      <span class="config-mut-val">${esc(mutWeightLabel(w, defW))}</span>
+      <span class="config-mut-val">${esc(mutWeightLabel(w, own))}</span>
       <div class="config-seg" role="group" aria-label="${esc(label)} weight mode">
         <button type="button" class="mut-off${mode === 'off' ? ' on' : ''}" data-mode="off">Off</button>
         <button type="button" class="mut-auto${mode === 'auto' ? ' on' : ''}" data-mode="auto">Auto</button>
@@ -228,7 +311,7 @@ function renderMutationWeightControls(rows) {
     const soloBtn = row.querySelector('.mut-solo');
     if (slider) {
       slider.addEventListener('input', () => {
-        if (val) val.textContent = mutWeightLabel(Number(slider.value));
+        if (val) val.textContent = mutWeightLabel(Number(slider.value), row.dataset.own === '1');
         offBtn?.classList.toggle('on', Number(slider.value) === 0);
         autoBtn?.classList.remove('on');
         soloBtn?.classList.toggle('on', Number(slider.value) >= 100);

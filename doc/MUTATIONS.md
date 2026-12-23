@@ -84,10 +84,11 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 
 ## Extending
 
-- Add a `MutId` + name in `src/mutation/Ids.h`.
-- Weight it in `Catalog.cpp` `BuildWeights`; add `RevealDialogue` variants + keep `CrypticHint` for cryptic report flavor.
-- Conflict rules in `Conflicts`.
-- Mission effect in `ScoreMods.cpp`; world effect in `Apply.cpp`.
+- **From another mod:** a JSON pack, see [MUTATION-PACKS.md](MUTATION-PACKS.md). Nothing below is needed.
+- **Built in:** a row in `mutations.json`, with the same fields a pack uses: `power`, `stats`, `abilities`, `exclusive`, `conflicts`, `opacity`, `morphs`, `reveal`, `cryptic`. Every built-in name is still listed in `src/mutation/Ids.h`; names are in saves, so never rename one.
+- Add C++ only for behavior a row can't describe (ladders, vices, HairShift, body shapes, trophies). If a pack could want it too, make it a field.
+- Gains and losses go through `Lifecycle.cpp` (`Gain`, `RemoveMut`, `TickLifecycle`), so clocks, `becomes`, talk and mod events work.
+- `Apply.cpp` compares what a follower should have with what was recorded as applied (`statsApplied`, `spellsApplied`, `morphsApplied`, `opacityApplied`) and changes the difference. One-time gifts use `freshMuts`.
 - **Looks different on the follower?** Wire the visual through `ApplyAppearanceVisuals` in `Apply.cpp` (or a helper it already calls: overlays / `ApplyHairTint` / `ApplyEyes` / `ApplyBody` / `ApplyHair` / `SyncHauntedOpacity`). Live and portrait booth share that pipeline (`AppearanceKind::Live` vs `Booth`) — do **not** add a live-only visual side path or a separate `Apply*ToClone` list, or the photo booth will miss it. Booth-only safety belongs in flags (`bypassGrace`, no remesh, no overlay rebuild), not a second copy of the effect list. Foreign layers (MTF overlays/eye glow, OBody/RaceMenu morphs, subject alpha) stay as BodySync mirrors, not mut writers.
 - Optional `hairTint` (`0xRRGGBB`): add a matching ColorForm in PluginGen + `HairTintApply.cpp` RGB→localId table (booth inherits automatically via `ApplyHairTint`).
 - Optional `eyes` keyword: extend `AliasesFor` in `EyesApply.cpp` if a new color token needs extra editor-id aliases (booth uses the same `ApplyEyes` with soft opts).
