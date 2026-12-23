@@ -147,8 +147,8 @@ namespace nffa::portrait {
         return g_review != 0;
     }
 
-    void ShowHints(const std::string& name, const std::string& expression, const std::string& pose, const std::string& note,
-        bool live) {
+    void ShowHints(const std::string& name, const std::string& expression, const std::string& pose,
+        const std::string& poseCount, const std::string& note, bool live) {
         if (!g_hints || !g_mod.v4()) {
             if (!g_hintsOpen) {
                 Notify(std::format(
@@ -160,7 +160,8 @@ namespace nffa::portrait {
             return;
         }
         g_hintsOpen = true;
-        nlohmann::json opts{ { "name", name }, { "expression", expression }, { "pose", pose }, { "note", note }, { "live", live },
+        nlohmann::json opts{ { "name", name }, { "expression", expression }, { "pose", pose },
+            { "poseCount", poseCount }, { "note", note }, { "live", live },
             { "mugshotFraction", Settings::Get().mugshotFraction } };
         const auto script = std::format(
             "window.__nffaBoothHints && window.__nffaBoothHints.setGuide && window.__nffaBoothHints.setGuide({})",
@@ -237,7 +238,7 @@ namespace nffa::portrait {
         auto* target = id ? game::ActorByFormId(id) : nullptr;
         if (target && CanCaptureNearPlayer(target)) {
             std::string error;
-            if (Stage::Get().Begin(target, error)) {
+            if (Stage::Get().Begin(target, error, /*retake=*/true)) {
                 return;
             }
             Stage::Get().ForceUnlockControls();

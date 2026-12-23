@@ -37,7 +37,7 @@ namespace nffa::portrait {
     public:
         static Stage& Get();
 
-        bool Begin(RE::Actor* real, std::string& error);
+        bool Begin(RE::Actor* real, std::string& error, bool retake = false);  // retake: keep the last shot's pose and expression
         void End();       // leave scene + delete clone (keeps lastTargetId for Retake)
         void Abandon();   // load-safe teardown + clear lastTargetId
         void OnSave();    // drop temps before save
@@ -119,6 +119,7 @@ namespace nffa::portrait {
         void WakeCloneAi();
         void FreezeClone();  // AI off only — does not freeze world time
         void PinDoNothing();  // stop package pathing without EvaluatePackage(reset)
+        bool PlayHoldPose(RE::TESIdleForm* idle);
         void PlayIdlePose(RE::TESIdleForm* idle);
         void PlayEventPose();
         [[nodiscard]] const char* PoseNote() const;  // extra hint line; empty = none
@@ -159,8 +160,12 @@ namespace nffa::portrait {
         bool copy3DSeen_ = false;  // this copy's 3D is up; copy3DSeenAt_ says since when
         bool copyPosed_ = false;  // this copy has had its first ApplyPose
         bool shotImportedPose_ = false;
+        BoothPose shotPose_;  // of the last photo, for Retake
+        Expression shotExpression_ = Expression::Neutral;
         // What this clone is playing: an idle form, an animation event, or neither.
         RE::TESIdleForm* playedIdle_ = nullptr;
+        bool playedHolds_ = false;  // playedIdle_ is a BuiltinPose that holds
+        std::string playedStop_;    // event that ends playedIdle_
         std::string playedEvent_;
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;

@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <regex>
 #include <sstream>
 #include <string_view>
 #include <system_error>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -35,6 +37,25 @@ namespace nffa::portrait {
                     pose.moves = true;
                 }
             }
+        }
+
+        struct Role {
+            std::string scene;  // empty: the name has no actor number
+            bool lead = false;  // the first actor; otherwise a partner
+        };
+
+        Role RoleOf(std::string_view event) {
+            static const std::regex kIndexed(R"((.+)_(\d))");
+            static const std::regex kActorStage(R"((.+)_a(\d)_s\d+)");
+            const auto name = Lower(event);
+            std::smatch m;
+            if (std::regex_match(name, m, kActorStage)) {
+                return { m[1].str() + "_a", m[2] == "1" };
+            }
+            if (std::regex_match(name, m, kIndexed)) {
+                return { m[1].str() + "_", m[2] == "0" };
+            }
+            return {};
         }
 
         std::string Utf8(const std::filesystem::path& p) {
@@ -90,6 +111,25 @@ namespace nffa::portrait {
         return out;
     }
 
+    void MarkScenes(std::vector<ScannedPose>& poses) {
+        struct Found {
+            bool lead = false;
+            bool partner = false;
+        };
+        std::vector<Role> roles;
+        std::unordered_map<std::string, Found> scenes;
+        roles.reserve(poses.size());
+        for (const auto& pose : poses) {
+            const auto& role = roles.emplace_back(RoleOf(pose.event));
+            auto& found = scenes[role.scene];
+            (role.lead ? found.lead : found.partner) = true;
+        }
+        for (std::size_t i = 0; i < poses.size(); ++i) {
+            const auto& found = scenes[roles[i].scene];
+            poses[i].scene = !roles[i].scene.empty() && found.lead && found.partner;
+        }
+    }
+
     std::vector<PoseMod> ScanFnisLists(const std::filesystem::path& animationsDir) {
         std::vector<PoseMod> out;
         std::error_code ec;
@@ -109,6 +149,7 @@ namespace nffa::portrait {
                 continue;
             }
             PoseMod mod{ Utf8(folder), ParseFnisList(in) };
+            MarkScenes(mod.poses);
             if (!mod.poses.empty()) {
                 out.push_back(std::move(mod));
             }

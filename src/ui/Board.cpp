@@ -120,7 +120,7 @@ namespace nffa::ui {
                 nlohmann::json poses = nlohmann::json::array();
                 for (const auto& pose : mod.poses) {
                     // Only the flags that are set: a large load order lists thousands of these.
-                    nlohmann::json row{ { "event", pose.event } };
+                    nlohmann::json row{ { "event", pose.event }, { "label", portrait::TidyPoseLabel(pose.event) } };
                     if (pose.once) {
                         row["once"] = true;
                     }
@@ -129,6 +129,9 @@ namespace nffa::ui {
                     }
                     if (pose.moves) {
                         row["moves"] = true;
+                    }
+                    if (pose.scene) {
+                        row["scene"] = true;
                     }
                     poses.push_back(std::move(row));
                 }

@@ -3,6 +3,7 @@
 #include <array>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -14,10 +15,16 @@ namespace nffa::portrait {
         const char* id;     // key in booth-poses.json: never rename
         const char* label;
         const char* idle;   // TESIdleForm editor ID; empty = play nothing and just stand
+        bool holds = false;  // a stance that loops: shown once fully blended in, and never restarted
+        const char* stop = "IdleStop";  // animation event that ends it
     };
 
-    inline constexpr std::array<BuiltinPose, 7> kBuiltinPoses{ {
+    inline constexpr std::array<BuiltinPose, 11> kBuiltinPoses{ {
         { "IdleStand", "Stand", "" },
+        { "IdleOffsetArmsCrossedStart", "Arms Crossed", "IdleOffsetArmsCrossedStart", true, "IdleOffsetStop" },
+        { "IdleHandsBehindBack", "Hands Behind Back", "IdleHandsBehindBack", true },
+        { "IdlePray", "Pray", "IdlePray", true },
+        { "IdleBowHeadAtGrave_01", "Bow Head", "IdleBowHeadAtGrave_01", true },
         { "IdleWarmHands", "Warm Hands", "IdleWarmHands" },
         { "IdleStudy", "Study", "IdleStudy" },
         { "IdleExamine", "Examine", "IdleExamine" },
@@ -53,9 +60,14 @@ namespace nffa::portrait {
         bool isEvent = false;   // from an FNIS list: always an event, never an idle form
         bool imported = false;
         bool once = false;
+        bool holds = false;             // see BuiltinPose
+        std::string stop = "IdleStop";  // see BuiltinPose
     };
 
     std::string PoseId(const std::string& source, const std::string& event);
+
+    // A readable default label: "_Ap-SoloStandingThinking_0" is "Solo Standing Thinking".
+    std::string TidyPoseLabel(std::string_view event);
 
     // Never throws: malformed and duplicate entries are skipped, missing fields get defaults.
     PoseConfig PoseConfigFromJson(const nlohmann::json& j);

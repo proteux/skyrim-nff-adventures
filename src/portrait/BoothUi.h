@@ -3,9 +3,9 @@
 namespace nffa::portrait {
     // Magelight: click-through booth hints + Retake/Accept review after save.
     bool InitBoothUi();
-    // Framing overlay (no UI mode). Pass expression/pose labels for the banner; note is an extra line, or empty.
-    void ShowHints(const std::string& name, const std::string& expression, const std::string& pose, const std::string& note,
-        bool live);
+    // Framing overlay (no UI mode). Pass expression/pose labels for the banner; poseCount is "3 / 12"; note is an extra line, or empty.
+    void ShowHints(const std::string& name, const std::string& expression, const std::string& pose,
+        const std::string& poseCount, const std::string& note, bool live);
     void HideHints();
     void ShowReview(const std::string& stem, const std::string& name);
     void HideReview();

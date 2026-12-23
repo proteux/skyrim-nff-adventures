@@ -75,6 +75,23 @@ namespace nffa::portrait {
             return holds(lists->highActorHandles) || holds(lists->middleHighActorHandles);
         }
 
+        // Log only: tells a pose that plays from one the graph took and ignored.
+        RE::NiMatrix3 UpperArmRotation(RE::Actor* actor) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            auto* bone = root ? root->GetObjectByName("NPC R UpperArm [RUar]") : nullptr;
+            return bone ? bone->local.rotate : RE::NiMatrix3{};
+        }
+
+        float DegreesBetween(const RE::NiMatrix3& a, const RE::NiMatrix3& b) {
+            float trace = 0.0F;
+            for (int row = 0; row < 3; ++row) {
+                for (int col = 0; col < 3; ++col) {
+                    trace += a.entry[row][col] * b.entry[row][col];
+                }
+            }
+            return std::acos(std::clamp((trace - 1.0F) * 0.5F, -1.0F, 1.0F)) * 180.0F / kPi;
+        }
+
         std::uint32_t CountHeadLikeGeoms(RE::Actor* actor) {
             auto* root = actor ? actor->Get3D(false) : nullptr;
             if (!root) {
@@ -149,6 +166,10 @@ namespace nffa::portrait {
         constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
         constexpr int kStopIdleSteps = 45;     // ~0.75 s: Warm Hands exits slowly, next idle is dropped
         constexpr int kEventSettleSteps = 60;  // FNIS states blend in over 0.6 s; don't freeze mid-blend
+        // Stances that hold: up to 1 s to blend in (Arms Crossed), and Hands Behind Back ignores its stop
+        // event during its 0.67 s entry. Out again: 1 s of exit clip or blend, then back to standing.
+        constexpr int kHoldSettleSteps = 90;
+        constexpr int kHoldStopSteps = 100;
         constexpr float kSettleStep = 1.0F / 60.0F;
         constexpr int kSmpRebindEvery = 12;
 
@@ -214,7 +235,7 @@ namespace nffa::portrait {
         return stage;
     }
 
-    bool Stage::Begin(RE::Actor* real, std::string& error) {
+    bool Stage::Begin(RE::Actor* real, std::string& error, bool retake) {
         if (!real) {
             error = "No follower selected";
             return false;
@@ -248,6 +269,14 @@ namespace nffa::portrait {
         }
         poseIndex_ = 0;
         expression_ = Expression::Neutral;
+        if (retake) {
+            // OnCopyReady applies both to the new clone.
+            const auto it = std::ranges::find_if(poses_, [this](const BoothPose& pose) {
+                return pose.ref == shotPose_.ref && pose.isEvent == shotPose_.isEvent;
+            });
+            poseIndex_ = it != poses_.end() ? static_cast<std::size_t>(it - poses_.begin()) : 0;
+            expression_ = shotExpression_;
+        }
         reloads_ = 0;
         ResetCopyState();
         RestoreSkinHeadSlots();
@@ -302,6 +331,8 @@ namespace nffa::portrait {
         live_ = false;
         poseFailed_ = false;
         playedIdle_ = nullptr;
+        playedHolds_ = false;
+        playedStop_.clear();
         playedEvent_.clear();
         faceGenReady_ = false;
         cloneAppearanceSettled_ = false;
@@ -847,7 +878,8 @@ namespace nffa::portrait {
         if (!Ready()) {
             return;
         }
-        ShowHints(TargetDisplayName(), ExpressionName(expression_), CurrentPose().label, PoseNote(), live_);
+        ShowHints(TargetDisplayName(), ExpressionName(expression_), CurrentPose().label,
+            std::format("{} / {}", poseIndex_ + 1, poses_.size()), PoseNote(), live_);
     }
 
     void Stage::SetPose(std::size_t index) {
@@ -958,6 +990,7 @@ namespace nffa::portrait {
         if (have && have != want) {
             NFFA_DEBUG("Portrait: pose drifted (have={} want={}), reapplying", have->GetFormEditorID(),
                 CurrentPose().label);
+            playedIdle_ = nullptr;  // it has already ended
             ApplyPose();
         }
     }
@@ -1069,6 +1102,32 @@ namespace nffa::portrait {
         }
     }
 
+    bool Stage::PlayHoldPose(RE::TESIdleForm* idle) {
+        auto* copy = copy_.get();
+        // Straight to the graph: PlayIdle says true even when the pose never starts (Arms Crossed, Bow Head).
+        std::int32_t leftHand = 0;
+        copy->GetGraphVariableInt("iLeftHandType", leftHand);
+        // Arms Crossed is refused from 10 up (shield, torch). Only this copy is changed.
+        const bool blocked = leftHand >= 10;
+        if (blocked) {
+            copy->SetGraphVariableInt("iLeftHandType", 0);
+        }
+        [[maybe_unused]] const auto before = UpperArmRotation(copy);
+        const bool played = copy->NotifyAnimationGraph(idle->animEventName);
+        SettleAnim(kHoldSettleSteps);
+        if (blocked) {
+            copy->SetGraphVariableInt("iLeftHandType", leftHand);
+        }
+        std::int32_t state = -1;
+        bool carrying = false;
+        copy->GetGraphVariableInt("iState", state);
+        copy->GetGraphVariableBool("isCarryItem", carrying);
+        logger::info("Portrait pose {}: {} -> {}, arm turned {:.0f} deg (iLeftHandType={} isCarryItem={} iState={})",
+            CurrentPose().label, idle->animEventName.c_str(), played, DegreesBetween(before, UpperArmRotation(copy)),
+            leftHand, carrying, state);
+        return played;
+    }
+
     void Stage::PlayIdlePose(RE::TESIdleForm* idle) {
         auto* copy = copy_.get();
         const auto& name = CurrentPose().ref;
@@ -1077,11 +1136,15 @@ namespace nffa::portrait {
         // replaying it would restart the loop.
         if (playedIdle_ != idle) {
             StopPlayedPose();
+        } else if (CurrentPose().holds) {
+            return;  // going live: it carries on
         }
 
         auto* process = copy->GetActorRuntimeData().currentProcess;
-        bool played = process && process->PlayIdle(copy, idle, nullptr);
-        if (played) {
+        bool played = false;
+        if (CurrentPose().holds) {
+            played = PlayHoldPose(idle);
+        } else if (played = process && process->PlayIdle(copy, idle, nullptr); played) {
             NFFA_DEBUG("Portrait pose {}: PlayIdle ok", name);
         } else if (!idle->animEventName.empty()) {
             played = copy->NotifyAnimationGraph(idle->animEventName);
@@ -1092,6 +1155,8 @@ namespace nffa::portrait {
         }
         if (played) {
             playedIdle_ = idle;
+            playedHolds_ = CurrentPose().holds;
+            playedStop_ = CurrentPose().stop;
         }
         poseFailed_ = !played;
     }
@@ -1152,9 +1217,10 @@ namespace nffa::portrait {
         // Vanilla idles: plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never
         // records the clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
         // FNIS states ignore it: see StopPlayedEvent.
-        const bool sent = copy->NotifyAnimationGraph("IdleStop");
-        SettleAnim(kStopIdleSteps);
-        NFFA_DEBUG("Portrait pose {}: IdleStop after {} -> {}", CurrentPose().label,
+        // An offset idle (Arms Crossed) only ends on its own event.
+        const bool sent = copy->NotifyAnimationGraph(playedStop_);
+        SettleAnim(playedHolds_ ? kHoldStopSteps : kStopIdleSteps);
+        NFFA_DEBUG("Portrait pose {}: {} after {} -> {}", CurrentPose().label, playedStop_,
             playedIdle_->GetFormEditorID(), sent);
         playedIdle_ = nullptr;
     }
@@ -1703,6 +1769,8 @@ namespace nffa::portrait {
             return false;
         }
         shotImportedPose_ = CurrentPose().imported && !poseFailed_;
+        shotPose_ = CurrentPose();
+        shotExpression_ = expression_;
         return true;
     }
 

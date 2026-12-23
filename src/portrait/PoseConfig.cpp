@@ -42,6 +42,48 @@ namespace nffa::portrait {
         return source.empty() ? "custom:" + event : "fnis:" + source + ":" + event;
     }
 
+    std::string TidyPoseLabel(std::string_view event) {
+        const auto upper = [](char c) { return c >= 'A' && c <= 'Z'; };
+        const auto lower = [](char c) { return c >= 'a' && c <= 'z'; };
+        auto name = event;
+        // OpenAnim author tag.
+        if (name.size() > 4 && name[0] == '_' && upper(name[1]) && lower(name[2]) && name[3] == '-') {
+            name.remove_prefix(4);
+        }
+        // The first (or only) actor. Later ones keep their number, so partners stay apart.
+        if (name.size() > 2 && name.ends_with("_0")) {
+            name.remove_suffix(2);
+        }
+        std::string out;
+        const auto space = [&out] {
+            if (!out.empty() && out.back() != ' ') {
+                out += ' ';
+            }
+        };
+        for (std::size_t i = 0; i < name.size(); ++i) {
+            const char c = name[i];
+            if (c == '_' || c == '-' || c == ' ') {
+                space();
+                continue;
+            }
+            // Before a capital that starts a word, and before +, which marks a variant.
+            const bool afterLower = i > 0 && lower(name[i - 1]);
+            const bool beforeLower = i + 1 < name.size() && lower(name[i + 1]);
+            if (c == '+' || (upper(c) && (afterLower || (beforeLower && i > 0 && upper(name[i - 1]))))) {
+                space();
+            }
+            out += c;
+        }
+        out = Trim(out);
+        if (out.empty()) {
+            return std::string(event);
+        }
+        if (lower(out[0])) {
+            out[0] = static_cast<char>(out[0] - 'a' + 'A');
+        }
+        return out;
+    }
+
     PoseConfig PoseConfigFromJson(const nlohmann::json& j) {
         PoseConfig config;
         if (!j.is_object()) {
@@ -66,8 +108,8 @@ namespace nffa::portrait {
                     continue;
                 }
                 pose.label = Text(row, "label");
-                if (pose.label.empty()) {
-                    pose.label = pose.event;
+                if (pose.label.empty() || pose.label == pose.event) {  // never renamed
+                    pose.label = TidyPoseLabel(pose.event);
                 }
                 pose.once = Flag(row, "once", false);
                 pose.object = Flag(row, "object", false);
@@ -116,7 +158,10 @@ namespace nffa::portrait {
         std::vector<BoothPose> out;
         for (std::size_t i = 0; i < kBuiltinPoses.size(); ++i) {
             if (config.builtins[i]) {
-                out.push_back({ .label = kBuiltinPoses[i].label, .ref = kBuiltinPoses[i].idle });
+                out.push_back({ .label = kBuiltinPoses[i].label,
+                    .ref = kBuiltinPoses[i].idle,
+                    .holds = kBuiltinPoses[i].holds,
+                    .stop = kBuiltinPoses[i].stop });
             }
         }
         for (const auto& pose : config.poses) {

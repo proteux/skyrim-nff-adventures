@@ -28,6 +28,7 @@
   .status { margin-top:8px; color:var(--ink); font-size:13px; }
   .status b { color:var(--accent); font-weight:600; }
   .status .live { color:#7ec87e; }
+  .status .count { color:var(--muted); font-size:12px; }
   .status .frozen { color:var(--muted); }
   .note { margin-top:4px; }
   .note:empty { display:none; }
@@ -67,12 +68,13 @@ window.__nffaBoothHints = {
       name ? ('Portrait — ' + name) : 'Portrait booth';
     const expression = opts && opts.expression ? opts.expression : 'Neutral';
     const pose = opts && opts.pose ? opts.pose : 'Stand';
+    const count = opts && opts.poseCount ? ' <span class="count">' + esc(opts.poseCount) + '</span>' : '';
     const live = !!(opts && opts.live);
     const mode = live
       ? '<span class="live">Live</span>'
       : '<span class="frozen">Frozen</span>';
     document.getElementById('status').innerHTML =
-      '<b>' + esc(expression) + '</b> · ' + esc(pose) + ' · ' + mode;
+      '<b>' + esc(expression) + '</b> · ' + esc(pose) + count + ' · ' + mode;
     document.getElementById('note').textContent = (opts && opts.note) || '';
     const frac = opts && typeof opts.mugshotFraction === 'number' ? opts.mugshotFraction : 0.30;
     const clamped = Math.min(1, Math.max(0.05, frac));

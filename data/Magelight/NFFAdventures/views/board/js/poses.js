@@ -8,6 +8,7 @@ const POSE_CHIPS = [
   ['once', 'once', '', 'Plays through once. Hold Space in the booth to play it, release to freeze'],
   ['object', 'prop', '', 'Comes with an object in hand'],
   ['moves', 'moves', '', 'Has movement, so they may shift out of place'],
+  ['scene', 'scene', '', 'Going by its name, one half of a scene for two or more'],
 ];
 
 function openPoses() {
@@ -47,7 +48,7 @@ function poseId(source, event) {
 
 function addPose(source, r) {
   const row = {
-    id: poseId(source, r.event), label: r.event, event: r.event, source,
+    id: poseId(source, r.event), label: r.label || r.event, event: r.event, source,
     once: !!r.once, object: !!r.object, moves: !!r.moves, enabled: true,
   };
   state.poses.list.push(row);
@@ -58,12 +59,18 @@ function addPose(source, r) {
 function poseRows() {
   const p = state.poses;
   const have = new Set(p.list.map(r => r.id));
+  const scanned = new Map((p.mods || []).flatMap(mod => mod.poses.map(r => [poseId(mod.mod, r.event), r])));
   const rows = [
     ...p.builtins.map(data => ({ kind: 'builtin', source: 'Built in', data })),
-    ...p.list.map(data => ({ kind: 'saved', source: data.source || 'Added by name', data })),
+    ...p.list.map(data => ({
+      kind: 'saved', source: data.source || 'Added by name', data,
+      scene: !!scanned.get(data.id)?.scene, tidy: scanned.get(data.id)?.label,
+    })),
   ];
   (p.mods || []).forEach(mod => mod.poses.forEach(data => {
-    if (!have.has(poseId(mod.mod, data.event))) rows.push({ kind: 'found', source: mod.mod, data });
+    if (!have.has(poseId(mod.mod, data.event))) {
+      rows.push({ kind: 'found', source: mod.mod, data, scene: !!data.scene, tidy: data.label });
+    }
   }));
   return [...rows.filter(r => r.data.enabled), ...rows.filter(r => !r.data.enabled)];
 }
@@ -78,7 +85,7 @@ function poseRowHtml(row, i) {
   const label = kind === 'saved' && data.enabled
     ? `<input type="text" data-act="label" value="${esc(name)}" maxlength="60" title="Name shown in the booth (${esc(data.event)})"/>`
     : `<span title="${esc(data.event || name)}">${esc(name)}</span>`;
-  const chips = POSE_CHIPS.filter(([key]) => data[key])
+  const chips = POSE_CHIPS.filter(([key]) => data[key] || row[key])
     .map(([, text, cls, title]) => `<span class="config-chip ${cls}" title="${esc(title)}">${text}</span>`).join('');
   // Anything else can just be unticked: the scan finds it again.
   const remove = kind === 'saved' && (data.missing || !data.source)
@@ -97,6 +104,28 @@ function renderPoseCount() {
   document.getElementById('poseCount').textContent = on ? `${on} in the booth` : 'all off: the booth uses Stand';
 }
 
+// Built in and Added by name first, then the mods by name.
+function renderPoseSources(rows) {
+  const p = state.poses;
+  const own = ['Built in', 'Added by name'];
+  const found = new Set(rows.map(r => r.source));
+  const mods = [...found].filter(s => !own.includes(s)).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  const sources = [...own.filter(s => found.has(s)), ...mods];
+  if (p.source && !found.has(p.source)) p.source = '';
+
+  const sel = document.getElementById('poseSource');
+  const key = sources.join('\n');
+  if (sel.dataset.key !== key) {
+    sel.dataset.key = key;
+    sel.innerHTML = '<option value="">All sources</option>'
+      + sources.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    rebuildSelectCombo(sel);
+  }
+  sel.value = p.source;
+  const combo = sel.closest('.combo');
+  if (combo) refreshComboLabel(combo, sel);
+}
+
 // Sorts again, so only call it when the player isn't in the middle of ticking rows.
 function renderPoses() {
   const p = state.poses;
@@ -106,17 +135,25 @@ function renderPoses() {
   const typed = p.q.trim();
   const q = typed.toLowerCase();
   const all = poseRows();
-  const rows = all.filter(r => poseRowMatches(r, q));
+  renderPoseSources(all);
+  const rows = all.filter(r => (!p.source || r.source === p.source) && poseRowMatches(r, q)
+    && !(p.hideScenes && r.scene && !r.data.enabled));
   p.rows = rows.slice(0, POSE_ROWS_SHOWN);
 
   document.getElementById('poseList').innerHTML = p.rows.map(poseRowHtml).join('')
-    || `<tr><td colspan="4" class="empty-cell">Nothing matches “${esc(typed)}”</td></tr>`;
+    || `<tr><td colspan="4" class="empty-cell">${typed ? `Nothing matches “${esc(typed)}”` : 'Nothing to show'}${p.source ? ` in ${esc(p.source)}` : ''}</td></tr>`;
   const more = rows.length - p.rows.length;
   document.getElementById('poseMore').textContent = more > 0 ? `${more} more. Search to find them.` : '';
 
   const add = document.getElementById('poseAddBtn');
   add.hidden = !typed || all.some(r => [r.data.label, r.data.event].some(s => s && s.toLowerCase() === q));
   add.textContent = `Add “${typed}” by name`;
+}
+
+function filterPoseSource(source) {
+  state.poses.source = source;
+  renderPoses();
+  document.getElementById('poseScroll').scrollTop = 0;
 }
 
 function searchPoses(text) {
@@ -151,7 +188,7 @@ function bindPoses() {
     if (e.target.dataset.act === 'toggle') {
       togglePose(e.target.closest('tr'), row, e.target.checked);
     } else if (e.target.dataset.act === 'label') {
-      row.data.label = e.target.value.trim() || row.data.event;
+      row.data.label = e.target.value.trim() || row.tidy || row.data.event;
       e.target.value = row.data.label;
       savePoses();
     }
@@ -161,7 +198,7 @@ function bindPoses() {
     const row = rowOf(e.target);
     if (!act || !row) return;
     if (act === 'source') {
-      searchPoses(p.q === row.source ? '' : row.source);
+      filterPoseSource(p.source === row.source ? '' : row.source);
     } else if (act === 'remove') {
       p.list = p.list.filter(r => r !== row.data);
       savePoses();
@@ -170,11 +207,19 @@ function bindPoses() {
   });
 
   document.getElementById('poseSearch').addEventListener('input', (e) => searchPoses(e.target.value || ''));
+  document.getElementById('poseSource').addEventListener('change', (e) => filterPoseSource(e.target.value));
+  document.getElementById('poseHideScenes').addEventListener('change', (e) => {
+    p.hideScenes = e.target.checked;
+    renderPoses();
+    document.getElementById('poseScroll').scrollTop = 0;
+  });
   document.getElementById('poseAddBtn').addEventListener('click', () => {
     const event = p.q.trim();
     if (!event || !p.loaded) return;
     addPose('', { event });
     savePoses();
+    call('listBoothPoses', ''); // comes back with a tidy label
+    p.source = '';
     searchPoses(''); // back to the full list, with the new pose among the ticked ones
   });
 }

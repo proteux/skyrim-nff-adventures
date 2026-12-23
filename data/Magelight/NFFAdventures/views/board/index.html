@@ -340,6 +340,8 @@
             <p class="hint">Tick the poses you want in the booth. Animations from mods made for FNIS, Nemesis or Pandora are listed too, except furniture and paired ones. Click a mod's name to see only its animations.</p>
             <div class="hist-toolbar">
               <input class="hist-search" id="poseSearch" type="search" placeholder="Search by name or mod, or type an event or idle to add…" autocomplete="off"/>
+              <div class="pose-source"><select id="poseSource" aria-label="Source"><option value="">All sources</option></select></div>
+              <label class="pose-hide" title="Animations whose names say they need a partner. Ticked ones always show"><input type="checkbox" id="poseHideScenes"/> Hide scenes</label>
               <button type="button" class="btn ghost" id="poseAddBtn" hidden></button>
             </div>
             <div class="hist-scroll pose-scroll" id="poseScroll">

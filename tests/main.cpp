@@ -2181,6 +2181,24 @@ int main() {
             CHECK(poses[6].event == "Seq3" && !poses[6].moves);
         }
 
+        // Partners are told apart by an actor number. A lone _0, or numbered variants, are not scenes.
+        std::vector<ScannedPose> named;
+        for (const char* event : { "Hug_0", "hug_1", "_Ap-Think_0", "Dx_Kiss_A1_S1", "Dx_Kiss_A2_S1", "BatheA1_S1_Soap",
+                 "BatheA2_S1_Soap", "Wave_1", "Wave_2", "Nod" }) {
+            named.push_back({ .event = event });
+        }
+        MarkScenes(named);
+        for (std::size_t i = 0; i < named.size(); ++i) {
+            CHECK(named[i].scene == (i == 0 || i == 1 || i == 3 || i == 4));
+        }
+
+        CHECK(TidyPoseLabel("_Ap-SoloStandingThinking_0") == "Solo Standing Thinking");
+        CHECK(TidyPoseLabel("osex_vanilla_StShowOff+10Bo90_1") == "Osex vanilla St Show Off +10Bo90 1");
+        CHECK(TidyPoseLabel("YWZapPointDown") == "YW Zap Point Down");
+        CHECK(TidyPoseLabel("3PStandingCuddle_LookF1_2") == "3P Standing Cuddle Look F1 2");
+        CHECK(TidyPoseLabel("mzinBatheA4_S0") == "Mzin Bathe A4 S0");
+        CHECK(TidyPoseLabel("_0") == "0" && TidyPoseLabel("__") == "__" && TidyPoseLabel("").empty());
+
         const auto root = std::filesystem::temp_directory_path() / "nffa_pose_test";
         std::error_code ec;
         std::filesystem::remove_all(root, ec);
@@ -2203,6 +2221,10 @@ int main() {
         CHECK(error.empty() && config.poses.empty());
         auto booth = BoothPoseList(config);
         CHECK(booth.size() == kBuiltinPoses.size() && booth[0].label == "Stand" && booth[0].ref.empty());
+        // Arms Crossed is an offset idle: IdleStop would leave it on.
+        CHECK(booth[1].label == "Arms Crossed" && booth[1].holds && booth[1].stop == "IdleOffsetStop");
+        CHECK(booth[2].holds && booth[2].stop == "IdleStop");
+        CHECK(booth.back().label == "Read Note" && !booth.back().holds && booth.back().stop == "IdleStop");
 
         config = PoseConfigFromJson(nlohmann::json::parse(R"({
             "future": 1, "builtins": { "IdleStand": false, "IdleStudy": "x" },
@@ -2212,15 +2234,22 @@ int main() {
                 { "event": "IdleCheer", "label": " Cheer " },
                 { "event": "Off", "source": "Mod", "enabled": false },
                 { "event": "" }, { "label": "no event" }, 5 ] })"));
-        CHECK(!config.builtins[0] && config.builtins[2]);
+        const auto study = static_cast<std::size_t>(
+            std::ranges::find(kBuiltinPoses, std::string_view("IdleStudy"), &BuiltinPose::id) - kBuiltinPoses.begin());
+        CHECK(!config.builtins[0] && study < config.builtins.size() && config.builtins[study]);
         CHECK(config.poses.size() == 3);
         CHECK(config.poses[0].id == "fnis:Mod:B" && config.poses[0].label == "B");
+        // A label nobody changed is the event name in files from before labels were tidied.
+        CHECK(PoseConfigFromJson(nlohmann::json::parse(R"({"poses":[{"event":"BigWave","label":"BigWave"}]})")).poses[0].label ==
+              "Big Wave");
         CHECK(config.poses[1].id == "custom:IdleCheer" && config.poses[1].label == "Cheer");
         booth = BoothPoseList(config);
         CHECK(booth.size() == kBuiltinPoses.size() + 1);
-        CHECK(booth[0].label == "Warm Hands" && !booth[0].imported);
-        CHECK(booth[6].ref == "B" && booth[6].isEvent && booth[6].imported && booth[6].once);
-        CHECK(booth[7].ref == "IdleCheer" && !booth[7].isEvent && booth[7].imported);
+        CHECK(booth[0].label == "Arms Crossed" && !booth[0].imported);
+        const auto& byEvent = booth[booth.size() - 2];
+        const auto& byName = booth.back();
+        CHECK(byEvent.ref == "B" && byEvent.isEvent && byEvent.imported && byEvent.once);
+        CHECK(byName.ref == "IdleCheer" && !byName.isEvent && byName.imported);
 
         // The board sends rows without the fields it doesn't know; the saved ones survive.
         CHECK(SavePoseConfig(file, config));

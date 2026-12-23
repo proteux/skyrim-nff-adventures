@@ -48,8 +48,9 @@ NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) 
 
 Board → **Config** → **Photo booth poses** sets what **,** / **.** goes through. Changes save as you make them.
 
-- Everything is in one table, with the ticked poses first: the seven built-in ones, and animations from your other mods (anything with an FNIS list, so FNIS, Nemesis and Pandora mods). Nothing from a mod is ticked by itself. Some mods list scene animations as normal ones, so check what you tick.
-- Search by name or mod, or click a mod's name to see only its animations.
+- Everything is in one table, with the ticked poses first: the built-in ones, and animations from your other mods (anything with an FNIS list, so FNIS, Nemesis and Pandora mods). Nothing from a mod is ticked by itself. Some mods list scene animations as normal ones, so check what you tick.
+- Names are tidied up for reading: hover over one to see the animation's real name. **scene** marks one half of an animation for two or more, going by its name. **Hide scenes** leaves those out, except ticked ones.
+- Search by name or mod, or pick one source in the dropdown (clicking a mod's name in the table does the same).
 - If an animation event or idle isn't listed, type its name in the search box and press **Add**.
 - A ticked pose from a mod can be renamed. With everything off, the booth uses Stand.
 
