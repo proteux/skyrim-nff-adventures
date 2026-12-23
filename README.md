@@ -44,6 +44,21 @@ NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) 
 5. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera for the haul chest — take everything to settle, or sell the leftovers. **Track Sera on the map** (left rail) puts a quest marker on her.
 6. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** looks for the background (subject stays framed facing you), **hold Space** for live pose/expression settle, **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Q** to cancel, then Retake/Accept (Esc on the review screen discards). The **Adventures: Photo Booth** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
 
+### Photo booth poses
+
+Board → **Config** → **Photo booth poses** sets what **,** / **.** goes through. Changes save as you make them.
+
+- Everything is in one table, with the ticked poses first: the built-in ones, and animations from your other mods (anything with an FNIS list, so FNIS, Nemesis and Pandora mods). Nothing from a mod is ticked by itself. Some mods list scene animations as normal ones, so check what you tick.
+- Names are tidied up for reading: hover over one to see the animation's real name. **scene** marks one half of an animation for two or more, going by its name. **Hide scenes** leaves those out, except ticked ones.
+- Search by name or mod, or pick one source in the dropdown (clicking a mod's name in the table does the same).
+- If an animation event or idle isn't listed, type its name in the search box and press **Add**.
+- A ticked pose from a mod can be renamed. With everything off, the booth uses Stand.
+- **Hide the follower's shield in photos** leaves the shield off in the booth, for every follower. They keep it equipped in the game.
+
+If a pose doesn't play, run Pandora, Nemesis or FNIS again: the game only knows animations that were installed when it last ran. A pose marked **once** plays through and stops, so hold Space to play it and release at the moment you want. To see it from the start again, switch to another pose and back.
+
+Your choices are saved in `Data/SKSE/Plugins/NFFAdventures/booth-poses.json`. Updates don't touch it.
+
 ## Roguelike effects
 
 On mission complete (not recall), each party member may pick up a permanent change — scars, vices, trophies, rare themes, and the like. Chance of *any* effect:

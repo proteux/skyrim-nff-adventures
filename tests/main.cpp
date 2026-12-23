@@ -26,6 +26,8 @@
 #include "portrait/Crop.h"
 #include "portrait/Hdr.h"
 #include "portrait/History.h"
+#include "portrait/PoseConfig.h"
+#include "portrait/PoseScan.h"
 #include "stats/Stats.h"
 #include "ui/UiScale.h"
 
@@ -38,6 +40,7 @@
 #include <fstream>
 #include <iterator>
 #include <random>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -2136,6 +2139,148 @@ int main() {
         CHECK(old.missions[0].relics.size() == 1 && old.missions[0].loot["Gear"] == 1);
         CHECK(old.missions[0].lootValue.empty() && old.missions[0].members[1].xp == -1.0f);
         CHECK(!Summary(old).empty());
+    }
+
+    {
+        using namespace nffa::portrait;
+        std::istringstream list(
+            "' comment\r\n"
+            "Version V1.0\r\n"
+            "\r\n"
+            "b Loop loop.hkx\r\n"
+            "B\t-a,Tn,AVbFoo\tOnce   once.hkx\t' trailing comment\r\n"
+            "b -o,TPlay.Sound/1.5 Prop prop.hkx SomeObject\r\n"
+            "o OldProp old.hkx SomeObject\r\n"
+            "b Walks walks.hkx\r\n"
+            "MD 1.5 0 100 0\r\n"
+            "RD 1.5 0 0 0 1\r\n"
+            "so -a,o,md Seq1 s1.hkx Soap\r\n"
+            "+ -a Seq2 s2.hkx Soap\r\n"
+            "MD 1 0 0 0\r\n"
+            "s Seq3 s3.hkx\r\n"
+            "fu Chair chair.hkx\r\n"
+            "fuo -a Chair2 chair.hkx Mug\r\n"
+            "ofa Arms arms.hkx\r\n"
+            "pa Pair pair.hkx\r\n"
+            "km Kill kill.hkx\r\n"
+            "ch Sit sit.hkx\r\n"
+            "aaset _mtidle 3\r\n"
+            "AnimVar Foo BOOL 0\r\n"
+            "b loop again.hkx\r\n"
+            "b NoFile\r\n"
+            "b -a\r\n"
+            "b");
+        const auto poses = ParseFnisList(list);
+        CHECK(poses.size() == 7);
+        if (poses.size() == 7) {
+            CHECK(poses[0].event == "Loop" && !poses[0].once && !poses[0].object && !poses[0].moves);
+            CHECK(poses[1].event == "Once" && poses[1].once && !poses[1].object);
+            CHECK(poses[2].event == "Prop" && poses[2].object && !poses[2].once);
+            CHECK(poses[3].event == "OldProp" && poses[3].object);
+            CHECK(poses[4].event == "Walks" && poses[4].moves);
+            CHECK(poses[5].event == "Seq1" && poses[5].once && poses[5].object && poses[5].moves);
+            CHECK(poses[6].event == "Seq3" && !poses[6].moves);
+        }
+
+        // Partners are told apart by an actor number. A lone _0, or numbered variants, are not scenes.
+        std::vector<ScannedPose> named;
+        for (const char* event : { "Hug_0", "hug_1", "_Ap-Think_0", "Dx_Kiss_A1_S1", "Dx_Kiss_A2_S1", "BatheA1_S1_Soap",
+                 "BatheA2_S1_Soap", "Wave_1", "Wave_2", "Nod" }) {
+            named.push_back({ .event = event });
+        }
+        MarkScenes(named);
+        for (std::size_t i = 0; i < named.size(); ++i) {
+            CHECK(named[i].scene == (i == 0 || i == 1 || i == 3 || i == 4));
+        }
+
+        CHECK(TidyPoseLabel("_Ap-SoloStandingThinking_0") == "Solo Standing Thinking");
+        CHECK(TidyPoseLabel("osex_vanilla_StShowOff+10Bo90_1") == "Osex vanilla St Show Off +10Bo90 1");
+        CHECK(TidyPoseLabel("YWZapPointDown") == "YW Zap Point Down");
+        CHECK(TidyPoseLabel("3PStandingCuddle_LookF1_2") == "3P Standing Cuddle Look F1 2");
+        CHECK(TidyPoseLabel("mzinBatheA4_S0") == "Mzin Bathe A4 S0");
+        CHECK(TidyPoseLabel("_0") == "0" && TidyPoseLabel("__") == "__" && TidyPoseLabel("").empty());
+
+        const auto root = std::filesystem::temp_directory_path() / "nffa_pose_test";
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+        const auto write = [&](const std::filesystem::path& file, const char* text) {
+            std::filesystem::create_directories(file.parent_path(), ec);
+            std::ofstream(file, std::ios::binary) << text;
+        };
+        write(root / "zeta" / "fnis_ZETA_list.txt", "b Z z.hkx\n");
+        write(root / "Alpha" / "FNIS_Alpha_List.txt", "b A a.hkx\n");
+        write(root / "Chairs" / "FNIS_Chairs_List.txt", "fu C c.hkx\n");
+        write(root / "NoList" / "a.hkx", "");
+        const auto mods = ScanFnisLists(root);
+        CHECK(mods.size() == 2 && mods[0].name == "Alpha" && mods[1].name == "zeta");
+        CHECK(ScanFnisLists(root / "nowhere").empty());
+
+        // Defaults: every built-in, Stand first.
+        const auto file = root / "config" / "booth-poses.json";
+        std::string error;
+        auto config = LoadPoseConfig(file, &error);
+        CHECK(error.empty() && config.poses.empty() && !config.hideShield);
+        auto booth = BoothPoseList(config);
+        CHECK(booth.size() == kBuiltinPoses.size() && booth[0].label == "Stand" && booth[0].ref.empty());
+        // Arms Crossed is an offset idle: IdleStop would leave it on.
+        CHECK(booth[1].label == "Arms Crossed" && booth[1].holds && booth[1].stop == "IdleOffsetStop");
+        CHECK(booth[2].holds && booth[2].stop == "IdleStop");
+        CHECK(booth.back().label == "Read Note" && !booth.back().holds && booth.back().stop == "IdleStop");
+
+        config = PoseConfigFromJson(nlohmann::json::parse(R"({
+            "future": 1, "builtins": { "IdleStand": false, "IdleStudy": "x" },
+            "poses": [
+                { "event": " B ", "source": "Mod", "label": "  ", "once": true, "note": "mine" },
+                { "event": "B", "source": "Mod", "label": "again" },
+                { "event": "IdleCheer", "label": " Cheer " },
+                { "event": "Off", "source": "Mod", "enabled": false },
+                { "event": "" }, { "label": "no event" }, 5 ] })"));
+        const auto study = static_cast<std::size_t>(
+            std::ranges::find(kBuiltinPoses, std::string_view("IdleStudy"), &BuiltinPose::id) - kBuiltinPoses.begin());
+        CHECK(!config.builtins[0] && study < config.builtins.size() && config.builtins[study]);
+        CHECK(config.poses.size() == 3);
+        CHECK(config.poses[0].id == "fnis:Mod:B" && config.poses[0].label == "B");
+        // A label nobody changed is the event name in files from before labels were tidied.
+        CHECK(PoseConfigFromJson(nlohmann::json::parse(R"({"poses":[{"event":"BigWave","label":"BigWave"}]})")).poses[0].label ==
+              "Big Wave");
+        CHECK(config.poses[1].id == "custom:IdleCheer" && config.poses[1].label == "Cheer");
+        booth = BoothPoseList(config);
+        CHECK(booth.size() == kBuiltinPoses.size() + 1);
+        CHECK(booth[0].label == "Arms Crossed" && !booth[0].imported);
+        const auto& byEvent = booth[booth.size() - 2];
+        const auto& byName = booth.back();
+        CHECK(byEvent.ref == "B" && byEvent.isEvent && byEvent.imported && byEvent.once);
+        CHECK(byName.ref == "IdleCheer" && !byName.isEvent && byName.imported);
+
+        // The board sends rows without the fields it doesn't know; the saved ones survive.
+        CHECK(SavePoseConfig(file, config));
+        write(file, PoseConfigToJson(config).dump().c_str());
+        auto fromBoard = config;
+        fromBoard.hideShield = true;
+        fromBoard.extra = nlohmann::json::object();
+        fromBoard.poses[0].extra = nlohmann::json::object();
+        std::swap(fromBoard.poses[0], fromBoard.poses[1]);
+        CHECK(SavePoseConfig(file, fromBoard));
+        const auto back = LoadPoseConfig(file, &error);
+        CHECK(error.empty() && back.extra["future"] == 1 && back.poses.size() == 3);
+        CHECK(back.hideShield && !back.extra.contains("hideShield"));
+        CHECK(back.poses[0].id == "custom:IdleCheer" && back.poses[1].extra["note"] == "mine");
+        CHECK(!std::filesystem::exists(root / "config" / "booth-poses.json.tmp"));
+
+        // Everything off still leaves Stand.
+        PoseConfig none;
+        none.builtins.fill(false);
+        booth = BoothPoseList(none);
+        CHECK(booth.size() == 1 && booth[0].label == "Stand" && booth[0].ref.empty());
+
+        // A file broken by hand is kept as a backup, never silently lost.
+        write(file, "{ broken");
+        CHECK(LoadPoseConfig(file, &error).poses.empty() && !error.empty());
+        CHECK(SavePoseConfig(file, none));
+        CHECK(std::filesystem::exists(root / "config" / "booth-poses.json.bak"));
+        error.clear();
+        CHECK(!LoadPoseConfig(file, &error).builtins[1] && error.empty());
+        std::filesystem::remove_all(root, ec);
     }
 
     {

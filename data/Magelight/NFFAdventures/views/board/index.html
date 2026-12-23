@@ -355,6 +355,31 @@
             <p class="hint">Auto = catalog default. Off = never. Solo = only this outcome.</p>
             <div class="hist-scroll config-mut-weights" id="configMutWeights"></div>
           </div>
+          <div class="config-section" id="configPoses">
+            <div class="frame-title">Photo booth poses <span class="sub" id="poseCount"></span></div>
+            <label class="pose-hide pose-option" title="Only in the photo booth. They keep the shield equipped"><input type="checkbox" id="poseHideShield" disabled/> Hide the follower's shield in photos</label>
+            <p class="hint">Tick the poses you want in the booth. Animations from mods made for FNIS, Nemesis or Pandora are listed too, except furniture and paired ones. Click a mod's name to see only its animations.</p>
+            <div class="hist-toolbar">
+              <input class="hist-search" id="poseSearch" type="search" placeholder="Search by name or mod, or type an event or idle to add…" autocomplete="off"/>
+              <div class="pose-source"><select id="poseSource" aria-label="Source"><option value="">All sources</option></select></div>
+              <label class="pose-hide" title="Animations whose names say they need a partner. Ticked ones always show"><input type="checkbox" id="poseHideScenes"/> Hide scenes</label>
+              <button type="button" class="btn ghost" id="poseAddBtn" hidden></button>
+            </div>
+            <div class="hist-scroll pose-scroll" id="poseScroll">
+              <table class="data-table pose-table">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>Pose</th>
+                    <th>From</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="poseList"><tr><td colspan="4" class="empty-cell">Loading…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="hist-meta" id="poseMore"></div>
+          </div>
           <div class="config-section">
             <div class="frame-title">Installed plugins</div>
             <div class="hist-scroll">
@@ -676,6 +701,7 @@
 <script src="js/reports.js"></script>
 <script src="js/history.js"></script>
 <script src="js/config.js"></script>
+<script src="js/poses.js"></script>
 <script src="js/filters.js"></script>
 <script src="js/display.js"></script>
 <script src="js/bridge.js"></script>

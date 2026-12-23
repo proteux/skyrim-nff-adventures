@@ -546,7 +546,7 @@ namespace nffa::mission {
         CountStat(ActorKeyUnlocked(formId), name);
     }
 
-    void Engine::CountPortraitSaved(const std::string& stem) {
+    void Engine::CountPortraitSaved(const std::string& stem, bool importedPose) {
         std::lock_guard lock(mx_);
         std::string key;
         for (auto* a : game::EnumerateStoredFollowers()) {
@@ -557,6 +557,9 @@ namespace nffa::mission {
             }
         }
         CountStat(key, "portraitsSaved");
+        if (importedPose) {
+            CountStat(key, "boothCustomPosePhotos");
+        }
     }
 
     stats::MissionRecord Engine::MissionRecordUnlocked(const ActiveMission& m, const char* outcome) const {

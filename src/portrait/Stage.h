@@ -1,5 +1,7 @@
 #pragma once
 
+#include "portrait/PoseConfig.h"
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -10,17 +12,8 @@
 #include <vector>
 
 namespace nffa::portrait {
-    // Standing idle presets on the clone only (no Magelight required).
-    enum class Pose : std::uint8_t {
-        IdleStand = 0,
-        IdleWarmHands,
-        IdleStudy,
-        IdleExamine,
-        IdleGetAttention,
-        IdleNervous,
-        IdleNoteRead,
-        Count
-    };
+    // The player's pose choices, written by the board's Config tab.
+    std::filesystem::path PoseConfigPath();
 
     // FaceGen Mood* overrides on the clone.
     enum class Expression : std::uint8_t {
@@ -44,7 +37,7 @@ namespace nffa::portrait {
     public:
         static Stage& Get();
 
-        bool Begin(RE::Actor* real, std::string& error);
+        bool Begin(RE::Actor* real, std::string& error, bool retake = false);  // retake: keep the last shot's pose and expression
         void End();       // leave scene + delete clone (keeps lastTargetId for Retake)
         void Abandon();   // load-safe teardown + clear lastTargetId
         void OnSave();    // drop temps before save
@@ -72,16 +65,17 @@ namespace nffa::portrait {
         // Re-enable Movement/Activate/Fighting even if End's early-return skipped LeaveScene.
         void ForceUnlockControls();
 
-        void SetPose(Pose pose);
+        void SetPose(std::size_t index);
         void SetExpression(Expression expression);
         void CyclePose(int delta);
         void CycleExpression(int delta);
         void SetLive(bool live);  // hold-Space: AI on + settle while world time runs
 
-        [[nodiscard]] Pose CurrentPose() const { return pose_; }
+        [[nodiscard]] const BoothPose& CurrentPose() const;
+        // The last photo taken used an imported pose. Outlives End, for the review.
+        [[nodiscard]] bool ShotUsedImportedPose() const { return shotImportedPose_; }
         [[nodiscard]] Expression CurrentExpression() const { return expression_; }
 
-        [[nodiscard]] static const char* PoseName(Pose pose);
         [[nodiscard]] static const char* ExpressionName(Expression expression);
 
         [[nodiscard]] std::string TargetDisplayName() const;
@@ -90,9 +84,12 @@ namespace nffa::portrait {
         Stage() = default;
 
         bool SpawnCopy(RE::Actor* target, std::string& error);
+        void RespawnCopy();     // swap in a fresh copy; pose and expression carry over
+        void ResetCopyState();  // everything that belongs to one copy
         void PlaceCopyInFront(RE::Actor* copy);
         void ForceFadeVisible(RE::Actor* copy);
         bool EnsureCopy3D();
+        bool ReloadDeadCopy();  // graph has no body: swap in a fresh copy; false = out of tries
         void OnCopyReady();
         // Early body-ready passes; BoothTick finishes tint once FaceGen head exists.
         void ScheduleCloneAppearanceResync();
@@ -104,6 +101,8 @@ namespace nffa::portrait {
         void ForgetClone(RE::Actor* copy);
         // Disable now, SetDelete after kCopySetDeleteDelay. Skips a clone already being torn down unless force.
         void QueueHardDelete(RE::NiPointer<RE::Actor> copy, bool force = false);
+        // SetDelete after kCopySetDeleteDelay, and only once the engine has stopped processing the clone.
+        void QueueSetDelete(RE::NiPointer<RE::Actor> copy, RE::FormID id, int waits);
         bool BeginTeardown(RE::FormID id);  // false if already tearing down
         void CleanLegacyCloneFaction();  // the old faction tag, off bases (once per load) and refs
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
@@ -120,9 +119,14 @@ namespace nffa::portrait {
         void WakeCloneAi();
         void FreezeClone();  // AI off only — does not freeze world time
         void PinDoNothing();  // stop package pathing without EvaluatePackage(reset)
-        [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;
+        bool PlayHoldPose(RE::TESIdleForm* idle);
+        void PlayIdlePose(RE::TESIdleForm* idle);
+        void PlayEventPose();
+        [[nodiscard]] const char* PoseNote() const;  // extra hint line; empty = none
+        [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;  // null for events and Stand
         void EnsurePoseHeld();  // re-PlayIdle only if a different idle stole the slot
-        void StopPlayedIdle(const char* forPose);  // IdleStop + settle if we played an idle
+        bool StopPlayedEvent();  // imported pose back to standing; false = this copy is stuck in it
+        void StopPlayedPose();  // back to standing + settle, if we played a vanilla idle
         void SettleAnim(int steps);
         void BoothTick();
         void FaceSubject(bool forcePlace);
@@ -148,8 +152,22 @@ namespace nffa::portrait {
         bool cloneFaceRepairDone_ = false;
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
-        Pose pose_ = Pose::IdleStand;
-        RE::TESIdleForm* playedIdle_ = nullptr;  // last idle PlayIdle accepted on this clone
+        std::vector<BoothPose> poses_;  // from booth-poses.json, read on Begin
+        bool hideShield_ = false;       // same file
+        std::size_t poseIndex_ = 0;
+        bool poseFailed_ = false;
+        int reloads_ = 0;          // clones of this follower replaced for a dead animation graph
+        int boundChecks_ = 0;
+        bool copy3DSeen_ = false;  // this copy's 3D is up; copy3DSeenAt_ says since when
+        bool copyPosed_ = false;  // this copy has had its first ApplyPose
+        bool shotImportedPose_ = false;
+        BoothPose shotPose_;  // of the last photo, for Retake
+        Expression shotExpression_ = Expression::Neutral;
+        // What this clone is playing: an idle form, an animation event, or neither.
+        RE::TESIdleForm* playedIdle_ = nullptr;
+        bool playedHolds_ = false;  // playedIdle_ is a BuiltinPose that holds
+        std::string playedStop_;    // event that ends playedIdle_
+        std::string playedEvent_;
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;
@@ -170,6 +188,7 @@ namespace nffa::portrait {
         std::vector<std::pair<RE::TESObjectARMO*, std::uint32_t>> skinHeadRestores_;
 
         std::chrono::steady_clock::time_point copyRequestedAt_{};
+        std::chrono::steady_clock::time_point copy3DSeenAt_{};
         std::uint32_t pumpGen_ = 0;
         std::uint32_t boothGen_ = 0;
     };

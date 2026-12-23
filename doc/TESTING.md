@@ -230,6 +230,20 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; opposing zeals)
 - [x] Portrait booth clone shows current hair / overlays / morphs
 - [ ] Portrait booth clone shows MTF tattoos (NiOverride textures + live alpha/tint)
+- [ ] Config → Photo booth poses: one table, ticked poses first, mod animations listed below unticked; tick a looping one (`mzinBatheA4_S0`), turn off two built-ins, close and reopen the board: choices kept
+- [ ] Booth: Arms Crossed, Hands Behind Back, Pray and Bow Head show fully as soon as they are picked, without Space. Holding Space doesn't restart them. From each one, go to Stand, Examine and an imported pose: arms don't stay crossed and the next pose plays. Same while holding Space and switching quickly
+- [ ] Config → Photo booth poses: names read well, with the real one on hover; **Hide scenes** drops the `scene` rows but keeps ticked ones; clearing a renamed label brings the tidy one back
+- [ ] Booth: for each of those four the log has `Portrait pose … -> true, arm turned N deg`; `false`, or a turn near 0, means it didn't play
+- [ ] Config → Photo booth poses: the source dropdown starts at All sources and lists Built in and each mod; it combines with search and Hide scenes; clicking a source name in a row picks it, clicking again goes back to all
+- [ ] Booth: photograph in another pose and expression, then Retake, twice: both are kept. Photograph someone else afterwards: starts at the first pose and Neutral
+- [ ] Booth hints: the pose shows its place (`3 / 12`), right after going past either end too
+- [ ] Booth: the turned-off poses are gone and the imported one plays and holds. From it, go to Stand, a built-in and another imported pose: no T-pose, no leftover prop, expression kept, and no `fresh copy` line in the log for a pose change
+- [ ] Booth: nobody stands in T-pose. `has no body` in the log means a copy came up with a dead animation graph and was replaced (as an error: every try failed)
+- [x] Booth: Sera, several times in one session, and again after an imported pose: she poses. `3D up after … (N reloads)` in the log says how many copies it took (usually 1 for her, 0 for others). No crash in the seconds after a swap or after closing the booth
+- [ ] Booth: a pose marked `once` plays on while Space is held and freezes where it is released. Tap Space many times: no T-pose, no "didn't play" hint
+- [ ] Add a made-up name in Config: the booth shows "This pose didn't play" and the next pose still works
+- [ ] Config → **Hide the follower's shield in photos**: with it on, a follower with a shield has none in the booth, through pose changes, holding Space and Retake; the real one still wears it afterwards. Off again: the shield is back. The choice survives reopening the board
+- [ ] Every pose off: the booth offers only Stand. Accepting a photo in an imported pose adds 1 to `boothCustomPosePhotos` (History → Stats)
 - [ ] Photo with HDR Display on (Open Shaders or Community Shaders) matches the screen, not washed out; log says `Portrait frame format 24: HDR`
 - [ ] Photo with HDR Display off, settings saved, looks as before; log says `SDR`
 - [ ] Second mutation on same return (~12%) when not Solo’d

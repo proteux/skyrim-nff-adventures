@@ -146,7 +146,7 @@ namespace nffa::mission {
         // Achievement groundwork (doc/STATS.md). Empty key / no match = Order total only.
         void CountStat(const std::string& followerKey, const std::string& name);
         void CountStat(std::uint32_t formId, const std::string& name);
-        void CountPortraitSaved(const std::string& stem);
+        void CountPortraitSaved(const std::string& stem, bool importedPose);
 
         // Staged teams follow their members' current gear and supplies until Dispatch.
         void RefreshPendingOdds();

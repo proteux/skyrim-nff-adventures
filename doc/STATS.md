@@ -35,6 +35,7 @@ Each holds an amount and the first and last game day it changed. "Both" means an
 | `beastFormCombat`, `beastFormLunar` | Both | Transformations (not the debug buttons) |
 | `skoomaGiven`, `aleGiven`, `vicesRefused` | Both | Answers to a follower asking for a fix |
 | `portraitsSaved` | Both | Accepted portraits; Order only if the subject isn't a follower |
+| `boothCustomPosePhotos` | Both | Accepted portraits taken in an imported pose. Also counted in `portraitsSaved` |
 | `gearGiven`, `gearTaken` | Both | Times gear was sent to or recalled from a follower on the board |
 
 ## Saves from before 0.43.0

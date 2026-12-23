@@ -52,7 +52,7 @@
   box-shadow: 0 0 0 1px rgba(var(--ember-rgb), 0.25);
 }
 /* Native <select> popup is OS-chrome on Windows — hide it and use .combo instead. */
-.pane-toolbar select.combo-native {
+select.combo-native {
   position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }
 .combo { position: relative; min-width: 0; width: 100%; }

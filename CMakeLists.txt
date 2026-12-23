@@ -29,6 +29,8 @@ add_library(nffa_core STATIC
     src/portrait/Crop.cpp
     src/portrait/Hdr.cpp
     src/portrait/History.cpp
+    src/portrait/PoseConfig.cpp
+    src/portrait/PoseScan.cpp
     src/mission/Catalog.cpp
     src/mission/Scoring.cpp
     src/mission/GearLoot.cpp

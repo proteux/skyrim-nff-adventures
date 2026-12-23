@@ -67,7 +67,7 @@ namespace nffa::portrait {
                 Notify(std::format("Portrait save failed for {}", name));
             } else {
                 if (!stem.empty()) {
-                    mission::Engine::Get().CountPortraitSaved(stem);
+                    mission::Engine::Get().CountPortraitSaved(stem, Stage::Get().ShotUsedImportedPose());
                 }
                 Notify(std::format("Portrait saved for {}", name));
             }
@@ -148,7 +148,8 @@ namespace nffa::portrait {
         return g_review != 0;
     }
 
-    void ShowHints(const std::string& name, const std::string& expression, const std::string& pose, bool live) {
+    void ShowHints(const std::string& name, const std::string& expression, const std::string& pose,
+        const std::string& poseCount, const std::string& note, bool live) {
         if (!g_hints || !g_mod.v4()) {
             if (!g_hintsOpen) {
                 Notify(std::format(
@@ -164,7 +165,8 @@ namespace nffa::portrait {
             ui::ApplyViewScale(g_mod.v4(), g_hints, "booth hints");
         }
         g_hintsOpen = true;
-        nlohmann::json opts{ { "name", name }, { "expression", expression }, { "pose", pose }, { "live", live },
+        nlohmann::json opts{ { "name", name }, { "expression", expression }, { "pose", pose },
+            { "poseCount", poseCount }, { "note", note }, { "live", live },
             { "mugshotFraction", Settings::Get().mugshotFraction } };
         const auto script = std::format(
             "window.__nffaBoothHints && window.__nffaBoothHints.setGuide && window.__nffaBoothHints.setGuide({})",
@@ -200,7 +202,7 @@ namespace nffa::portrait {
                 logger::error("Portrait auto-accept failed for {}", stem);
                 Notify(std::format("Portrait save failed for {}", name.empty() ? "follower" : name));
             } else {
-                mission::Engine::Get().CountPortraitSaved(stem);
+                mission::Engine::Get().CountPortraitSaved(stem, Stage::Get().ShotUsedImportedPose());
                 Notify(std::format("Portrait saved for {}", name.empty() ? "follower" : name));
             }
             g_pendingStem.clear();
@@ -242,7 +244,7 @@ namespace nffa::portrait {
         auto* target = id ? game::ActorByFormId(id) : nullptr;
         if (target && CanCaptureNearPlayer(target)) {
             std::string error;
-            if (Stage::Get().Begin(target, error)) {
+            if (Stage::Get().Begin(target, error, /*retake=*/true)) {
                 return;
             }
             Stage::Get().ForceUnlockControls();

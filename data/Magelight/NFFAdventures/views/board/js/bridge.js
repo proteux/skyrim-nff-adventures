@@ -65,6 +65,12 @@ window.__nffa = {
   setPortraits(list) {
     onPortraitList(Array.isArray(list) ? list : []);
   },
+  setBoothPoses(payload) {
+    onBoothPoses(payload);
+  },
+  setPoseScan(mods) {
+    onPoseScan(mods);
+  },
   setPlayerGear(payload) {
     // Values are for one follower; ignore a late answer meant for another.
     if (!payload || Number(payload.formId || 0) !== Number(state.kitModal.formId || 0)) return;

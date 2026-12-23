@@ -5,6 +5,7 @@
 #include "portrait/BodySync.h"
 #include "portrait/BoothUi.h"
 #include "portrait/Capture.h"
+#include "portrait/Settings.h"
 #include "portrait/SmpPhysics.h"
 #include "portrait/Stem.h"
 
@@ -27,6 +28,10 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
+        constexpr auto kGraphBindGrace = 100ms;   // a good graph has its bones at once; a dead one never gets them
+        constexpr int kMaxReloads = 8;            // in a row; 9 of 12 of Sera's clones came up with a dead graph
+        constexpr int kBoundCheckTicks = 120;     // and keep checking this long after it is ready
+        constexpr int kMaxDeleteWaits = 20;       // x kCopySetDeleteDelay
         // Audio thread still tracks NiAVObject followers after cull; 500ms alone was not
         // enough (Neisa / Adventurer AV at SkyrimSE+0CB5C5E / +0CB5C61).
         constexpr auto kCopyDeleteDelay = 1500ms;   // after StopMovingSound + cull
@@ -40,6 +45,51 @@ namespace nffa::portrait {
         RE::TESFaction* PortraitCloneFaction() {
             auto* data = RE::TESDataHandler::GetSingleton();
             return data ? data->LookupForm<RE::TESFaction>(kPortraitCloneFac, kEsp) : nullptr;
+        }
+
+        // False = T-pose for good: the graph takes every event but drives no bones (seen on Sera's clones).
+        bool AnimGraphBound(RE::Actor* actor) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            RE::BSTSmartPointer<RE::BSAnimationGraphManager> manager;
+            if (!root || !actor->GetAnimationGraphManager(manager) || !manager) {
+                return false;
+            }
+            RE::BSSpinLockGuard lock(manager->GetRuntimeData().updateLock);
+            for (const auto& graph : manager->graphs) {
+                if (graph && !graph->boneNodes.empty() && static_cast<const void*>(graph->rootNode) == root) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Deleting an actor the engine still moves crashes in MovementControllerNPC (+0783642 on 1.6.1170).
+        bool StillProcessed(const RE::Actor* actor) {
+            auto* lists = RE::ProcessLists::GetSingleton();
+            if (!actor || !lists) {
+                return false;
+            }
+            const auto holds = [actor](const RE::BSTArray<RE::ActorHandle>& handles) {
+                return std::ranges::any_of(handles, [actor](const auto& h) { return h.get().get() == actor; });
+            };
+            return holds(lists->highActorHandles) || holds(lists->middleHighActorHandles);
+        }
+
+        // Log only: tells a pose that plays from one the graph took and ignored.
+        RE::NiMatrix3 UpperArmRotation(RE::Actor* actor) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            auto* bone = root ? root->GetObjectByName("NPC R UpperArm [RUar]") : nullptr;
+            return bone ? bone->local.rotate : RE::NiMatrix3{};
+        }
+
+        float DegreesBetween(const RE::NiMatrix3& a, const RE::NiMatrix3& b) {
+            float trace = 0.0F;
+            for (int row = 0; row < 3; ++row) {
+                for (int col = 0; col < 3; ++col) {
+                    trace += a.entry[row][col] * b.entry[row][col];
+                }
+            }
+            return std::acos(std::clamp((trace - 1.0F) * 0.5F, -1.0F, 1.0F)) * 180.0F / kPi;
         }
 
         std::uint32_t CountHeadLikeGeoms(RE::Actor* actor) {
@@ -115,30 +165,16 @@ namespace nffa::portrait {
         constexpr int kSettleBurstSteps = 12;  // brief AI-on settle when not holding Space
         constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
         constexpr int kStopIdleSteps = 45;     // ~0.75 s: Warm Hands exits slowly, next idle is dropped
+        constexpr int kEventSettleSteps = 60;  // FNIS states blend in over 0.6 s; don't freeze mid-blend
+        // Stances that hold: up to 1 s to blend in (Arms Crossed), and Hands Behind Back ignores its stop
+        // event during its 0.67 s entry. Out again: 1 s of exit clip or blend, then back to standing.
+        constexpr int kHoldSettleSteps = 90;
+        constexpr int kHoldStopSteps = 100;
         constexpr float kSettleStep = 1.0F / 60.0F;
         constexpr int kSmpRebindEvery = 12;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
         using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
-
-        struct PoseDef {
-            Pose pose;
-            const char* editorId;  // TESIdleForm editor ID; nullptr = stop the idle and just stand
-        };
-
-        // IdleStand plays no idle: ApplyPose sends IdleStop to end the one we played. Not
-        // IdleStop_Loose (PlayIdle always failed, 0.34.27 logs) and not IdleForceDefaultState
-        // (its idle needs IsExitingInstant, and the raw event left clones in T-pose, 0.52.17).
-        // Soft SMP rebind after pose — full DynamicHDT reload was wiping bones right after PlayIdle.
-        constexpr PoseDef kPoses[] = {
-            { Pose::IdleStand, nullptr },
-            { Pose::IdleWarmHands, "IdleWarmHands" },
-            { Pose::IdleStudy, "IdleStudy" },
-            { Pose::IdleExamine, "IdleExamine" },
-            { Pose::IdleGetAttention, "IdleGetAttention" },
-            { Pose::IdleNervous, "IdleNervous" },
-            { Pose::IdleNoteRead, "IdleNoteRead" },
-        };
 
         struct ExpressionDef {
             Expression expression;
@@ -199,7 +235,7 @@ namespace nffa::portrait {
         return stage;
     }
 
-    bool Stage::Begin(RE::Actor* real, std::string& error) {
+    bool Stage::Begin(RE::Actor* real, std::string& error, bool retake) {
         if (!real) {
             error = "No follower selected";
             return false;
@@ -226,17 +262,25 @@ namespace nffa::portrait {
         targetId_ = real->GetFormID();
         lastTargetId_ = targetId_;
         copyReady_ = false;
-        pose_ = Pose::IdleStand;
-        playedIdle_ = nullptr;
+        std::string poseError;
+        const auto poseConfig = LoadPoseConfig(PoseConfigPath(), &poseError);
+        poses_ = BoothPoseList(poseConfig);
+        hideShield_ = poseConfig.hideShield;
+        if (!poseError.empty()) {
+            logger::warn("booth-poses.json unreadable ({}); using the built-in poses", poseError);
+        }
+        poseIndex_ = 0;
         expression_ = Expression::Neutral;
-        live_ = false;
-        faceGenReady_ = false;
-        cloneAppearanceSettled_ = false;
-        cloneAppearanceWaitTicks_ = 0;
-        cloneFaceRepairDone_ = false;
-        doNothingPinned_ = false;
-        liveTicksSinceSmp_ = 0;
-        boothTickPending_ = false;
+        if (retake) {
+            // OnCopyReady applies both to the new clone.
+            const auto it = std::ranges::find_if(poses_, [this](const BoothPose& pose) {
+                return pose.ref == shotPose_.ref && pose.isEvent == shotPose_.isEvent;
+            });
+            poseIndex_ = it != poses_.end() ? static_cast<std::size_t>(it - poses_.begin()) : 0;
+            expression_ = shotExpression_;
+        }
+        reloads_ = 0;
+        ResetCopyState();
         RestoreSkinHeadSlots();
         ++boothGen_;
 
@@ -275,17 +319,54 @@ namespace nffa::portrait {
         target_.reset();
         targetId_ = 0;
         active_ = false;
+        ResetCopyState();
+        expression_ = Expression::Neutral;
+        poseIndex_ = 0;
+        ForceUnlockControls();
+    }
+
+    void Stage::ResetCopyState() {
         copyReady_ = false;
+        copyPosed_ = false;
+        copy3DSeen_ = false;
+        boundChecks_ = 0;
         live_ = false;
+        poseFailed_ = false;
+        playedIdle_ = nullptr;
+        playedHolds_ = false;
+        playedStop_.clear();
+        playedEvent_.clear();
         faceGenReady_ = false;
         cloneAppearanceSettled_ = false;
         cloneAppearanceWaitTicks_ = 0;
         cloneFaceRepairDone_ = false;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
-        expression_ = Expression::Neutral;
-        pose_ = Pose::IdleStand;
-        ForceUnlockControls();
+        boothTickPending_ = false;
+    }
+
+    void Stage::RespawnCopy() {
+        const auto target = target_;
+        if (!active_ || !target) {
+            return;
+        }
+        const auto oldId = copyId_;
+        // Same order as closing and reopening the booth, minus the scene and the subject's heal.
+        ++pumpGen_;
+        ++boothGen_;
+        FreezeClone();
+        RestoreSkinHeadSlots();
+        DeleteCopy();
+        // Also drops live: a Space release while the new copy loads would be missed.
+        ResetCopyState();
+        std::string error;
+        if (!SpawnCopy(target.get(), error)) {
+            FailCopy(error.c_str());
+            return;
+        }
+        QueuePump();  // OnCopyReady applies the chosen pose and expression
+        logger::info("Portrait stage: fresh copy {:08X} replaces {:08X} for pose {}", copyId_, oldId,
+            CurrentPose().label);
     }
 
     void Stage::Abandon() {
@@ -346,13 +427,40 @@ namespace nffa::portrait {
         if (!active_ || copyReady_) {
             return;
         }
+        const auto now = std::chrono::steady_clock::now();
         if (EnsureCopy3D()) {
+            if (!copy3DSeen_) {
+                copy3DSeen_ = true;
+                copy3DSeenAt_ = now;
+            }
+            if (!AnimGraphBound(copy_.get())) {
+                if (now - copy3DSeenAt_ < kGraphBindGrace) {
+                    return;
+                }
+                if (ReloadDeadCopy()) {
+                    return;
+                }
+                logger::error("Portrait stage: animation graph of {:08X} has no body; it stays in T-pose", copyId_);
+            }
+            logger::info("Portrait stage: copy {:08X} 3D up after {} ms, bound after {} ms more ({} reloads)", copyId_,
+                std::chrono::duration_cast<std::chrono::milliseconds>(copy3DSeenAt_ - copyRequestedAt_).count(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - copy3DSeenAt_).count(), reloads_);
             OnCopyReady();
             return;
         }
-        if (std::chrono::steady_clock::now() - copyRequestedAt_ > kCopy3DTimeout) {
+        if (now - copyRequestedAt_ > kCopy3DTimeout) {
             FailCopy("clone 3D timed out");
         }
+    }
+
+    bool Stage::ReloadDeadCopy() {
+        if (reloads_ >= kMaxReloads) {
+            return false;
+        }
+        ++reloads_;
+        logger::warn("Portrait stage: animation graph of {:08X} has no body; reload {}", copyId_, reloads_);
+        RespawnCopy();
+        return true;
     }
 
     bool Stage::SpawnCopy(RE::Actor* target, std::string& error) {
@@ -378,11 +486,12 @@ namespace nffa::portrait {
         copy->EnableAI(false);
         copy->SetCollision(false);
         copy->SetScale(static_cast<float>(target->GetReferenceRuntimeData().refScale) / 100.0F);
-        // 3D is still loading on a worker thread: no rebuilds until TrySettleCloneAppearance.
-        SyncCloneBody(target, copy, /*mirrorOBody=*/true, /*allowRebuild=*/false);
-        CopyWornArmor(target, copy);
         TrackClone(copy);
         PlaceCopyInFront(copy);
+        // Load now, before the engine's own background load of this clone gets going. When both run, the
+        // animation graph can end up on the other body: T-pose for good. So nothing slow (morphs, gear)
+        // may come before this; OnCopyReady does those. Leaving it to the engine doesn't work either: its
+        // load wasn't done after 1.5 s.
         EnsureCopy3D();
         return true;
     }
@@ -575,6 +684,11 @@ namespace nffa::portrait {
             if (!armor || !seen.insert(armor->GetFormID()).second) {
                 continue;
             }
+            // Some outfits claim the shield slot too: never drop anything that covers the body.
+            if (hideShield_ && armor->IsShield() && !armor->HasPartOf(Slot::kBody)) {
+                logger::info("Portrait stage: left shield {:08X} off clone {:08X}", armor->GetFormID(), to->GetFormID());
+                continue;
+            }
             const auto counts = to->GetInventoryCounts();
             if (const auto it = counts.find(armor); it == counts.end() || it->second < 1) {
                 to->AddObjectToContainer(armor, nullptr, 1, nullptr);
@@ -722,25 +836,20 @@ namespace nffa::portrait {
         return softOk;
     }
 
-    const char* Stage::PoseName(Pose pose) {
-        switch (pose) {
-        case Pose::IdleStand:
-            return "IdleStand";
-        case Pose::IdleWarmHands:
-            return "IdleWarmHands";
-        case Pose::IdleStudy:
-            return "IdleStudy";
-        case Pose::IdleExamine:
-            return "IdleExamine";
-        case Pose::IdleGetAttention:
-            return "IdleGetAttention";
-        case Pose::IdleNervous:
-            return "IdleNervous";
-        case Pose::IdleNoteRead:
-            return "IdleNoteRead";
-        default:
-            return "IdleStand";
+    std::filesystem::path PoseConfigPath() {
+        return GameDir() / "Data" / "SKSE" / "Plugins" / "NFFAdventures" / "booth-poses.json";
+    }
+
+    const BoothPose& Stage::CurrentPose() const {
+        static const BoothPose stand{ .label = kBuiltinPoses[0].label };
+        return poseIndex_ < poses_.size() ? poses_[poseIndex_] : stand;
+    }
+
+    const char* Stage::PoseNote() const {
+        if (poseFailed_) {
+            return "This pose didn't play. Run Pandora, Nemesis or FNIS again";
         }
+        return CurrentPose().once ? "Plays once: hold Space to play it, release to freeze" : "";
     }
 
     const char* Stage::ExpressionName(Expression expression) {
@@ -776,13 +885,17 @@ namespace nffa::portrait {
         if (!Ready()) {
             return;
         }
-        ShowHints(TargetDisplayName(), ExpressionName(expression_), PoseName(pose_), live_);
+        ShowHints(TargetDisplayName(), ExpressionName(expression_), CurrentPose().label,
+            std::format("{} / {}", poseIndex_ + 1, poses_.size()), PoseNote(), live_);
     }
 
-    void Stage::SetPose(Pose pose) {
-        pose_ = pose;
+    void Stage::SetPose(std::size_t index) {
+        poseIndex_ = index;
         if (copyReady_) {
             ApplyPose();
+            if (!copyReady_) {
+                return;  // a fresh copy is loading; OnCopyReady finishes the job
+            }
             static_cast<void>(WriteExpression());
             RefreshHints();
         }
@@ -800,7 +913,8 @@ namespace nffa::portrait {
         if (!Ready()) {
             return;
         }
-        SetPose(CycleEnum(pose_, delta, static_cast<std::uint8_t>(Pose::Count)));
+        const int n = static_cast<int>(poses_.size());
+        SetPose(static_cast<std::size_t>(((static_cast<int>(poseIndex_) + delta) % n + n) % n));
     }
 
     void Stage::CycleExpression(int delta) {
@@ -864,17 +978,11 @@ namespace nffa::portrait {
     }
 
     RE::TESIdleForm* Stage::CurrentPoseIdle() const {
-        const char* editorId = nullptr;
-        for (const auto& def : kPoses) {
-            if (def.pose == pose_) {
-                editorId = def.editorId;
-                break;
-            }
-        }
-        if (!editorId) {
+        const auto& pose = CurrentPose();
+        if (pose.isEvent || pose.ref.empty()) {
             return nullptr;
         }
-        return RE::TESForm::LookupByEditorID<RE::TESIdleForm>(editorId);
+        return RE::TESForm::LookupByEditorID<RE::TESIdleForm>(pose.ref);
     }
 
     void Stage::EnsurePoseHeld() {
@@ -888,7 +996,8 @@ namespace nffa::portrait {
         // Re-PlayIdle only when another idle stole the slot. Same-idle replay stops loops (CK).
         if (have && have != want) {
             NFFA_DEBUG("Portrait: pose drifted (have={} want={}), reapplying", have->GetFormEditorID(),
-                PoseName(pose_));
+                CurrentPose().label);
+            playedIdle_ = nullptr;  // it has already ended
             ApplyPose();
         }
     }
@@ -957,84 +1066,168 @@ namespace nffa::portrait {
             return;
         }
 
-        const char* editorId = nullptr;
-        for (const auto& def : kPoses) {
-            if (def.pose == pose_) {
-                editorId = def.editorId;
-                break;
-            }
-        }
+        const auto& pose = CurrentPose();
+        auto* idle = CurrentPoseIdle();
+        poseFailed_ = false;
 
         // Sheathe so idles aren't fighting a combat-ready graph (current followers often drawn).
         copy->DrawWeaponMagicHands(false);
 
         WakeCloneAi();
+        if (!copyPosed_) {
+            copyPosed_ = true;
+            SettleAnim(kSettleBurstSteps);  // let a new graph reach its stance before the first pose
+        }
 
-        auto* process = copy->GetActorRuntimeData().currentProcess;
-        if (!editorId) {
-            StopPlayedIdle(editorId);
-            if (!live_) {
-                SettleAnim(kSettleBurstSteps);
-                FreezeClone();
-                RebindPhysics(copy, false);  // soft — full wipe kills the settled pose
-            } else {
-                copy->StopMoving(0.0F);
-            }
+        // Another event can follow an FNIS state directly; a vanilla idle or Stand needs it to end first.
+        const bool wantsEvent = !idle && pose.imported && !pose.ref.empty();
+        if (!wantsEvent && !StopPlayedEvent()) {
+            RespawnCopy();
             return;
         }
 
-        auto* idle = RE::TESForm::LookupByEditorID<RE::TESIdleForm>(editorId);
-        if (!idle || !process) {
-            logger::warn("Portrait pose {}: idle form missing or no AI process", editorId);
-            StopPlayedIdle(editorId);
-            if (!live_) {
-                SettleAnim(kSettleBurstSteps);
-                FreezeClone();
-                RebindPhysics(copy, false);
-            }
-            return;
-        }
-
-        // The graph drops most idle events while another idle is playing (PlayIdle still returns
-        // true), so the clone kept its old pose. Stop the old idle first. Never the same idle:
-        // replaying it would restart the loop.
-        if (playedIdle_ != idle) {
-            StopPlayedIdle(editorId);
-        }
-
-        bool played = process->PlayIdle(copy, idle, nullptr);
-        if (!played && !idle->animEventName.empty()) {
-            played = copy->NotifyAnimationGraph(idle->animEventName);
-            logger::warn("Portrait pose {}: PlayIdle failed, NotifyAnimationGraph({}) -> {}", editorId,
-                idle->animEventName.c_str(), played);
-        } else if (!played) {
-            logger::warn("Portrait pose {}: PlayIdle failed (no anim event)", editorId);
+        int settle = kSettleBurstSteps;
+        if (pose.ref.empty()) {
+            StopPlayedPose();
+        } else if (idle) {
+            PlayIdlePose(idle);
+        } else if (pose.imported) {
+            // Added by name and not an idle form counts as an event too.
+            PlayEventPose();
+            settle = kEventSettleSteps;
         } else {
-            NFFA_DEBUG("Portrait pose {}: PlayIdle ok", editorId);
-        }
-        if (played) {
-            playedIdle_ = idle;
+            logger::warn("Portrait pose {}: idle form missing", pose.ref);
+            StopPlayedPose();
         }
 
         if (!live_) {
-            SettleAnim(kSettleBurstSteps);
+            SettleAnim(settle);
             FreezeClone();
-            RebindPhysics(copy, false);
+            RebindPhysics(copy, false);  // soft: a full wipe kills the settled pose
         } else {
             copy->StopMoving(0.0F);
         }
     }
 
-    void Stage::StopPlayedIdle(const char* forPose) {
+    bool Stage::PlayHoldPose(RE::TESIdleForm* idle) {
+        auto* copy = copy_.get();
+        // Straight to the graph: PlayIdle says true even when the pose never starts (Arms Crossed, Bow Head).
+        std::int32_t leftHand = 0;
+        copy->GetGraphVariableInt("iLeftHandType", leftHand);
+        // Arms Crossed is refused from 10 up (shield, torch). Only this copy is changed.
+        const bool blocked = leftHand >= 10;
+        if (blocked) {
+            copy->SetGraphVariableInt("iLeftHandType", 0);
+        }
+        [[maybe_unused]] const auto before = UpperArmRotation(copy);
+        const bool played = copy->NotifyAnimationGraph(idle->animEventName);
+        SettleAnim(kHoldSettleSteps);
+        if (blocked) {
+            copy->SetGraphVariableInt("iLeftHandType", leftHand);
+        }
+        std::int32_t state = -1;
+        bool carrying = false;
+        copy->GetGraphVariableInt("iState", state);
+        copy->GetGraphVariableBool("isCarryItem", carrying);
+        logger::info("Portrait pose {}: {} -> {}, arm turned {:.0f} deg (iLeftHandType={} isCarryItem={} iState={})",
+            CurrentPose().label, idle->animEventName.c_str(), played, DegreesBetween(before, UpperArmRotation(copy)),
+            leftHand, carrying, state);
+        return played;
+    }
+
+    void Stage::PlayIdlePose(RE::TESIdleForm* idle) {
+        auto* copy = copy_.get();
+        const auto& name = CurrentPose().ref;
+        // The graph drops most idle events while another idle is playing (PlayIdle still returns
+        // true), so the clone kept its old pose. Stop the old one first. Never the same idle:
+        // replaying it would restart the loop.
+        if (playedIdle_ != idle) {
+            StopPlayedPose();
+        } else if (CurrentPose().holds) {
+            return;  // going live: it carries on
+        }
+
+        auto* process = copy->GetActorRuntimeData().currentProcess;
+        bool played = false;
+        if (CurrentPose().holds) {
+            played = PlayHoldPose(idle);
+        } else if (played = process && process->PlayIdle(copy, idle, nullptr); played) {
+            NFFA_DEBUG("Portrait pose {}: PlayIdle ok", name);
+        } else if (!idle->animEventName.empty()) {
+            played = copy->NotifyAnimationGraph(idle->animEventName);
+            logger::warn("Portrait pose {}: PlayIdle failed, NotifyAnimationGraph({}) -> {}", name,
+                idle->animEventName.c_str(), played);
+        } else {
+            logger::warn("Portrait pose {}: PlayIdle failed (no anim event)", name);
+        }
+        if (played) {
+            playedIdle_ = idle;
+            playedHolds_ = CurrentPose().holds;
+            playedStop_ = CurrentPose().stop;
+        }
+        poseFailed_ = !played;
+    }
+
+    void Stage::PlayEventPose() {
+        auto* copy = copy_.get();
+        const auto& pose = CurrentPose();
+        // Going live applies the pose again. A loop carries on. A one-shot is sent again in case it has
+        // ended, but the graph refuses an event for the state it is still in: then it carries on too.
+        if (playedEvent_ == pose.ref) {
+            if (pose.once) {
+                const bool replayed = copy->NotifyAnimationGraph(pose.ref);
+                NFFA_DEBUG("Portrait pose {}: {}", pose.ref, replayed ? "replayed" : "still playing, left alone");
+            }
+            return;
+        }
+        // FNIS states can follow each other directly, so only a vanilla idle has to end first.
+        if (playedIdle_) {
+            StopPlayedPose();
+        }
+        bool sent = copy->NotifyAnimationGraph(pose.ref);
+        if (!sent && !playedEvent_.empty() && StopPlayedEvent()) {
+            sent = copy->NotifyAnimationGraph(pose.ref);  // from standing this time
+        }
+        if (sent) {
+            NFFA_DEBUG("Portrait pose {}: event sent", pose.ref);
+            playedEvent_ = pose.ref;
+            return;
+        }
+        logger::warn("Portrait pose {}: the behavior graph refused the event (behaviors not rebuilt?)", pose.ref);
+        poseFailed_ = true;
+    }
+
+    bool Stage::StopPlayedEvent() {
+        auto* copy = copy_.get();
+        if (!copy || playedEvent_.empty()) {
+            return true;
+        }
+        // Back to standing the way animation mods do it. Never swap the clone for this: a fresh one often
+        // comes up with a dead graph.
+        const bool sent = copy->NotifyAnimationGraph("IdleForceDefaultState");
+        SettleAnim(kEventSettleSteps);
+        const bool bound = AnimGraphBound(copy);
+        NFFA_DEBUG("Portrait pose {}: IdleForceDefaultState after {} -> {}, graph bound={}", CurrentPose().label,
+            playedEvent_, sent, bound);
+        if (sent && bound) {
+            playedEvent_.clear();
+            return true;
+        }
+        return false;
+    }
+
+    void Stage::StopPlayedPose() {
         auto* copy = copy_.get();
         if (!copy || !playedIdle_) {
             return;
         }
-        // Plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never records the
-        // clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
-        const bool sent = copy->NotifyAnimationGraph("IdleStop");
-        SettleAnim(kStopIdleSteps);
-        NFFA_DEBUG("Portrait pose {}: IdleStop after {} -> {}", forPose ? forPose : "IdleStand",
+        // Vanilla idles: plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never
+        // records the clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
+        // FNIS states ignore it: see StopPlayedEvent.
+        // An offset idle (Arms Crossed) only ends on its own event.
+        const bool sent = copy->NotifyAnimationGraph(playedStop_);
+        SettleAnim(playedHolds_ ? kHoldStopSteps : kStopIdleSteps);
+        NFFA_DEBUG("Portrait pose {}: {} after {} -> {}", CurrentPose().label, playedStop_,
             playedIdle_->GetFormEditorID(), sent);
         playedIdle_ = nullptr;
     }
@@ -1076,6 +1269,18 @@ namespace nffa::portrait {
             if (auto* map = RE::ControlMap::GetSingleton(); map && map->IsMovementControlsEnabled()) {
                 map->ToggleControls(kLockFlags, false, true);
                 logger::info("Portrait stage: controls came back on during the booth; locked again");
+            }
+        }
+        // The engine's own load may finish late and take the graph away again.
+        if (boundChecks_ < kBoundCheckTicks) {
+            ++boundChecks_;
+            if (!AnimGraphBound(copy_.get())) {
+                boundChecks_ = kBoundCheckTicks;
+                if (ReloadDeadCopy()) {
+                    return;
+                }
+            } else if (boundChecks_ == kBoundCheckTicks) {
+                reloads_ = 0;  // healthy: a later clone gets its own tries. Any earlier could reload forever
             }
         }
         // Keep the subject in the player's current look so mouse aim picks the background.
@@ -1301,20 +1506,36 @@ namespace nffa::portrait {
         }
         const auto id = copy->GetFormID();
         // Give the engine time to drop a disabled actor from processing before deleting it.
-        std::thread([this, copy = std::move(copy), id]() mutable {
+        QueueSetDelete(std::move(copy), id, 0);
+    }
+
+    void Stage::QueueSetDelete(RE::NiPointer<RE::Actor> copy, RE::FormID id, int waits) {
+        std::thread([this, copy = std::move(copy), id, waits]() mutable {
             std::this_thread::sleep_for(kCopySetDeleteDelay);
             auto* tasks = SKSE::GetTaskInterface();
             if (!tasks) {
                 return;
             }
-            tasks->AddTask([this, copy = std::move(copy), id]() mutable {
+            tasks->AddTask([this, copy = std::move(copy), id, waits]() mutable {
                 if (!copy || copy->IsDeleted()) {
                     ForgetClone(copy.get());
                     return;
                 }
+                if (StillProcessed(copy.get())) {
+                    if (waits == 0) {
+                        logger::info("Portrait stage: copy {:08X} is still being processed; delete waits", id);
+                    }
+                    if (waits < kMaxDeleteWaits) {
+                        QueueSetDelete(std::move(copy), id, waits + 1);
+                    } else {
+                        // Stays tracked and disabled; OnSave removes it.
+                        logger::warn("Portrait stage: copy {:08X} never left processing; left disabled", id);
+                    }
+                    return;
+                }
                 copy->SetDelete(true);
                 ForgetClone(copy.get());
-                logger::info("Portrait stage: deleted copy {:08X}", id);
+                logger::info("Portrait stage: deleted copy {:08X} after {} extra waits", id, waits);
             });
         }).detach();
     }
@@ -1495,22 +1716,7 @@ namespace nffa::portrait {
                 copy->Disable();
                 logger::info("Portrait stage: disabled copy {:08X}, delete in {}ms", id,
                              std::chrono::duration_cast<std::chrono::milliseconds>(kCopySetDeleteDelay).count());
-                std::thread([this, copy = std::move(copy), id]() mutable {
-                    std::this_thread::sleep_for(kCopySetDeleteDelay);
-                    auto* tasks2 = SKSE::GetTaskInterface();
-                    if (!tasks2) {
-                        return;
-                    }
-                    tasks2->AddTask([this, copy = std::move(copy), id]() mutable {
-                        if (!copy || copy->IsDeleted()) {
-                            ForgetClone(copy.get());
-                            return;
-                        }
-                        copy->SetDelete(true);
-                        ForgetClone(copy.get());
-                        logger::info("Portrait stage: deleted copy {:08X}", id);
-                    });
-                }).detach();
+                QueueSetDelete(std::move(copy), id, 0);
             });
         }).detach();
     }
@@ -1569,6 +1775,9 @@ namespace nffa::portrait {
             Notify("Could not start portrait capture");
             return false;
         }
+        shotImportedPose_ = CurrentPose().imported && !poseFailed_;
+        shotPose_ = CurrentPose();
+        shotExpression_ = expression_;
         return true;
     }
 
