@@ -91,6 +91,7 @@ function setTab(tab) {
   document.querySelectorAll('.center-pane').forEach(p => {
     p.classList.toggle('active', p.id === 'pane-' + tab);
   });
+  if (tab === 'config') openPoses();
   syncStagingVisibility();
 }
 
@@ -165,6 +166,7 @@ document.getElementById('btnReset').onclick = (e) => {
   if (confirmClick(e.currentTarget, 'Click again to reset everything')) call('resetAll', '');
 };
 bindMutChanceControls();
+bindPoses();
 (() => {
   const tog = document.getElementById('togTrackSera');
   if (!tog) return;

@@ -5,6 +5,7 @@
 #include "portrait/BodySync.h"
 #include "portrait/BoothUi.h"
 #include "portrait/Capture.h"
+#include "portrait/Settings.h"
 #include "portrait/SmpPhysics.h"
 #include "portrait/Stem.h"
 
@@ -115,30 +116,12 @@ namespace nffa::portrait {
         constexpr int kSettleBurstSteps = 12;  // brief AI-on settle when not holding Space
         constexpr int kLiveAnimSteps = 1;      // ~realtime while Space held
         constexpr int kStopIdleSteps = 45;     // ~0.75 s: Warm Hands exits slowly, next idle is dropped
+        constexpr int kEventSettleSteps = 60;  // FNIS states blend in over 0.6 s; don't freeze mid-blend
         constexpr float kSettleStep = 1.0F / 60.0F;
         constexpr int kSmpRebindEvery = 12;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
         using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
-
-        struct PoseDef {
-            Pose pose;
-            const char* editorId;  // TESIdleForm editor ID; nullptr = stop the idle and just stand
-        };
-
-        // IdleStand plays no idle: ApplyPose sends IdleStop to end the one we played. Not
-        // IdleStop_Loose (PlayIdle always failed, 0.34.27 logs) and not IdleForceDefaultState
-        // (its idle needs IsExitingInstant, and the raw event left clones in T-pose, 0.52.17).
-        // Soft SMP rebind after pose — full DynamicHDT reload was wiping bones right after PlayIdle.
-        constexpr PoseDef kPoses[] = {
-            { Pose::IdleStand, nullptr },
-            { Pose::IdleWarmHands, "IdleWarmHands" },
-            { Pose::IdleStudy, "IdleStudy" },
-            { Pose::IdleExamine, "IdleExamine" },
-            { Pose::IdleGetAttention, "IdleGetAttention" },
-            { Pose::IdleNervous, "IdleNervous" },
-            { Pose::IdleNoteRead, "IdleNoteRead" },
-        };
 
         struct ExpressionDef {
             Expression expression;
@@ -226,8 +209,15 @@ namespace nffa::portrait {
         targetId_ = real->GetFormID();
         lastTargetId_ = targetId_;
         copyReady_ = false;
-        pose_ = Pose::IdleStand;
+        std::string poseError;
+        poses_ = BoothPoseList(LoadPoseConfig(PoseConfigPath(), &poseError));
+        if (!poseError.empty()) {
+            logger::warn("booth-poses.json unreadable ({}); using the built-in poses", poseError);
+        }
+        poseIndex_ = 0;
+        poseFailed_ = false;
         playedIdle_ = nullptr;
+        playedEvent_.clear();
         expression_ = Expression::Neutral;
         live_ = false;
         faceGenReady_ = false;
@@ -284,7 +274,7 @@ namespace nffa::portrait {
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
         expression_ = Expression::Neutral;
-        pose_ = Pose::IdleStand;
+        poseIndex_ = 0;
         ForceUnlockControls();
     }
 
@@ -722,25 +712,20 @@ namespace nffa::portrait {
         return softOk;
     }
 
-    const char* Stage::PoseName(Pose pose) {
-        switch (pose) {
-        case Pose::IdleStand:
-            return "IdleStand";
-        case Pose::IdleWarmHands:
-            return "IdleWarmHands";
-        case Pose::IdleStudy:
-            return "IdleStudy";
-        case Pose::IdleExamine:
-            return "IdleExamine";
-        case Pose::IdleGetAttention:
-            return "IdleGetAttention";
-        case Pose::IdleNervous:
-            return "IdleNervous";
-        case Pose::IdleNoteRead:
-            return "IdleNoteRead";
-        default:
-            return "IdleStand";
+    std::filesystem::path PoseConfigPath() {
+        return GameDir() / "Data" / "SKSE" / "Plugins" / "NFFAdventures" / "booth-poses.json";
+    }
+
+    const BoothPose& Stage::CurrentPose() const {
+        static const BoothPose stand{ .label = kBuiltinPoses[0].label };
+        return poseIndex_ < poses_.size() ? poses_[poseIndex_] : stand;
+    }
+
+    const char* Stage::PoseNote() const {
+        if (poseFailed_) {
+            return "This pose didn't play. Run Pandora, Nemesis or FNIS again";
         }
+        return CurrentPose().once ? "Plays once: hold Space to replay it, release to freeze" : "";
     }
 
     const char* Stage::ExpressionName(Expression expression) {
@@ -776,11 +761,11 @@ namespace nffa::portrait {
         if (!Ready()) {
             return;
         }
-        ShowHints(TargetDisplayName(), ExpressionName(expression_), PoseName(pose_), live_);
+        ShowHints(TargetDisplayName(), ExpressionName(expression_), CurrentPose().label, PoseNote(), live_);
     }
 
-    void Stage::SetPose(Pose pose) {
-        pose_ = pose;
+    void Stage::SetPose(std::size_t index) {
+        poseIndex_ = index;
         if (copyReady_) {
             ApplyPose();
             static_cast<void>(WriteExpression());
@@ -800,7 +785,8 @@ namespace nffa::portrait {
         if (!Ready()) {
             return;
         }
-        SetPose(CycleEnum(pose_, delta, static_cast<std::uint8_t>(Pose::Count)));
+        const int n = static_cast<int>(poses_.size());
+        SetPose(static_cast<std::size_t>(((static_cast<int>(poseIndex_) + delta) % n + n) % n));
     }
 
     void Stage::CycleExpression(int delta) {
@@ -864,17 +850,11 @@ namespace nffa::portrait {
     }
 
     RE::TESIdleForm* Stage::CurrentPoseIdle() const {
-        const char* editorId = nullptr;
-        for (const auto& def : kPoses) {
-            if (def.pose == pose_) {
-                editorId = def.editorId;
-                break;
-            }
-        }
-        if (!editorId) {
+        const auto& pose = CurrentPose();
+        if (pose.isEvent || pose.ref.empty()) {
             return nullptr;
         }
-        return RE::TESForm::LookupByEditorID<RE::TESIdleForm>(editorId);
+        return RE::TESForm::LookupByEditorID<RE::TESIdleForm>(pose.ref);
     }
 
     void Stage::EnsurePoseHeld() {
@@ -888,7 +868,7 @@ namespace nffa::portrait {
         // Re-PlayIdle only when another idle stole the slot. Same-idle replay stops loops (CK).
         if (have && have != want) {
             NFFA_DEBUG("Portrait: pose drifted (have={} want={}), reapplying", have->GetFormEditorID(),
-                PoseName(pose_));
+                CurrentPose().label);
             ApplyPose();
         }
     }
@@ -957,86 +937,101 @@ namespace nffa::portrait {
             return;
         }
 
-        const char* editorId = nullptr;
-        for (const auto& def : kPoses) {
-            if (def.pose == pose_) {
-                editorId = def.editorId;
-                break;
-            }
-        }
+        const auto& pose = CurrentPose();
+        poseFailed_ = false;
 
         // Sheathe so idles aren't fighting a combat-ready graph (current followers often drawn).
         copy->DrawWeaponMagicHands(false);
 
         WakeCloneAi();
 
-        auto* process = copy->GetActorRuntimeData().currentProcess;
-        if (!editorId) {
-            StopPlayedIdle(editorId);
-            if (!live_) {
-                SettleAnim(kSettleBurstSteps);
-                FreezeClone();
-                RebindPhysics(copy, false);  // soft — full wipe kills the settled pose
-            } else {
-                copy->StopMoving(0.0F);
-            }
-            return;
-        }
-
-        auto* idle = RE::TESForm::LookupByEditorID<RE::TESIdleForm>(editorId);
-        if (!idle || !process) {
-            logger::warn("Portrait pose {}: idle form missing or no AI process", editorId);
-            StopPlayedIdle(editorId);
-            if (!live_) {
-                SettleAnim(kSettleBurstSteps);
-                FreezeClone();
-                RebindPhysics(copy, false);
-            }
-            return;
-        }
-
-        // The graph drops most idle events while another idle is playing (PlayIdle still returns
-        // true), so the clone kept its old pose. Stop the old idle first. Never the same idle:
-        // replaying it would restart the loop.
-        if (playedIdle_ != idle) {
-            StopPlayedIdle(editorId);
-        }
-
-        bool played = process->PlayIdle(copy, idle, nullptr);
-        if (!played && !idle->animEventName.empty()) {
-            played = copy->NotifyAnimationGraph(idle->animEventName);
-            logger::warn("Portrait pose {}: PlayIdle failed, NotifyAnimationGraph({}) -> {}", editorId,
-                idle->animEventName.c_str(), played);
-        } else if (!played) {
-            logger::warn("Portrait pose {}: PlayIdle failed (no anim event)", editorId);
+        int settle = kSettleBurstSteps;
+        if (pose.ref.empty()) {
+            StopPlayedPose();
+        } else if (auto* idle = CurrentPoseIdle()) {
+            PlayIdlePose(idle);
+        } else if (pose.imported) {
+            // Added by name and not an idle form counts as an event too.
+            PlayEventPose();
+            settle = kEventSettleSteps;
         } else {
-            NFFA_DEBUG("Portrait pose {}: PlayIdle ok", editorId);
-        }
-        if (played) {
-            playedIdle_ = idle;
+            logger::warn("Portrait pose {}: idle form missing", pose.ref);
+            StopPlayedPose();
         }
 
         if (!live_) {
-            SettleAnim(kSettleBurstSteps);
+            SettleAnim(settle);
             FreezeClone();
-            RebindPhysics(copy, false);
+            RebindPhysics(copy, false);  // soft: a full wipe kills the settled pose
         } else {
             copy->StopMoving(0.0F);
         }
     }
 
-    void Stage::StopPlayedIdle(const char* forPose) {
+    void Stage::PlayIdlePose(RE::TESIdleForm* idle) {
         auto* copy = copy_.get();
-        if (!copy || !playedIdle_) {
+        const auto& name = CurrentPose().ref;
+        // The graph drops most idle events while another idle is playing (PlayIdle still returns
+        // true), so the clone kept its old pose. Stop the old one first. Never the same idle:
+        // replaying it would restart the loop.
+        if (playedIdle_ != idle) {
+            StopPlayedPose();
+        }
+
+        auto* process = copy->GetActorRuntimeData().currentProcess;
+        bool played = process && process->PlayIdle(copy, idle, nullptr);
+        if (played) {
+            NFFA_DEBUG("Portrait pose {}: PlayIdle ok", name);
+        } else if (!idle->animEventName.empty()) {
+            played = copy->NotifyAnimationGraph(idle->animEventName);
+            logger::warn("Portrait pose {}: PlayIdle failed, NotifyAnimationGraph({}) -> {}", name,
+                idle->animEventName.c_str(), played);
+        } else {
+            logger::warn("Portrait pose {}: PlayIdle failed (no anim event)", name);
+        }
+        if (played) {
+            playedIdle_ = idle;
+        }
+        poseFailed_ = !played;
+    }
+
+    void Stage::PlayEventPose() {
+        auto* copy = copy_.get();
+        const auto& pose = CurrentPose();
+        // Going live applies the pose again. A loop carries on; a one-shot has ended by now, so it replays.
+        if (playedEvent_ == pose.ref && !pose.once) {
             return;
         }
-        // Plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never records the
-        // clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
-        const bool sent = copy->NotifyAnimationGraph("IdleStop");
+        // FNIS states can follow each other directly, so only a vanilla idle has to end first.
+        if (playedIdle_) {
+            StopPlayedPose();
+        }
+        if (copy->NotifyAnimationGraph(pose.ref)) {
+            NFFA_DEBUG("Portrait pose {}: event sent", pose.ref);
+            playedEvent_ = pose.ref;
+            return;
+        }
+        logger::warn("Portrait pose {}: the behavior graph refused the event (behaviors not rebuilt?)", pose.ref);
+        StopPlayedPose();
+        poseFailed_ = true;
+    }
+
+    void Stage::StopPlayedPose() {
+        auto* copy = copy_.get();
+        if (!copy || (!playedIdle_ && playedEvent_.empty())) {
+            return;
+        }
+        // Vanilla idles: plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never
+        // records the clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
+        // FNIS states: IdleForceDefaultState is the only exit they have. Never send it after a vanilla
+        // idle: that left clones in T-pose (0.52.17).
+        const char* stop = playedIdle_ ? "IdleStop" : "IdleForceDefaultState";
+        const bool sent = copy->NotifyAnimationGraph(stop);
         SettleAnim(kStopIdleSteps);
-        NFFA_DEBUG("Portrait pose {}: IdleStop after {} -> {}", forPose ? forPose : "IdleStand",
-            playedIdle_->GetFormEditorID(), sent);
+        NFFA_DEBUG("Portrait pose {}: {} after {} -> {}", CurrentPose().label, stop,
+            playedIdle_ ? playedIdle_->GetFormEditorID() : playedEvent_.c_str(), sent);
         playedIdle_ = nullptr;
+        playedEvent_.clear();
     }
 
     void Stage::SettleAnim(int steps) {
@@ -1569,6 +1564,7 @@ namespace nffa::portrait {
             Notify("Could not start portrait capture");
             return false;
         }
+        shotImportedPose_ = CurrentPose().imported && !poseFailed_;
         return true;
     }
 

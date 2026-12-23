@@ -1,3 +1,7 @@
+Version: 0.53.0
+New: Choose which poses the photo booth offers. On the board, open Config and look under Photo booth poses. You can turn off any of the built-in ones
+New: Use animations from your other mods as photo booth poses. Scan finds the ones made for FNIS, Nemesis or Pandora, and you pick the ones you want
+
 Version: 0.52.19
 Fix: Every pose in the photo booth now plays. Before, most poses left the follower in the pose they were already in
 Fix: The photo booth's standing pose is now a plain stance, instead of a copy of Warm Hands

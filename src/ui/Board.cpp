@@ -22,7 +22,10 @@
 #include "portrait/BoothUi.h"
 #include "portrait/History.h"
 #include "portrait/Portrait.h"
+#include "portrait/PoseConfig.h"
+#include "portrait/PoseScan.h"
 #include "portrait/Settings.h"
+#include "portrait/Stage.h"
 #include "portrait/Stem.h"
 
 #include "magelight/MagelightUI_Mod.h"
@@ -70,6 +73,71 @@ namespace nffa::ui {
             const auto script = std::format(
                 "window.__nffa && window.__nffa.setPortraits && window.__nffa.setPortraits({})",
                 DumpJson(PortraitListJson(stem)));
+            g_mod.v4()->InvokeJS(g_view, script.c_str());
+        }
+
+        std::vector<portrait::PoseMod> InstalledPoses() {
+            return portrait::ScanFnisLists(
+                portrait::GameDir() / "Data" / "meshes" / "actors" / "character" / "animations");
+        }
+
+        void PushBoothPoses() {
+            if (!g_view || !g_mod.v4()) {
+                return;
+            }
+            const auto config = portrait::LoadPoseConfig(portrait::PoseConfigPath());
+            std::unordered_set<std::string> installed;
+            if (!config.poses.empty()) {
+                for (const auto& mod : InstalledPoses()) {
+                    for (const auto& pose : mod.poses) {
+                        installed.insert(portrait::PoseId(mod.name, pose.event));
+                    }
+                }
+            }
+            nlohmann::json j;
+            j["builtins"] = nlohmann::json::array();
+            for (std::size_t i = 0; i < portrait::kBuiltinPoses.size(); ++i) {
+                const auto& pose = portrait::kBuiltinPoses[i];
+                j["builtins"].push_back({ { "id", pose.id }, { "label", pose.label }, { "enabled", config.builtins[i] } });
+            }
+            j["poses"] = portrait::PoseConfigToJson(config)["poses"];
+            for (auto& row : j["poses"]) {
+                // Poses added by name have no list to check against.
+                row["missing"] = row["source"] != "" && !installed.contains(row["id"].get<std::string>());
+            }
+            const auto script = std::format(
+                "window.__nffa && window.__nffa.setBoothPoses && window.__nffa.setBoothPoses({})", DumpJson(j));
+            g_mod.v4()->InvokeJS(g_view, script.c_str());
+        }
+
+        void PushPoseScan() {
+            if (!g_view || !g_mod.v4()) {
+                return;
+            }
+            nlohmann::json mods = nlohmann::json::array();
+            std::size_t total = 0;
+            for (const auto& mod : InstalledPoses()) {
+                nlohmann::json poses = nlohmann::json::array();
+                for (const auto& pose : mod.poses) {
+                    // Only the flags that are set: a large load order lists thousands of these.
+                    nlohmann::json row{ { "event", pose.event } };
+                    if (pose.once) {
+                        row["once"] = true;
+                    }
+                    if (pose.object) {
+                        row["object"] = true;
+                    }
+                    if (pose.moves) {
+                        row["moves"] = true;
+                    }
+                    poses.push_back(std::move(row));
+                }
+                total += mod.poses.size();
+                mods.push_back({ { "mod", mod.name }, { "poses", std::move(poses) } });
+            }
+            logger::info("Booth pose scan: {} animations in {} mods", total, mods.size());
+            const auto script = std::format(
+                "window.__nffa && window.__nffa.setPoseScan && window.__nffa.setPoseScan({})", DumpJson(mods));
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
@@ -961,6 +1029,25 @@ namespace nffa::ui {
                         Notify(error.empty() ? "Could not capture portrait" : error);
                     }
                 });
+                return;
+            }
+            if (cmd == "listBoothPoses") {
+                PushBoothPoses();
+                return;
+            }
+            if (cmd == "scanBoothPoses") {
+                PushPoseScan();
+                return;
+            }
+            if (cmd == "saveBoothPoses") {
+                // No push after a good save: the page may already be ahead of this one.
+                const auto j = nlohmann::json::parse(req.text, nullptr, false);
+                if (!j.is_object() ||
+                    !portrait::SavePoseConfig(portrait::PoseConfigPath(), portrait::PoseConfigFromJson(j))) {
+                    logger::error("Could not save {}", portrait::PoseConfigPath().string());
+                    Notify("Could not save the booth poses");
+                    PushBoothPoses();
+                }
                 return;
             }
             if (cmd == "listPortraits") {

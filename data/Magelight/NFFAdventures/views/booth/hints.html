@@ -29,6 +29,8 @@
   .status b { color:var(--accent); font-weight:600; }
   .status .live { color:#7ec87e; }
   .status .frozen { color:var(--muted); }
+  .note { margin-top:4px; }
+  .note:empty { display:none; }
   .keys { margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
   .key {
     background:#2a241c; border:1px solid #4a4030; border-radius:4px;
@@ -42,7 +44,8 @@
   <div class="banner">
     <h1 id="title">Portrait booth</h1>
     <p>Look to pick the background — the subject stays in frame. Hold Space while changing pose/expression.</p>
-    <p class="status" id="status"><b>Neutral</b> · IdleStand · <span class="frozen">Frozen</span></p>
+    <p class="status" id="status"><b>Neutral</b> · Stand · <span class="frozen">Frozen</span></p>
+    <p class="note" id="note"></p>
     <div class="keys">
       <span class="key"><b>Mouse</b> aim</span>
       <span class="key"><b>Hold Space</b> live</span>
@@ -53,19 +56,24 @@
     </div>
   </div>
 <script>
+// Pose labels are typed by the player.
+function esc(s) {
+  return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+}
 window.__nffaBoothHints = {
   setGuide(opts) {
     const name = opts && opts.name ? opts.name : '';
     document.getElementById('title').textContent =
       name ? ('Portrait — ' + name) : 'Portrait booth';
     const expression = opts && opts.expression ? opts.expression : 'Neutral';
-    const pose = opts && opts.pose ? opts.pose : 'IdleStand';
+    const pose = opts && opts.pose ? opts.pose : 'Stand';
     const live = !!(opts && opts.live);
     const mode = live
       ? '<span class="live">Live</span>'
       : '<span class="frozen">Frozen</span>';
     document.getElementById('status').innerHTML =
-      '<b>' + expression + '</b> · ' + pose + ' · ' + mode;
+      '<b>' + esc(expression) + '</b> · ' + esc(pose) + ' · ' + mode;
+    document.getElementById('note').textContent = (opts && opts.note) || '';
     const frac = opts && typeof opts.mugshotFraction === 'number' ? opts.mugshotFraction : 0.30;
     const clamped = Math.min(1, Math.max(0.05, frac));
     document.documentElement.style.setProperty('--ring', (clamped * 100) + 'vh');

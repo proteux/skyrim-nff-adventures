@@ -335,6 +335,31 @@
             <p class="hint">Auto = catalog default. Off = never. Solo = only this outcome.</p>
             <div class="hist-scroll config-mut-weights" id="configMutWeights"></div>
           </div>
+          <div class="config-section" id="configPoses">
+            <div class="frame-title">Photo booth poses <span class="sub" id="poseCount"></span></div>
+            <p class="hint">Tick the poses you want in the booth. You can also add animations from mods made for FNIS, Nemesis or Pandora.</p>
+            <div class="pose-builtins" id="poseBuiltins"><span class="hint">Loading…</span></div>
+            <div class="config-mut-weights-head">
+              <span class="frame-title">Imported</span>
+              <div class="config-mut-weights-tools">
+                <input class="hist-search" id="poseAddName" type="text" placeholder="Event or idle name…" autocomplete="off"/>
+                <button type="button" class="btn ghost" id="poseAddBtn">Add</button>
+                <button type="button" class="btn ghost" id="poseScanBtn">Scan installed animations</button>
+              </div>
+            </div>
+            <div class="hist-scroll pose-list" id="poseList"></div>
+            <div class="pose-scan" id="poseScan" hidden>
+              <div class="config-mut-weights-head">
+                <span class="frame-title">Installed animations</span>
+                <div class="config-mut-weights-tools">
+                  <input class="hist-search" id="poseScanSearch" type="search" placeholder="Filter by mod or name…" autocomplete="off"/>
+                  <button type="button" class="btn ghost" id="poseScanClose">Close</button>
+                </div>
+              </div>
+              <p class="hint">Furniture and paired animations are left out. Some mods list scene animations as normal ones, so they can still show up here.</p>
+              <div class="hist-scroll pose-list" id="poseScanMods"></div>
+            </div>
+          </div>
           <div class="config-section">
             <div class="frame-title">Installed plugins</div>
             <div class="hist-scroll">
@@ -653,6 +678,7 @@
 <script src="js/reports.js"></script>
 <script src="js/history.js"></script>
 <script src="js/config.js"></script>
+<script src="js/poses.js"></script>
 <script src="js/filters.js"></script>
 <script src="js/bridge.js"></script>
 <script src="js/main.js"></script>

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "portrait/PoseConfig.h"
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -10,17 +12,8 @@
 #include <vector>
 
 namespace nffa::portrait {
-    // Standing idle presets on the clone only (no Magelight required).
-    enum class Pose : std::uint8_t {
-        IdleStand = 0,
-        IdleWarmHands,
-        IdleStudy,
-        IdleExamine,
-        IdleGetAttention,
-        IdleNervous,
-        IdleNoteRead,
-        Count
-    };
+    // The player's pose choices, written by the board's Config tab.
+    std::filesystem::path PoseConfigPath();
 
     // FaceGen Mood* overrides on the clone.
     enum class Expression : std::uint8_t {
@@ -72,16 +65,17 @@ namespace nffa::portrait {
         // Re-enable Movement/Activate/Fighting even if End's early-return skipped LeaveScene.
         void ForceUnlockControls();
 
-        void SetPose(Pose pose);
+        void SetPose(std::size_t index);
         void SetExpression(Expression expression);
         void CyclePose(int delta);
         void CycleExpression(int delta);
         void SetLive(bool live);  // hold-Space: AI on + settle while world time runs
 
-        [[nodiscard]] Pose CurrentPose() const { return pose_; }
+        [[nodiscard]] const BoothPose& CurrentPose() const;
+        // The last photo taken used an imported pose. Outlives End, for the review.
+        [[nodiscard]] bool ShotUsedImportedPose() const { return shotImportedPose_; }
         [[nodiscard]] Expression CurrentExpression() const { return expression_; }
 
-        [[nodiscard]] static const char* PoseName(Pose pose);
         [[nodiscard]] static const char* ExpressionName(Expression expression);
 
         [[nodiscard]] std::string TargetDisplayName() const;
@@ -120,9 +114,12 @@ namespace nffa::portrait {
         void WakeCloneAi();
         void FreezeClone();  // AI off only — does not freeze world time
         void PinDoNothing();  // stop package pathing without EvaluatePackage(reset)
-        [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;
+        void PlayIdlePose(RE::TESIdleForm* idle);
+        void PlayEventPose();
+        [[nodiscard]] const char* PoseNote() const;  // extra hint line; empty = none
+        [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;  // null for events and Stand
         void EnsurePoseHeld();  // re-PlayIdle only if a different idle stole the slot
-        void StopPlayedIdle(const char* forPose);  // IdleStop + settle if we played an idle
+        void StopPlayedPose();  // back to standing + settle, if we played anything
         void SettleAnim(int steps);
         void BoothTick();
         void FaceSubject(bool forcePlace);
@@ -148,8 +145,13 @@ namespace nffa::portrait {
         bool cloneFaceRepairDone_ = false;
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
-        Pose pose_ = Pose::IdleStand;
-        RE::TESIdleForm* playedIdle_ = nullptr;  // last idle PlayIdle accepted on this clone
+        std::vector<BoothPose> poses_;  // from booth-poses.json, read on Begin
+        std::size_t poseIndex_ = 0;
+        bool poseFailed_ = false;
+        bool shotImportedPose_ = false;
+        // What this clone is playing: an idle form, an animation event, or neither.
+        RE::TESIdleForm* playedIdle_ = nullptr;
+        std::string playedEvent_;
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;

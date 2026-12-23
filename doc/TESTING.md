@@ -230,6 +230,11 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Conflicting pairs don’t stack (opposite body directions; vamp vs were / washes; opposing zeals)
 - [x] Portrait booth clone shows current hair / overlays / morphs
 - [ ] Portrait booth clone shows MTF tattoos (NiOverride textures + live alpha/tint)
+- [ ] Config → Photo booth poses: scan lists FNIS mods with nothing ticked; import a looping one (`mzinBatheA4_S0`), turn off two built-ins, close and reopen the board: choices kept
+- [ ] Booth: the turned-off poses are gone and the imported one plays and holds. From it, go to Stand, a built-in and another imported pose: no T-pose, no leftover prop
+- [ ] Booth: a pose marked `once` replays each time Space is held, and freezes where it is released
+- [ ] Add a made-up name in Config: the booth shows "This pose didn't play" and the next pose still works
+- [ ] Every pose off: the booth offers only Stand. Accepting a photo in an imported pose adds 1 to `boothCustomPosePhotos` (History → Stats)
 - [ ] Photo with HDR Display on (Open Shaders or Community Shaders) matches the screen, not washed out; log says `Portrait frame format 24: HDR`
 - [ ] Photo with HDR Display off, settings saved, looks as before; log says `SDR`
 - [ ] Second mutation on same return (~12%) when not Solo’d

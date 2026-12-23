@@ -44,6 +44,19 @@ NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) 
 5. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera for the haul chest — take everything to settle, or sell the leftovers. **Track Sera on the map** (left rail) puts a quest marker on her.
 6. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** looks for the background (subject stays framed facing you), **hold Space** for live pose/expression settle, **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Q** to cancel, then Retake/Accept (Esc on the review screen discards). The **Adventures: Photo Booth** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
 
+### Photo booth poses
+
+Board → **Config** → **Photo booth poses** sets what **,** / **.** goes through. Changes save as you make them.
+
+- Untick any of the seven built-in poses you don't want. With everything off, the booth uses Stand.
+- **Scan installed animations** lists animations from your other mods (anything with an FNIS list, so FNIS, Nemesis and Pandora mods). Tick the ones you want. Nothing is added by itself. Some mods list scene animations as normal ones, so check what you add.
+- **Add** takes the name of an animation event or idle that the scan doesn't show.
+- Imported poses can be renamed, reordered, turned off or removed.
+
+If a pose doesn't play, run Pandora, Nemesis or FNIS again: the game only knows animations that were installed when it last ran. A pose marked **once** plays through and stops, so hold Space to replay it and release at the moment you want.
+
+Your choices are saved in `Data/SKSE/Plugins/NFFAdventures/booth-poses.json`. Updates don't touch it.
+
 ## Roguelike effects
 
 On mission complete (not recall), each party member may pick up a permanent change — scars, vices, trophies, rare themes, and the like. Chance of *any* effect:
