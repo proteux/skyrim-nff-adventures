@@ -204,7 +204,8 @@
   display: flex; gap: 6px; height: 78px; flex-shrink: 0;
 }
 .phase-track .seg {
-  position: relative; flex: 1 1 0; min-width: 0;
+  /* Width follows the hours, but never below the label and time (short legs clipped them). */
+  position: relative; flex: 1 1 0; min-width: max-content;
   border-radius: 8px; overflow: hidden;
   background: rgba(var(--frost-rgb), 0.08);
   border: 1px solid rgba(var(--frost-rgb), 0.18);
