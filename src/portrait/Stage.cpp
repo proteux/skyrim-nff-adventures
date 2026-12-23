@@ -28,6 +28,10 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
+        constexpr auto kGraphBindGrace = 500ms;   // 3D is up but the animation graph has no bones yet
+        constexpr int kMaxReloads = 2;            // fresh clones to try when one comes up with a dead graph
+        constexpr int kBoundCheckTicks = 120;     // and keep checking this long after it is ready
+        constexpr int kMaxDeleteWaits = 20;       // x kCopySetDeleteDelay
         // Audio thread still tracks NiAVObject followers after cull; 500ms alone was not
         // enough (Neisa / Adventurer AV at SkyrimSE+0CB5C5E / +0CB5C61).
         constexpr auto kCopyDeleteDelay = 1500ms;   // after StopMovingSound + cull
@@ -41,6 +45,34 @@ namespace nffa::portrait {
         RE::TESFaction* PortraitCloneFaction() {
             auto* data = RE::TESDataHandler::GetSingleton();
             return data ? data->LookupForm<RE::TESFaction>(kPortraitCloneFac, kEsp) : nullptr;
+        }
+
+        // False = T-pose for good: the graph takes every event but drives no bones (seen on Sera's clones).
+        bool AnimGraphBound(RE::Actor* actor) {
+            auto* root = actor ? actor->Get3D(false) : nullptr;
+            RE::BSTSmartPointer<RE::BSAnimationGraphManager> manager;
+            if (!root || !actor->GetAnimationGraphManager(manager) || !manager) {
+                return false;
+            }
+            RE::BSSpinLockGuard lock(manager->GetRuntimeData().updateLock);
+            for (const auto& graph : manager->graphs) {
+                if (graph && !graph->boneNodes.empty() && static_cast<const void*>(graph->rootNode) == root) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Deleting an actor the engine still moves crashes in MovementControllerNPC (+0783642 on 1.6.1170).
+        bool StillProcessed(const RE::Actor* actor) {
+            auto* lists = RE::ProcessLists::GetSingleton();
+            if (!actor || !lists) {
+                return false;
+            }
+            const auto holds = [actor](const RE::BSTArray<RE::ActorHandle>& handles) {
+                return std::ranges::any_of(handles, [actor](const auto& h) { return h.get().get() == actor; });
+            };
+            return holds(lists->highActorHandles) || holds(lists->middleHighActorHandles);
         }
 
         std::uint32_t CountHeadLikeGeoms(RE::Actor* actor) {
@@ -216,6 +248,7 @@ namespace nffa::portrait {
         }
         poseIndex_ = 0;
         expression_ = Expression::Neutral;
+        reloads_ = 0;
         ResetCopyState();
         RestoreSkinHeadSlots();
         ++boothGen_;
@@ -264,6 +297,8 @@ namespace nffa::portrait {
     void Stage::ResetCopyState() {
         copyReady_ = false;
         copyPosed_ = false;
+        copy3DSeen_ = false;
+        boundChecks_ = 0;
         live_ = false;
         poseFailed_ = false;
         playedIdle_ = nullptr;
@@ -359,13 +394,41 @@ namespace nffa::portrait {
         if (!active_ || copyReady_) {
             return;
         }
+        const auto now = std::chrono::steady_clock::now();
         if (EnsureCopy3D()) {
+            if (!copy3DSeen_) {
+                copy3DSeen_ = true;
+                copy3DSeenAt_ = now;
+            }
+            if (!AnimGraphBound(copy_.get())) {
+                if (now - copy3DSeenAt_ < kGraphBindGrace) {
+                    return;
+                }
+                probe_.Report(copy_.get(), "graph not bound");
+                if (ReloadDeadCopy()) {
+                    return;
+                }
+                logger::error("Portrait stage: animation graph of {:08X} has no body; it stays in T-pose", copyId_);
+            }
+            logger::info("Portrait stage: copy {:08X} 3D up after {} ms, bound after {} ms more ({} reloads)", copyId_,
+                std::chrono::duration_cast<std::chrono::milliseconds>(copy3DSeenAt_ - copyRequestedAt_).count(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - copy3DSeenAt_).count(), reloads_);
             OnCopyReady();
             return;
         }
-        if (std::chrono::steady_clock::now() - copyRequestedAt_ > kCopy3DTimeout) {
+        if (now - copyRequestedAt_ > kCopy3DTimeout) {
             FailCopy("clone 3D timed out");
         }
+    }
+
+    bool Stage::ReloadDeadCopy() {
+        if (reloads_ >= kMaxReloads) {
+            return false;
+        }
+        ++reloads_;
+        logger::warn("Portrait stage: animation graph of {:08X} has no body; reload {}", copyId_, reloads_);
+        RespawnCopy();
+        return true;
     }
 
     bool Stage::SpawnCopy(RE::Actor* target, std::string& error) {
@@ -391,11 +454,12 @@ namespace nffa::portrait {
         copy->EnableAI(false);
         copy->SetCollision(false);
         copy->SetScale(static_cast<float>(target->GetReferenceRuntimeData().refScale) / 100.0F);
-        // 3D is still loading on a worker thread: no rebuilds until TrySettleCloneAppearance.
-        SyncCloneBody(target, copy, /*mirrorOBody=*/true, /*allowRebuild=*/false);
-        CopyWornArmor(target, copy);
         TrackClone(copy);
         PlaceCopyInFront(copy);
+        // Load now, before the engine's own background load of this clone gets going. When both run, the
+        // animation graph can end up on the other body: T-pose for good. So nothing slow (morphs, gear)
+        // may come before this; OnCopyReady does those. Leaving it to the engine doesn't work either: its
+        // load wasn't done after 1.5 s.
         EnsureCopy3D();
         return true;
     }
@@ -434,11 +498,16 @@ namespace nffa::portrait {
             return;
         }
         ForceFadeVisible(copy);
+        probe_.Report(target, "subject");
+        probe_.Mark(copy);
+        probe_.Report(copy, "3D loaded");
         SyncCloneBody(target, copy, /*mirrorOBody=*/true, /*allowRebuild=*/false);
         CopyWornArmor(target, copy);
+        probe_.Report(copy, "dressed");
         // Some follower skins claim the head biped slot with no head ARMA (MinMin SkinNaked).
         // Equip then kills FaceGen on PlaceAtMe clones — repair before settle/tint.
         static_cast<void>(EnsureCloneFaceHead(copy));
+        probe_.Report(copy, "head checked");
         PlaceCopyInFront(copy);
         lastPlaceYaw_ = RE::PlayerCharacter::GetSingleton() ? RE::PlayerCharacter::GetSingleton()->GetAngleZ() : 0.0F;
         ApplyPose();
@@ -512,6 +581,7 @@ namespace nffa::portrait {
         // Morphs/MTF mirror + ApplyBoothAppearance even if clone head stayed incomplete.
         SyncCloneBody(target, copy, /*mirrorOBody=*/false, /*allowRebuild=*/true);
         cloneAppearanceSettled_ = true;
+        probe_.Report(copy, "appearance settled");
         logger::info("Portrait stage: FaceGen head ready — muts reapplied on {:08X} headGeoms={}", copyId_,
             CountHeadLikeGeoms(copy));
     }
@@ -835,6 +905,7 @@ namespace nffa::portrait {
             SettleAnim(kSettleBurstSteps);
             RebindPhysics(copy_.get());
         } else {
+            probe_.Report(copy_.get(), "Space released");  // since going live
             FreezeClone();
             RebindPhysics(copy_.get());
         }
@@ -967,8 +1038,8 @@ namespace nffa::portrait {
         auto* idle = CurrentPoseIdle();
         poseFailed_ = false;
 
-        // An FNIS state has no safe way back to standing: IdleForceDefaultState left clones in T-pose
-        // (0.52.17, 0.53.0). Another event can follow it directly; anything else gets a fresh copy.
+        // An FNIS state has no safe way back to standing: IdleForceDefaultState is suspected of
+        // leaving clones in T-pose (0.52.17). Another event can follow it directly; anything else gets a fresh copy.
         const bool wantsEvent = !idle && pose.imported && !pose.ref.empty();
         if (!playedEvent_.empty() && !wantsEvent) {
             RespawnCopy();
@@ -978,6 +1049,7 @@ namespace nffa::portrait {
         // Sheathe so idles aren't fighting a combat-ready graph (current followers often drawn).
         copy->DrawWeaponMagicHands(false);
 
+        probe_.Mark(copy);
         WakeCloneAi();
         if (!copyPosed_) {
             copyPosed_ = true;
@@ -1003,6 +1075,7 @@ namespace nffa::portrait {
 
         if (!live_) {
             SettleAnim(settle);
+            probe_.Report(copy, "posed");
             FreezeClone();
             RebindPhysics(copy, false);  // soft: a full wipe kills the settled pose
         } else {
@@ -1118,6 +1191,17 @@ namespace nffa::portrait {
             if (auto* map = RE::ControlMap::GetSingleton(); map && map->IsMovementControlsEnabled()) {
                 map->ToggleControls(kLockFlags, false, true);
                 logger::info("Portrait stage: controls came back on during the booth; locked again");
+            }
+        }
+        // The engine's own load may finish late and take the graph away again.
+        if (boundChecks_ < kBoundCheckTicks) {
+            ++boundChecks_;
+            if (!AnimGraphBound(copy_.get())) {
+                probe_.Report(copy_.get(), "graph lost its body");
+                boundChecks_ = kBoundCheckTicks;
+                if (ReloadDeadCopy()) {
+                    return;
+                }
             }
         }
         // Keep the subject in the player's current look so mouse aim picks the background.
@@ -1343,20 +1427,36 @@ namespace nffa::portrait {
         }
         const auto id = copy->GetFormID();
         // Give the engine time to drop a disabled actor from processing before deleting it.
-        std::thread([this, copy = std::move(copy), id]() mutable {
+        QueueSetDelete(std::move(copy), id, 0);
+    }
+
+    void Stage::QueueSetDelete(RE::NiPointer<RE::Actor> copy, RE::FormID id, int waits) {
+        std::thread([this, copy = std::move(copy), id, waits]() mutable {
             std::this_thread::sleep_for(kCopySetDeleteDelay);
             auto* tasks = SKSE::GetTaskInterface();
             if (!tasks) {
                 return;
             }
-            tasks->AddTask([this, copy = std::move(copy), id]() mutable {
+            tasks->AddTask([this, copy = std::move(copy), id, waits]() mutable {
                 if (!copy || copy->IsDeleted()) {
                     ForgetClone(copy.get());
                     return;
                 }
+                if (StillProcessed(copy.get())) {
+                    if (waits == 0) {
+                        logger::info("Portrait stage: copy {:08X} is still being processed; delete waits", id);
+                    }
+                    if (waits < kMaxDeleteWaits) {
+                        QueueSetDelete(std::move(copy), id, waits + 1);
+                    } else {
+                        // Stays tracked and disabled; OnSave removes it.
+                        logger::warn("Portrait stage: copy {:08X} never left processing; left disabled", id);
+                    }
+                    return;
+                }
                 copy->SetDelete(true);
                 ForgetClone(copy.get());
-                logger::info("Portrait stage: deleted copy {:08X}", id);
+                logger::info("Portrait stage: deleted copy {:08X} after {} extra waits", id, waits);
             });
         }).detach();
     }
@@ -1537,22 +1637,7 @@ namespace nffa::portrait {
                 copy->Disable();
                 logger::info("Portrait stage: disabled copy {:08X}, delete in {}ms", id,
                              std::chrono::duration_cast<std::chrono::milliseconds>(kCopySetDeleteDelay).count());
-                std::thread([this, copy = std::move(copy), id]() mutable {
-                    std::this_thread::sleep_for(kCopySetDeleteDelay);
-                    auto* tasks2 = SKSE::GetTaskInterface();
-                    if (!tasks2) {
-                        return;
-                    }
-                    tasks2->AddTask([this, copy = std::move(copy), id]() mutable {
-                        if (!copy || copy->IsDeleted()) {
-                            ForgetClone(copy.get());
-                            return;
-                        }
-                        copy->SetDelete(true);
-                        ForgetClone(copy.get());
-                        logger::info("Portrait stage: deleted copy {:08X}", id);
-                    });
-                }).detach();
+                QueueSetDelete(std::move(copy), id, 0);
             });
         }).detach();
     }

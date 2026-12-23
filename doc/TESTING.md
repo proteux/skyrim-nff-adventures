@@ -232,6 +232,8 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Portrait booth clone shows MTF tattoos (NiOverride textures + live alpha/tint)
 - [ ] Config → Photo booth poses: one table, ticked poses first, mod animations listed below unticked; tick a looping one (`mzinBatheA4_S0`), turn off two built-ins, close and reopen the board: choices kept
 - [ ] Booth: the turned-off poses are gone and the imported one plays and holds. From it, go to Stand, a built-in and another imported pose: no T-pose, no leftover prop, expression kept (going to Stand or a built-in swaps the clone, with a short flicker)
+- [ ] Booth: nobody stands in T-pose. If someone does, read the `AnimProbe` lines (debug builds) next to someone who works: `turned=0` means the bones don't move; `rootMatch=false` or `onBody` far below `bones` means the graph drives an old body; the first line where that shows names the step that broke it
+- [ ] Booth: Sera, twice in one session, and again after an imported pose: she poses. The log line `3D up after … (N reloads)` should say 0 reloads; `has no body` means a clone came up dead and was replaced (or, as an error, that every try failed). No crash in the seconds after a swap or after closing the booth
 - [ ] Booth: a pose marked `once` plays on while Space is held and freezes where it is released. Tap Space many times: no T-pose, no "didn't play" hint
 - [ ] Add a made-up name in Config: the booth shows "This pose didn't play" and the next pose still works
 - [ ] Every pose off: the booth offers only Stand. Accepting a photo in an imported pose adds 1 to `boothCustomPosePhotos` (History → Stats)

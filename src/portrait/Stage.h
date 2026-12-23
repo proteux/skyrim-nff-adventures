@@ -1,5 +1,6 @@
 #pragma once
 
+#include "portrait/AnimProbe.h"
 #include "portrait/PoseConfig.h"
 
 #include <atomic>
@@ -89,6 +90,7 @@ namespace nffa::portrait {
         void PlaceCopyInFront(RE::Actor* copy);
         void ForceFadeVisible(RE::Actor* copy);
         bool EnsureCopy3D();
+        bool ReloadDeadCopy();  // graph has no body: swap in a fresh copy; false = out of tries
         void OnCopyReady();
         // Early body-ready passes; BoothTick finishes tint once FaceGen head exists.
         void ScheduleCloneAppearanceResync();
@@ -100,6 +102,8 @@ namespace nffa::portrait {
         void ForgetClone(RE::Actor* copy);
         // Disable now, SetDelete after kCopySetDeleteDelay. Skips a clone already being torn down unless force.
         void QueueHardDelete(RE::NiPointer<RE::Actor> copy, bool force = false);
+        // SetDelete after kCopySetDeleteDelay, and only once the engine has stopped processing the clone.
+        void QueueSetDelete(RE::NiPointer<RE::Actor> copy, RE::FormID id, int waits);
         bool BeginTeardown(RE::FormID id);  // false if already tearing down
         void CleanLegacyCloneFaction();  // the old faction tag, off bases (once per load) and refs
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
@@ -150,11 +154,15 @@ namespace nffa::portrait {
         std::vector<BoothPose> poses_;  // from booth-poses.json, read on Begin
         std::size_t poseIndex_ = 0;
         bool poseFailed_ = false;
+        int reloads_ = 0;          // clones of this follower replaced for a dead animation graph
+        int boundChecks_ = 0;
+        bool copy3DSeen_ = false;  // this copy's 3D is up; copy3DSeenAt_ says since when
         bool copyPosed_ = false;  // this copy has had its first ApplyPose
         bool shotImportedPose_ = false;
         // What this clone is playing: an idle form, an animation event, or neither.
         RE::TESIdleForm* playedIdle_ = nullptr;
         std::string playedEvent_;
+        AnimProbe probe_;
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;
@@ -175,6 +183,7 @@ namespace nffa::portrait {
         std::vector<std::pair<RE::TESObjectARMO*, std::uint32_t>> skinHeadRestores_;
 
         std::chrono::steady_clock::time_point copyRequestedAt_{};
+        std::chrono::steady_clock::time_point copy3DSeenAt_{};
         std::uint32_t pumpGen_ = 0;
         std::uint32_t boothGen_ = 0;
     };
