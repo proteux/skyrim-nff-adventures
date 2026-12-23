@@ -153,6 +153,7 @@ namespace nffa::portrait {
         bool doNothingPinned_ = false;
         std::atomic<bool> boothTickPending_{ false };
         std::vector<BoothPose> poses_;  // from booth-poses.json, read on Begin
+        bool hideShield_ = false;       // same file
         std::size_t poseIndex_ = 0;
         bool poseFailed_ = false;
         int reloads_ = 0;          // clones of this follower replaced for a dead animation graph

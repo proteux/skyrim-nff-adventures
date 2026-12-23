@@ -2218,7 +2218,7 @@ int main() {
         const auto file = root / "config" / "booth-poses.json";
         std::string error;
         auto config = LoadPoseConfig(file, &error);
-        CHECK(error.empty() && config.poses.empty());
+        CHECK(error.empty() && config.poses.empty() && !config.hideShield);
         auto booth = BoothPoseList(config);
         CHECK(booth.size() == kBuiltinPoses.size() && booth[0].label == "Stand" && booth[0].ref.empty());
         // Arms Crossed is an offset idle: IdleStop would leave it on.
@@ -2255,12 +2255,14 @@ int main() {
         CHECK(SavePoseConfig(file, config));
         write(file, PoseConfigToJson(config).dump().c_str());
         auto fromBoard = config;
+        fromBoard.hideShield = true;
         fromBoard.extra = nlohmann::json::object();
         fromBoard.poses[0].extra = nlohmann::json::object();
         std::swap(fromBoard.poses[0], fromBoard.poses[1]);
         CHECK(SavePoseConfig(file, fromBoard));
         const auto back = LoadPoseConfig(file, &error);
         CHECK(error.empty() && back.extra["future"] == 1 && back.poses.size() == 3);
+        CHECK(back.hideShield && !back.extra.contains("hideShield"));
         CHECK(back.poses[0].id == "custom:IdleCheer" && back.poses[1].extra["note"] == "mine");
         CHECK(!std::filesystem::exists(root / "config" / "booth-poses.json.tmp"));
 

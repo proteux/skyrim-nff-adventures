@@ -53,6 +53,7 @@ Board → **Config** → **Photo booth poses** sets what **,** / **.** goes thro
 - Search by name or mod, or pick one source in the dropdown (clicking a mod's name in the table does the same).
 - If an animation event or idle isn't listed, type its name in the search box and press **Add**.
 - A ticked pose from a mod can be renamed. With everything off, the booth uses Stand.
+- **Hide the follower's shield in photos** leaves the shield off in the booth, for every follower. They keep it equipped in the game.
 
 If a pose doesn't play, run Pandora, Nemesis or FNIS again: the game only knows animations that were installed when it last ran. A pose marked **once** plays through and stops, so hold Space to play it and release at the moment you want. To see it from the start again, switch to another pose and back.
 

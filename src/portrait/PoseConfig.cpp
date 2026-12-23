@@ -119,13 +119,15 @@ namespace nffa::portrait {
                 config.poses.push_back(std::move(pose));
             }
         }
-        config.extra = Without(j, { "version", "builtins", "poses" });
+        config.hideShield = Flag(j, "hideShield", false);
+        config.extra = Without(j, { "version", "builtins", "poses", "hideShield" });
         return config;
     }
 
     nlohmann::json PoseConfigToJson(const PoseConfig& config) {
         nlohmann::json j = config.extra;
         j["version"] = kVersion;
+        j["hideShield"] = config.hideShield;
         j["builtins"] = nlohmann::json::object();
         for (std::size_t i = 0; i < kBuiltinPoses.size(); ++i) {
             j["builtins"][kBuiltinPoses[i].id] = config.builtins[i];

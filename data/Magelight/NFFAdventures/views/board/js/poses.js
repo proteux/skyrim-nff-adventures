@@ -25,6 +25,7 @@ function savePoses() {
   call('saveBoothPoses', {
     builtins: Object.fromEntries(p.builtins.map(b => [b.id, b.enabled])),
     poses: p.list.map(({ missing, ...row }) => row),
+    hideShield: p.hideShield,
   });
 }
 
@@ -32,7 +33,11 @@ function onBoothPoses(payload) {
   const p = state.poses;
   p.builtins = Array.isArray(payload?.builtins) ? payload.builtins : [];
   p.list = Array.isArray(payload?.poses) ? payload.poses : [];
+  p.hideShield = !!payload?.hideShield;
   p.loaded = true;
+  const shield = document.getElementById('poseHideShield');
+  shield.checked = p.hideShield;
+  shield.disabled = false; // saving before the list is here would wipe it
   renderPoses();
 }
 
@@ -212,6 +217,10 @@ function bindPoses() {
     p.hideScenes = e.target.checked;
     renderPoses();
     document.getElementById('poseScroll').scrollTop = 0;
+  });
+  document.getElementById('poseHideShield').addEventListener('change', (e) => {
+    p.hideShield = e.target.checked;
+    savePoses();
   });
   document.getElementById('poseAddBtn').addEventListener('click', () => {
     const event = p.q.trim();

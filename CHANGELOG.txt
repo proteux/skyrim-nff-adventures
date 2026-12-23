@@ -1,3 +1,6 @@
+Version: 0.55.1
+New: Hide a follower's shield in photos. On the board, open Config and tick it under Photo booth poses. They keep the shield equipped
+
 Version: 0.54.1
 New: Photo booth poses in Config can be filtered by source: the built-in ones, or one of your mods
 Fix: Arms Crossed and Bow Head no longer leave the follower just standing in the photo booth

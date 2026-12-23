@@ -101,6 +101,7 @@ namespace nffa::ui {
                 j["builtins"].push_back({ { "id", pose.id }, { "label", pose.label }, { "enabled", config.builtins[i] } });
             }
             j["poses"] = portrait::PoseConfigToJson(config)["poses"];
+            j["hideShield"] = config.hideShield;
             for (auto& row : j["poses"]) {
                 // Poses added by name have no list to check against.
                 row["missing"] = row["source"] != "" && !installed.contains(row["id"].get<std::string>());

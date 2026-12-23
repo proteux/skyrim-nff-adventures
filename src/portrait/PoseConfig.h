@@ -48,6 +48,7 @@ namespace nffa::portrait {
     struct PoseConfig {
         std::array<bool, kBuiltinPoses.size()> builtins{};
         std::vector<ImportedPose> poses;  // booth order
+        bool hideShield = false;          // leave the follower's shield off the booth's copy
         nlohmann::json extra = nlohmann::json::object();
 
         PoseConfig() { builtins.fill(true); }

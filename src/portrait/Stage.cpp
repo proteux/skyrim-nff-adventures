@@ -263,7 +263,9 @@ namespace nffa::portrait {
         lastTargetId_ = targetId_;
         copyReady_ = false;
         std::string poseError;
-        poses_ = BoothPoseList(LoadPoseConfig(PoseConfigPath(), &poseError));
+        const auto poseConfig = LoadPoseConfig(PoseConfigPath(), &poseError);
+        poses_ = BoothPoseList(poseConfig);
+        hideShield_ = poseConfig.hideShield;
         if (!poseError.empty()) {
             logger::warn("booth-poses.json unreadable ({}); using the built-in poses", poseError);
         }
@@ -680,6 +682,11 @@ namespace nffa::portrait {
             const auto slot = static_cast<Slot>(1u << bit);
             auto* armor = from->GetWornArmor(slot);
             if (!armor || !seen.insert(armor->GetFormID()).second) {
+                continue;
+            }
+            // Some outfits claim the shield slot too: never drop anything that covers the body.
+            if (hideShield_ && armor->IsShield() && !armor->HasPartOf(Slot::kBody)) {
+                logger::info("Portrait stage: left shield {:08X} off clone {:08X}", armor->GetFormID(), to->GetFormID());
                 continue;
             }
             const auto counts = to->GetInventoryCounts();

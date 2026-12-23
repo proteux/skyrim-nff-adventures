@@ -242,6 +242,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [x] Booth: Sera, several times in one session, and again after an imported pose: she poses. `3D up after … (N reloads)` in the log says how many copies it took (usually 1 for her, 0 for others). No crash in the seconds after a swap or after closing the booth
 - [ ] Booth: a pose marked `once` plays on while Space is held and freezes where it is released. Tap Space many times: no T-pose, no "didn't play" hint
 - [ ] Add a made-up name in Config: the booth shows "This pose didn't play" and the next pose still works
+- [ ] Config → **Hide the follower's shield in photos**: with it on, a follower with a shield has none in the booth, through pose changes, holding Space and Retake; the real one still wears it afterwards. Off again: the shield is back. The choice survives reopening the board
 - [ ] Every pose off: the booth offers only Stand. Accepting a photo in an imported pose adds 1 to `boothCustomPosePhotos` (History → Stats)
 - [ ] Photo with HDR Display on (Open Shaders or Community Shaders) matches the screen, not washed out; log says `Portrait frame format 24: HDR`
 - [ ] Photo with HDR Display off, settings saved, looks as before; log says `SDR`
