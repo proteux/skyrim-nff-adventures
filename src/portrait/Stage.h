@@ -1,6 +1,5 @@
 #pragma once
 
-#include "portrait/AnimProbe.h"
 #include "portrait/PoseConfig.h"
 
 #include <atomic>
@@ -125,6 +124,7 @@ namespace nffa::portrait {
         [[nodiscard]] const char* PoseNote() const;  // extra hint line; empty = none
         [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;  // null for events and Stand
         void EnsurePoseHeld();  // re-PlayIdle only if a different idle stole the slot
+        bool StopPlayedEvent();  // imported pose back to standing; false = this copy is stuck in it
         void StopPlayedPose();  // back to standing + settle, if we played a vanilla idle
         void SettleAnim(int steps);
         void BoothTick();
@@ -162,7 +162,6 @@ namespace nffa::portrait {
         // What this clone is playing: an idle form, an animation event, or neither.
         RE::TESIdleForm* playedIdle_ = nullptr;
         std::string playedEvent_;
-        AnimProbe probe_;
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;

@@ -28,8 +28,8 @@ namespace nffa::portrait {
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
         constexpr auto kCopy3DTimeout = 5s;
-        constexpr auto kGraphBindGrace = 500ms;   // 3D is up but the animation graph has no bones yet
-        constexpr int kMaxReloads = 2;            // fresh clones to try when one comes up with a dead graph
+        constexpr auto kGraphBindGrace = 100ms;   // a good graph has its bones at once; a dead one never gets them
+        constexpr int kMaxReloads = 8;            // in a row; 9 of 12 of Sera's clones came up with a dead graph
         constexpr int kBoundCheckTicks = 120;     // and keep checking this long after it is ready
         constexpr int kMaxDeleteWaits = 20;       // x kCopySetDeleteDelay
         // Audio thread still tracks NiAVObject followers after cull; 500ms alone was not
@@ -404,7 +404,6 @@ namespace nffa::portrait {
                 if (now - copy3DSeenAt_ < kGraphBindGrace) {
                     return;
                 }
-                probe_.Report(copy_.get(), "graph not bound");
                 if (ReloadDeadCopy()) {
                     return;
                 }
@@ -498,16 +497,11 @@ namespace nffa::portrait {
             return;
         }
         ForceFadeVisible(copy);
-        probe_.Report(target, "subject");
-        probe_.Mark(copy);
-        probe_.Report(copy, "3D loaded");
         SyncCloneBody(target, copy, /*mirrorOBody=*/true, /*allowRebuild=*/false);
         CopyWornArmor(target, copy);
-        probe_.Report(copy, "dressed");
         // Some follower skins claim the head biped slot with no head ARMA (MinMin SkinNaked).
         // Equip then kills FaceGen on PlaceAtMe clones — repair before settle/tint.
         static_cast<void>(EnsureCloneFaceHead(copy));
-        probe_.Report(copy, "head checked");
         PlaceCopyInFront(copy);
         lastPlaceYaw_ = RE::PlayerCharacter::GetSingleton() ? RE::PlayerCharacter::GetSingleton()->GetAngleZ() : 0.0F;
         ApplyPose();
@@ -581,7 +575,6 @@ namespace nffa::portrait {
         // Morphs/MTF mirror + ApplyBoothAppearance even if clone head stayed incomplete.
         SyncCloneBody(target, copy, /*mirrorOBody=*/false, /*allowRebuild=*/true);
         cloneAppearanceSettled_ = true;
-        probe_.Report(copy, "appearance settled");
         logger::info("Portrait stage: FaceGen head ready — muts reapplied on {:08X} headGeoms={}", copyId_,
             CountHeadLikeGeoms(copy));
     }
@@ -905,7 +898,6 @@ namespace nffa::portrait {
             SettleAnim(kSettleBurstSteps);
             RebindPhysics(copy_.get());
         } else {
-            probe_.Report(copy_.get(), "Space released");  // since going live
             FreezeClone();
             RebindPhysics(copy_.get());
         }
@@ -1038,22 +1030,20 @@ namespace nffa::portrait {
         auto* idle = CurrentPoseIdle();
         poseFailed_ = false;
 
-        // An FNIS state has no safe way back to standing: IdleForceDefaultState is suspected of
-        // leaving clones in T-pose (0.52.17). Another event can follow it directly; anything else gets a fresh copy.
-        const bool wantsEvent = !idle && pose.imported && !pose.ref.empty();
-        if (!playedEvent_.empty() && !wantsEvent) {
-            RespawnCopy();
-            return;
-        }
-
         // Sheathe so idles aren't fighting a combat-ready graph (current followers often drawn).
         copy->DrawWeaponMagicHands(false);
 
-        probe_.Mark(copy);
         WakeCloneAi();
         if (!copyPosed_) {
             copyPosed_ = true;
             SettleAnim(kSettleBurstSteps);  // let a new graph reach its stance before the first pose
+        }
+
+        // Another event can follow an FNIS state directly; a vanilla idle or Stand needs it to end first.
+        const bool wantsEvent = !idle && pose.imported && !pose.ref.empty();
+        if (!wantsEvent && !StopPlayedEvent()) {
+            RespawnCopy();
+            return;
         }
 
         int settle = kSettleBurstSteps;
@@ -1064,9 +1054,6 @@ namespace nffa::portrait {
         } else if (pose.imported) {
             // Added by name and not an idle form counts as an event too.
             PlayEventPose();
-            if (copy_.get() != copy) {
-                return;  // replaced by a fresh copy
-            }
             settle = kEventSettleSteps;
         } else {
             logger::warn("Portrait pose {}: idle form missing", pose.ref);
@@ -1075,7 +1062,6 @@ namespace nffa::portrait {
 
         if (!live_) {
             SettleAnim(settle);
-            probe_.Report(copy, "posed");
             FreezeClone();
             RebindPhysics(copy, false);  // soft: a full wipe kills the settled pose
         } else {
@@ -1126,17 +1112,36 @@ namespace nffa::portrait {
         if (playedIdle_) {
             StopPlayedPose();
         }
-        if (copy->NotifyAnimationGraph(pose.ref)) {
+        bool sent = copy->NotifyAnimationGraph(pose.ref);
+        if (!sent && !playedEvent_.empty() && StopPlayedEvent()) {
+            sent = copy->NotifyAnimationGraph(pose.ref);  // from standing this time
+        }
+        if (sent) {
             NFFA_DEBUG("Portrait pose {}: event sent", pose.ref);
             playedEvent_ = pose.ref;
             return;
         }
         logger::warn("Portrait pose {}: the behavior graph refused the event (behaviors not rebuilt?)", pose.ref);
-        if (!playedEvent_.empty()) {
-            RespawnCopy();  // still in the previous pose; the retry on the fresh copy sets poseFailed_
-            return;
-        }
         poseFailed_ = true;
+    }
+
+    bool Stage::StopPlayedEvent() {
+        auto* copy = copy_.get();
+        if (!copy || playedEvent_.empty()) {
+            return true;
+        }
+        // Back to standing the way animation mods do it. Never swap the clone for this: a fresh one often
+        // comes up with a dead graph.
+        const bool sent = copy->NotifyAnimationGraph("IdleForceDefaultState");
+        SettleAnim(kEventSettleSteps);
+        const bool bound = AnimGraphBound(copy);
+        NFFA_DEBUG("Portrait pose {}: IdleForceDefaultState after {} -> {}, graph bound={}", CurrentPose().label,
+            playedEvent_, sent, bound);
+        if (sent && bound) {
+            playedEvent_.clear();
+            return true;
+        }
+        return false;
     }
 
     void Stage::StopPlayedPose() {
@@ -1146,7 +1151,7 @@ namespace nffa::portrait {
         }
         // Vanilla idles: plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never
         // records the clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
-        // FNIS states ignore it: ApplyPose swaps the copy instead.
+        // FNIS states ignore it: see StopPlayedEvent.
         const bool sent = copy->NotifyAnimationGraph("IdleStop");
         SettleAnim(kStopIdleSteps);
         NFFA_DEBUG("Portrait pose {}: IdleStop after {} -> {}", CurrentPose().label,
@@ -1197,11 +1202,12 @@ namespace nffa::portrait {
         if (boundChecks_ < kBoundCheckTicks) {
             ++boundChecks_;
             if (!AnimGraphBound(copy_.get())) {
-                probe_.Report(copy_.get(), "graph lost its body");
                 boundChecks_ = kBoundCheckTicks;
                 if (ReloadDeadCopy()) {
                     return;
                 }
+            } else if (boundChecks_ == kBoundCheckTicks) {
+                reloads_ = 0;  // healthy: a later clone gets its own tries. Any earlier could reload forever
             }
         }
         // Keep the subject in the player's current look so mouse aim picks the background.

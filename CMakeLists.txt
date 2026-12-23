@@ -90,7 +90,6 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/portrait/Capture.cpp
         src/portrait/Writer.cpp
         src/portrait/Input.cpp
-        src/portrait/AnimProbe.cpp
         src/portrait/BodySync.cpp
         src/portrait/BoothUi.cpp
         src/portrait/SmpPhysics.cpp

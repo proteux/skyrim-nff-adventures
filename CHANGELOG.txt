@@ -1,12 +1,6 @@
-Version: 0.53.4
-Fix: Possible crash when the photo booth replaced a follower's copy
-Fix: Followers' copies in the photo booth are less likely to load without working animations
-
-Version: 0.53.3
-Fix: The photo booth now notices when a follower's copy loads without working animations (stuck in a T-pose), and replaces it
-
-Version: 0.53.2
-Change: Debug builds log how each photo booth copy is animating, to track down followers stuck in a T-pose
+Version: 0.53.7
+Fix: Followers no longer get stuck in a T-pose in the photo booth. A copy that loads without working animations is replaced
+Fix: Going from an imported animation to a built-in pose in the photo booth keeps the same copy of the follower
 
 Version: 0.53.1
 Fix: Going from an imported animation to a built-in pose in the photo booth now uses a fresh copy of the follower
