@@ -1,20 +1,9 @@
-Version: 0.55.1
-New: Hide a follower's shield in photos. On the board, open Config and tick it under Photo booth poses. They keep the shield equipped
-
-Version: 0.54.1
-New: Photo booth poses in Config can be filtered by source: the built-in ones, or one of your mods
-Fix: Arms Crossed and Bow Head no longer leave the follower just standing in the photo booth
-
-Version: 0.54.0
-New: Four more built-in poses in the photo booth: Arms Crossed, Hands Behind Back, Pray and Bow Head. They hold still, so there is no need to hold Space first. Turn off any you don't want in Config
-New: The photo booth shows which pose you are on, such as 3 / 12
-New: Photo booth poses in Config marks animations that are one half of a scene, and can hide them
-Change: Retake keeps the pose and expression you had
-Change: Animations from your mods get readable names. Hover over one in Config to see its real name. Poses you renamed keep your name
-
-Version: 0.53.7
-Fix: Followers no longer get stuck in a T-pose in the photo booth. A copy that loads without working animations is replaced
-Fix: Going from an imported animation to a built-in pose in the photo booth keeps the same copy of the follower
+Version: 0.55.2
+New: Hide a follower's shield in photos. On the board, open Config and tick it under Photo booth poses
+New: Animations from your mods can be imported and used in the photo booth
+New: Four more built-in poses in the photo booth: Arms Crossed, Hands Behind Back, Pray and Bow Head
+Fix: Retake keeps the pose and expression you had selected
+Fix: Followers no longer get stuck in a T-pose in the photo booth.
 
 Version: 0.53.3
 Change: The board opens faster and uses less memory with many followers. Photos load only when you can see them, and the roster uses smaller copies of follower photos
