@@ -12,8 +12,8 @@ const state = {
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '', statView: 'order', statQ: '' },
   config: { mutQ: '' },
-  // Booth poses. mods is the last scan (null = closed); open holds the expanded mod names.
-  poses: { asked: false, loaded: false, builtins: [], list: [], mods: null, scanQ: '', open: new Set() },
+  // Booth poses. mods is the scan (null until it arrives); rows is what the table shows, in order.
+  poses: { asked: false, loaded: false, builtins: [], list: [], mods: null, q: '', rows: [] },
   kitModal: { formId: 0, name: '', gear: [], q: '', tab: 'Armor' },
   kitShowFavorites: false, // kept while the page lives, across followers
   supplyModal: { memberFormId: 0, name: '', items: [], q: '' },

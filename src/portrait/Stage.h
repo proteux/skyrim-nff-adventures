@@ -84,6 +84,8 @@ namespace nffa::portrait {
         Stage() = default;
 
         bool SpawnCopy(RE::Actor* target, std::string& error);
+        void RespawnCopy();     // swap in a fresh copy; pose and expression carry over
+        void ResetCopyState();  // everything that belongs to one copy
         void PlaceCopyInFront(RE::Actor* copy);
         void ForceFadeVisible(RE::Actor* copy);
         bool EnsureCopy3D();
@@ -119,7 +121,7 @@ namespace nffa::portrait {
         [[nodiscard]] const char* PoseNote() const;  // extra hint line; empty = none
         [[nodiscard]] RE::TESIdleForm* CurrentPoseIdle() const;  // null for events and Stand
         void EnsurePoseHeld();  // re-PlayIdle only if a different idle stole the slot
-        void StopPlayedPose();  // back to standing + settle, if we played anything
+        void StopPlayedPose();  // back to standing + settle, if we played a vanilla idle
         void SettleAnim(int steps);
         void BoothTick();
         void FaceSubject(bool forcePlace);
@@ -148,6 +150,7 @@ namespace nffa::portrait {
         std::vector<BoothPose> poses_;  // from booth-poses.json, read on Begin
         std::size_t poseIndex_ = 0;
         bool poseFailed_ = false;
+        bool copyPosed_ = false;  // this copy has had its first ApplyPose
         bool shotImportedPose_ = false;
         // What this clone is playing: an idle form, an animation event, or neither.
         RE::TESIdleForm* playedIdle_ = nullptr;

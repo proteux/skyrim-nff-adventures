@@ -1,3 +1,8 @@
+Version: 0.53.1
+Fix: Followers in the photo booth no longer get stuck in a T-pose after an imported animation
+Fix: Holding Space on an imported animation that plays once no longer resets it. It plays on from where it was frozen
+Change: Photo booth poses in Config are now one searchable table, with the ones in the booth first. Your mods' animations are listed without a scan
+
 Version: 0.53.0
 New: Choose which poses the photo booth offers. On the board, open Config and look under Photo booth poses. You can turn off any of the built-in ones
 New: Use animations from your other mods as photo booth poses. Scan finds the ones made for FNIS, Nemesis or Pandora, and you pick the ones you want

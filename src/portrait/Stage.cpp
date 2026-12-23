@@ -215,18 +215,8 @@ namespace nffa::portrait {
             logger::warn("booth-poses.json unreadable ({}); using the built-in poses", poseError);
         }
         poseIndex_ = 0;
-        poseFailed_ = false;
-        playedIdle_ = nullptr;
-        playedEvent_.clear();
         expression_ = Expression::Neutral;
-        live_ = false;
-        faceGenReady_ = false;
-        cloneAppearanceSettled_ = false;
-        cloneAppearanceWaitTicks_ = 0;
-        cloneFaceRepairDone_ = false;
-        doNothingPinned_ = false;
-        liveTicksSinceSmp_ = 0;
-        boothTickPending_ = false;
+        ResetCopyState();
         RestoreSkinHeadSlots();
         ++boothGen_;
 
@@ -265,17 +255,50 @@ namespace nffa::portrait {
         target_.reset();
         targetId_ = 0;
         active_ = false;
+        ResetCopyState();
+        expression_ = Expression::Neutral;
+        poseIndex_ = 0;
+        ForceUnlockControls();
+    }
+
+    void Stage::ResetCopyState() {
         copyReady_ = false;
+        copyPosed_ = false;
         live_ = false;
+        poseFailed_ = false;
+        playedIdle_ = nullptr;
+        playedEvent_.clear();
         faceGenReady_ = false;
         cloneAppearanceSettled_ = false;
         cloneAppearanceWaitTicks_ = 0;
         cloneFaceRepairDone_ = false;
         doNothingPinned_ = false;
         liveTicksSinceSmp_ = 0;
-        expression_ = Expression::Neutral;
-        poseIndex_ = 0;
-        ForceUnlockControls();
+        boothTickPending_ = false;
+    }
+
+    void Stage::RespawnCopy() {
+        const auto target = target_;
+        if (!active_ || !target) {
+            return;
+        }
+        const auto oldId = copyId_;
+        // Same order as closing and reopening the booth, minus the scene and the subject's heal.
+        ++pumpGen_;
+        ++boothGen_;
+        FreezeClone();
+        RestoreSkinHeadSlots();
+        DeleteCopy();
+        // Also drops live: a Space release while the new copy loads would be missed.
+        ResetCopyState();
+        std::string error;
+        if (!SpawnCopy(target.get(), error)) {
+            FailCopy(error.c_str());
+            return;
+        }
+        QueuePump();  // OnCopyReady applies the chosen pose and expression
+        logger::info("Portrait stage: fresh copy {:08X} replaces {:08X} for pose {}", copyId_, oldId,
+            CurrentPose().label);
     }
 
     void Stage::Abandon() {
@@ -725,7 +748,7 @@ namespace nffa::portrait {
         if (poseFailed_) {
             return "This pose didn't play. Run Pandora, Nemesis or FNIS again";
         }
-        return CurrentPose().once ? "Plays once: hold Space to replay it, release to freeze" : "";
+        return CurrentPose().once ? "Plays once: hold Space to play it, release to freeze" : "";
     }
 
     const char* Stage::ExpressionName(Expression expression) {
@@ -768,6 +791,9 @@ namespace nffa::portrait {
         poseIndex_ = index;
         if (copyReady_) {
             ApplyPose();
+            if (!copyReady_) {
+                return;  // a fresh copy is loading; OnCopyReady finishes the job
+            }
             static_cast<void>(WriteExpression());
             RefreshHints();
         }
@@ -938,21 +964,37 @@ namespace nffa::portrait {
         }
 
         const auto& pose = CurrentPose();
+        auto* idle = CurrentPoseIdle();
         poseFailed_ = false;
+
+        // An FNIS state has no safe way back to standing: IdleForceDefaultState left clones in T-pose
+        // (0.52.17, 0.53.0). Another event can follow it directly; anything else gets a fresh copy.
+        const bool wantsEvent = !idle && pose.imported && !pose.ref.empty();
+        if (!playedEvent_.empty() && !wantsEvent) {
+            RespawnCopy();
+            return;
+        }
 
         // Sheathe so idles aren't fighting a combat-ready graph (current followers often drawn).
         copy->DrawWeaponMagicHands(false);
 
         WakeCloneAi();
+        if (!copyPosed_) {
+            copyPosed_ = true;
+            SettleAnim(kSettleBurstSteps);  // let a new graph reach its stance before the first pose
+        }
 
         int settle = kSettleBurstSteps;
         if (pose.ref.empty()) {
             StopPlayedPose();
-        } else if (auto* idle = CurrentPoseIdle()) {
+        } else if (idle) {
             PlayIdlePose(idle);
         } else if (pose.imported) {
             // Added by name and not an idle form counts as an event too.
             PlayEventPose();
+            if (copy_.get() != copy) {
+                return;  // replaced by a fresh copy
+            }
             settle = kEventSettleSteps;
         } else {
             logger::warn("Portrait pose {}: idle form missing", pose.ref);
@@ -998,8 +1040,13 @@ namespace nffa::portrait {
     void Stage::PlayEventPose() {
         auto* copy = copy_.get();
         const auto& pose = CurrentPose();
-        // Going live applies the pose again. A loop carries on; a one-shot has ended by now, so it replays.
-        if (playedEvent_ == pose.ref && !pose.once) {
+        // Going live applies the pose again. A loop carries on. A one-shot is sent again in case it has
+        // ended, but the graph refuses an event for the state it is still in: then it carries on too.
+        if (playedEvent_ == pose.ref) {
+            if (pose.once) {
+                const bool replayed = copy->NotifyAnimationGraph(pose.ref);
+                NFFA_DEBUG("Portrait pose {}: {}", pose.ref, replayed ? "replayed" : "still playing, left alone");
+            }
             return;
         }
         // FNIS states can follow each other directly, so only a vanilla idle has to end first.
@@ -1012,26 +1059,26 @@ namespace nffa::portrait {
             return;
         }
         logger::warn("Portrait pose {}: the behavior graph refused the event (behaviors not rebuilt?)", pose.ref);
-        StopPlayedPose();
+        if (!playedEvent_.empty()) {
+            RespawnCopy();  // still in the previous pose; the retry on the fresh copy sets poseFailed_
+            return;
+        }
         poseFailed_ = true;
     }
 
     void Stage::StopPlayedPose() {
         auto* copy = copy_.get();
-        if (!copy || (!playedIdle_ && playedEvent_.empty())) {
+        if (!copy || !playedIdle_) {
             return;
         }
         // Vanilla idles: plain IdleStop, as Papyrus mods use. Not StopCurrentIdle: the engine never
         // records the clone's idle (currentProcessIdle stays empty), and forced stops can reset the graph.
-        // FNIS states: IdleForceDefaultState is the only exit they have. Never send it after a vanilla
-        // idle: that left clones in T-pose (0.52.17).
-        const char* stop = playedIdle_ ? "IdleStop" : "IdleForceDefaultState";
-        const bool sent = copy->NotifyAnimationGraph(stop);
+        // FNIS states ignore it: ApplyPose swaps the copy instead.
+        const bool sent = copy->NotifyAnimationGraph("IdleStop");
         SettleAnim(kStopIdleSteps);
-        NFFA_DEBUG("Portrait pose {}: {} after {} -> {}", CurrentPose().label, stop,
-            playedIdle_ ? playedIdle_->GetFormEditorID() : playedEvent_.c_str(), sent);
+        NFFA_DEBUG("Portrait pose {}: IdleStop after {} -> {}", CurrentPose().label,
+            playedIdle_->GetFormEditorID(), sent);
         playedIdle_ = nullptr;
-        playedEvent_.clear();
     }
 
     void Stage::SettleAnim(int steps) {

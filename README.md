@@ -48,12 +48,12 @@ NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) 
 
 Board → **Config** → **Photo booth poses** sets what **,** / **.** goes through. Changes save as you make them.
 
-- Untick any of the seven built-in poses you don't want. With everything off, the booth uses Stand.
-- **Scan installed animations** lists animations from your other mods (anything with an FNIS list, so FNIS, Nemesis and Pandora mods). Tick the ones you want. Nothing is added by itself. Some mods list scene animations as normal ones, so check what you add.
-- **Add** takes the name of an animation event or idle that the scan doesn't show.
-- Imported poses can be renamed, reordered, turned off or removed.
+- Everything is in one table, with the ticked poses first: the seven built-in ones, and animations from your other mods (anything with an FNIS list, so FNIS, Nemesis and Pandora mods). Nothing from a mod is ticked by itself. Some mods list scene animations as normal ones, so check what you tick.
+- Search by name or mod, or click a mod's name to see only its animations.
+- If an animation event or idle isn't listed, type its name in the search box and press **Add**.
+- A ticked pose from a mod can be renamed. With everything off, the booth uses Stand.
 
-If a pose doesn't play, run Pandora, Nemesis or FNIS again: the game only knows animations that were installed when it last ran. A pose marked **once** plays through and stops, so hold Space to replay it and release at the moment you want.
+If a pose doesn't play, run Pandora, Nemesis or FNIS again: the game only knows animations that were installed when it last ran. A pose marked **once** plays through and stops, so hold Space to play it and release at the moment you want. To see it from the start again, switch to another pose and back.
 
 Your choices are saved in `Data/SKSE/Plugins/NFFAdventures/booth-poses.json`. Updates don't touch it.
 
