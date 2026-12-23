@@ -24,6 +24,8 @@
 #include "portrait/Portrait.h"
 #include "portrait/Settings.h"
 #include "portrait/Stem.h"
+#include "ui/UiScale.h"
+#include "ui/UiSettings.h"
 
 #include "magelight/MagelightUI_Mod.h"
 
@@ -490,6 +492,12 @@ namespace nffa::ui {
                 j["durationScale"] = cfg->mission.durationScale;
             }
             j["trackSera"] = eng.TrackSera();
+            {
+                const auto info = CurrentScale(g_mod.v4());
+                j["ui"] = { { "scaleSupported", info.supported }, { "setting", UiSettings::Get().scalePercent },
+                    { "effective", info.effective }, { "auto", info.autoScale }, { "maxFit", info.maxFit },
+                    { "width", info.width }, { "height", info.height } };
+            }
             j["mutationChancePercent"] = eng.MutationChancePercent();
             j["mutationWeights"] = eng.MutationWeightConfigJson();
             j["config"] = mutation::ConfigStatusJson();
@@ -867,6 +875,13 @@ namespace nffa::ui {
                 eng.ClearMutationWeightOverrides();
                 SendState();
 #endif
+                return;
+            }
+            if (cmd == "setUiScale") {
+                UiSettings::Get().SaveScale(ParseUiScale(req.text));
+                // A new scale rebuilds the page; onDomReady sends the state again. Same scale: nothing reloads.
+                ApplyViewScale(g_mod.v4(), g_view, "board");
+                SendState();
                 return;
             }
             if (cmd == "setTrackSera") {
@@ -1266,13 +1281,34 @@ namespace nffa::ui {
         }
     }
 
+    namespace {
+        // Set once the board has been opened in game: before that there is no state to send.
+        std::atomic<bool> g_everOpened{ false };
+
+        // Fires on every page load, including a RebuildViewAtScale: the new page has no data yet.
+        void OnBoardDomReady(MAGELIGHT_API::ViewId) {
+            if (!g_everOpened) {
+                return;
+            }
+            game::PostFromMagelight(g_mod.v4(), [] {
+                if (auto* ui = RE::UI::GetSingleton()) {
+                    if (ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || ui->IsMenuOpen(RE::MainMenu::MENU_NAME)) {
+                        return;
+                    }
+                }
+                SendState();
+            });
+        }
+    }
+
     bool InitMagelight() {
+        UiSettings::Get().Load();
         if (!g_mod.acquire("NFFAdventures", "NFF Adventures", 0, 16, 0)) {
             logger::warn("Magelight UI 0.16.0+ not present — board disabled");
             return false;
         }
         const std::string page = PagePath();
-        g_view = g_mod.createView("board", page.c_str(), MAGELIGHT_API::Layer::Panel, { .fullscreen = true });
+        g_view = g_mod.createView("board", page.c_str(), MAGELIGHT_API::Layer::Panel, { .fullscreen = true, .onDomReady = &OnBoardDomReady });
         if (!g_view) {
             logger::error("CreateView failed: {}", g_mod.v4()->GetLastErrorMessage(g_mod.id()));
             return false;
@@ -1314,6 +1350,9 @@ namespace nffa::ui {
             // Queue: Accept-after-portrait calls OpenBoard in the same tick as review
             // ExitUIMode; without Queue, Magelight refuses ("held by NFFAdventuresBooth")
             // and the board paints with uiMode=false — game looks hung.
+            g_everOpened = true;
+            // Before the first show this only sets the load scale; same scale is a no-op.
+            ApplyViewScale(g_mod.v4(), g_view, "board");
             g_mod.v4()->RequestUIMode(g_view, MAGELIGHT_API::kUIModeFlagQueue);
             g_mod.v4()->ShowView(g_view, true);
         }

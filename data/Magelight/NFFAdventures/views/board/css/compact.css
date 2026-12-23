@@ -1,0 +1,27 @@
+/* Smaller CSS viewports: a large interface size (Config > Display) or a small screen.
+   The layout is drawn for 1920x1080 and must hold down to 1280x720 (src/ui/UiScale.h).
+   Loaded last so these win over the per-tab sheets. Columns only: no restyling. */
+
+@media (max-width: 1760px) {
+  .shell { grid-template-columns: 220px 1fr 280px; }
+  .shell.no-staging { grid-template-columns: 220px 1fr; }
+  .offers-grid, .roster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1500px) {
+  .app { padding: 20px 24px; }
+  .shell { grid-template-columns: 200px 1fr 260px; gap: 12px; }
+  .shell.no-staging { grid-template-columns: 200px 1fr; }
+  .brand { min-width: 0; }
+  .offers-grid, .roster-grid, .reports-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Short viewports: the side rails and mission bays scroll instead of running off the bottom.
+   The frame stays still (its border and inner rim belong to it); only its body scrolls. */
+@media (max-height: 900px) {
+  .frame-body { overflow-y: auto; padding-right: 4px; }
+  .frame-body::-webkit-scrollbar { width: 6px; }
+  .frame-body::-webkit-scrollbar-thumb { background: rgba(var(--frost-rgb), 0.25); border-radius: 4px; }
+  #active.field-bays { overflow-y: auto; }
+  /* A bay clips its overflow, so it would never grow past the row: size it to its content. */
+  .bay:not(.empty) { height: auto; min-height: max-content; }
+  .bay:not(.empty) > * { flex-shrink: 0; }
+}

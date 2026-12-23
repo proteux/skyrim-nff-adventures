@@ -27,6 +27,7 @@
 #include "portrait/Hdr.h"
 #include "portrait/History.h"
 #include "stats/Stats.h"
+#include "ui/UiScale.h"
 
 #include <array>
 #include <chrono>
@@ -2135,6 +2136,42 @@ int main() {
         CHECK(old.missions[0].relics.size() == 1 && old.missions[0].loot["Gear"] == 1);
         CHECK(old.missions[0].lootValue.empty() && old.missions[0].members[1].xp == -1.0f);
         CHECK(!Summary(old).empty());
+    }
+
+    {
+        using namespace nffa::ui;
+        const auto near2 = [](double a, double b) { return std::abs(a - b) < 0.005; };
+        // Auto looks like the 1080p design.
+        CHECK(near2(AutoScale(1920, 1080), 1.0));
+        CHECK(near2(AutoScale(2560, 1440), 1.3333));
+        CHECK(near2(AutoScale(3840, 2160), 2.0));
+        CHECK(near2(AutoScale(1280, 720), 1.0));
+        CHECK(near2(AutoScale(0, 0), 1.0));
+        // The layout keeps at least 1280x720 CSS px.
+        CHECK(near2(MaxFitScale(1920, 1080), 1.5));
+        CHECK(near2(MaxFitScale(3840, 2160), 3.0));
+        CHECK(near2(MaxFitScale(3440, 1440), 2.0));
+        CHECK(near2(MaxFitScale(7680, 4320), 3.0));
+        CHECK(near2(MaxFitScale(1280, 720), 1.0));
+        CHECK(near2(MaxFitScale(1024, 768), 1.0));
+        CHECK(near2(EffectiveScale(0, 3840, 2160), 2.0));
+        CHECK(near2(EffectiveScale(0, 2560, 1440), 1.33));
+        CHECK(near2(EffectiveScale(0, 3440, 1440), 1.33));
+        CHECK(near2(EffectiveScale(250, 3840, 2160), 2.5));
+        CHECK(near2(EffectiveScale(200, 1920, 1080), 1.5));  // capped so the board still fits
+        CHECK(near2(EffectiveScale(100, 3840, 2160), 1.0));
+        CHECK(near2(EffectiveScale(150, 0, 0), 1.0));         // no frame yet
+        CHECK(ParseUiScale("Auto") == 0);
+        CHECK(ParseUiScale("") == 0);
+        CHECK(ParseUiScale("junk") == 0);
+        CHECK(ParseUiScale("150x") == 0);
+        CHECK(ParseUiScale("-5") == 0);
+        CHECK(ParseUiScale("150") == 150);
+        CHECK(ParseUiScale(" 175% ") == 175);
+        CHECK(ParseUiScale("1.5") == 150);
+        CHECK(ParseUiScale("50") == 100);
+        CHECK(ParseUiScale("900") == 300);
+        CHECK(UiScaleText(0) == "Auto" && UiScaleText(125) == "125");
     }
 
     if (failures) {

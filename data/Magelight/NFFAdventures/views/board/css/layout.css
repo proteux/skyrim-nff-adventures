@@ -12,7 +12,7 @@
 .brand .seal {
   width: 44px; height: 44px; border-radius: 50%;
   object-fit: cover; border: 1px solid var(--line);
-  box-shadow: 0 0 12px rgba(224,161,90,0.25);
+  box-shadow: 0 0 12px rgba(var(--ember-rgb), 0.25);
 }
 .brand .text { display: flex; flex-direction: column; }
 .brand .mark {
@@ -43,11 +43,11 @@
   white-space: nowrap;
 }
 .tab .num { color: var(--faint); margin-right: 6px; font-family: var(--font-display); }
-.tab:hover { color: var(--ink); background: rgba(126,184,212,0.06); }
+.tab:hover { color: var(--ink); background: rgba(var(--frost-rgb), 0.06); }
 .tab.active {
   color: var(--ember);
   border-bottom-color: var(--ember);
-  background: linear-gradient(180deg, transparent, rgba(224,161,90,0.08));
+  background: linear-gradient(180deg, transparent, rgba(var(--ember-rgb), 0.08));
 }
 
 .status {
@@ -86,13 +86,13 @@
   border-radius: var(--radius);
   padding: 14px;
   display: flex; flex-direction: column; min-height: 0;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  box-shadow: inset 0 1px 0 rgba(var(--hi-rgb), 0.04);
   position: relative;
 }
 .frame::after {
   content: "";
   position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35);
+  box-shadow: inset 0 0 0 1px rgba(var(--shade-rgb), 0.35);
 }
 .frame-title {
   display: flex; align-items: baseline; justify-content: space-between;
@@ -105,12 +105,12 @@
 
 .scroll { flex: 1; overflow: auto; min-height: 0; padding-right: 4px; }
 .scroll::-webkit-scrollbar { width: 6px; }
-.scroll::-webkit-scrollbar-thumb { background: rgba(126,184,212,0.25); border-radius: 4px; }
+.scroll::-webkit-scrollbar-thumb { background: rgba(var(--frost-rgb), 0.25); border-radius: 4px; }
 
 .stat-block { margin-bottom: 16px; }
 .stat-row {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 0; border-bottom: 1px solid rgba(126,184,212,0.1);
+  padding: 8px 0; border-bottom: 1px solid rgba(var(--frost-rgb), 0.1);
   font-size: 13px;
 }
 .stat-row:last-child { border-bottom: 0; }
@@ -122,7 +122,7 @@
   margin: 4px 0 10px;
   height: 7px;
   border-radius: 4px;
-  background: rgba(126,184,212,0.12);
+  background: rgba(var(--frost-rgb), 0.12);
   overflow: hidden;
 }
 .xp-meter > i {
@@ -130,7 +130,7 @@
   height: 100%;
   width: 0%;
   border-radius: 4px;
-  background: linear-gradient(90deg, rgba(224,161,90,0.55), var(--ember));
+  background: linear-gradient(90deg, rgba(var(--ember-rgb), 0.55), var(--ember));
   transition: width 0.35s ease;
 }
 .xp-caption {
@@ -141,15 +141,15 @@
 }
 
 .attn {
-  border: 1px solid rgba(208,112,96,0.35);
-  background: rgba(208,112,96,0.08);
+  border: 1px solid rgba(var(--bad-rgb), 0.35);
+  background: rgba(var(--bad-rgb), 0.08);
   border-radius: 8px; padding: 10px; margin-top: 4px;
   cursor: pointer; transition: border-color 0.2s;
 }
-.attn:hover { border-color: rgba(208,112,96,0.6); }
+.attn:hover { border-color: rgba(var(--bad-rgb), 0.6); }
 .attn.empty {
   border-color: var(--line);
-  background: rgba(126,184,212,0.04);
+  background: rgba(var(--frost-rgb), 0.04);
   cursor: default;
 }
 .attn .tag {
@@ -160,14 +160,17 @@
 .attn p { margin: 0; font-size: 13px; color: var(--ink); }
 .attn .tiny { color: var(--muted); font-size: 12px; margin-top: 4px; }
 .attn.pulse { animation: pulseSoft 1.8s ease-in-out infinite; }
-#rail .rail-toggle { margin-top: 10px; padding: 8px 0 0; border-bottom: 0; border-top: 1px solid rgba(126,184,212,0.1); gap: 10px; }
+#rail .rail-toggle { margin-top: 10px; padding: 8px 0 0; border-bottom: 0; border-top: 1px solid rgba(var(--frost-rgb), 0.1); gap: 10px; }
 
 .slot-meter { display: flex; gap: 6px; margin-top: 8px; }
 .slot-meter i {
   flex: 1; height: 6px; border-radius: 3px;
-  background: rgba(126,184,212,0.15);
+  background: rgba(var(--frost-rgb), 0.15);
 }
-.slot-meter i.on { background: var(--ember); box-shadow: 0 0 8px rgba(224,161,90,0.4); }
+.slot-meter i.on { background: var(--ember); box-shadow: 0 0 8px rgba(var(--ember-rgb), 0.4); }
+
+/* Side rails: the title stays put, the body scrolls on short screens (css/compact.css). */
+.frame-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .center-pane { display: none; flex-direction: column; min-height: 0; }
 .center-pane.active { display: flex; }

@@ -73,6 +73,14 @@ Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in 
 | DossierWidth / DossierHeight | 800 / 1200 | Tall 2:3 art |
 | HDR | Auto | Converts HDR frames from Community Shaders / Open Shaders to normal photos. Auto follows the shader mod's saved HDR Display setting, so save its settings after switching HDR. `On` if photos look washed out, `Off` if too dark |
 
+`[UI]` keys:
+
+| Key | Default | Notes |
+|---|---|---|
+| Scale | Auto | Board and photo booth size. Auto matches 1080p on any screen (200% on 4K); or a percent, 100–300, capped so the board still fits. Set it from Board → **Config** → Display. Needs Magelight UI 0.31.7+ |
+
+Board → **Config** → Display also picks a colour theme: Nightfall, Dusk, Ember, High contrast or Parchment. It is saved with Magelight, not in the INI.
+
 Rebuilds do not overwrite an existing INI.
 
 ## Logs

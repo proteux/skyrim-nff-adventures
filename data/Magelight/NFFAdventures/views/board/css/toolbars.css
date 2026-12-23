@@ -34,12 +34,12 @@
   border-radius: 4px; cursor: pointer; flex: none;
 }
 .pane-toolbar .filter-clear:hover {
-  color: var(--ember); background: rgba(224,161,90,0.14);
+  color: var(--ember); background: rgba(var(--ember-rgb), 0.14);
 }
 .pane-toolbar .filter-clear[hidden] { display: none !important; }
 .pane-toolbar input {
   appearance: none;
-  background-color: rgba(6, 10, 16, 0.92);
+  background-color: rgba(var(--deep-rgb), 0.92);
   border: 1px solid var(--line);
   border-radius: 7px;
   color: var(--ink);
@@ -49,7 +49,7 @@
 }
 .pane-toolbar input:focus {
   outline: none; border-color: var(--ember);
-  box-shadow: 0 0 0 1px rgba(224,161,90,0.25);
+  box-shadow: 0 0 0 1px rgba(var(--ember-rgb), 0.25);
 }
 /* Native <select> popup is OS-chrome on Windows — hide it and use .combo instead. */
 .pane-toolbar select.combo-native {
@@ -59,7 +59,7 @@
 .combo-btn {
   appearance: none; width: 100%;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  background: linear-gradient(180deg, rgba(18,26,36,0.98), rgba(8,12,18,0.98));
+  background: linear-gradient(180deg, rgba(var(--raised-rgb), 0.98), rgba(var(--base-rgb), 0.98));
   border: 1px solid var(--line);
   border-radius: 7px;
   color: var(--ink);
@@ -67,11 +67,11 @@
   padding: 8px 10px;
   cursor: pointer; text-align: left;
 }
-.combo-btn:hover { border-color: rgba(126,184,212,0.45); }
+.combo-btn:hover { border-color: rgba(var(--frost-rgb), 0.45); }
 .combo.open .combo-btn,
 .combo-btn:focus-visible {
   outline: none; border-color: var(--ember);
-  box-shadow: 0 0 0 1px rgba(224,161,90,0.25);
+  box-shadow: 0 0 0 1px rgba(var(--ember-rgb), 0.25);
 }
 .combo-btn .chev {
   width: 0; height: 0; flex: none;
@@ -85,23 +85,23 @@
   min-width: 100%; width: max-content; box-sizing: border-box;
   margin: 0; padding: 4px;
   list-style: none;
-  background: #101820;
-  border: 1px solid rgba(126,184,212,0.35);
+  background: var(--well);
+  border: 1px solid rgba(var(--frost-rgb), 0.35);
   border-radius: 8px;
-  box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+  box-shadow: 0 12px 28px rgba(var(--shade-rgb), 0.55);
   max-height: 220px; overflow-x: hidden; overflow-y: auto;
 }
 .combo-menu::-webkit-scrollbar { width: 6px; height: 0; }
-.combo-menu::-webkit-scrollbar-thumb { background: rgba(126,184,212,0.25); border-radius: 4px; }
+.combo-menu::-webkit-scrollbar-thumb { background: rgba(var(--frost-rgb), 0.25); border-radius: 4px; }
 .combo-menu[hidden] { display: none; }
 .combo-menu li {
   padding: 8px 10px; border-radius: 6px;
   font: 600 12px/1.2 var(--font-body); color: var(--ink);
   cursor: pointer; white-space: nowrap;
 }
-.combo-menu li:hover { background: rgba(126,184,212,0.12); }
+.combo-menu li:hover { background: rgba(var(--frost-rgb), 0.12); }
 .combo-menu li.on {
-  background: rgba(224,161,90,0.16);
+  background: rgba(var(--ember-rgb), 0.16);
   color: var(--ember);
 }
 .pane-count {
