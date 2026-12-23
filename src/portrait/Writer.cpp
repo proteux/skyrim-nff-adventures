@@ -6,6 +6,7 @@
 #include "portrait/History.h"
 #include "portrait/Settings.h"
 #include "portrait/Stem.h"
+#include "ui/Board.h"
 
 #include <fstream>
 
@@ -131,6 +132,107 @@ namespace nffa::portrait {
                 rect.height);
             return {};
         }
+    }
+
+    namespace {
+        struct CardJob {
+            std::filesystem::path root;
+            std::string stem;
+            std::uint64_t dossierRev = 0;
+        };
+
+        std::mutex g_cardMx;
+        std::vector<CardJob> g_cardQueue;
+        std::unordered_set<std::string> g_cardQueued;  // stem.rev, so a board refresh does not queue twice
+        std::unordered_set<std::string> g_cardFailed;  // stem.rev that failed: not retried this session
+        bool g_cardWorker = false;
+
+        // 2:3 centre crop of the dossier, shrunk to the card size.
+        std::string MakeCard(const CardJob& job) {
+            const auto latest = LatestFileName(job.stem);
+            const auto dossier = job.root / L"dossiers" / std::wstring(latest.begin(), latest.end());
+            if (FileRev(dossier) != job.dossierRev) {
+                return {};  // retaken or deleted since it was queued; the next board refresh queues again
+            }
+            DirectX::ScratchImage loaded;
+            // Keep the bytes as stored: WritePng tags the result sRGB again.
+            HRESULT hr = DirectX::LoadFromWICFile(dossier.c_str(), DirectX::WIC_FLAGS_IGNORE_SRGB, nullptr, loaded);
+            if (FAILED(hr)) {
+                return "load " + HrText(hr);
+            }
+            const DirectX::Image& source = *loaded.GetImage(0, 0, 0);
+            const int w = static_cast<int>(source.width);
+            const int h = static_cast<int>(source.height);
+            Rect rect{ 0, 0, w, h };
+            if (w * kCardHeight > h * kCardWidth) {
+                rect.width = h * kCardWidth / kCardHeight;
+                rect.x = (w - rect.width) / 2;
+            } else {
+                rect.height = w * kCardHeight / kCardWidth;
+                rect.y = (h - rect.height) / 2;
+            }
+            const auto name = CardFileName(job.stem, job.dossierRev);
+            const auto target = job.root / L"cards" / std::wstring(name.begin(), name.end());
+            if (auto error = SaveOne(source, rect, kCardWidth, kCardHeight, target); !error.empty()) {
+                return error;
+            }
+            std::error_code ec;
+            for (const auto& old : StaleCards(job.root, job.stem, job.dossierRev)) {
+                std::filesystem::remove(old, ec);
+            }
+            return {};
+        }
+
+        void CardWorker() {
+            const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            int made = 0;
+            for (;;) {
+                CardJob job;
+                {
+                    std::lock_guard lock(g_cardMx);
+                    if (g_cardQueue.empty()) {
+                        g_cardWorker = false;
+                        g_cardQueued.clear();
+                        break;
+                    }
+                    job = std::move(g_cardQueue.back());
+                    g_cardQueue.pop_back();
+                }
+                if (const auto error = MakeCard(job); !error.empty()) {
+                    logger::warn("Roster card for {} failed: {}", job.stem, error);
+                    std::lock_guard lock(g_cardMx);
+                    g_cardFailed.insert(std::format("{}.{}", job.stem, job.dossierRev));
+                } else {
+                    ++made;
+                }
+            }
+            if (SUCCEEDED(com)) {
+                CoUninitialize();
+            }
+            if (made > 0) {
+                if (auto* tasks = SKSE::GetTaskInterface()) {
+                    tasks->AddTask([] { ui::PushState(); });
+                }
+            }
+        }
+    }
+
+    std::string RosterCard(const std::filesystem::path& root, std::string_view stem) {
+        std::uint64_t rev = 0;
+        auto card = CurrentCard(root, stem, &rev);
+        if (!card.empty() || !rev) {
+            return card;
+        }
+        std::lock_guard lock(g_cardMx);
+        const auto key = std::format("{}.{}", stem, rev);
+        if (!g_cardFailed.contains(key) && g_cardQueued.insert(key).second) {
+            g_cardQueue.push_back({ root, std::string(stem), rev });
+            if (!g_cardWorker) {
+                g_cardWorker = true;
+                std::thread(CardWorker).detach();
+            }
+        }
+        return {};
     }
 
     void DeletePortraitFiles(const std::wstring& formIdHexStem) {

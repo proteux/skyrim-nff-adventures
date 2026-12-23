@@ -2139,6 +2139,32 @@ int main() {
     }
 
     {
+        using namespace nffa::portrait;
+        const auto root = std::filesystem::temp_directory_path() / "nffa_portrait_card_test";
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+        std::filesystem::create_directories(root / "dossiers", ec);
+        const std::string stem = "skyrim_000d62";
+        std::uint64_t rev = 99;
+        CHECK(CurrentCard(root, stem, &rev).empty() && rev == 0);  // no dossier: no card
+        { std::ofstream out(root / "dossiers" / LatestFileName(stem), std::ios::binary); out << "dossier"; }
+        CHECK(CurrentCard(root, stem, &rev).empty() && rev != 0);  // dossier, card not made yet
+        std::filesystem::create_directories(root / "cards", ec);
+        { std::ofstream out(root / "cards" / CardFileName(stem, rev), std::ios::binary); out << "card"; }
+        { std::ofstream out(root / "cards" / CardFileName(stem, 12345), std::ios::binary); out << "old"; }
+        { std::ofstream out(root / "cards" / CardFileName("other_000001", 12345), std::ios::binary); out << "x"; }
+        CHECK(CurrentCard(root, stem, nullptr) == CardFileName(stem, rev));
+        const auto stale = StaleCards(root, stem, rev);
+        CHECK(stale.size() == 1 && stale[0].filename().string() == CardFileName(stem, 12345));
+        // A new dossier (retake) makes the card stale until a new one is written.
+        std::filesystem::last_write_time(root / "dossiers" / LatestFileName(stem),
+            std::filesystem::last_write_time(root / "dossiers" / LatestFileName(stem)) + std::chrono::seconds(5));
+        CHECK(CurrentCard(root, stem, nullptr).empty());
+        CHECK(StaleCards(root, stem, 0).size() == 2);
+        std::filesystem::remove_all(root, ec);
+    }
+
+    {
         using namespace nffa::ui;
         const auto near2 = [](double a, double b) { return std::abs(a - b) < 0.005; };
         // Auto looks like the 1080p design.

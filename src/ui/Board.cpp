@@ -24,6 +24,7 @@
 #include "portrait/Portrait.h"
 #include "portrait/Settings.h"
 #include "portrait/Stem.h"
+#include "portrait/Writer.h"
 #include "ui/UiScale.h"
 #include "ui/UiSettings.h"
 
@@ -313,7 +314,10 @@ namespace nffa::ui {
                     { "levelProgress", eng.CharLevelProgress(id) },
                     { "levelProgressMax", mission::kCharLevelProgressThreshold },
                     { "levelCapped", levelCapped },
-                    { "portraitRev", portraitRev }, { "location", ActorPlaceName(actor) } };
+                    { "portraitRev", portraitRev },
+                    // Small copy of the dossier for the roster and bays (file name; empty until made).
+                    { "card", portrait::RosterCard(portrait::ActiveRoot(), stem) },
+                    { "location", ActorPlaceName(actor) } };
                 PushVitals(row, actor);
                 arr.push_back(std::move(row));
             }

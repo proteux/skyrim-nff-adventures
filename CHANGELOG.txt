@@ -1,3 +1,6 @@
+Version: 0.53.3
+Change: The board opens faster and uses less memory with many followers. Photos load only when you can see them, and the roster uses smaller copies of follower photos
+
 Version: 0.53.2
 Fix: The Arriving, Working and Returning labels on a mission no longer get cut off when one leg is much shorter than the others
 

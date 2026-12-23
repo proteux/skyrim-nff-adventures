@@ -123,11 +123,7 @@ function bayCrewHtml(m) {
     }
     const f = roster.find(x => x.formId === id);
     const name = f?.name || 'Companion';
-    const hex = f?.formIdHex;
-    const rev = f?.portraitRev || 0;
-    const shot = hex
-      ? `<img src="${esc(dossier(hex, rev))}" alt="" data-mug="${esc(portrait(hex, rev))}" onerror="fallbackShot(this)"/>`
-      : `<div class="ph">NPC</div>`;
+    const shot = f?.formIdHex ? shotImgHtml(f) : `<div class="ph">NPC</div>`;
     parts.push(`<div class="mate">${shot}<div class="nm" title="${esc(name)}">${esc(name)}</div></div>`);
   }
   return `<div class="bay-crew">${parts.join('')}</div>`;
