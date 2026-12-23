@@ -15,18 +15,30 @@ function dossier(hex, rev) {
   return portraitBase() + 'dossiers/' + hex + '.png' + q;
 }
 
-// Image missing: try the other size once, then show a placeholder.
+// Roster card: a small copy of the latest dossier the engine makes (cards/, named by dossier rev).
+function card(name) {
+  return portraitBase() + 'cards/' + name;
+}
+
+// A photo that loads when it comes into view (js/lazy.js) and, if a file is missing, tries the
+// next URL in turn, then shows a placeholder.
+function photoImg(urls) {
+  const list = urls.filter(Boolean);
+  if (!list.length) return '<div class="ph">NPC</div>';
+  return `<img alt="" data-src="${esc(list[0])}" data-next="${esc(list.slice(1).join('|'))}" onerror="fallbackShot(this)"/>`;
+}
 function fallbackShot(img) {
-  const mug = img.dataset.mug;
-  if (mug && !img.dataset.fellback) {
-    img.dataset.fellback = '1';
-    img.src = mug;
+  const next = (img.dataset.next || '').split('|').filter(Boolean);
+  if (next.length) {
+    img.dataset.next = next.slice(1).join('|');
+    img.src = next[0];
     return;
   }
   img.outerHTML = '<div class="ph">NPC</div>';
 }
-function shotImgHtml(hex, rev) {
-  return `<img src="${esc(dossier(hex, rev))}" alt="" data-mug="${esc(portrait(hex, rev))}" onerror="fallbackShot(this)"/>`;
+// A follower's portrait at card size: the card when made, else the dossier, else the mugshot.
+function shotImgHtml(f) {
+  return photoImg([f.card ? card(f.card) : '', dossier(f.formIdHex, f.portraitRev), portrait(f.formIdHex, f.portraitRev)]);
 }
 
 // Lightbox state. pendingList tells "still loading" apart from "no portraits".
@@ -159,7 +171,7 @@ function renderGalleryStrip() {
   if (!strip) return;
   strip.innerHTML = gallery.list.map((e, i) => {
     const src = e.mug || e.dossier || '';
-    return `<button type="button" class="dossier-lb-thumb${i === gallery.index ? ' on' : ''}" data-gi="${i}" title="${esc(formatPortraitWhen(e.id))}"><img src="${esc(src)}" alt=""/></button>`;
+    return `<button type="button" class="dossier-lb-thumb${i === gallery.index ? ' on' : ''}" data-gi="${i}" title="${esc(formatPortraitWhen(e.id))}">${photoImg([src])}</button>`;
   }).join('');
   const on = strip.querySelector('.dossier-lb-thumb.on');
   if (on && typeof on.scrollIntoView === 'function') {

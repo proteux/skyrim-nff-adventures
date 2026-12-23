@@ -29,6 +29,7 @@
 #include "portrait/PoseConfig.h"
 #include "portrait/PoseScan.h"
 #include "stats/Stats.h"
+#include "ui/UiScale.h"
 
 #include <array>
 #include <chrono>
@@ -2280,6 +2281,68 @@ int main() {
         error.clear();
         CHECK(!LoadPoseConfig(file, &error).builtins[1] && error.empty());
         std::filesystem::remove_all(root, ec);
+    }
+
+    {
+        using namespace nffa::portrait;
+        const auto root = std::filesystem::temp_directory_path() / "nffa_portrait_card_test";
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+        std::filesystem::create_directories(root / "dossiers", ec);
+        const std::string stem = "skyrim_000d62";
+        std::uint64_t rev = 99;
+        CHECK(CurrentCard(root, stem, &rev).empty() && rev == 0);  // no dossier: no card
+        { std::ofstream out(root / "dossiers" / LatestFileName(stem), std::ios::binary); out << "dossier"; }
+        CHECK(CurrentCard(root, stem, &rev).empty() && rev != 0);  // dossier, card not made yet
+        std::filesystem::create_directories(root / "cards", ec);
+        { std::ofstream out(root / "cards" / CardFileName(stem, rev), std::ios::binary); out << "card"; }
+        { std::ofstream out(root / "cards" / CardFileName(stem, 12345), std::ios::binary); out << "old"; }
+        { std::ofstream out(root / "cards" / CardFileName("other_000001", 12345), std::ios::binary); out << "x"; }
+        CHECK(CurrentCard(root, stem, nullptr) == CardFileName(stem, rev));
+        const auto stale = StaleCards(root, stem, rev);
+        CHECK(stale.size() == 1 && stale[0].filename().string() == CardFileName(stem, 12345));
+        // A new dossier (retake) makes the card stale until a new one is written.
+        std::filesystem::last_write_time(root / "dossiers" / LatestFileName(stem),
+            std::filesystem::last_write_time(root / "dossiers" / LatestFileName(stem)) + std::chrono::seconds(5));
+        CHECK(CurrentCard(root, stem, nullptr).empty());
+        CHECK(StaleCards(root, stem, 0).size() == 2);
+        std::filesystem::remove_all(root, ec);
+    }
+
+    {
+        using namespace nffa::ui;
+        const auto near2 = [](double a, double b) { return std::abs(a - b) < 0.005; };
+        // Auto looks like the 1080p design.
+        CHECK(near2(AutoScale(1920, 1080), 1.0));
+        CHECK(near2(AutoScale(2560, 1440), 1.3333));
+        CHECK(near2(AutoScale(3840, 2160), 2.0));
+        CHECK(near2(AutoScale(1280, 720), 1.0));
+        CHECK(near2(AutoScale(0, 0), 1.0));
+        // The layout keeps at least 1280x720 CSS px.
+        CHECK(near2(MaxFitScale(1920, 1080), 1.5));
+        CHECK(near2(MaxFitScale(3840, 2160), 3.0));
+        CHECK(near2(MaxFitScale(3440, 1440), 2.0));
+        CHECK(near2(MaxFitScale(7680, 4320), 3.0));
+        CHECK(near2(MaxFitScale(1280, 720), 1.0));
+        CHECK(near2(MaxFitScale(1024, 768), 1.0));
+        CHECK(near2(EffectiveScale(0, 3840, 2160), 2.0));
+        CHECK(near2(EffectiveScale(0, 2560, 1440), 1.33));
+        CHECK(near2(EffectiveScale(0, 3440, 1440), 1.33));
+        CHECK(near2(EffectiveScale(250, 3840, 2160), 2.5));
+        CHECK(near2(EffectiveScale(200, 1920, 1080), 1.5));  // capped so the board still fits
+        CHECK(near2(EffectiveScale(100, 3840, 2160), 1.0));
+        CHECK(near2(EffectiveScale(150, 0, 0), 1.0));         // no frame yet
+        CHECK(ParseUiScale("Auto") == 0);
+        CHECK(ParseUiScale("") == 0);
+        CHECK(ParseUiScale("junk") == 0);
+        CHECK(ParseUiScale("150x") == 0);
+        CHECK(ParseUiScale("-5") == 0);
+        CHECK(ParseUiScale("150") == 150);
+        CHECK(ParseUiScale(" 175% ") == 175);
+        CHECK(ParseUiScale("1.5") == 150);
+        CHECK(ParseUiScale("50") == 100);
+        CHECK(ParseUiScale("900") == 300);
+        CHECK(UiScaleText(0) == "Auto" && UiScaleText(125) == "125");
     }
 
     if (failures) {

@@ -16,7 +16,16 @@ Version: 0.53.7
 Fix: Followers no longer get stuck in a T-pose in the photo booth. A copy that loads without working animations is replaced
 Fix: Going from an imported animation to a built-in pose in the photo booth keeps the same copy of the follower
 
+Version: 0.53.3
+Change: The board opens faster and uses less memory with many followers. Photos load only when you can see them, and the roster uses smaller copies of follower photos
+
+Version: 0.53.2
+Fix: The Arriving, Working and Returning labels on a mission no longer get cut off when one leg is much shorter than the others
+
 Version: 0.53.1
+New: Interface size for the board and photo booth, in Config > Display. Auto makes any screen look like 1080p (200% on 4K), or pick 100% to 300%. Needs Magelight UI 0.31.7 or later
+New: Colour themes in Config > Display: Nightfall (the original), Dusk, Ember, High contrast and Parchment
+Fix: The board fits smaller screens and large interface sizes. Contracts and followers show in fewer columns, and the side panels and mission bays scroll instead of being cut off
 Fix: Going from an imported animation to a built-in pose in the photo booth now uses a fresh copy of the follower
 Fix: Holding Space on an imported animation that plays once no longer resets it. It plays on from where it was frozen
 Change: Photo booth poses in Config are now one searchable table, with the ones in the booth first. Your mods' animations are listed without a scan

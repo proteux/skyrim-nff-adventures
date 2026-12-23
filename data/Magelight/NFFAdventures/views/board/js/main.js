@@ -45,6 +45,7 @@ function render() {
   }
   renderMutationDebug();
   renderConfig();
+  renderDisplay();
 
   renderCoach();
   renderAttention();

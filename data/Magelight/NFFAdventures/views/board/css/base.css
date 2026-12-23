@@ -26,6 +26,7 @@
   font-weight: 700; font-style: normal; font-display: swap;
 }
 :root {
+  /* Theme tokens. css/themes.css redefines these per html[data-theme]; this is Nightfall. */
   --ink: #e8eef4;
   --muted: #8a9aab;
   --faint: #5c6b7a;
@@ -35,9 +36,49 @@
   --ok: #7cb88a;
   --bad: #d07060;
   --warn: #d4a84a;
-  --panel: rgba(14, 20, 28, 0.86);
-  --line: rgba(126, 184, 212, 0.22);
-  --line-strong: rgba(224, 161, 90, 0.55);
+  /* Text on tinted chips and callouts. */
+  --ink-warm: #f5e6c8;
+  --gold-text: #f0c27a;
+  --bad-text: #d98a7a;
+  --ok-text: #8fc79a;
+  --threat-text: #c8887a;
+  --threat-icon: #d4a090;
+  /* RGB triplets for rgba(var(--x-rgb), alpha). */
+  --ember-rgb: 224, 161, 90;
+  --ember-dim-rgb: 168, 116, 56;
+  --ember-deep-rgb: 200, 120, 40;
+  --frost-rgb: 126, 184, 212;
+  --ok-rgb: 124, 184, 138;
+  --ok-hi-rgb: 132, 214, 150;
+  --ok-deep-rgb: 80, 130, 95;
+  --bad-rgb: 208, 112, 96;
+  --danger-rgb: 196, 92, 92;
+  --warn-rgb: 212, 168, 74;
+  --warm-deep-rgb: 40, 30, 18;
+  /* Surfaces, darkest to lightest (light themes flip them). */
+  --deep-rgb: 6, 10, 16;
+  --base-rgb: 8, 12, 18;
+  --mid-rgb: 12, 18, 26;
+  --panel-rgb: 14, 20, 28;
+  --raised-rgb: 18, 26, 36;
+  --well: #070b10;       /* behind portraits and zone art */
+  --shade-rgb: 0, 0, 0;  /* shadows and inset rims */
+  --hi-rgb: 255, 255, 255;
+  /* Captions drawn on photos: always light on a dark scrim, whatever the theme. */
+  --photo-ink: #e8eef4;
+  --photo-scrim: rgba(0, 0, 0, 0.75);
+  --panel-alpha: 0.86;
+  /* Page veil over the background art, and the faint grid. */
+  --veil-a: rgba(10, 16, 24, 0.72);
+  --veil-b: rgba(14, 22, 32, 0.78);
+  --veil-c: rgba(11, 18, 25, 0.85);
+  --grid-rgb: var(--frost-rgb);
+  --grid-alpha: 0.03;
+  color-scheme: dark;
+
+  --panel: rgba(var(--panel-rgb), var(--panel-alpha));
+  --line: rgba(var(--frost-rgb), 0.22);
+  --line-strong: rgba(var(--ember-rgb), 0.55);
   --radius: 10px;
   --font-display: "CinzelLocal", "Palatino Linotype", Georgia, serif;
   --font-body: "SourceSansLocal", "Segoe UI", sans-serif;
@@ -49,7 +90,7 @@ body {
   font: 15px/1.45 var(--font-body);
   color: var(--ink);
   background:
-    linear-gradient(165deg, rgba(10,16,24,0.72) 0%, rgba(14,22,32,0.78) 45%, rgba(11,18,25,0.85) 100%),
+    linear-gradient(165deg, var(--veil-a) 0%, var(--veil-b) 45%, var(--veil-c) 100%),
     url("../../../assets/bg-vignette.jpg") center / cover no-repeat;
   display: flex; flex-direction: column; overflow: hidden;
 }
@@ -57,8 +98,8 @@ body::before {
   content: "";
   position: fixed; inset: 0; pointer-events: none; z-index: 0;
   background-image:
-    linear-gradient(rgba(126,184,212,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(126,184,212,0.03) 1px, transparent 1px);
+    linear-gradient(rgba(var(--grid-rgb), var(--grid-alpha)) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--grid-rgb), var(--grid-alpha)) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
 }

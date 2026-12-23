@@ -26,21 +26,21 @@
   border-radius: 12px;
   border: 1px solid var(--line);
   background:
-    linear-gradient(145deg, rgba(224,161,90,0.06), transparent 42%),
-    rgba(0,0,0,0.28);
+    linear-gradient(145deg, rgba(var(--ember-rgb), 0.06), transparent 42%),
+    rgba(var(--shade-rgb), 0.28);
   overflow: hidden;
   cursor: pointer;
   transition: border-color 0.2s, box-shadow 0.2s;
   position: relative;
 }
 .card:hover:not(.disabled) {
-  border-color: rgba(126,184,212,0.5);
+  border-color: rgba(var(--frost-rgb), 0.5);
   /* No transform here: in Ultralight the equipment list went blank when the hover ended. */
-  box-shadow: 0 8px 22px rgba(0,0,0,0.35);
+  box-shadow: 0 8px 22px rgba(var(--shade-rgb), 0.35);
 }
 .card.selected {
   border-color: var(--ember);
-  box-shadow: 0 0 0 1px rgba(224,161,90,0.35), 0 8px 22px rgba(0,0,0,0.35);
+  box-shadow: 0 0 0 1px rgba(var(--ember-rgb), 0.35), 0 8px 22px rgba(var(--shade-rgb), 0.35);
 }
 .card.disabled { opacity: 0.55; cursor: default; }
 .card .shot-col {
@@ -49,10 +49,10 @@
 }
 .card .shot {
   position: relative;
-  background: #070b10;
+  background: var(--well);
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid rgba(126,184,212,0.12);
+  border: 1px solid rgba(var(--frost-rgb), 0.12);
   aspect-ratio: 2 / 3;
   width: 100%;
   flex: none;
@@ -68,8 +68,8 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 11px; letter-spacing: 0.16em;
   background:
-    radial-gradient(circle at 50% 35%, rgba(126,184,212,0.12), transparent 55%),
-    #070b10;
+    radial-gradient(circle at 50% 35%, rgba(var(--frost-rgb), 0.12), transparent 55%),
+    var(--well);
 }
 .card .shot-col .capture,
 .card .shot-col .track {
@@ -80,9 +80,9 @@
 }
 .card .shot-col .capture:disabled { opacity: 0.45; }
 .card .shot-col .track.on {
-  border-color: rgba(224,161,90,0.55);
+  border-color: rgba(var(--ember-rgb), 0.55);
   color: var(--ember);
-  background: rgba(224,161,90,0.14);
+  background: rgba(var(--ember-rgb), 0.14);
 }
 .card .body {
   display: flex; flex-direction: column; gap: 8px;
@@ -105,8 +105,8 @@
 .card .spec {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 7px; border-radius: 999px;
-  background: rgba(8,12,18,0.82);
-  border: 1px solid rgba(126,184,212,0.25);
+  background: rgba(var(--base-rgb), 0.82);
+  border: 1px solid rgba(var(--frost-rgb), 0.25);
   font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--ink);
 }
@@ -124,10 +124,10 @@
 .card .meta-line .power.down strong { color: var(--bad); }
 .card .meta-line [data-location] { color: var(--frost); }
 .card .vital.level .bar span {
-  background: linear-gradient(90deg, rgba(224,161,90,0.55), var(--ember));
+  background: linear-gradient(90deg, rgba(var(--ember-rgb), 0.55), var(--ember));
 }
 .card .vital.level.cap .bar span {
-  background: rgba(126,184,212,0.35);
+  background: rgba(var(--frost-rgb), 0.35);
 }
 .card .vital.level .v.cap {
   color: var(--faint); font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase;
@@ -135,7 +135,7 @@
 .card .card-tabs {
   display: flex; gap: 2px;
   margin: 0 -2px;
-  border-bottom: 1px solid rgba(126,184,212,0.16);
+  border-bottom: 1px solid rgba(var(--frost-rgb), 0.16);
   flex: none;
 }
 .card .card-tab {
@@ -180,12 +180,12 @@
 .card .fam {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 5px 8px; border-radius: 6px;
-  background: rgba(126,184,212,0.06);
+  background: rgba(var(--frost-rgb), 0.06);
   border: 1px solid transparent;
 }
 .card .fam.on {
-  border-color: rgba(224,161,90,0.45);
-  background: rgba(224,161,90,0.1);
+  border-color: rgba(var(--ember-rgb), 0.45);
+  background: rgba(var(--ember-rgb), 0.1);
 }
 .card .fam .k {
   font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
@@ -204,7 +204,7 @@
 .card .vital .v { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .vital .bar {
   grid-column: 1 / -1; height: 3px; margin: 0;
-  background: rgba(126,184,212,0.12); border-radius: 2px; overflow: hidden;
+  background: rgba(var(--frost-rgb), 0.12); border-radius: 2px; overflow: hidden;
 }
 .card .vital .bar span { display: block; height: 100%; border-radius: 2px; }
 .card .vital.health .bar span { background: linear-gradient(90deg, var(--bad), var(--ember)); }
@@ -222,8 +222,8 @@
   min-width: 0;
   padding: 6px 7px;
   border-radius: 8px;
-  background: rgba(126,184,212,0.05);
-  border: 1px solid rgba(126,184,212,0.1);
+  background: rgba(var(--frost-rgb), 0.05);
+  border: 1px solid rgba(var(--frost-rgb), 0.1);
 }
 .card .skill-family .fh {
   font-size: 9px; font-weight: 700; letter-spacing: 0.12em;
@@ -237,7 +237,7 @@
 .card .skill-row .star {
   width: 14px; height: 14px; padding: 0; margin: 0;
   border: 0; background: transparent; cursor: pointer;
-  color: rgba(126,184,212,0.35); font-size: 12px; line-height: 1;
+  color: rgba(var(--frost-rgb), 0.35); font-size: 12px; line-height: 1;
 }
 .card .skill-row .star:hover { color: var(--ember); }
 .card .skill-row.starred .star { color: var(--ember); }
@@ -245,7 +245,7 @@
 .card .skill-row .val { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .skill-row .bar {
   grid-column: 1 / -1; height: 2px; margin: 0;
-  background: rgba(126,184,212,0.12);
+  background: rgba(var(--frost-rgb), 0.12);
 }
 .card .skill-row .bar span { background: linear-gradient(90deg, var(--frost), var(--ember)); }
 .card .skill-row.hot .lbl, .card .skill-row.hot .val { color: var(--ember); }
@@ -276,7 +276,7 @@
 .card .equip-row {
   display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: center;
   font-size: 11px; padding: 4px 0;
-  border-bottom: 1px solid rgba(126,184,212,0.08);
+  border-bottom: 1px solid rgba(var(--frost-rgb), 0.08);
 }
 .card .equip-row:last-child { border-bottom: 0; }
 .card .equip-row .lbl { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -286,15 +286,15 @@
 #kitModal .kit-item .meta { grid-column: 1 / -1; grid-row: 2; }
 #kitModal .kit-item .change { grid-column: 3; min-width: 34px; text-align: right; }
 .change { color: var(--faint); font-weight: 700; font-variant-numeric: tabular-nums; }
-.change.up { color: #8fc79a; }
-.change.down { color: #d98a7a; }
-.unsuited { color: #d98a7a; }
+.change.up { color: var(--ok-text); }
+.change.down { color: var(--bad-text); }
+.unsuited { color: var(--bad-text); }
 .card .equip-row.worn .lbl { color: var(--ember); }
 .card .equip-row .meta .worn-tag { color: var(--ember); font-weight: 700; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .equip-row .recall {
   font-size: 10px; padding: 2px 7px; border-radius: 4px;
-  border: 1px solid rgba(126,184,212,0.28); background: rgba(0,0,0,0.25);
+  border: 1px solid rgba(var(--frost-rgb), 0.28); background: rgba(var(--shade-rgb), 0.25);
   color: var(--ink); cursor: pointer;
 }
 .card .equip-row .recall:hover { border-color: var(--ember-dim); color: var(--ember); }
@@ -311,7 +311,7 @@
   flex: none;
   padding-top: 8px;
   margin-top: 6px;
-  border-top: 1px solid rgba(126,184,212,0.16);
+  border-top: 1px solid rgba(var(--frost-rgb), 0.16);
 }
 .card .equip-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .card .equip-actions .btn { font-size: 11px; padding: 5px 10px; }
@@ -319,6 +319,6 @@
 
 .card .shot:has(img) { cursor: zoom-in; }
 .card .shot:has(img):hover {
-  border-color: rgba(224,161,90,0.45);
-  box-shadow: 0 0 0 1px rgba(224,161,90,0.2);
+  border-color: rgba(var(--ember-rgb), 0.45);
+  box-shadow: 0 0 0 1px rgba(var(--ember-rgb), 0.2);
 }

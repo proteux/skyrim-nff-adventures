@@ -141,6 +141,42 @@ namespace nffa::portrait {
         }
     }
 
+    std::string CardFileName(std::string_view stem, std::uint64_t dossierRev) {
+        return ArchiveFileName(stem, dossierRev);
+    }
+
+    std::string CurrentCard(const std::filesystem::path& root, std::string_view stem, std::uint64_t* outDossierRev) {
+        const auto rev = stem.empty() ? 0 : FileRev(FolderFile(root, L"dossiers", LatestFileName(stem)));
+        if (outDossierRev) {
+            *outDossierRev = rev;
+        }
+        if (!rev) {
+            return {};
+        }
+        auto name = CardFileName(stem, rev);
+        return ExistsFile(FolderFile(root, L"cards", name)) ? name : std::string{};
+    }
+
+    std::vector<std::filesystem::path> StaleCards(const std::filesystem::path& root, std::string_view stem,
+        std::uint64_t keepRev) {
+        std::vector<std::filesystem::path> out;
+        std::error_code ec;
+        const auto dir = root / L"cards";
+        if (stem.empty() || !std::filesystem::is_directory(dir, ec)) {
+            return out;
+        }
+        for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+            if (ec || !entry.is_regular_file(ec)) {
+                continue;
+            }
+            std::uint64_t rev = 0;
+            if (ParseArchiveFileName(stem, entry.path().filename().string(), &rev) && rev != keepRev) {
+                out.push_back(entry.path());
+            }
+        }
+        return out;
+    }
+
     std::uint64_t FileRev(const std::filesystem::path& path) {
         std::error_code ec;
         if (!std::filesystem::is_regular_file(path, ec)) {

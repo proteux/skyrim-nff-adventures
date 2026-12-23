@@ -11,6 +11,7 @@
 #include "portrait/Stage.h"
 #include "portrait/Writer.h"
 #include "ui/Board.h"
+#include "ui/UiSettings.h"
 
 #include "magelight/MagelightUI_Mod.h"
 
@@ -159,6 +160,10 @@ namespace nffa::portrait {
             g_hintsOpen = true;
             return;
         }
+        if (!g_hintsOpen) {
+            // Same interface size as the board; the view is hidden, so a rebuild is invisible.
+            ui::ApplyViewScale(g_mod.v4(), g_hints, "booth hints");
+        }
         g_hintsOpen = true;
         nlohmann::json opts{ { "name", name }, { "expression", expression }, { "pose", pose },
             { "poseCount", poseCount }, { "note", note }, { "live", live },
@@ -215,6 +220,7 @@ namespace nffa::portrait {
             "window.__nffaBooth && window.__nffaBooth.setReview && window.__nffaBooth.setReview({{name:{}, mugshot:{}, "
             "dossier:{}}})",
             nlohmann::json(name).dump(), nlohmann::json(portraitUrl).dump(), nlohmann::json(dossierUrl).dump());
+        ui::ApplyViewScale(g_mod.v4(), g_review, "booth review");
         // Queue if something else still holds focus (board teardown race).
         g_mod.v4()->RequestUIMode(g_review, MAGELIGHT_API::kUIModeFlagQueue);
         g_mod.v4()->ShowView(g_review, true);
