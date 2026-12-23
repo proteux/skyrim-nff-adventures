@@ -1,0 +1,156 @@
+/* Colour themes. Nightfall (the default) is base.css :root. Each theme redefines the tokens
+   on html[data-theme]; the picker is in the Config tab (js/display.js). Only tokens here,
+   apart from Parchment's per-rarity/family/loot hues and text glows. */
+
+/* Dusk: same mood, lighter slate panels and more of the background art. */
+html[data-theme="dusk"] {
+  --ink: #f2f5f8;
+  --muted: #b2bfcc;
+  --faint: #8494a5;
+  --deep-rgb: 26, 33, 44;
+  --base-rgb: 32, 41, 54;
+  --mid-rgb: 36, 46, 60;
+  --panel-rgb: 40, 51, 66;
+  --raised-rgb: 50, 63, 80;
+  --well: #1b232e;
+  --panel-alpha: 0.9;
+  --veil-a: rgba(30, 40, 54, 0.5);
+  --veil-b: rgba(34, 45, 60, 0.56);
+  --veil-c: rgba(30, 40, 54, 0.66);
+  --grid-alpha: 0.045;
+  --line: rgba(var(--frost-rgb), 0.3);
+}
+
+/* Ember: warm dark brown with gold, bronze in place of frost blue. */
+html[data-theme="ember"] {
+  --ink: #f3eadc;
+  --muted: #bba78d;
+  --faint: #86735d;
+  --ember: #e8ae58;
+  --ember-dim: #a8763a;
+  --frost: #caa07a;
+  --ember-rgb: 232, 174, 88;
+  --frost-rgb: 202, 160, 122;
+  --deep-rgb: 14, 10, 7;
+  --base-rgb: 20, 14, 10;
+  --mid-rgb: 25, 18, 13;
+  --panel-rgb: 30, 22, 16;
+  --raised-rgb: 40, 29, 21;
+  --well: #100b08;
+  --panel-alpha: 0.9;
+  --veil-a: rgba(24, 16, 10, 0.72);
+  --veil-b: rgba(30, 20, 12, 0.78);
+  --veil-c: rgba(22, 15, 10, 0.86);
+}
+
+/* High contrast: near-opaque black panels, white text, brighter accents and borders. */
+html[data-theme="contrast"] {
+  --ink: #ffffff;
+  --muted: #d0d7de;
+  --faint: #a3afba;
+  --ember: #ffbb66;
+  --ember-dim: #d08a3a;
+  --frost: #a6dcf5;
+  --ok: #8fe3a1;
+  --bad: #ff8f7c;
+  --warn: #ffd166;
+  --ink-warm: #fff3dc;
+  --gold-text: #ffd28a;
+  --bad-text: #ffa596;
+  --ok-text: #a6ecb4;
+  --threat-text: #ffa596;
+  --threat-icon: #ffbfa8;
+  --ember-rgb: 255, 187, 102;
+  --frost-rgb: 166, 220, 245;
+  --ok-rgb: 143, 227, 161;
+  --bad-rgb: 255, 143, 124;
+  --warn-rgb: 255, 209, 102;
+  --deep-rgb: 0, 0, 0;
+  --base-rgb: 0, 0, 0;
+  --mid-rgb: 4, 5, 6;
+  --panel-rgb: 6, 8, 10;
+  --raised-rgb: 22, 26, 30;
+  --well: #000000;
+  --panel-alpha: 0.97;
+  --veil-a: rgba(0, 0, 0, 0.9);
+  --veil-b: rgba(0, 0, 0, 0.92);
+  --veil-c: rgba(0, 0, 0, 0.95);
+  --grid-alpha: 0;
+  --line: rgba(var(--frost-rgb), 0.5);
+  --line-strong: rgba(var(--ember-rgb), 0.85);
+}
+
+/* Parchment: a light notice-board look. Surfaces flip to paper, accents deepen for contrast. */
+html[data-theme="parchment"] {
+  color-scheme: light;
+  --ink: #2a1f14;
+  --muted: #5e4d39;
+  --faint: #7f6c55;
+  --ember: #9c5a14;
+  --ember-dim: #b07a3c;
+  --frost: #345f7a;
+  --ok: #2f7040;
+  --bad: #a3402c;
+  --warn: #8a6410;
+  --ink-warm: #3a2a14;
+  --gold-text: #7f5210;
+  --bad-text: #93392a;
+  --ok-text: #2b6438;
+  --threat-text: #93392a;
+  --threat-icon: #9a5438;
+  --ember-rgb: 156, 90, 20;
+  --ember-dim-rgb: 176, 122, 60;
+  --ember-deep-rgb: 196, 120, 44;
+  --frost-rgb: 52, 95, 122;
+  --ok-rgb: 47, 112, 64;
+  --ok-hi-rgb: 40, 128, 66;
+  --ok-deep-rgb: 92, 150, 104;
+  --bad-rgb: 163, 64, 44;
+  --danger-rgb: 170, 52, 52;
+  --warn-rgb: 138, 100, 16;
+  --warm-deep-rgb: 226, 200, 156;
+  --deep-rgb: 226, 214, 188;
+  --base-rgb: 234, 223, 200;
+  --mid-rgb: 239, 230, 210;
+  --panel-rgb: 244, 236, 218;
+  --raised-rgb: 250, 245, 233;
+  --well: #d6c8aa;
+  --shade-rgb: 150, 118, 76;
+  --hi-rgb: 255, 255, 255;
+  --panel-alpha: 0.95;
+  --veil-a: rgba(232, 220, 196, 0.86);
+  --veil-b: rgba(236, 226, 204, 0.9);
+  --veil-c: rgba(228, 216, 190, 0.93);
+  --grid-rgb: 120, 90, 50;
+  --grid-alpha: 0.05;
+  --line: rgba(var(--frost-rgb), 0.28);
+  --line-strong: rgba(var(--ember-rgb), 0.6);
+}
+/* Rarity, family and loot hues tuned for a light background. */
+html[data-theme="parchment"] .offer,
+html[data-theme="parchment"] .bay,
+html[data-theme="parchment"] .report { --rarity: #6d675c; --rarity-rgb: 109, 103, 92; }
+html[data-theme="parchment"] .rarity-common { --rarity: #6d675c; --rarity-rgb: 109, 103, 92; }
+html[data-theme="parchment"] .rarity-uncommon { --rarity: #2e7a43; --rarity-rgb: 46, 122, 67; }
+html[data-theme="parchment"] .rarity-rare { --rarity: #275f99; --rarity-rgb: 39, 95, 153; }
+html[data-theme="parchment"] .rarity-epic { --rarity: #7440a3; --rarity-rgb: 116, 64, 163; }
+html[data-theme="parchment"] .rarity-legendary { --rarity: #a0600f; --rarity-rgb: 160, 96, 15; }
+html[data-theme="parchment"] .offer,
+html[data-theme="parchment"] .report,
+html[data-theme="parchment"] .family-Combat { --family: #a5503c; --family-rgb: 165, 80, 60; }
+html[data-theme="parchment"] .family-Stealth { --family: #3c6880; --family-rgb: 60, 104, 128; }
+html[data-theme="parchment"] .family-Arcane { --family: #6a4fae; --family-rgb: 106, 79, 174; }
+html[data-theme="parchment"] .family-Excavation,
+html[data-theme="parchment"] .family-Dig { --family: #8a6a1c; --family-rgb: 138, 106, 28; }
+html[data-theme="parchment"] .family-Social { --family: #3c7c56; --family-rgb: 60, 124, 86; }
+html[data-theme="parchment"] .loot-Gold { --loot: 166, 116, 18; }
+html[data-theme="parchment"] .loot-Gear { --loot: 84, 100, 122; }
+html[data-theme="parchment"] .loot-Collectables { --loot: 158, 66, 108; }
+html[data-theme="parchment"] .loot-Smithing { --loot: 168, 78, 40; }
+html[data-theme="parchment"] .loot-Alchemy { --loot: 46, 118, 68; }
+html[data-theme="parchment"] .loot-Arcane { --loot: 104, 78, 170; }
+html[data-theme="parchment"] .loot-Training { --loot: 28, 118, 112; }
+/* Dark text over faded art: a paper glow reads better than a dark shadow. */
+html[data-theme="parchment"] .offer .hero .zone-name,
+html[data-theme="parchment"] .report .hero .zone-name,
+html[data-theme="parchment"] .bay.empty p { text-shadow: 0 0 6px rgba(250, 244, 230, 0.9); }

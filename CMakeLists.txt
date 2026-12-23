@@ -72,6 +72,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/ScriptCheck.cpp
         src/model/FormRef.cpp
         src/ui/Board.cpp
+        src/ui/UiSettings.cpp
         src/mission/Score.cpp
         src/mission/Consumable.cpp
         src/mission/Engine.cpp

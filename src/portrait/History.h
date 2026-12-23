@@ -51,6 +51,19 @@ namespace nffa::portrait {
     // Delete latest pair only (legacy helper).
     void DeleteLatest(const std::filesystem::path& root, std::string_view stem);
 
+    // Roster cards: cards/<stem>.<dossierRev>.png, a small copy of the latest dossier. The dossier's
+    // rev is in the name, so a retake, or a delete that brings an older photo back, never shows a
+    // stale card (renames keep write times, so comparing dates would not do).
+    inline constexpr int kCardWidth = 384;   // sharp at 300% interface size on a 128 CSS px column
+    inline constexpr int kCardHeight = 576;
+    std::string CardFileName(std::string_view stem, std::uint64_t dossierRev);
+    // The card for the latest dossier; empty when there is no dossier or no card for it yet.
+    // *outDossierRev (optional) gets the latest dossier's rev (0 = none).
+    std::string CurrentCard(const std::filesystem::path& root, std::string_view stem, std::uint64_t* outDossierRev);
+    // Cards of this stem other than keepRev's (old revs), to delete once the new card is written.
+    std::vector<std::filesystem::path> StaleCards(const std::filesystem::path& root, std::string_view stem,
+        std::uint64_t keepRev);
+
     // Per-save layout: OutputRoot/saves/<scope>/portraits|dossiers/
     std::filesystem::path ScopedRoot(const std::filesystem::path& outputRoot, std::string_view scope);
     // Magelight URL prefix from views/board|booth → "../../saves/<scope>/"

@@ -12,7 +12,7 @@
   height: 40px; padding: 0 12px 0 6px;
   border-radius: 999px;
   border: 1px solid rgba(var(--loot), 0.28);
-  background: linear-gradient(180deg, rgba(18,26,36,0.95), rgba(8,12,18,0.95));
+  background: linear-gradient(180deg, rgba(var(--raised-rgb), 0.95), rgba(var(--base-rgb), 0.95));
   color: var(--muted);
   font: 600 13px/1 var(--font-body);
   text-align: left;
@@ -44,7 +44,7 @@
   color: var(--ink);
 }
 .loot-pill.on .ico { background: rgb(var(--loot)); color: #0a1018; }
-.loot-pill.on .count { background: rgba(0,0,0,0.35); color: var(--ink); }
+.loot-pill.on .count { background: rgba(var(--shade-rgb), 0.35); color: var(--ink); }
 .loot-Gold { --loot: 224, 178, 90; }
 .loot-Gear { --loot: 164, 180, 198; }
 .loot-Collectables { --loot: 212, 134, 168; }
@@ -70,7 +70,7 @@
   border: 1px solid rgba(var(--rarity-rgb), 0.45);
   background:
     linear-gradient(165deg, rgba(var(--rarity-rgb), 0.16), transparent 42%),
-    rgba(0,0,0,0.32);
+    rgba(var(--shade-rgb), 0.32);
   box-shadow:
     inset 0 0 0 1px rgba(var(--rarity-rgb), 0.12),
     0 0 18px rgba(var(--rarity-rgb), 0.08);
@@ -84,14 +84,14 @@
   transform: translateY(-2px);
   box-shadow:
     inset 0 0 0 1px rgba(var(--rarity-rgb), 0.2),
-    0 12px 28px rgba(0,0,0,0.38),
+    0 12px 28px rgba(var(--shade-rgb), 0.38),
     0 0 22px rgba(var(--rarity-rgb), 0.18);
 }
 .offer.selected {
   border-color: var(--ember);
   box-shadow:
-    0 0 0 1px rgba(224,161,90,0.4),
-    0 12px 28px rgba(0,0,0,0.4),
+    0 0 0 1px rgba(var(--ember-rgb), 0.4),
+    0 12px 28px rgba(var(--shade-rgb), 0.4),
     0 0 24px rgba(var(--rarity-rgb), 0.22);
 }
 .offer.rarity-common { --rarity: #9aa4b0; --rarity-rgb: 154, 164, 176; }
@@ -118,7 +118,7 @@
 .offer .hero {
   position: relative;
   height: 96px; flex: none;
-  background: #070b10;
+  background: var(--well);
   border-bottom: 1px solid rgba(var(--rarity-rgb), 0.22);
   overflow: hidden;
 }
@@ -134,8 +134,8 @@
   content: "";
   position: absolute; inset: 0;
   background:
-    linear-gradient(180deg, transparent 18%, rgba(8,12,18,0.94) 100%),
-    linear-gradient(90deg, rgba(8,12,18,0.35), transparent 55%),
+    linear-gradient(180deg, transparent 18%, rgba(var(--base-rgb), 0.94) 100%),
+    linear-gradient(90deg, rgba(var(--base-rgb), 0.35), transparent 55%),
     linear-gradient(0deg, rgba(var(--rarity-rgb), 0.18), transparent 55%);
 }
 /* Mission-type icon stamp — inherits --family* from .offer/.report */
@@ -151,12 +151,12 @@
   border: 2px solid rgba(var(--family-rgb), 0.92);
   border-radius: 4px;
   background:
-    linear-gradient(150deg, rgba(var(--family-rgb), 0.55), rgba(6,10,14,0.9) 62%),
-    rgba(8,12,18,0.94);
+    linear-gradient(150deg, rgba(var(--family-rgb), 0.55), rgba(var(--deep-rgb), 0.9) 62%),
+    rgba(var(--base-rgb), 0.94);
   box-shadow:
-    0 0 0 1px rgba(0,0,0,0.55),
-    0 8px 18px rgba(0,0,0,0.5),
-    inset 0 0 0 1px rgba(255,255,255,0.12),
+    0 0 0 1px rgba(var(--shade-rgb), 0.55),
+    0 8px 18px rgba(var(--shade-rgb), 0.5),
+    inset 0 0 0 1px rgba(var(--hi-rgb), 0.12),
     0 0 22px rgba(var(--family-rgb), 0.35);
   pointer-events: none;
 }
@@ -187,7 +187,7 @@
 }
 .offer .hero .family-badge {
   padding: 4px 8px; border-radius: 6px;
-  background: rgba(8,12,18,0.84);
+  background: rgba(var(--base-rgb), 0.84);
   border: 1px solid rgba(var(--family-rgb), 0.65);
   font: 700 9px/1 var(--font-display);
   letter-spacing: 0.12em; text-transform: uppercase;
@@ -197,7 +197,7 @@
 }
 .offer .hero .rarity-badge {
   padding: 4px 8px; border-radius: 6px;
-  background: rgba(8,12,18,0.84);
+  background: rgba(var(--base-rgb), 0.84);
   border: 1px solid rgba(var(--rarity-rgb), 0.55);
   font: 700 9px/1 var(--font-display);
   letter-spacing: 0.14em; text-transform: uppercase;
@@ -208,12 +208,12 @@
 /* The Order's first mission: half the Power, one hour. */
 .offer .hero .first-badge {
   padding: 4px 8px; border-radius: 6px;
-  background: rgba(8,12,18,0.84);
-  border: 1px solid rgba(132,214,150,0.6);
+  background: rgba(var(--base-rgb), 0.84);
+  border: 1px solid rgba(var(--ok-hi-rgb), 0.6);
   font: 700 9px/1 var(--font-display);
   letter-spacing: 0.12em; text-transform: uppercase;
-  color: rgb(132,214,150);
-  box-shadow: 0 0 12px rgba(132,214,150,0.25);
+  color: rgb(var(--ok-hi-rgb));
+  box-shadow: 0 0 12px rgba(var(--ok-hi-rgb), 0.25);
   white-space: nowrap;
 }
 .offer .hero .tier-badge {
@@ -221,9 +221,9 @@
   min-width: 40px; padding: 4px 6px;
   text-align: center;
   border-radius: 7px;
-  background: rgba(8,12,18,0.82);
-  border: 1px solid rgba(224,161,90,0.4);
-  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  background: rgba(var(--base-rgb), 0.82);
+  border: 1px solid rgba(var(--ember-rgb), 0.4);
+  box-shadow: 0 4px 14px rgba(var(--shade-rgb), 0.35);
 }
 .offer .hero .tier-badge .n {
   font: 700 15px/1 var(--font-display); color: var(--ember);
@@ -237,7 +237,7 @@
   font: 700 10px/1.2 var(--font-display);
   letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--frost);
-  text-shadow: 0 1px 8px rgba(0,0,0,0.7);
+  text-shadow: 0 1px 8px rgba(var(--shade-rgb), 0.7);
 }
 .offer .body {
   display: flex; flex-direction: column; gap: 8px;
@@ -266,13 +266,13 @@
   padding: 7px 8px;
   border-radius: 8px;
   border: 1px solid rgba(var(--rarity-rgb), 0.28);
-  background: rgba(0,0,0,0.28);
+  background: rgba(var(--shade-rgb), 0.28);
 }
 .offer .reward.primary, .bay .reward.primary {
   border-color: rgba(var(--rarity-rgb), 0.5);
   background:
     linear-gradient(135deg, rgba(var(--rarity-rgb), 0.18), transparent 70%),
-    rgba(0,0,0,0.3);
+    rgba(var(--shade-rgb), 0.3);
 }
 .offer .reward .ico, .bay .reward .ico {
   width: 28px; height: 28px; flex: none;
@@ -300,13 +300,13 @@
 .offer .threats, .bay .threats {
   padding: 8px;
   border-radius: 8px;
-  border: 1px solid rgba(208,112,96,0.22);
-  background: rgba(208,112,96,0.06);
+  border: 1px solid rgba(var(--bad-rgb), 0.22);
+  background: rgba(var(--bad-rgb), 0.06);
 }
 .offer .threats { margin-top: auto; }
 .offer .threats-label, .bay .threats-label {
   font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
-  text-transform: uppercase; color: #c8887a;
+  text-transform: uppercase; color: var(--threat-text);
   margin: 0 0 6px;
 }
 .offer .threats-list, .bay .threats-list {
@@ -315,34 +315,34 @@
 .offer .threat, .bay .threat {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 5px 8px; border-radius: 6px;
-  background: rgba(0,0,0,0.28);
-  border: 1px solid rgba(126,184,212,0.16);
+  background: rgba(var(--shade-rgb), 0.28);
+  border: 1px solid rgba(var(--frost-rgb), 0.16);
   font-size: 11px; color: var(--muted);
 }
 .offer .threat .ico, .bay .threat .ico {
   width: 18px; height: 18px; flex: none;
   display: grid; place-items: center;
-  color: #d4a090;
+  color: var(--threat-icon);
 }
 .offer .threat .ico svg, .bay .threat .ico svg { width: 14px; height: 14px; display: block; }
 .offer .threat .val, .bay .threat .val { font-weight: 600; color: var(--ink); }
 .offer .threat.met, .bay .threat.met {
-  background: rgba(124,184,138,0.15);
-  border-color: rgba(124,184,138,0.35);
+  background: rgba(var(--ok-rgb), 0.15);
+  border-color: rgba(var(--ok-rgb), 0.35);
   color: var(--ok);
 }
 .offer .threat.met .ico, .bay .threat.met .ico { color: var(--ok); }
 .offer .threat.met .val, .bay .threat.met .val { color: var(--ok); }
 .offer .threat.unmet, .bay .threat.unmet {
-  background: rgba(208,112,96,0.15);
-  border-color: rgba(208,112,96,0.4);
+  background: rgba(var(--bad-rgb), 0.15);
+  border-color: rgba(var(--bad-rgb), 0.4);
   color: var(--bad);
 }
 .offer .threat.unmet .ico, .bay .threat.unmet .ico { color: var(--bad); }
 .offer .threat.unmet .val, .bay .threat.unmet .val { color: var(--bad); }
 .offer .threats.empty, .bay .threats.empty {
-  border-color: rgba(126,184,212,0.12);
-  background: rgba(126,184,212,0.04);
+  border-color: rgba(var(--frost-rgb), 0.12);
+  background: rgba(var(--frost-rgb), 0.04);
 }
 .offer .threats.empty .threats-label, .bay .threats.empty .threats-label { color: var(--faint); }
 

@@ -76,9 +76,9 @@ function reportCrewHtml(r) {
     const shot = c.portraitGone
       ? `<div class="ph">NPC</div>`
       : c.portraitMug
-      ? `<img src="${esc(c.portraitMug)}" alt="" data-mug="${esc(c.portraitDossier || '')}" onerror="fallbackShot(this)"/>`
+      ? photoImg([c.portraitMug, c.portraitDossier])
       : c.formIdHex
-      ? `<img src="${esc(portrait(c.formIdHex, c.portraitRev))}" alt="" data-mug="${esc(dossier(c.formIdHex, c.portraitRev))}" onerror="fallbackShot(this)"/>`
+      ? photoImg([portrait(c.formIdHex, c.portraitRev), dossier(c.formIdHex, c.portraitRev)])
       : `<div class="ph">NPC</div>`;
     const skills = (c.skills || []).map(g => {
       const amt = Number(g.amount);

@@ -481,7 +481,7 @@ function fillRosterCard(el, f) {
       </div>
       <div class="card-pane${tab === 'general' ? ' on' : ''}" data-cpane="general">
         <div class="shot-col">
-          <div class="shot">${shotImgHtml(f.formIdHex, f.portraitRev)}</div>
+          <div class="shot">${shotImgHtml(f)}</div>
           <button type="button" class="btn capture" ${f.canCapture ? '' : 'disabled title="Must be in the same cell or worldspace (and loaded)"'}>Photograph</button>
           <button type="button" class="btn track${f.tracked ? ' on' : ''}" title="${f.tracked ? 'Stop showing on the map' : 'Show on the map'}">${f.tracked ? 'Tracking' : 'Track'}</button>
         </div>
