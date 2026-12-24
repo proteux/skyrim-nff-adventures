@@ -268,7 +268,7 @@ function onStuckCopies(list) {
     : 'None found near you.';
   const remove = document.getElementById('copiesRemove');
   remove.hidden = !n;
-  remove.textContent = `Remove ${plural(n, 'copy', 'copies')}`;
+  remove.textContent = n === 1 ? 'Remove 1 copy' : `Remove ${n} copies`;
 }
 
 function bindStuckCopies() {
