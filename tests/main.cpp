@@ -46,7 +46,7 @@
 #include <unordered_set>
 #include <vector>
 
-int RunCopyTests();  // copies.cpp; same
+int RunCopyTests();  // copies.cpp; returns how many failed
 
 namespace {
     int failures = 0;

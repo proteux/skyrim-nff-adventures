@@ -1,3 +1,7 @@
+Version: 0.57.1
+Fix: Photo booth copies that had to be replaced while the booth was loading are now saved as deleted, so they don't come back in a T-pose
+Change: The photo booth waits a moment before it makes its copy of the follower, which should mean fewer copies in a T-pose to replace
+
 Version: 0.57.0
 New: Remove photo booth copies of followers that got stuck in the world in a T-pose. Stand near them, then on the board open Config and look under Stuck photo copies
 Fix: Photo booth copies no longer come back after you load a save
