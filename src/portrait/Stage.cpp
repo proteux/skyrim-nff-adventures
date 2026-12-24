@@ -1,6 +1,7 @@
 #include "portrait/Stage.h"
 
 #include "Debug.h"
+#include "game/Nff.h"
 #include "mutation/HairTintApply.h"
 #include "portrait/BodySync.h"
 #include "portrait/BoothUi.h"
@@ -27,6 +28,10 @@ namespace nffa::portrait {
         constexpr float kMinDistance = 48.0F;
         constexpr float kMaxDistance = 280.0F;
         constexpr float kExtraDistance = 22.0F;  // ~1 ft farther from the camera
+        // Between the booth opening and its first copy. Meant to keep the opening (camera, controls, the board closing)
+        // out of the way of the copy's load. First copies with a dead graph on 24 Dec 2026: 4 of 4 without it, 4 of 9
+        // with it, so it may help but doesn't cure it.
+        constexpr auto kOpenPause = 300ms;
         constexpr auto kCopy3DTimeout = 5s;
         constexpr auto kGraphBindGrace = 100ms;   // a good graph has its bones at once; a dead one never gets them
         constexpr int kMaxReloads = 8;            // in a row; 9 of 12 of Sera's clones came up with a dead graph
@@ -37,6 +42,8 @@ namespace nffa::portrait {
         constexpr auto kCopyDeleteDelay = 1500ms;   // after StopMovingSound + cull
         constexpr auto kCopySetDeleteDelay = 500ms; // after Disable, before SetDelete
         constexpr auto kDisabledCopyStale = 5s;     // orphan pump force-finishes past this
+        constexpr auto kMarkCheckEvery = 1s;        // after SetDelete
+        constexpr int kMarkChecks = 5;
         constexpr const char* kEsp = "NFFAdventures.esp";
         // Clones used to be tagged with this faction. On 1.7 the tag lands on the NPC's base record, which
         // the real follower shares, so clones are now tracked in memory only and the faction is cleaned off.
@@ -45,6 +52,44 @@ namespace nffa::portrait {
         RE::TESFaction* PortraitCloneFaction() {
             auto* data = RE::TESDataHandler::GetSingleton();
             return data ? data->LookupForm<RE::TESFaction>(kPortraitCloneFac, kEsp) : nullptr;
+        }
+
+        // Whether the save will write this form's flags, deleted and disabled among them.
+        bool FlagsMarked(RE::Actor* actor) {
+            auto* saves = RE::BGSSaveLoadGame::GetSingleton();
+            return saves && actor && saves->GetChange(actor, RE::TESForm::ChangeFlags::kFlags);
+        }
+
+        std::string SaveState(RE::Actor* actor) {
+            return std::format("flags={:08X} deleted={} disabled={} persistent={} marked={}", actor->GetFormFlags(),
+                actor->IsDeleted(), actor->IsDisabled(),
+                (actor->GetFormFlags() & RE::TESObjectREFR::RecordFlags::kPersistent) != 0, FlagsMarked(actor));
+        }
+
+        // SetDelete on a runtime-made reference that isn't persistent throws away what the save knows about it, and
+        // AddChange then refuses to mark a deleted one, for the same reason (both read in the 1.7.104 code). The
+        // game can still save such a copy, now without its deleted flag, and it comes back alive. So the copy is
+        // persistent while either runs, and only then: left on, the game might never drop it.
+        template <class Fn>
+        void WhilePersistent(RE::Actor* actor, Fn&& fn) {
+            constexpr std::uint32_t kPersistent = RE::TESObjectREFR::RecordFlags::kPersistent;
+            const bool was = (actor->formFlags & kPersistent) != 0;
+            actor->formFlags |= kPersistent;
+            fn();
+            if (!was) {
+                actor->formFlags &= ~kPersistent;
+            }
+        }
+
+        void DeleteMarked(RE::Actor* copy) {
+            logger::info("Portrait stage: deleting copy {:08X}: {}", copy->GetFormID(), SaveState(copy));
+            WhilePersistent(copy, [copy] { copy->SetDelete(true); });
+        }
+
+        // True if the mark took.
+        bool MarkAgain(RE::Actor* copy) {
+            WhilePersistent(copy, [copy] { copy->AddChange(RE::TESForm::ChangeFlags::kFlags); });
+            return FlagsMarked(copy);
         }
 
         // False = T-pose for good: the graph takes every event but drives no bones (seen on Sera's clones).
@@ -240,6 +285,10 @@ namespace nffa::portrait {
             error = "No follower selected";
             return false;
         }
+        if (!real->GetActorBase()) {
+            error = "Target has no actor base";
+            return false;
+        }
         if (ReviewOpen()) {
             error = "Finish the current portrait review first";
             return false;
@@ -284,17 +333,13 @@ namespace nffa::portrait {
         RestoreSkinHeadSlots();
         ++boothGen_;
 
-        if (!SpawnCopy(real, error)) {
-            target_.reset();
-            targetId_ = 0;
-            return false;
-        }
-
         active_ = true;
         EnterScene();
+        firstCopyDue_ = std::chrono::steady_clock::now() + kOpenPause;
         ++pumpGen_;
-        QueuePump();
-        logger::info("Portrait stage begin target={:08X} copy={:08X}", targetId_, copyId_);
+        QueuePump();  // makes the copy when it is due
+        logger::info("Portrait stage begin target={:08X}, first copy in {}ms", targetId_,
+            std::chrono::duration_cast<std::chrono::milliseconds>(kOpenPause).count());
         return true;
     }
 
@@ -403,10 +448,11 @@ namespace nffa::portrait {
             if (!copy->IsDisabled()) {
                 copy->Disable();
             }
-            copy->SetDelete(true);
+            DeleteMarked(copy.get());
             ForgetClone(copy.get());
             logger::info("Portrait stage: save-path deleted copy {:08X}", copy->GetFormID());
         }
+        KeepDeletedInSave();
         CleanLegacyCloneFaction();
     }
 
@@ -428,6 +474,21 @@ namespace nffa::portrait {
             return;
         }
         const auto now = std::chrono::steady_clock::now();
+        if (!copy_) {
+            if (now < firstCopyDue_) {
+                return;
+            }
+            const auto target = target_;
+            std::string error;
+            if (!target || target->IsDeleted()) {
+                FailCopy("the follower is gone");
+            } else if (!SpawnCopy(target.get(), error)) {
+                FailCopy(error.c_str());
+            } else {
+                logger::info("Portrait stage: first copy {:08X} of {:08X}", copyId_, targetId_);
+            }
+            return;
+        }
         if (EnsureCopy3D()) {
             if (!copy3DSeen_) {
                 copy3DSeen_ = true;
@@ -479,6 +540,10 @@ namespace nffa::portrait {
 
         copyId_ = copy->GetFormID();
         copy_ = RE::NiPointer<RE::Actor>{ copy };
+        {
+            std::lock_guard lock{copyMx_};
+            ledger_.Add(copyId_, base->GetFormID());
+        }
         copyRequestedAt_ = std::chrono::steady_clock::now();
         copyReady_ = false;
 
@@ -1502,7 +1567,7 @@ namespace nffa::portrait {
                 object->SetAppCulled(true);
             }
             copy->Disable();
-            logger::info("Portrait stage: disabled copy {:08X}", copy->GetFormID());
+            logger::info("Portrait stage: disabled copy {:08X}: {}", copy->GetFormID(), SaveState(copy.get()));
         }
         const auto id = copy->GetFormID();
         // Give the engine time to drop a disabled actor from processing before deleting it.
@@ -1510,13 +1575,16 @@ namespace nffa::portrait {
     }
 
     void Stage::QueueSetDelete(RE::NiPointer<RE::Actor> copy, RE::FormID id, int waits) {
-        std::thread([this, copy = std::move(copy), id, waits]() mutable {
+        std::thread([this, copy = std::move(copy), id, waits, world = worldGen_.load()]() mutable {
             std::this_thread::sleep_for(kCopySetDeleteDelay);
             auto* tasks = SKSE::GetTaskInterface();
             if (!tasks) {
                 return;
             }
-            tasks->AddTask([this, copy = std::move(copy), id, waits]() mutable {
+            tasks->AddTask([this, copy = std::move(copy), id, waits, world]() mutable {
+                if (world != worldGen_) {
+                    return;
+                }
                 if (!copy || copy->IsDeleted()) {
                     ForgetClone(copy.get());
                     return;
@@ -1533,9 +1601,46 @@ namespace nffa::portrait {
                     }
                     return;
                 }
-                copy->SetDelete(true);
+                DeleteMarked(copy.get());
                 ForgetClone(copy.get());
-                logger::info("Portrait stage: deleted copy {:08X} after {} extra waits", id, waits);
+                logger::info("Portrait stage: deleted copy {:08X} after {} extra waits: {}", id, waits,
+                    SaveState(copy.get()));
+                if (const auto* base = copy->GetActorBase()) {
+                    QueueMarkCheck(id, base->GetFormID(), 1);
+                }
+            });
+        }).detach();
+    }
+
+    void Stage::QueueMarkCheck(RE::FormID id, RE::FormID base, int check) {
+        // By ID, not by pointer: holding on to the copy would keep the engine from dropping it.
+        std::thread([this, id, base, check, world = worldGen_.load()] {
+            std::this_thread::sleep_for(kMarkCheckEvery);
+            auto* tasks = SKSE::GetTaskInterface();
+            if (!tasks) {
+                return;
+            }
+            tasks->AddTask([this, id, base, check, world] {
+                if (world != worldGen_) {
+                    return;
+                }
+                auto* copy = RE::TESForm::LookupByID<RE::Actor>(id);
+                const auto* now = copy ? copy->GetActorBase() : nullptr;
+                if (!now || now->GetFormID() != base || !copy->IsDeleted()) {
+                    NFFA_DEBUG("Portrait stage: copy {:08X} is gone, check {}", id, check);
+                    return;
+                }
+                if (!FlagsMarked(copy)) {
+                    const auto before = SaveState(copy);
+                    const bool took = MarkAgain(copy);
+                    logger::warn("Portrait stage: copy {:08X} lost its deleted mark by check {} ({}); marked again: {}",
+                        id, check, before, took);
+                } else {
+                    NFFA_DEBUG("Portrait stage: copy {:08X} check {}: {}", id, check, SaveState(copy));
+                }
+                if (check < kMarkChecks) {
+                    QueueMarkCheck(id, base, check + 1);
+                }
             });
         }).detach();
     }
@@ -1551,8 +1656,216 @@ namespace nffa::portrait {
         if (std::ranges::any_of(trackedClones_, [actor](const auto& p) { return p.get() == actor; })) {
             return true;
         }
+        if (const auto* base = actor->GetActorBase(); base && ledger_.Has(actor->GetFormID(), base->GetFormID())) {
+            return true;
+        }
         return std::ranges::any_of(disabledCopies_,
                                    [actor](const auto& entry) { return entry.first.get() == actor; });
+    }
+
+    std::vector<std::uint32_t> Stage::LedgerWords() const {
+        std::lock_guard lock{copyMx_};
+        return ledger_.ToWords();
+    }
+
+    void Stage::LoadLedger(std::span<const std::uint32_t> words) {
+        std::lock_guard lock{copyMx_};
+        ledger_.FromWords(words);
+        logger::info("Portrait stage: {} booth copies on record in this save", ledger_.Records().size());
+    }
+
+    void Stage::Revert() {
+        ++worldGen_;
+        std::lock_guard lock{copyMx_};
+        ledger_.Clear();
+        // IDs come back with the next save, so none of these may outlive this one.
+        trackedClones_.clear();
+        disabledCopies_.clear();
+        tearingDown_.clear();
+    }
+
+    namespace {
+        // The roster's own references, and the NPCs of those placed by a plugin. An NPC whose follower was
+        // itself made at runtime is left out: there is no telling which one is real.
+        void ReadRoster(std::unordered_set<RE::FormID>& refs, std::unordered_set<RE::FormID>& bases) {
+            constexpr RE::FormID kSeraRef = 0x821;
+            auto followers = game::EnumerateStoredFollowers();
+            if (auto* data = RE::TESDataHandler::GetSingleton()) {
+                if (auto* sera = data->LookupForm<RE::Actor>(kSeraRef, kEsp)) {
+                    followers.push_back(sera);
+                }
+            }
+            std::unordered_set<RE::FormID> unsure;
+            for (auto* actor : followers) {
+                const auto* base = actor->GetActorBase();
+                if (!base) {
+                    continue;
+                }
+                refs.insert(actor->GetFormID());
+                (actor->IsDynamicForm() ? unsure : bases).insert(base->GetFormID());
+            }
+            for (const auto id : unsure) {
+                bases.erase(id);
+            }
+        }
+    }
+
+    CopyFacts Stage::FactsOf(RE::Actor* actor, const std::unordered_set<RE::FormID>& roster,
+        const std::unordered_set<RE::FormID>& followerBases) const {
+        CopyFacts facts;
+        const auto* base = actor ? actor->GetActorBase() : nullptr;
+        if (!base || actor->IsPlayerRef()) {
+            return facts;  // nothing set: never a leftover
+        }
+        const auto id = actor->GetFormID();
+        facts.runtimeMade = actor->IsDynamicForm();
+        facts.deleted = actor->IsDeleted();
+        facts.disabled = actor->IsDisabled();
+        facts.teammate = actor->IsPlayerTeammate();
+        facts.onRoster = roster.contains(id);
+        facts.sharesFollower = followerBases.contains(base->GetFormID());
+        facts.commanded = actor->IsCommandedActor() || actor->IsSummoned();
+        facts.inQuest = actor->extraList.HasType(RE::ExtraDataType::kAliasInstanceArray);
+        std::lock_guard lock{copyMx_};
+        facts.inBooth = copyId_ != 0 && id == copyId_;
+        facts.recorded = ledger_.Has(id, base->GetFormID());
+        return facts;
+    }
+
+    void Stage::RemoveLeftover(RE::Actor* copy) {
+        TrackClone(copy);
+        QueueHardDelete(RE::NiPointer<RE::Actor>{ copy });
+    }
+
+    void Stage::SweepRecorded() {
+        std::vector<CopyRecord> records;
+        {
+            std::lock_guard lock{copyMx_};
+            records = ledger_.Records();
+        }
+        std::vector<RE::Actor*> back;
+        for (const auto& record : records) {
+            auto* form = RE::TESForm::LookupByID(record.ref);
+            if (!form) {
+                continue;  // gone, or its cell isn't loaded: no telling which
+            }
+            auto* actor = form->As<RE::Actor>();
+            const auto* base = actor ? actor->GetActorBase() : nullptr;
+            std::lock_guard lock{copyMx_};
+            if (!base || base->GetFormID() != record.base) {
+                ledger_.Drop(record.ref);  // the ID belongs to something else now
+            } else if (!actor->IsDeleted() && !tearingDown_.contains(record.ref)) {
+                back.push_back(actor);
+            }
+        }
+        if (back.empty()) {
+            return;
+        }
+        std::unordered_set<RE::FormID> roster;
+        std::unordered_set<RE::FormID> bases;
+        ReadRoster(roster, bases);
+        for (auto* actor : back) {
+            if (IsRecordedLeftover(FactsOf(actor, roster, bases))) {
+                logger::info("Portrait stage: copy {:08X} ({}) came back with the save (flags {:08X}); removing it",
+                    actor->GetFormID(), actor->GetName(), actor->GetFormFlags());
+                RemoveLeftover(actor);
+            }
+        }
+    }
+
+    // Last chance before the save is written: the engine writes the deleted and disabled flags only for a form
+    // marked as changed, and a copy saved without them comes back alive. See WhilePersistent.
+    void Stage::KeepDeletedInSave() {
+        std::vector<CopyRecord> records;
+        {
+            std::lock_guard lock{copyMx_};
+            records = ledger_.Records();
+        }
+        std::size_t present = 0;
+        std::size_t remarked = 0;
+        std::size_t refused = 0;
+        std::size_t alive = 0;
+        for (const auto& record : records) {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(record.ref);
+            const auto* base = actor ? actor->GetActorBase() : nullptr;
+            if (!base || base->GetFormID() != record.base || !actor->IsDynamicForm()) {
+                continue;
+            }
+            ++present;
+            logger::debug("Portrait stage: saving with copy {:08X} ({}): {} 3d={} processed={}", record.ref,
+                actor->GetName(), SaveState(actor), actor->Is3DLoaded(), StillProcessed(actor));
+            if (!actor->IsDeleted()) {
+                ++alive;
+            } else if (!FlagsMarked(actor)) {
+                ++remarked;
+                if (!MarkAgain(actor)) {
+                    ++refused;
+                    logger::warn("Portrait stage: copy {:08X} can't be marked deleted; it may come back with this save",
+                        record.ref);
+                }
+            }
+        }
+        if (present > 0) {
+            logger::info("Portrait stage: saving with {} booth copies in memory: {} not deleted, {} had lost their "
+                         "deleted mark, {} of those still have",
+                present, alive, remarked, refused);
+        }
+    }
+
+    std::vector<Stage::StuckCopy> Stage::FindStuckCopies() const {
+        std::unordered_set<RE::FormID> roster;
+        std::unordered_set<RE::FormID> bases;
+        ReadRoster(roster, bases);
+        std::vector<RE::Actor*> made;
+        {
+            const auto& [forms, formsLock] = RE::TESForm::GetAllForms();
+            const RE::BSReadLockGuard guard{ formsLock };
+            if (forms) {
+                for (const auto& [id, form] : *forms) {
+                    if (id >= 0xFF000000 && form) {
+                        if (auto* actor = form->As<RE::Actor>()) {
+                            made.push_back(actor);
+                        }
+                    }
+                }
+            }
+        }
+        std::vector<StuckCopy> stuck;
+        for (auto* actor : made) {
+            const auto facts = FactsOf(actor, roster, bases);
+            const bool leftover = IsLikelyLeftover(facts);
+            if (leftover) {
+                stuck.push_back({ actor->GetFormID(), actor->GetName() });
+            }
+            if (facts.recorded || facts.sharesFollower) {
+                logger::info("Portrait stage: {} {:08X} ({}): recorded={} deleted={} disabled={} teammate={} roster={} "
+                             "summoned={} quest={}",
+                    leftover ? "stuck copy" : "not a stuck copy", actor->GetFormID(), actor->GetName(), facts.recorded,
+                    facts.deleted, facts.disabled, facts.teammate, facts.onRoster, facts.commanded, facts.inQuest);
+            }
+        }
+        std::ranges::sort(stuck, {}, &StuckCopy::name);
+        return stuck;
+    }
+
+    std::size_t Stage::RemoveStuckCopies(std::span<const RE::FormID> ids) {
+        std::size_t removed = 0;
+        for (const auto& copy : FindStuckCopies()) {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(copy.id);
+            const auto* base = actor ? actor->GetActorBase() : nullptr;
+            if (!base || std::ranges::find(ids, copy.id) == ids.end()) {
+                continue;
+            }
+            {
+                // If this one comes back too, the sweep now knows it.
+                std::lock_guard lock{copyMx_};
+                ledger_.Add(copy.id, base->GetFormID());
+            }
+            logger::info("Portrait stage: removing stuck copy {:08X} ({})", copy.id, copy.name);
+            RemoveLeftover(actor);
+            ++removed;
+        }
+        return removed;
     }
 
     void Stage::CleanLegacyCloneFaction() {
@@ -1675,6 +1988,7 @@ namespace nffa::portrait {
             logger::info("Portrait stage: sweeping tracked orphan clone {:08X}", copy->GetFormID());
             QueueHardDelete(std::move(copy));
         }
+        SweepRecorded();
         CleanLegacyCloneFaction();
     }
 
@@ -1699,13 +2013,16 @@ namespace nffa::portrait {
         }
         logger::info("Portrait stage: silenced+hidden copy {:08X}, disable in {}ms", id,
                      std::chrono::duration_cast<std::chrono::milliseconds>(kCopyDeleteDelay).count());
-        std::thread([this, copy = std::move(copy)]() mutable {
+        std::thread([this, copy = std::move(copy), world = worldGen_.load()]() mutable {
             std::this_thread::sleep_for(kCopyDeleteDelay);
             auto* tasks = SKSE::GetTaskInterface();
             if (!tasks) {
                 return;
             }
-            tasks->AddTask([this, copy = std::move(copy)]() mutable {
+            tasks->AddTask([this, copy = std::move(copy), world]() mutable {
+                if (world != worldGen_) {
+                    return;
+                }
                 if (!copy || copy->IsDeleted()) {
                     ForgetClone(copy.get());
                     return;
@@ -1714,8 +2031,9 @@ namespace nffa::portrait {
                 const auto id = copy->GetFormID();
                 // Keep faction mark until SetDelete so orphans stay findable.
                 copy->Disable();
-                logger::info("Portrait stage: disabled copy {:08X}, delete in {}ms", id,
-                             std::chrono::duration_cast<std::chrono::milliseconds>(kCopySetDeleteDelay).count());
+                logger::info("Portrait stage: disabled copy {:08X}, delete in {}ms: {}", id,
+                             std::chrono::duration_cast<std::chrono::milliseconds>(kCopySetDeleteDelay).count(),
+                             SaveState(copy.get()));
                 QueueSetDelete(std::move(copy), id, 0);
             });
         }).detach();
@@ -1740,7 +2058,10 @@ namespace nffa::portrait {
         if (!tasks) {
             return;
         }
-        tasks->AddTask([this, pending = std::move(pending)]() mutable {
+        tasks->AddTask([this, pending = std::move(pending), world = worldGen_.load()]() mutable {
+            if (world != worldGen_) {
+                return;
+            }
             for (auto& copy : pending) {
                 QueueHardDelete(std::move(copy));
             }

@@ -168,6 +168,7 @@ document.getElementById('btnReset').onclick = (e) => {
 };
 bindMutChanceControls();
 bindPoses();
+bindStuckCopies();
 (() => {
   const tog = document.getElementById('togTrackSera');
   if (!tog) return;
