@@ -123,6 +123,9 @@ namespace nffa::portrait {
         void SweepRecorded();     // copies in the ledger that came back with a save
         void RemoveLeftover(RE::Actor* copy);
         void KeepDeletedInSave();  // see OnSave
+        // Looks at a deleted copy a few times over the next seconds: logs whether the save would still know it is
+        // deleted, and marks it again if not.
+        void QueueMarkCheck(RE::FormID id, RE::FormID base, int check);
         [[nodiscard]] CopyFacts FactsOf(RE::Actor* actor, const std::unordered_set<RE::FormID>& roster,
             const std::unordered_set<RE::FormID>& followerBases) const;
         void CleanLegacyCloneFaction();  // the old faction tag, off bases (once per load) and refs
@@ -210,6 +213,7 @@ namespace nffa::portrait {
         // Skin forms whose head biped bit we cleared for the booth; restored on End.
         std::vector<std::pair<RE::TESObjectARMO*, std::uint32_t>> skinHeadRestores_;
 
+        std::chrono::steady_clock::time_point firstCopyDue_{};  // see kOpenPause
         std::chrono::steady_clock::time_point copyRequestedAt_{};
         std::chrono::steady_clock::time_point copy3DSeenAt_{};
         std::uint32_t pumpGen_ = 0;
