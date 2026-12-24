@@ -101,7 +101,7 @@ namespace nffa::mutation {
         std::vector<WeightEntry> out;
         const auto& tags = ctx.offerTags;
         for (const auto& def : MutationCatalog()) {
-            if (def.hasSkillFamily && def.skillFamily != ctx.family) {
+            if (def.userOff || (def.hasSkillFamily && def.skillFamily != ctx.family)) {
                 continue;
             }
             if (ctx.tier < def.minTier) {

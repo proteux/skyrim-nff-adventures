@@ -37,6 +37,7 @@ namespace nffa::mutation {
         bool hasSkillFamily = false;
         mission::Family skillFamily = mission::Family::Combat;
         bool showInConfig = true;
+        bool userOff = false;  // turned off in the player's mutations.user.json: never rolled
         std::string label;
         std::string group;
         std::string cryptic;
@@ -75,5 +76,7 @@ namespace nffa::mutation {
     void LoadEmbeddedMutationCatalog();
 
     const std::vector<MutDef>& MutationCatalog();
+    // Invalidates pointers from FindMutDef: only while starting up.
+    void ReplaceMutationCatalog(std::vector<MutDef> defs);
     const MutDef* FindMutDef(MutId id);
 }

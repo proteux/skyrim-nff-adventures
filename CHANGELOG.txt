@@ -1,3 +1,6 @@
+Version: 0.58.0
+New: Turn off any mutation you don't want, in a file that mod updates never replace: mutations.user.json in Data/SKSE/Plugins/NFFAdventures. The README has an example
+
 Version: 0.57.1
 Fix: Photo booth copies that had to be replaced while the booth was loading are now saved as deleted, so they don't come back in a T-pose
 Change: The photo booth waits a moment before it makes its copy of the follower, which should mean fewer copies in a T-pose to replace

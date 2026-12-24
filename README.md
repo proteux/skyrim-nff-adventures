@@ -77,6 +77,24 @@ If one lands, a second has a flat 12% chance. Weights are skewed: light marks an
 
 Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in `Data/SKSE/Plugins/NFFAdventures/mutations.json`. Board → **Config** lists every entry from that file. Apply logic for a brand-new id still needs a C++ `MutId`.
 
+### Turning mutations off
+
+Don't edit `mutations.json`: every update replaces it. Make your own file next to it, `Data/SKSE/Plugins/NFFAdventures/mutations.user.json`, which updates never touch:
+
+```json
+{
+  "mutations": [
+    { "id": "VampireReal", "weight": 0 },
+    { "id": "WereReal", "weight": 0 }
+  ]
+}
+```
+
+- A weight of 0 means missions never give that mutation. Any other weight up to 1000 changes how often it comes up next to the others; the usual ones run from 0.1 (rare) to 4 (common).
+- The ids are in `mutations.json`. List only the ones you want to change.
+- Restart the game after a change. Board → **Config** then shows a **Your mutations.user.json** row with how many are off, or what is wrong with the file. No row means the file wasn't found: check that Windows didn't name it `mutations.user.json.txt`.
+- Followers keep the mutations they already have.
+
 `Data/SKSE/Plugins/NFFAdventures.ini` — `[Portrait]` keys:
 
 | Key | Default | Notes |

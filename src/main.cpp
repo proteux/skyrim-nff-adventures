@@ -15,6 +15,7 @@
 #include "mutation/CatalogData.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
+#include "mutation/UserMutations.h"
 #include "portrait/Settings.h"
 #include "portrait/Portrait.h"
 #include "ui/Board.h"
@@ -174,6 +175,18 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
             nffa::mutation::LoadEmbeddedMutationCatalog();
             logger::warn("mutations.json unavailable ({}) — using embedded catalog ({} entries)", err,
                 nffa::mutation::MutationCatalog().size());
+        }
+        const auto& user = nffa::mutation::LoadUserMutationsFile(path.parent_path() / "mutations.user.json");
+        if (!user.error.empty()) {
+            logger::warn("mutations.user.json ignored: {}", user.error);
+        } else if (user.present) {
+            logger::info("mutations.user.json: {} off, {} with other odds", user.off.size(), user.changed.size());
+            for (const auto& id : user.off) {
+                logger::info("mutations.user.json: {} is off", id);
+            }
+        }
+        for (const auto& w : user.warnings) {
+            logger::warn("mutations.user.json: skipped a row: {}", w);
         }
     }
     nffa::mission::Engine::Get().ReloadScoring();

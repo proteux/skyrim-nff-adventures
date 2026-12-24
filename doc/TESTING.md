@@ -248,6 +248,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Every pose off: the booth offers only Stand. Accepting a photo in an imported pose adds 1 to `boothCustomPosePhotos` (History → Stats)
 - [ ] Photo with HDR Display on (Open Shaders or Community Shaders) matches the screen, not washed out; log says `Portrait frame format 24: HDR`
 - [ ] Photo with HDR Display off, settings saved, looks as before; log says `SDR`
+- [ ] `mutations.user.json` with `VampireReal` at 0: Config lists **Your mutations.user.json** with `1 turned off`, the log says `VampireReal is off`, and Solo on VampireReal gives nothing. Break the JSON and restart: the game starts normally and that row names the line. Delete the file: no row. `make live` leaves the file alone
 - [ ] Second mutation on same return (~12%) when not Solo’d
 
 ---

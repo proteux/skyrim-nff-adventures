@@ -45,6 +45,7 @@ add_library(nffa_core STATIC
     src/mutation/Beastblood.cpp
     src/mutation/Roll.cpp
     src/mutation/ScoreMods.cpp
+    src/mutation/UserMutations.cpp
     src/stats/Stats.cpp
 )
 target_include_directories(nffa_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -122,7 +123,7 @@ if(NFFADVENTURES_DEBUG)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(nffa_tests tests/main.cpp tests/copies.cpp)
+    add_executable(nffa_tests tests/main.cpp tests/copies.cpp tests/user_mutations.cpp)
     target_include_directories(nffa_tests PRIVATE src)
     target_link_libraries(nffa_tests PRIVATE nffa_core nlohmann_json::nlohmann_json)
     target_compile_definitions(nffa_tests PRIVATE NFFA_SCORING_JSON="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/scoring.json")
