@@ -169,6 +169,7 @@ document.getElementById('btnReset').onclick = (e) => {
 bindMutChanceControls();
 bindAddonControls();
 bindPoses();
+bindStuckCopies();
 (() => {
   const tog = document.getElementById('togTrackSera');
   if (!tog) return;

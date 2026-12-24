@@ -1,3 +1,7 @@
+Version: 0.57.0
+New: Remove photo booth copies of followers that got stuck in the world in a T-pose. Stand near them, then on the board open Config and look under Stuck photo copies
+Fix: Photo booth copies no longer come back after you load a save
+
 Version: 0.56.0
 New: Other mods can add their own ways for followers to change on missions, with one JSON file. The guide for mod authors is README.md in Data/SKSE/Plugins/NFFAdventures/mutations
 New: Add-ons in Config lists those mods and shows whether what they need is installed

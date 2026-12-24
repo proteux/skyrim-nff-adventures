@@ -39,6 +39,9 @@ namespace {
             constexpr auto level = spdlog::level::info;
 #endif
             auto path = *dir / "NFFAdventures.log";
+            // Keep the last session's: a bad save shows up in the next one.
+            std::error_code ec;
+            std::filesystem::rename(path, *dir / "NFFAdventures.1.log", ec);
             auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(path.string(), true);
             auto log = std::make_shared<spdlog::logger>("global", std::move(sink));
             log->set_level(level);

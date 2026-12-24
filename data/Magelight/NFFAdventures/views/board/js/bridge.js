@@ -68,6 +68,9 @@ window.__nffa = {
   setBoothPoses(payload) {
     onBoothPoses(payload);
   },
+  setStuckCopies(list) {
+    onStuckCopies(list);
+  },
   setPoseScan(mods) {
     onPoseScan(mods);
   },

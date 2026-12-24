@@ -47,6 +47,7 @@
 #include <vector>
 
 int RunPackTests();  // packs.cpp; returns how many failed
+int RunCopyTests();  // copies.cpp; same
 
 namespace {
     int failures = 0;
@@ -2348,6 +2349,7 @@ int main() {
     }
 
     failures += RunPackTests();
+    failures += RunCopyTests();
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

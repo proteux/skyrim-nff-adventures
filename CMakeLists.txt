@@ -26,6 +26,7 @@ configure_file(src/mutation/EmbeddedMutations.h.in "${CMAKE_CURRENT_BINARY_DIR}/
 
 # Pure logic shared with offline tests (no RE:: / SKSE).
 add_library(nffa_core STATIC
+    src/portrait/CopyLedger.cpp
     src/portrait/Crop.cpp
     src/portrait/Hdr.cpp
     src/portrait/History.cpp
@@ -128,7 +129,7 @@ if(NFFADVENTURES_DEBUG)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(nffa_tests tests/main.cpp tests/packs.cpp)
+    add_executable(nffa_tests tests/main.cpp tests/packs.cpp tests/copies.cpp)
     target_include_directories(nffa_tests PRIVATE src)
     target_link_libraries(nffa_tests PRIVATE nffa_core nlohmann_json::nlohmann_json)
     target_compile_definitions(nffa_tests PRIVATE NFFA_SCORING_JSON="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/scoring.json"
