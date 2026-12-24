@@ -254,3 +254,29 @@ function renderMutationWeightControls(rows) {
     }
   });
 }
+
+// Leftover photo booth copies. Removing takes the ones that were listed, so the player sees who goes.
+let stuckCopies = [];
+
+function onStuckCopies(list) {
+  stuckCopies = Array.isArray(list) ? list : [];
+  const n = stuckCopies.length;
+  const counts = new Map();
+  stuckCopies.forEach(c => counts.set(c.name || 'Unnamed', (counts.get(c.name || 'Unnamed') || 0) + 1));
+  document.getElementById('copiesFound').textContent = n
+    ? [...counts].map(([name, k]) => k > 1 ? `${name} (${k})` : name).join(', ')
+    : 'None found near you.';
+  const remove = document.getElementById('copiesRemove');
+  remove.hidden = !n;
+  remove.textContent = `Remove ${plural(n, 'copy', 'copies')}`;
+}
+
+function bindStuckCopies() {
+  document.getElementById('copiesFind')?.addEventListener('click', () => call('findStuckCopies', ''));
+  document.getElementById('copiesRemove')?.addEventListener('click', e => {
+    call('removeStuckCopies', stuckCopies.map(c => c.id));
+    stuckCopies = [];
+    e.currentTarget.hidden = true;
+    document.getElementById('copiesFound').textContent = '';
+  });
+}

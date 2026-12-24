@@ -1,3 +1,7 @@
+Version: 0.57.0
+New: Remove photo booth copies of followers that got stuck in the world in a T-pose. Stand near them, then on the board open Config and look under Stuck photo copies
+Fix: Photo booth copies no longer come back after you load a save
+
 Version: 0.55.2
 New: Hide a follower's shield in photos. On the board, open Config and tick it under Photo booth poses
 New: Animations from your mods can be imported and used in the photo booth

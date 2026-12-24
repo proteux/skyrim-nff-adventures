@@ -1,11 +1,13 @@
 #pragma once
 
+#include "portrait/CopyLedger.h"
 #include "portrait/PoseConfig.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
+#include <span>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -49,6 +51,20 @@ namespace nffa::portrait {
 
         // Idle orphan sweep (TickEngine): drain stuck deletes + faction-tagged leftovers.
         void SweepOrphans();
+
+        // Copies made in this playthrough, kept in the cosave (src/mission/Serialize.cpp).
+        [[nodiscard]] std::vector<std::uint32_t> LedgerWords() const;
+        void LoadLedger(std::span<const std::uint32_t> words);
+        void Revert();  // the world is being thrown away: forget every copy in it
+
+        // Leftover copies standing in loaded areas, for the board's Config tab.
+        struct StuckCopy {
+            RE::FormID id = 0;
+            std::string name;
+        };
+        [[nodiscard]] std::vector<StuckCopy> FindStuckCopies() const;
+        // Removes those of ids that FindStuckCopies still finds; returns how many.
+        std::size_t RemoveStuckCopies(std::span<const RE::FormID> ids);
 
         [[nodiscard]] bool Active() const { return active_; }
         [[nodiscard]] bool Ready() const { return active_ && copyReady_; }
@@ -104,6 +120,11 @@ namespace nffa::portrait {
         // SetDelete after kCopySetDeleteDelay, and only once the engine has stopped processing the clone.
         void QueueSetDelete(RE::NiPointer<RE::Actor> copy, RE::FormID id, int waits);
         bool BeginTeardown(RE::FormID id);  // false if already tearing down
+        void SweepRecorded();     // copies in the ledger that came back with a save
+        void RemoveLeftover(RE::Actor* copy);
+        void KeepDeletedInSave();  // see OnSave
+        [[nodiscard]] CopyFacts FactsOf(RE::Actor* actor, const std::unordered_set<RE::FormID>& roster,
+            const std::unordered_set<RE::FormID>& followerBases) const;
         void CleanLegacyCloneFaction();  // the old faction tag, off bases (once per load) and refs
         void CopyWornArmor(RE::Actor* from, RE::Actor* to);
         // SkinNaked that incorrectly claims the head slot (MinMin etc.) leaves PlaceAtMe
@@ -182,6 +203,8 @@ namespace nffa::portrait {
         std::vector<RE::NiPointer<RE::NiAVObject>> hidden_;
         std::vector<std::pair<RE::NiPointer<RE::Actor>, std::chrono::steady_clock::time_point>> disabledCopies_;
         std::vector<RE::NiPointer<RE::Actor>> trackedClones_;
+        CopyLedger ledger_;               // copyMx_
+        std::atomic<std::uint32_t> worldGen_{ 0 };  // up on Revert: a delayed delete from before it must not run
         bool legacyBasesPending_ = true;  // CleanLegacyCloneFaction scans every NPC base after a load
         std::unordered_set<RE::FormID> tearingDown_;  // clones with a delete on the way (copyMx_)
         // Skin forms whose head biped bit we cleared for the booth; restored on End.

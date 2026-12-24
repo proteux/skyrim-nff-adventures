@@ -46,6 +46,8 @@
 #include <unordered_set>
 #include <vector>
 
+int RunCopyTests();  // copies.cpp; same
+
 namespace {
     int failures = 0;
 
@@ -2344,6 +2346,8 @@ int main() {
         CHECK(ParseUiScale("900") == 300);
         CHECK(UiScaleText(0) == "Auto" && UiScaleText(125) == "125");
     }
+
+    failures += RunCopyTests();
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

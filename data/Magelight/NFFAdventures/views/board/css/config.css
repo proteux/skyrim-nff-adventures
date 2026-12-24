@@ -236,3 +236,5 @@
 .theme-pick[data-theme-pick="ember"] { --sw-panel: #1e1610; --sw-ink: #f3eadc; --sw-accent: #e8ae58; --sw-line: rgba(202,160,122,0.5); }
 .theme-pick[data-theme-pick="contrast"] { --sw-panel: #000000; --sw-ink: #ffffff; --sw-accent: #ffbb66; --sw-line: rgba(166,220,245,0.8); }
 .theme-pick[data-theme-pick="parchment"] { --sw-panel: #f4ecda; --sw-ink: #2a1f14; --sw-accent: #9c5a14; --sw-line: rgba(52,95,122,0.45); }
+
+.copies-found { flex: 1; min-width: 140px; font-size: 12px; line-height: 1.4; color: var(--ink); }

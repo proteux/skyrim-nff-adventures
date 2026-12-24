@@ -114,6 +114,19 @@ namespace nffa::ui {
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
+        void PushStuckCopies(const std::vector<portrait::Stage::StuckCopy>& copies) {
+            if (!g_view || !g_mod.v4()) {
+                return;
+            }
+            auto list = nlohmann::json::array();
+            for (const auto& copy : copies) {
+                list.push_back({ { "id", copy.id }, { "name", copy.name } });
+            }
+            const auto script = std::format(
+                "window.__nffa && window.__nffa.setStuckCopies && window.__nffa.setStuckCopies({})", DumpJson(list));
+            g_mod.v4()->InvokeJS(g_view, script.c_str());
+        }
+
         void PushPoseScan() {
             if (!g_view || !g_mod.v4()) {
                 return;
@@ -1071,6 +1084,25 @@ namespace nffa::ui {
                     Notify("Could not save the booth poses");
                     PushBoothPoses();
                 }
+                return;
+            }
+            if (cmd == "findStuckCopies") {
+                PushStuckCopies(portrait::Stage::Get().FindStuckCopies());
+                return;
+            }
+            if (cmd == "removeStuckCopies") {
+                const auto j = nlohmann::json::parse(req.text, nullptr, false);
+                std::vector<RE::FormID> ids;
+                if (j.is_array()) {
+                    for (const auto& id : j) {
+                        if (id.is_number_unsigned()) {
+                            ids.push_back(id.get<RE::FormID>());
+                        }
+                    }
+                }
+                const auto removed = portrait::Stage::Get().RemoveStuckCopies(ids);
+                Notify(removed == 1 ? "Removed 1 stuck photo copy"
+                                    : std::format("Removed {} stuck photo copies", removed));
                 return;
             }
             if (cmd == "listPortraits") {
