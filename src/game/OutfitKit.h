@@ -24,6 +24,9 @@ namespace nffa::game {
     mission::Kit MissionKit(RE::Actor* actor);
     // Sent gear is waiting for them to be nearby (or free) to put it on.
     bool IsOutfitPending(RE::Actor* actor);
+    // Gear rows are one per kind of copy: "copy" tells apart copies of one item that differ in enchantment,
+    // tempering or custom name (empty for plain ones), and send and recall take it back. "effects" is what the
+    // enchantment does.
     // Sendable gear in the player's inventory, valued for this follower: "value" is its Power on
     // them, "suits" how well it matches their skills (%), "change" the gain over what they wear.
     // Favorited gear is included and marked "favorite"; the board hides it unless asked.
@@ -33,11 +36,13 @@ namespace nffa::game {
 
     // Move playable ARMO/WEAP from player inventory into Normal chest (or follower inventory).
     // They then put on the best kit they carry, or do so once they are loaded and free.
-    std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count = 1);
+    std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, const std::string& copy,
+                                   std::int32_t count = 1);
 
     // Move one stack from the kit container back to the player. If they were wearing it, their next
     // best piece goes on; with a Normal chest the caller refreshes the outfit for that.
-    std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count,
+    std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId,
+                                       const std::string& copy, std::int32_t count,
                                        bool& outNeedsOutfitRefresh);
 
     // Keep best armor across all biped slots and the weapons they use (see PlanWeapons), equip them,

@@ -24,6 +24,9 @@ namespace nffa::mission {
     struct GearCopy {
         T* form = nullptr;
         float value = 0.0f;
+        // This copy's own data (enchantment, tempering, name); null for a plain one. Belongs to the container,
+        // so only valid until something moves.
+        const RE::ExtraDataList* list = nullptr;
         float share = 1.0f;  // below 1 for an off-hand weapon
         GearUse use = GearUse::Main;
 
@@ -32,8 +35,6 @@ namespace nffa::mission {
     struct Kit {
         std::vector<GearCopy<RE::TESObjectARMO>> armor;
         std::vector<GearCopy<RE::TESObjectWEAP>> weapons;
-        // Where the armor is kept if not in their own inventory. Only valid as long as the kit is in use.
-        RE::TESObjectREFR* chest = nullptr;
         bool dualWields = false;
     };
 
@@ -41,10 +42,10 @@ namespace nffa::mission {
     Wearer WearerOf(RE::Actor* actor);
     // Whether their combat style lets the AI fight with a weapon in each hand.
     bool CanDualWield(RE::Actor* actor);
-    // What the copies that can be used at once are worth in Power to this wearer, best first.
-    // Custom enchantments and tempering are read from entry; pass nullptr to score the base form only.
-    std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
-        const Wearer& who);
+    // What one copy is worth in Power to this wearer, with its custom enchantment and tempering.
+    float GearCopyValue(RE::TESForm* form, const RE::ExtraDataList* list, const Wearer& who);
+    // What enchants this copy: its custom enchantment, else the item's own. Null if nothing does.
+    const RE::EnchantmentItem* EnchantmentOf(const RE::TESForm* form, const RE::ExtraDataList* list);
     // Gear points of a plain copy for someone it suits (cloth: without magic skill), before
     // PowerWeights::gear. 0 for anything but armor and weapons.
     float GearPoints(RE::TESForm* form);
@@ -61,10 +62,6 @@ namespace nffa::mission {
     int SkillPillar(RE::Actor* actor);
     // gear: what they go out in, from game::MissionKit. Every piece in it counts.
     MemberPower ScoreMember(RE::Actor* actor, Family family, const Kit& gear);
-    // How improved one copy is: enchanted 2, tempered 1, both 3, plain (or null) 0.
-    int CopyRank(const RE::ExtraDataList* list);
-    // The copy a kit puts on: the highest CopyRank, the first on a tie. Null when none is improved.
-    RE::ExtraDataList* BestCopy(const RE::InventoryEntryData* entry);
     // Their resistance with gear on in place of the armor they wear now.
     float ResistWith(RE::Actor* actor, RE::ActorValue av, const Kit& gear);
     // Summed Power with the mixed-specialty bonus; bonds are applied by Engine preview.

@@ -10,6 +10,7 @@
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
 #include "mission/WeaponPick.h"
+#include "model/EffectText.h"
 #include "model/ArmorPick.h"
 #include "model/FormRef.h"
 #include "model/Slots.h"
@@ -2025,9 +2026,31 @@ int main() {
         CHECK((PickWearableSet({ { bit(36), 12.0f }, { bit(36), 14.0f }, { bit(36), 13.0f } }) == Keep{ 1 }));  // one ring
         CHECK(PickWearableSet({ { 0u, 50.0f } }).empty());
 
+        using nffa::model::EffectNumber;
+        using nffa::model::EffectText;
+        using nffa::model::TemperName;
+        CHECK(EffectNumber(25.0f) == "25" && EffectNumber(1.8f) == "1.8" && EffectNumber(2.96f) == "3");
+        CHECK(EffectText("Increases Fire Resistance by <mag>%.", 1.8f, 0.0f, 0.0f) ==
+              "Increases Fire Resistance by 1.8%.");
+        CHECK(EffectText("<MAG> points for <dur> seconds in <area> feet, <50>% chance", -10.0f, 5.0f, 15.0f) ==
+              "10 points for 5 seconds in 15 feet, 50% chance");
+        CHECK(EffectText(" Two\r\nlines ", 0.0f, 0.0f, 0.0f) == "Two  lines");
+        CHECK(EffectText("Broken <mag", 5.0f, 0.0f, 0.0f) == "Broken <mag" && EffectText("", 5.0f, 0.0f, 0.0f).empty());
+        CHECK(std::string(TemperName(1.0f)).empty() && std::string(TemperName(1.1f)) == "Fine");
+        CHECK(std::string(TemperName(1.6f)) == "Legendary" && std::string(TemperName(9.0f)) == "Legendary");
+        CHECK(std::string(TemperName(0.5f)).empty());
+
         CHECK(SlotNames(0).empty());
         CHECK(SlotNames(bit(47)) == "Back");
         CHECK(SlotNames(bit(32) | bit(34)) == "Body, Forearms");
+
+        using nffa::model::SlotOrder;
+        const std::vector<std::uint32_t> bySlot = { 0u, bit(39), bit(31) | bit(42), bit(32) | bit(34),
+            bit(33) | bit(34), bit(37) | bit(38), bit(35), bit(36), bit(47), bit(61) };
+        for (std::size_t i = 1; i < bySlot.size(); ++i) {
+            CHECK(SlotOrder(bySlot[i - 1]) < SlotOrder(bySlot[i]));
+        }
+        CHECK(SlotOrder(bit(31) | bit(32)) == SlotOrder(bit(32)));  // hooded robe
     }
 
     {

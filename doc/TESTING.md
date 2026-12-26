@@ -128,11 +128,19 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 The Send window says "Can dual wield" for followers whose combat style allows it (VelRosi and Clarynthe do).
 
 - [ ] Send one of them two different one-handed weapons: both in hand, the weaker in the left and listed as **Equipped, off hand** at half Power
-- [ ] Two of the same weapon: one row, **Equipped ×2**, both in hand. Also with one enchanted copy and one plain
+- [ ] Two of the same weapon: one row, **Equipped ×2**, both in hand. With one enchanted copy and one plain: two rows, both in hand
 - [ ] Start a fight with them in the party: they swing both. Leave and re-enter, and save → reload: both still in hand
 - [ ] Send a shield better than half the second weapon: it takes the left hand, and **Take unused** returns the weapon. Recall it: the weapon goes back. Repeat with an NFF Normal outfit
 - [ ] Someone who can't dual wield: the second weapon isn't Equipped, and **Take unused** returns it
 - [ ] Sword and bow, with arrows: the bow says Backup and stays after **Take unused**. They use it at range
+
+### Copies and enchantments
+
+- [ ] Carry a plain Silver Ring and two with different enchantments, one renamed: three rows in the Send window, with the right names and effect text (compare with your inventory). A tempered piece shows (Fine) and so on
+- [ ] Send the weaker enchanted one: that one leaves your inventory, not another. Recall it: the same one comes back
+- [ ] Wear one of them: only that one is missing from the list. Favorite one: only that one is hidden
+- [ ] Give a follower all three, then **Take unused**: the best one stays and is the one they wear
+- [ ] Search the Send window for "fire": finds items by their effect
 
 ### Undressed followers
 

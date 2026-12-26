@@ -1,3 +1,12 @@
+Version: 0.60.0
+New: The Send window and followers' equipment show what an item's enchantment does, and its real name if you renamed or tempered it. Search in the Send window also finds enchantments
+New: Copies of the same item with different enchantments, tempering or names each get their own row, so you choose which one to send or recall
+Fix: Sending an item you have several of could send a weaker copy than the one shown. Take unused could also keep the wrong copy
+Change: Wearing or favoriting one copy of an item no longer hides your other copies from the Send window
+
+Version: 0.59.1
+Change: A follower's Adventure kit on the board is now sorted by slot: weapons, shield, head, body, hands, feet, amulet, ring, then the rest. In each slot, what they use comes first
+
 Version: 0.59.0
 New: Followers whose combat style allows it can dual wield. Give them two one-handed weapons and they hold both. The second counts for half its Power, and takes the place of a shield when it is better. The Send window says who can
 Change: Take unused only leaves weapons a follower can use: what is in their hands, plus a bow, or for archers their best other weapon. These show as Backup and don't count on missions. Other spare weapons, and shields next to a two-handed weapon, go back to you

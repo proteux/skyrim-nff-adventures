@@ -158,26 +158,51 @@ namespace nffa::mission {
         return style && style->HasFlag(RE::TESCombatStyle::FLAG::kAllowDualWielding);
     }
 
-    std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
-        const Wearer& who) {
-        const GearValuer valuer(form, who);
-        if (!valuer.valid || count <= 0) {
-            return {};
-        }
-        std::vector<float> values(
-            static_cast<std::size_t>(UsableCopies(count, valuer.pairs)), valuer.Value(nullptr));
-        if (entry && entry->extraLists) {
-            for (const auto* list : *entry->extraLists) {
-                if (!list || !(list->HasType<RE::ExtraEnchantment>() || list->HasType<RE::ExtraHealth>())) {
-                    continue;
-                }
-                const auto copies = UsableCopies(std::min(count, std::max(1, list->GetCount())), valuer.pairs);
-                values.insert(values.end(), static_cast<std::size_t>(copies), valuer.Value(list));
+    namespace {
+        // The copies that can be used at once, best first.
+        template <class T>
+        std::vector<GearCopy<T>> UsableBest(T* form, std::int32_t count, const RE::InventoryEntryData* entry,
+            const Wearer& who) {
+            const GearValuer valuer(form, who);
+            if (!valuer.valid || count <= 0) {
+                return {};
             }
+            const auto usable = UsableCopies(count, valuer.pairs);
+            std::vector<GearCopy<T>> copies;
+            const auto add = [&](std::int32_t n, const RE::ExtraDataList* list) {
+                copies.insert(copies.end(), static_cast<std::size_t>(UsableCopies(n, valuer.pairs)),
+                    GearCopy<T>{ form, valuer.Value(list), list });
+            };
+            auto plain = count;
+            if (entry && entry->extraLists) {
+                for (const auto* list : *entry->extraLists) {
+                    if (list) {
+                        const auto n = std::max(1, list->GetCount());
+                        add(n, list);
+                        plain -= n;
+                    }
+                }
+            }
+            add(plain, nullptr);
+            std::ranges::stable_sort(copies, [](const auto& a, const auto& b) { return a.value > b.value; });
+            if (copies.size() > static_cast<std::size_t>(usable)) {
+                copies.resize(static_cast<std::size_t>(usable));
+            }
+            return copies;
         }
-        std::sort(values.begin(), values.end(), [](float a, float b) { return a > b; });
-        values.resize(static_cast<std::size_t>(UsableCopies(count, valuer.pairs)));
-        return values;
+    }
+
+    float GearCopyValue(RE::TESForm* form, const RE::ExtraDataList* list, const Wearer& who) {
+        const GearValuer valuer(form, who);
+        return valuer.valid ? valuer.Value(list) : 0.0f;
+    }
+
+    const RE::EnchantmentItem* EnchantmentOf(const RE::TESForm* form, const RE::ExtraDataList* list) {
+        if (const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr; extra && extra->enchantment) {
+            return extra->enchantment;
+        }
+        const auto* item = form ? form->As<RE::TESEnchantableForm>() : nullptr;
+        return item ? item->formEnchanting : nullptr;
     }
 
     float GearPoints(RE::TESForm* form) {
@@ -220,9 +245,9 @@ namespace nffa::mission {
                                   (list->HasType<RE::ExtraWornLeft>() ? 1 : 0);
                 for (int i = 0; i < hands && left > 0; ++i, --left) {
                     if (armor) {
-                        kit.armor.push_back({ armor, valuer.Value(list) });
+                        kit.armor.push_back({ armor, valuer.Value(list), list });
                     } else {
-                        kit.weapons.push_back({ weap, valuer.Value(list) });
+                        kit.weapons.push_back({ weap, valuer.Value(list), list });
                     }
                 }
             }
@@ -235,30 +260,22 @@ namespace nffa::mission {
         if (!actor) {
             return kit;
         }
-        kit.chest = normalChest;
         kit.dualWields = CanDualWield(actor);
         const auto who = WearerOf(actor);
         if (normalChest) {
             for (const auto& [form, pair] : normalChest->GetInventory()) {
                 if (auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr) {
-                    for (const float value : GearCopyValues(armor, pair.first, pair.second.get(), who)) {
-                        kit.armor.push_back({ armor, value });
-                    }
+                    kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who));
                 }
             }
         }
         for (const auto& [form, pair] : actor->GetInventory()) {
             auto* armor = form && !normalChest ? form->As<RE::TESObjectARMO>() : nullptr;
             auto* weap = form ? form->As<RE::TESObjectWEAP>() : nullptr;
-            if (!armor && !weap) {
-                continue;
-            }
-            for (const float value : GearCopyValues(form, pair.first, pair.second.get(), who)) {
-                if (armor) {
-                    kit.armor.push_back({ armor, value });
-                } else {
-                    kit.weapons.push_back({ weap, value });
-                }
+            if (armor) {
+                kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who));
+            } else if (weap) {
+                kit.weapons.append_range(UsableBest(weap, pair.first, pair.second.get(), who));
             }
         }
         return kit;
@@ -266,7 +283,6 @@ namespace nffa::mission {
 
     Kit PickBestKit(const Kit& kit) {
         Kit best;
-        best.chest = kit.chest;
         best.dualWields = kit.dualWields;
         std::vector<model::ArmorPiece> pieces;
         pieces.reserve(kit.armor.size());
@@ -296,7 +312,7 @@ namespace nffa::mission {
         const auto keep = [&](int i, GearUse use, float share) {
             if (i >= 0) {
                 const auto& copy = kit.weapons[static_cast<std::size_t>(i)];
-                best.weapons.push_back({ copy.form, copy.value, share, use });
+                best.weapons.push_back({ copy.form, copy.value, copy.list, share, use });
             }
         };
         keep(plan.main, GearUse::Main, 1.0f);
@@ -418,25 +434,6 @@ namespace nffa::mission {
         return m;
     }
 
-    int CopyRank(const RE::ExtraDataList* list) {
-        return list ? (list->HasType<RE::ExtraEnchantment>() ? 2 : 0) + (list->HasType<RE::ExtraHealth>() ? 1 : 0)
-                    : 0;
-    }
-
-    RE::ExtraDataList* BestCopy(const RE::InventoryEntryData* entry) {
-        RE::ExtraDataList* pick = nullptr;
-        int pickRank = 0;
-        if (entry && entry->extraLists) {
-            for (auto* list : *entry->extraLists) {
-                if (const int rank = CopyRank(list); rank > pickRank) {
-                    pick = list;
-                    pickRank = rank;
-                }
-            }
-        }
-        return pick;
-    }
-
     float ResistWith(RE::Actor* actor, RE::ActorValue av, const Kit& gear) {
         auto* owner = actor ? actor->AsActorValueOwner() : nullptr;
         if (!owner) {
@@ -444,8 +441,7 @@ namespace nffa::mission {
         }
         // One copy's resist: its own custom enchantment, else the base form's.
         const auto resistOf = [&](const RE::TESObjectARMO* armor, const RE::ExtraDataList* list) {
-            const auto* extra = list ? list->GetByType<RE::ExtraEnchantment>() : nullptr;
-            return ResistFrom(extra && extra->enchantment ? extra->enchantment : armor->formEnchanting, av);
+            return ResistFrom(EnchantmentOf(armor, list), av);
         };
         // The copy they have on (ExtraWorn / ExtraWornLeft), or null for a plain one.
         const auto wornList = [](const RE::InventoryEntryData* entry) -> const RE::ExtraDataList* {
@@ -459,25 +455,14 @@ namespace nffa::mission {
             return nullptr;
         };
         float value = owner->GetActorValue(av);  // current: includes what they have on
-        const auto isArmor = [](RE::TESBoundObject& o) { return o.IsArmor(); };
-        const auto inventory = actor->GetInventory(isArmor);
-        for (const auto& [form, pair] : inventory) {
+        for (const auto& [form, pair] : actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); })) {
             const auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr;
             if (armor && pair.second && pair.second->IsWorn()) {
                 value -= resistOf(armor, wornList(pair.second.get()));
             }
         }
-        // Then the kit's own copies: from the chest if it holds the piece (they wear a plain one), else
-        // from inventory, where the kit may swap in a better copy than the one they have on.
-        const auto stored = gear.chest ? gear.chest->GetInventory(isArmor) : RE::TESObjectREFR::InventoryItemMap{};
         for (const auto& copy : gear.armor) {
-            const RE::InventoryEntryData* entry = nullptr;
-            if (const auto kept = stored.find(copy.form); kept != stored.end()) {
-                entry = kept->second.second.get();
-            } else if (const auto own = inventory.find(copy.form); own != inventory.end()) {
-                entry = own->second.second.get();
-            }
-            value += resistOf(copy.form, BestCopy(entry));
+            value += resistOf(copy.form, copy.list);
         }
         return value;
     }

@@ -180,6 +180,12 @@ function gearKindHtml(g) {
   return `<span>${esc(g.type || g.kind || 'Gear')}</span>${slots}${poor}`;
 }
 
+// What the enchantment does. Plain items have no such line.
+function effectsHtml(g) {
+  if (!g.effects || !g.effects.length) return '';
+  return `<span class="fx" title="${esc(g.effects.join('\n'))}">${esc(g.effects.join(' '))}</span>`;
+}
+
 // NFF dresses them in a plain copy of improved chest armor; missions still count the real one.
 function wornPlainHtml(g, text) {
   return g.wornPlain
@@ -244,8 +250,9 @@ function equipmentHtml(f) {
         return `<div class="equip-row${e.equipped && !e.inReserve ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
       <span class="val" title="${e.inReserve ? 'Kept as a backup. They switch to it by distance in a fight, but missions don’t count it in their Power' : e.offHand ? 'Power from this piece. A weapon in the off hand counts for less' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
-      <button type="button" class="recall" data-recall="${esc(fid)}" data-tip="Return to your inventory">Recall</button>
+      <button type="button" class="recall" data-recall="${esc(fid)}" data-copy="${esc(e.copy || '')}" data-tip="Return to your inventory">Recall</button>
       <span class="meta">${gearKindHtml(e)}${wornPlainHtml(e, 'plain when worn')}${equippedTagHtml(e)}</span>
+      ${effectsHtml(e)}
     </div>`;
       }).join('')}</div>`
     : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No gear on file'}</p>`;
@@ -344,7 +351,7 @@ function rosterCardSig(f) {
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
-      name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
+      name: e.name, copy: e.copy || '', effects: e.effects || [], kind: e.kind, count: e.count, value: Math.round(e.value || 0),
       formId: e.formId || 0, equipped: !!e.equipped, inReserve: !!e.inReserve, offHand: !!e.offHand, pair: !!e.pair, wornPlain: !!e.wornPlain, slots: e.slots || '',
       type: e.type || '', suits: e.suits ?? null, change: e.change == null ? null : Math.round(e.change),
     })),
@@ -458,7 +465,7 @@ function bindRosterCard(el, f) {
       e.stopPropagation();
       const itemFormId = Number(btn.dataset.recall || 0);
       if (!itemFormId) return;
-      call('recallKit', { formId: f.formId, itemFormId, count: 1 });
+      call('recallKit', { formId: f.formId, itemFormId, copy: btn.dataset.copy || '', count: 1 });
     };
   });
 }
