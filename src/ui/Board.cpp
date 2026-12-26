@@ -829,17 +829,10 @@ namespace nffa::ui {
                 return;
             }
             if (cmd == "unstickFollowers") {
-#ifdef NFFADVENTURES_DEBUG
-                const auto result = eng.UnstickFollowers();
-                if (result.starts_with("ok ")) {
-                    Notify(std::format("Unstuck {} follower(s) near you", result.substr(3)));
-                } else {
-                    Notify(result);
-                }
+                const auto n = eng.UnstickFollowers();
+                Notify(n == 0 ? std::string("No stuck followers found")
+                              : std::format("Bringing {} stuck follower{} to you", n, n == 1 ? "" : "s"));
                 SendState();
-#else
-                Notify("Debug commands disabled");
-#endif
                 return;
             }
             if (cmd == "resetAll") {
