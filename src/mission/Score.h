@@ -16,19 +16,31 @@ namespace nffa::mission {
         int pillar = 0;  // rough specialty bucket for diversity
     };
 
+    // How a best kit uses a piece. A backup is kept but not scored: see PlanWeapons.
+    enum class GearUse : std::uint8_t { Main, OffHand, Backup };
+
     // One wearable copy of an item and the Power it is worth.
     template <class T>
     struct GearCopy {
         T* form = nullptr;
         float value = 0.0f;
+        float share = 1.0f;  // below 1 for an off-hand weapon
+        GearUse use = GearUse::Main;
+
+        float Power() const { return value * share; }
     };
     struct Kit {
         std::vector<GearCopy<RE::TESObjectARMO>> armor;
         std::vector<GearCopy<RE::TESObjectWEAP>> weapons;
+        // Where the armor is kept if not in their own inventory. Only valid as long as the kit is in use.
+        RE::TESObjectREFR* chest = nullptr;
+        bool dualWields = false;
     };
 
     GearClass GearClassOf(const RE::TESForm* form);
     Wearer WearerOf(RE::Actor* actor);
+    // Whether their combat style lets the AI fight with a weapon in each hand.
+    bool CanDualWield(RE::Actor* actor);
     // What the copies that can be used at once are worth in Power to this wearer, best first.
     // Custom enchantments and tempering are read from entry; pass nullptr to score the base form only.
     std::vector<float> GearCopyValues(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
@@ -36,10 +48,10 @@ namespace nffa::mission {
     // Gear points of a plain copy for someone it suits (cloth: without magic skill), before
     // PowerWeights::gear. 0 for anything but armor and weapons.
     float GearPoints(RE::TESForm* form);
-    // Armor from normalChest (base forms: NFF dresses them from a leveled list, so custom
-    // enchantments never reach the worn copy), else inventory. Weapons always from inventory.
+    // Armor from normalChest, else inventory. Weapons always from inventory. Chest armor counts with its
+    // custom enchantments and tempering, though the copy NFF dresses them in is a plain one.
     Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest);
-    // Best non-overlapping armor (2 rings ok) and the two best weapons.
+    // Best non-overlapping armor, and the weapons (with or without a shield) from PlanWeapons, main one first.
     Kit PickBestKit(const Kit& kit);
     // What they have on right now. Worn flags also cover followers who are away. With a Normal
     // chest, armor counts only while the chest still holds it: recalling a piece leaves a worn copy.

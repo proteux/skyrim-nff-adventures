@@ -71,7 +71,7 @@ function renderKitModalList() {
       <span class="nm">${g.favorite ? '<span class="fav" title="Favorited">★</span> ' : ''}${esc(g.name || 'Unknown')}${count}</span>
       <span class="val" title="Power if they wear it">${Math.round(g.value || 0)}</span>
       ${changeHtml(g)}
-      <span class="meta">${gearKindHtml(g)}${g.plainOnly ? '<span title="Armor from their Normal outfit is worn as its base item"> · without its enchantment or tempering</span>' : ''}</span>
+      <span class="meta">${gearKindHtml(g)}${wornPlainHtml(g, 'enchanting and tempering count on missions only')}</span>
     </button>`;
   }).join('');
   list.querySelectorAll('.kit-item').forEach(btn => {

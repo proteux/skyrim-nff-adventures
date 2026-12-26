@@ -20,3 +20,4 @@
 - modular mutation framework, let people add their own positive/negative effects
 - idea: photo effects?
 - horses: let them get there and return faster (unless they're overloaded?)
+- potion that lets them decrease mission time

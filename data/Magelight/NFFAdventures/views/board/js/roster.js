@@ -180,6 +180,13 @@ function gearKindHtml(g) {
   return `<span>${esc(g.type || g.kind || 'Gear')}</span>${slots}${poor}`;
 }
 
+// NFF dresses them in a plain copy of improved chest armor; missions still count the real one.
+function wornPlainHtml(g, text) {
+  return g.wornPlain
+    ? `<span title="Your enchanting and tempering count on missions. While they travel with you, their NFF outfit dresses them in a plain copy"> · ${text}</span>`
+    : '';
+}
+
 // Gain or loss over what they wear in the same slots. Worn pieces have none.
 function changeHtml(g) {
   if (g.change == null) return '<span class="change"></span>';
@@ -193,7 +200,7 @@ function suitsText(f) {
   if (!s) return '';
   const others = [['heavy', 'heavy armor'], ['light', 'light armor']]
     .filter(([, label]) => label !== s.best).map(([k, label]) => `${label} ${s[k]}%`).join(', ');
-  return `Best in ${s.best} (${others}).`;
+  return `Best in ${s.best} (${others}).${s.dualWields ? ' Can dual wield one-handed weapons.' : ''}`;
 }
 
 // Why their gear can't be changed right now, or ''.
@@ -204,7 +211,7 @@ function kitLockReason(f) {
 
 function kitHint(f) {
   return kitLockReason(f) || (f.hasNormalChest
-    ? 'Armor goes to their NFF Normal chest and is worn without custom enchantments or tempering.'
+    ? 'Armor goes to their NFF Normal chest. Your enchanting and tempering count on missions, but the copy they wear is plain.'
     : 'No NFF Normal outfit. They put on anything better than what they wear.');
 }
 
@@ -219,6 +226,13 @@ function patchKitLock(card, f) {
   if (hint) hint.textContent = kitHint(f);
 }
 
+function equippedTagHtml(e) {
+  if (!e.equipped) return '';
+  return e.inReserve
+    ? '<span> · </span><span class="backup-tag">Backup</span>'
+    : `<span> · </span><span class="worn-tag">Equipped${e.pair ? ' ×2' : e.offHand ? ', off hand' : ''}</span>`;
+}
+
 function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
@@ -227,11 +241,11 @@ function equipmentHtml(f) {
     ? `<div class="equip-list">${items.map(e => {
         const count = e.count > 1 ? ` ×${e.count}` : '';
         const fid = e.formId != null ? String(e.formId) : '';
-        return `<div class="equip-row${e.equipped ? ' worn' : ''}" data-item="${esc(fid)}">
+        return `<div class="equip-row${e.equipped && !e.inReserve ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
-      <span class="val" title="${e.inReserve ? 'Part of their best gear, but they can’t use it together with the rest, so it isn’t in their Power' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
+      <span class="val" title="${e.inReserve ? 'Kept as a backup. They switch to it by distance in a fight, but missions don’t count it in their Power' : e.offHand ? 'Power from this piece. A weapon in the off hand counts for less' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
       <button type="button" class="recall" data-recall="${esc(fid)}" data-tip="Return to your inventory">Recall</button>
-      <span class="meta">${gearKindHtml(e)}${e.equipped ? `<span> · </span><span class="worn-tag">Equipped${e.equippedCount > 1 ? ` ×${e.equippedCount}` : ''}</span>` : ''}</span>
+      <span class="meta">${gearKindHtml(e)}${wornPlainHtml(e, 'plain when worn')}${equippedTagHtml(e)}</span>
     </div>`;
       }).join('')}</div>`
     : `<p class="equip-empty">${hasKit ? 'Adventure kit is empty' : 'No gear on file'}</p>`;
@@ -331,7 +345,7 @@ function rosterCardSig(f) {
     families: roundMap(f.families), skills: roundMap(f.skills),
     equipment: (f.equipment || []).map(e => ({
       name: e.name, kind: e.kind, count: e.count, value: Math.round(e.value || 0),
-      formId: e.formId || 0, equipped: !!e.equipped, inReserve: !!e.inReserve, equippedCount: e.equippedCount || 0, slots: e.slots || '',
+      formId: e.formId || 0, equipped: !!e.equipped, inReserve: !!e.inReserve, offHand: !!e.offHand, pair: !!e.pair, wornPlain: !!e.wornPlain, slots: e.slots || '',
       type: e.type || '', suits: e.suits ?? null, change: e.change == null ? null : Math.round(e.change),
     })),
     hasAdventureKit: !!f.hasAdventureKit,

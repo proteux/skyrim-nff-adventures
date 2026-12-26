@@ -9,6 +9,7 @@
 #include "mission/SkillFocus.h"
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
+#include "mission/WeaponPick.h"
 #include "model/ArmorPick.h"
 #include "model/FormRef.h"
 #include "model/Slots.h"
@@ -178,6 +179,52 @@ int main() {
         CHECK(UsableCopies(1, true) == 1);
         CHECK(UsableCopies(5, true) == 2);
         CHECK(UsableCopies(5, false) == 1);
+
+        {
+            using nffa::mission::OneHandedChange;
+            using nffa::mission::PlanWeapons;
+            using nffa::mission::ShieldUse;
+            using nffa::mission::WeaponPlan;
+            using enum nffa::mission::GearClass;
+            const auto plan = [](const std::vector<nffa::mission::WeaponOption>& w, float shield, bool dual) {
+                return PlanWeapons(w, shield, dual, 0.5f);
+            };
+            CHECK((plan({}, 0.0f, true) == WeaponPlan{}));
+            CHECK((plan({}, 5.0f, true) == WeaponPlan{ -1, -1, -1, ShieldUse::Worn }));
+            // A second one-hander is only kept by dual wielders.
+            CHECK((plan({ { OneHanded, 10.0f }, { OneHanded, 20.0f } }, 0.0f, false) == WeaponPlan{ 1 }));
+            CHECK((plan({ { OneHanded, 10.0f }, { OneHanded, 20.0f } }, 0.0f, true) == WeaponPlan{ 1, 0 }));
+            CHECK((plan({ { OneHanded, 20.0f }, { OneHanded, 20.0f } }, 0.0f, true) == WeaponPlan{ 0, 1 }));
+            // The better of shield and off hand, at the off hand's share.
+            CHECK((plan({ { OneHanded, 20.0f }, { OneHanded, 18.0f } }, 8.0f, true) == WeaponPlan{ 0, 1 }));
+            CHECK((plan({ { OneHanded, 20.0f }, { OneHanded, 18.0f } }, 9.5f, true) ==
+                   WeaponPlan{ 0, -1, -1, ShieldUse::Worn }));
+            // A pair can beat a two-hander; without dual wielding it can't. No shield or spare next to one.
+            CHECK((plan({ { TwoHanded, 28.0f }, { OneHanded, 20.0f }, { OneHanded, 18.0f } }, 0.0f, true) ==
+                   WeaponPlan{ 1, 2 }));
+            CHECK((plan({ { TwoHanded, 28.0f }, { OneHanded, 20.0f }, { OneHanded, 18.0f } }, 5.0f, false) ==
+                   WeaponPlan{ 0 }));
+            CHECK((plan({ { TwoHanded, 30.0f }, { OneHanded, 20.0f }, { OneHanded, 18.0f } }, 5.0f, true) ==
+                   WeaponPlan{ 0 }));
+            // One bow as a backup, and for an archer their best other weapon, with a shield if a hand is free.
+            CHECK((plan({ { OneHanded, 20.0f }, { Bow, 9.0f }, { Bow, 11.0f } }, 0.0f, false) ==
+                   WeaponPlan{ 0, -1, 2 }));
+            CHECK((plan({ { OneHanded, 20.0f }, { Bow, 11.0f }, { OneHanded, 9.0f } }, 0.0f, true) ==
+                   WeaponPlan{ 0, 2, 1 }));
+            CHECK((plan({ { Bow, 30.0f }, { OneHanded, 12.0f }, { Bow, 25.0f } }, 5.0f, false) ==
+                   WeaponPlan{ 0, -1, 1, ShieldUse::Backup }));
+            CHECK((plan({ { Bow, 30.0f }, { TwoHanded, 12.0f } }, 5.0f, false) == WeaponPlan{ 0, -1, 1 }));
+            // Staves don't pair up, but leave a hand for a shield.
+            CHECK((plan({ { Staff, 20.0f }, { Staff, 18.0f } }, 5.0f, true) ==
+                   WeaponPlan{ 0, -1, -1, ShieldUse::Worn }));
+
+            CHECK(OneHandedChange(15.0f, 20.0f, 0.0f, 0.0f, false, 0.5f) == -5.0f);
+            CHECK(OneHandedChange(16.0f, 20.0f, 0.0f, 0.0f, true, 0.5f) == 8.0f);    // empty off hand
+            CHECK(OneHandedChange(16.0f, 20.0f, 10.0f, 0.0f, true, 0.5f) == 3.0f);   // better second weapon
+            CHECK(OneHandedChange(24.0f, 20.0f, 10.0f, 0.0f, true, 0.5f) == 9.0f);   // the main one moves over
+            CHECK(OneHandedChange(16.0f, 20.0f, 0.0f, 10.0f, true, 0.5f) == -2.0f);  // the shield is better
+            CHECK(OneHandedChange(24.0f, 20.0f, 0.0f, 12.0f, true, 0.5f) == 4.0f);   // and stays
+        }
 
         using nffa::mission::BestThree;
         CHECK(BestThree(std::array{ 10.0f, 90.0f, 60.0f, 30.0f }) == 60.0f);
@@ -1975,7 +2022,7 @@ int main() {
         CHECK((PickWearableSet({ { bit(47), 12.0f }, { bit(32), 40.0f } }) == Keep{ 1, 0 }));
         CHECK((PickWearableSet({ { bit(57), 12.0f }, { bit(57), 20.0f } }) == Keep{ 1 }));
         CHECK((PickWearableSet({ { bit(32) | bit(46), 40.0f }, { bit(46), 12.0f } }) == Keep{ 0 }));
-        CHECK((PickWearableSet({ { bit(36), 12.0f }, { bit(36), 14.0f }, { bit(36), 13.0f } }) == Keep{ 1, 2 }));
+        CHECK((PickWearableSet({ { bit(36), 12.0f }, { bit(36), 14.0f }, { bit(36), 13.0f } }) == Keep{ 1 }));  // one ring
         CHECK(PickWearableSet({ { 0u, 50.0f } }).empty());
 
         CHECK(SlotNames(0).empty());

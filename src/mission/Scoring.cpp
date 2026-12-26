@@ -101,10 +101,15 @@ namespace nffa::mission {
         gear.Read("unsuited", s.gear.unsuited);
         gear.Read("lightArmor", s.gear.lightArmor, true);
         gear.Read("twoHanded", s.gear.twoHanded, true);
+        gear.Read("offHand", s.gear.offHand);
         gear.Read("clothPerMagicSkill", s.gear.clothPerMagicSkill);
         if (s.gear.unsuited > 1.0f) {
             warnings.emplace_back("gear.unsuited: must be at most 1, using default");
             s.gear.unsuited = GearScoring{}.unsuited;
+        }
+        if (s.gear.offHand > 1.0f) {
+            warnings.emplace_back("gear.offHand: must be at most 1, using default");
+            s.gear.offHand = GearScoring{}.offHand;
         }
 
         Section spells(root, "spells", warnings);

@@ -16,9 +16,9 @@ namespace nffa::game {
     bool HasAdventureKit(RE::Actor* actor);
     bool HasNormalOutfitChest(RE::Actor* actor);
     nlohmann::json AdventureKitJson(RE::Actor* actor);
-    // Tags the rows of their best kit, the one Take unused leaves them with, as "equipped" (with an
-    // "equippedCount"), whatever they have on right now: they may be bathing, or not dressed yet.
-    // "inReserve": a second weapon or ring, or a shield next to a two-hander, which missions don't score.
+    // Tags the rows of their best kit, the one Take unused leaves them with, as "equipped", whatever they have on right now: they may be bathing, or not dressed yet.
+    // "inReserve": the board's Backup, which missions don't score. "offHand": a dual wielder's second weapon,
+    // valued at its share; "pair" if it is another copy of the first, so one row stands for both.
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
     // The gear a mission scores: the part of their best kit that can be on at the same time.
     mission::Kit MissionKit(RE::Actor* actor);
@@ -28,7 +28,7 @@ namespace nffa::game {
     // them, "suits" how well it matches their skills (%), "change" the gain over what they wear.
     // Favorited gear is included and marked "favorite"; the board hides it unless asked.
     nlohmann::json PlayerGearJson(RE::Actor* follower);
-    // Their best armor style, and how well heavy and light armor suit them (%).
+    // Their best armor style, how well heavy and light armor suit them (%), and if they can dual wield.
     nlohmann::json SuitsJson(RE::Actor* actor);
 
     // Move playable ARMO/WEAP from player inventory into Normal chest (or follower inventory).
@@ -40,7 +40,7 @@ namespace nffa::game {
     std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count,
                                        bool& outNeedsOutfitRefresh);
 
-    // Keep best armor across all biped slots (+ best 2 weapons), equip them,
+    // Keep best armor across all biped slots and the weapons they use (see PlanWeapons), equip them,
     // and return every other kit piece to the player. When a Normal chest exists, armor
     // stay/leave in the chest and the caller should refresh the outfit afterward.
     // Returns a status string; outReturned is how many items went back to the player.

@@ -108,7 +108,8 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Send a better piece from the board, then give another by trading: worn at once, still worn after re-entering
 - [ ] Send a worse piece: stays in their bag; **Take unused** returns it and leaves the rest alone
 - [ ] Recall a worn piece: next best goes on at once. Recall a spare: no change. Repeat with an NFF Normal outfit
-- [ ] Shield + two-handed weapon, and two rings: pieces don't swap back and forth
+- [ ] Shield + two-handed weapon: the two-hander goes on, and **Take unused** returns the shield
+- [ ] Two rings: only the better one goes on and says Equipped. **Take unused** returns the other. Repeat with an NFF Normal outfit and **Apply outfit**: the better ring is the one they wear
 - [ ] Party members don't change after trading
 - [ ] A New Day New Duds Home outfit stays on
 
@@ -117,8 +118,21 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Follower bathing (Diziet) or undressed far away: the card, Power and odds look the same as when dressed
 - [ ] Send gear to someone bathing or in a scene: it goes on after they are done, not during
 - [ ] Undressed when dispatched: dressed again soon after you are near them back home
-- [ ] **Take unused**, then open Equipment: everything left says Equipped. Their Power doesn't change
+- [ ] **Take unused**, then open Equipment: everything left says Equipped, or Backup for a bow (or an archer's other weapon and shield). Their Power doesn't change
 - [ ] Custom follower with built-in armor you can't take: still listed as Equipped
+- [ ] NFF Normal outfit: send a necklace you enchanted with a resistance. Its Power and that resistance go up by the same amount as for a follower without an outfit, and don't change after **Apply outfit**. The row says so in the Send window (count on missions only) and on the card (plain when worn)
+- [ ] Recall it: Power and resistance drop back, and you get the enchanted copy
+
+### Dual wielding
+
+The Send window says "Can dual wield" for followers whose combat style allows it (VelRosi and Clarynthe do).
+
+- [ ] Send one of them two different one-handed weapons: both in hand, the weaker in the left and listed as **Equipped, off hand** at half Power
+- [ ] Two of the same weapon: one row, **Equipped ×2**, both in hand. Also with one enchanted copy and one plain
+- [ ] Start a fight with them in the party: they swing both. Leave and re-enter, and save → reload: both still in hand
+- [ ] Send a shield better than half the second weapon: it takes the left hand, and **Take unused** returns the weapon. Recall it: the weapon goes back. Repeat with an NFF Normal outfit
+- [ ] Someone who can't dual wield: the second weapon isn't Equipped, and **Take unused** returns it
+- [ ] Sword and bow, with arrows: the bow says Backup and stays after **Take unused**. They use it at range
 
 ### Undressed followers
 

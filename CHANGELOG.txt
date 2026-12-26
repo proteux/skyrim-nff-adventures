@@ -1,3 +1,14 @@
+Version: 0.59.0
+New: Followers whose combat style allows it can dual wield. Give them two one-handed weapons and they hold both. The second counts for half its Power, and takes the place of a shield when it is better. The Send window says who can
+Change: Take unused only leaves weapons a follower can use: what is in their hands, plus a bow, or for archers their best other weapon. These show as Backup and don't count on missions. Other spare weapons, and shields next to a two-handed weapon, go back to you
+
+Version: 0.58.2
+Fix: Followers keep and use one ring, their best. Before, a second ring said Equipped without counting, and followers with an NFF Normal outfit could end up wearing the weaker one. Take unused now returns spare rings
+Change: A second weapon, or a shield next to a two-handed weapon, now says Backup on the board instead of Equipped, because missions don't count it
+
+Version: 0.58.1
+Fix: Armor and jewelry you enchanted or tempered now count in full on missions for followers with an NFF Normal outfit: Power, resistances and odds. The copy they wear while travelling with you is still a plain one, and the board says so
+
 Version: 0.58.0
 New: Turn off any mutation you don't want, in a file that mod updates never replace: mutations.user.json in Data/SKSE/Plugins/NFFAdventures. The README has an example
 

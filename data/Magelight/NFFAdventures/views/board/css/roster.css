@@ -291,6 +291,7 @@
 .unsuited { color: var(--bad-text); }
 .card .equip-row.worn .lbl { color: var(--ember); }
 .card .equip-row .meta .worn-tag { color: var(--ember); font-weight: 700; }
+.card .equip-row .meta .backup-tag { color: var(--muted); font-weight: 700; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .equip-row .recall {
   font-size: 10px; padding: 2px 7px; border-radius: 4px;
