@@ -284,6 +284,10 @@
 .card .equip-row .meta, #kitModal .kit-item .meta { display: flex; min-width: 0; white-space: pre; }
 .card .equip-row .meta .slots, #kitModal .kit-item .meta .slots { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #kitModal .kit-item .meta { grid-column: 1 / -1; grid-row: 2; }
+.card .equip-row .fx, #kitModal .kit-item .fx {
+  grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--frost); font-size: 10px;
+}
 #kitModal .kit-item .change { grid-column: 3; min-width: 34px; text-align: right; }
 .change { color: var(--faint); font-weight: 700; font-variant-numeric: tabular-nums; }
 .change.up { color: var(--ok-text); }
@@ -291,6 +295,7 @@
 .unsuited { color: var(--bad-text); }
 .card .equip-row.worn .lbl { color: var(--ember); }
 .card .equip-row .meta .worn-tag { color: var(--ember); font-weight: 700; }
+.card .equip-row .meta .backup-tag { color: var(--muted); font-weight: 700; }
 .card .equip-row .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 .card .equip-row .recall {
   font-size: 10px; padding: 2px 7px; border-radius: 4px;

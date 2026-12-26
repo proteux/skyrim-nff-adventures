@@ -5,10 +5,6 @@
 #include <vector>
 
 namespace nffa::model {
-    // Creation Kit biped indices 30–61.
-    inline constexpr std::uint32_t kRingSlot = 36;
-    inline constexpr std::uint32_t kRingBit = 1u << (kRingSlot - 30);
-
     struct SlotInfo {
         std::uint32_t ckIndex = 0;  // 30–61
         std::uint32_t bit = 0;      // 1u << (ckIndex - 30)
@@ -19,4 +15,9 @@ namespace nffa::model {
 
     // Display label for every slot in the mask, e.g. "Body, Forearms". Empty for 0.
     std::string SlotNames(std::uint32_t mask);
+
+    // Where a piece goes in a list sorted by slot, lowest first: weapons (mask 0), shield, head, body, hands,
+    // feet, amulet, ring, then the rest by slot number. A piece on several slots goes by its main one, so a
+    // hooded robe is body.
+    int SlotOrder(std::uint32_t mask);
 }

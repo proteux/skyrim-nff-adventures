@@ -54,7 +54,7 @@ function renderKitModalList() {
   const tab = state.kitModal.tab || 'Armor';
   const q = (state.kitModal.q || '').trim().toLowerCase();
   let gear = kitGearForTab(tab);
-  if (q) gear = gear.filter(g => (g.name || '').toLowerCase().includes(q));
+  if (q) gear = gear.filter(g => [g.name || '', ...(g.effects || [])].some(t => t.toLowerCase().includes(q)));
   if (!gear.length) {
     const total = kitGearForTab(tab).length;
     const label = tab === 'Weapon' ? 'weapons' : 'armor';
@@ -67,18 +67,19 @@ function renderKitModalList() {
   }
   list.innerHTML = gear.map(g => {
     const count = g.count > 1 ? ` ×${g.count}` : '';
-    return `<button type="button" class="kit-item" data-item="${esc(String(g.formId || 0))}">
+    return `<button type="button" class="kit-item" data-item="${esc(String(g.formId || 0))}" data-copy="${esc(g.copy || '')}">
       <span class="nm">${g.favorite ? '<span class="fav" title="Favorited">★</span> ' : ''}${esc(g.name || 'Unknown')}${count}</span>
       <span class="val" title="Power if they wear it">${Math.round(g.value || 0)}</span>
       ${changeHtml(g)}
-      <span class="meta">${gearKindHtml(g)}${g.plainOnly ? '<span title="Armor from their Normal outfit is worn as its base item"> · without its enchantment or tempering</span>' : ''}</span>
+      <span class="meta">${gearKindHtml(g)}${wornPlainHtml(g, 'enchanting and tempering count on missions only')}</span>
+      ${effectsHtml(g)}
     </button>`;
   }).join('');
   list.querySelectorAll('.kit-item').forEach(btn => {
     btn.onclick = () => {
       const itemFormId = Number(btn.dataset.item || 0);
       if (!itemFormId || !state.kitModal.formId) return;
-      call('sendKit', { formId: state.kitModal.formId, itemFormId, count: 1 });
+      call('sendKit', { formId: state.kitModal.formId, itemFormId, copy: btn.dataset.copy || '', count: 1 });
     };
   });
 }

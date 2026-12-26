@@ -108,7 +108,8 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Send a better piece from the board, then give another by trading: worn at once, still worn after re-entering
 - [ ] Send a worse piece: stays in their bag; **Take unused** returns it and leaves the rest alone
 - [ ] Recall a worn piece: next best goes on at once. Recall a spare: no change. Repeat with an NFF Normal outfit
-- [ ] Shield + two-handed weapon, and two rings: pieces don't swap back and forth
+- [ ] Shield + two-handed weapon: the two-hander goes on, and **Take unused** returns the shield
+- [ ] Two rings: only the better one goes on and says Equipped. **Take unused** returns the other. Repeat with an NFF Normal outfit and **Apply outfit**: the better ring is the one they wear
 - [ ] Party members don't change after trading
 - [ ] A New Day New Duds Home outfit stays on
 
@@ -117,8 +118,29 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Follower bathing (Diziet) or undressed far away: the card, Power and odds look the same as when dressed
 - [ ] Send gear to someone bathing or in a scene: it goes on after they are done, not during
 - [ ] Undressed when dispatched: dressed again soon after you are near them back home
-- [ ] **Take unused**, then open Equipment: everything left says Equipped. Their Power doesn't change
+- [ ] **Take unused**, then open Equipment: everything left says Equipped, or Backup for a bow (or an archer's other weapon and shield). Their Power doesn't change
 - [ ] Custom follower with built-in armor you can't take: still listed as Equipped
+- [ ] NFF Normal outfit: send a necklace you enchanted with a resistance. Its Power and that resistance go up by the same amount as for a follower without an outfit, and don't change after **Apply outfit**. The row says so in the Send window (count on missions only) and on the card (plain when worn)
+- [ ] Recall it: Power and resistance drop back, and you get the enchanted copy
+
+### Dual wielding
+
+The Send window says "Can dual wield" for followers whose combat style allows it (VelRosi and Clarynthe do).
+
+- [ ] Send one of them two different one-handed weapons: both in hand, the weaker in the left and listed as **Equipped, off hand** at half Power
+- [ ] Two of the same weapon: one row, **Equipped ×2**, both in hand. With one enchanted copy and one plain: two rows, both in hand
+- [ ] Start a fight with them in the party: they swing both. Leave and re-enter, and save → reload: both still in hand
+- [ ] Send a shield better than half the second weapon: it takes the left hand, and **Take unused** returns the weapon. Recall it: the weapon goes back. Repeat with an NFF Normal outfit
+- [ ] Someone who can't dual wield: the second weapon isn't Equipped, and **Take unused** returns it
+- [ ] Sword and bow, with arrows: the bow says Backup and stays after **Take unused**. They use it at range
+
+### Copies and enchantments
+
+- [ ] Carry a plain Silver Ring and two with different enchantments, one renamed: three rows in the Send window, with the right names and effect text (compare with your inventory). A tempered piece shows (Fine) and so on
+- [ ] Send the weaker enchanted one: that one leaves your inventory, not another. Recall it: the same one comes back
+- [ ] Wear one of them: only that one is missing from the list. Favorite one: only that one is hidden
+- [ ] Give a follower all three, then **Take unused**: the best one stays and is the one they wear
+- [ ] Search the Send window for "fire": finds items by their effect
 
 ### Undressed followers
 
@@ -248,6 +270,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Every pose off: the booth offers only Stand. Accepting a photo in an imported pose adds 1 to `boothCustomPosePhotos` (History → Stats)
 - [ ] Photo with HDR Display on (Open Shaders or Community Shaders) matches the screen, not washed out; log says `Portrait frame format 24: HDR`
 - [ ] Photo with HDR Display off, settings saved, looks as before; log says `SDR`
+- [ ] `mutations.user.json` with `VampireReal` at 0: Config lists **Your mutations.user.json** with `1 turned off`, the log says `VampireReal is off`, and Solo on VampireReal gives nothing. Break the JSON and restart: the game starts normally and that row names the line. Delete the file: no row. `make live` leaves the file alone
 - [ ] Second mutation on same return (~12%) when not Solo’d
 
 ---

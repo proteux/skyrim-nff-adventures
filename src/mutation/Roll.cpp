@@ -1,5 +1,7 @@
 #include "mutation/Roll.h"
 
+#include "mutation/CatalogData.h"
+
 #include <algorithm>
 #include <random>
 
@@ -64,7 +66,8 @@ namespace nffa::mutation {
         // Config absolute weights: override catalog, or inject muts filtered out by tier/success.
         if (!ctx.weightOverrides.empty()) {
             for (const auto& [id, w] : ctx.weightOverrides) {
-                if (id == MutId::None) {
+                const auto* def = FindMutDef(id);
+                if (id == MutId::None || (def && def->userOff)) {
                     continue;
                 }
                 auto it = std::find_if(weights.begin(), weights.end(),

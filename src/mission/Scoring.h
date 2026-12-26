@@ -31,6 +31,7 @@ namespace nffa::mission {
         float unsuited = 0.4f;            // share left for gear the wearer has no skill in
         float lightArmor = 1.8f;          // makes up for low armor rating and price; not shields
         float twoHanded = 1.5f;           // and bows; makes up for having no shield
+        float offHand = 0.5f;             // share of a dual wielder's second weapon that counts
         float clothPerMagicSkill = 1.8f;  // full cloth outfit, per point of their best school
         bool operator==(const GearScoring&) const = default;
     };

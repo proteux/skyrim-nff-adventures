@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "game/Nff.h"
 #include "mutation/OverlayApply.h"
+#include "mutation/UserMutations.h"
 
 namespace nffa::mutation {
     namespace {
@@ -17,6 +18,28 @@ namespace nffa::mutation {
                 j["note"] = note;
             }
             return j;
+        }
+
+        // So a typo in mutations.user.json shows up on the board, not only in the log.
+        nlohmann::json UserMutationsRow(const UserMutations& user) {
+            std::string note = user.error;
+            if (note.empty()) {
+                note = std::format("{} turned off", user.off.size());
+                if (!user.changed.empty()) {
+                    note += std::format(", {} with other odds", user.changed.size());
+                }
+                if (!user.warnings.empty()) {
+                    note += std::format(". Skipped: {}", user.warnings.front());
+                    if (user.warnings.size() > 1) {
+                        note += std::format(" (and {} more, see the log)", user.warnings.size() - 1);
+                    }
+                }
+            } else {
+                note += ". The file was ignored";
+            }
+            auto row = PluginRow("userMutations", "Your mutations.user.json", user.error.empty(), "settings", note.c_str());
+            row["warn"] = !user.error.empty() || !user.warnings.empty();
+            return row;
         }
     }
 
@@ -97,6 +120,9 @@ namespace nffa::mutation {
             d.ksHairdos ? "New hairstyles after adventures" : "New hairstyles use base game hair"));
         plugins.push_back(PluginRow("faceFix", "Face Discoloration Fix", d.faceFix, "required",
             d.faceFix ? "Hair and eye changes" : "Hair and eye changes skipped (1.0.4+ on 1.7)"));
+        if (const auto& user = CurrentUserMutations(); user.present) {
+            plugins.push_back(UserMutationsRow(user));
+        }
 
         nlohmann::json packs = nlohmann::json::array();
         packs.push_back(PluginRow("sfo", "SFO Skin Feature Overlays", d.sfoTextures, "overlay", "Scar textures"));

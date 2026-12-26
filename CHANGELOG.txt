@@ -1,3 +1,26 @@
+Version: 0.60.0
+New: The Send window and followers' equipment show what an item's enchantment does, and its real name if you renamed or tempered it. Search in the Send window also finds enchantments
+New: Copies of the same item with different enchantments, tempering or names each get their own row, so you choose which one to send or recall
+Fix: Sending an item you have several of could send a weaker copy than the one shown. Take unused could also keep the wrong copy
+Change: Wearing or favoriting one copy of an item no longer hides your other copies from the Send window
+
+Version: 0.59.1
+Change: A follower's Adventure kit on the board is now sorted by slot: weapons, shield, head, body, hands, feet, amulet, ring, then the rest. In each slot, what they use comes first
+
+Version: 0.59.0
+New: Followers whose combat style allows it can dual wield. Give them two one-handed weapons and they hold both. The second counts for half its Power, and takes the place of a shield when it is better. The Send window says who can
+Change: Take unused only leaves weapons a follower can use: what is in their hands, plus a bow, or for archers their best other weapon. These show as Backup and don't count on missions. Other spare weapons, and shields next to a two-handed weapon, go back to you
+
+Version: 0.58.2
+Fix: Followers keep and use one ring, their best. Before, a second ring said Equipped without counting, and followers with an NFF Normal outfit could end up wearing the weaker one. Take unused now returns spare rings
+Change: A second weapon, or a shield next to a two-handed weapon, now says Backup on the board instead of Equipped, because missions don't count it
+
+Version: 0.58.1
+Fix: Armor and jewelry you enchanted or tempered now count in full on missions for followers with an NFF Normal outfit: Power, resistances and odds. The copy they wear while travelling with you is still a plain one, and the board says so
+
+Version: 0.58.0
+New: Turn off any mutation you don't want, in a file that mod updates never replace: mutations.user.json in Data/SKSE/Plugins/NFFAdventures. The README has an example
+
 Version: 0.57.1
 Fix: Photo booth copies that had to be replaced while the booth was loading are now saved as deleted, so they don't come back in a T-pose
 Change: The photo booth waits a moment before it makes its copy of the follower, which should mean fewer copies in a T-pose to replace

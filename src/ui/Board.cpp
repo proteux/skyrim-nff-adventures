@@ -1218,6 +1218,7 @@ namespace nffa::ui {
             if (cmd == "sendKit" || cmd == "recallKit") {
                 std::uint32_t followerId = 0;
                 std::uint32_t itemId = 0;
+                std::string copy;
                 std::int32_t count = 1;
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
@@ -1242,6 +1243,7 @@ namespace nffa::ui {
                         }
                         itemId = model::ResolveRuntimeId(ref);
                     }
+                    copy = j.value("copy", "");
                     count = j.value("count", 1);
                 } catch (...) {
                     Notify(cmd == "sendKit" ? "Could not send kit piece" : "Could not recall kit piece");
@@ -1252,8 +1254,8 @@ namespace nffa::ui {
                 }
                 bool recalledWorn = false;
                 const auto result =
-                    cmd == "sendKit" ? game::SendToAdventureKit(followerId, itemId, count)
-                                     : game::RecallFromAdventureKit(followerId, itemId, count, recalledWorn);
+                    cmd == "sendKit" ? game::SendToAdventureKit(followerId, itemId, copy, count)
+                                     : game::RecallFromAdventureKit(followerId, itemId, copy, count, recalledWorn);
                 const bool moved = result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
                 Notify(result.c_str());
                 if (cmd == "sendKit") {

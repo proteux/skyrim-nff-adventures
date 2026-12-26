@@ -180,12 +180,16 @@ namespace nffa::mutation {
                 return false;
             }
 
-            g_catalog = std::move(next);
-            g_index.clear();
-            for (std::size_t i = 0; i < g_catalog.size(); ++i) {
-                g_index[g_catalog[i].id] = i;
-            }
+            ReplaceMutationCatalog(std::move(next));
             return true;
+        }
+    }
+
+    void ReplaceMutationCatalog(std::vector<MutDef> defs) {
+        g_catalog = std::move(defs);
+        g_index.clear();
+        for (std::size_t i = 0; i < g_catalog.size(); ++i) {
+            g_index[g_catalog[i].id] = i;
         }
     }
 

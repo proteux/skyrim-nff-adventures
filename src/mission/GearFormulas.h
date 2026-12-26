@@ -112,7 +112,7 @@ namespace nffa::mission {
         return steps * cfg.temperPerStep * (bodyArmor ? 2.0f : 1.0f);
     }
 
-    // How many copies of one item can count at once: rings and one-handed weapons pair up.
+    // How many copies of one item can count at once: one-handed weapons pair up.
     inline std::int32_t UsableCopies(std::int32_t count, bool pairs) {
         return std::clamp(count, 0, pairs ? 2 : 1);
     }

@@ -18,6 +18,7 @@
     "unsuited": 0.4,
     "lightArmor": 1.8,
     "twoHanded": 1.5,
+    "offHand": 0.5,
     "clothPerMagicSkill": 1.8
   },
   "spells": {

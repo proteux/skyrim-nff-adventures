@@ -53,4 +53,38 @@ namespace nffa::model {
         }
         return out;
     }
+
+    int SlotOrder(std::uint32_t mask) {
+        const auto has = [mask](std::uint32_t ckIndex) { return (mask & (1u << (ckIndex - 30))) != 0; };
+        if (mask == 0) {
+            return 0;
+        }
+        if (has(39)) {
+            return 1;
+        }
+        if (has(32)) {
+            return 3;  // before head: robes can cover both
+        }
+        if (has(30) || has(31) || has(41) || has(42)) {
+            return 2;
+        }
+        if (has(33) || has(34)) {
+            return 4;
+        }
+        if (has(37) || has(38)) {
+            return 5;
+        }
+        if (has(35)) {
+            return 6;
+        }
+        if (has(36)) {
+            return 7;
+        }
+        for (const auto& s : kAllSlots) {
+            if ((mask & s.bit) != 0) {
+                return static_cast<int>(s.ckIndex);
+            }
+        }
+        return 0;
+    }
 }

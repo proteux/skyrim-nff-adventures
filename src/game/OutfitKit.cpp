@@ -9,6 +9,8 @@
 #include "mission/GearLoot.h"
 #include "mission/Score.h"
 #include "mission/Scoring.h"
+#include "mission/WeaponPick.h"
+#include "model/EffectText.h"
 #include "model/FormRef.h"
 #include "model/Slots.h"
 
@@ -16,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <format>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -28,31 +31,6 @@ namespace nffa::game {
         constexpr RE::FormID kMainQuest = 0x801;
         constexpr const char* kEsp = "NFFAdventures.esp";
         constexpr const char* kMainScript = "nffa_MainQuest";
-
-        bool IsWornByPlayer(RE::TESBoundObject* obj) {
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!player || !obj) {
-                return false;
-            }
-            if (auto* armor = obj->As<RE::TESObjectARMO>()) {
-                using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
-                const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
-                for (std::uint32_t bit = 0; bit < 32; ++bit) {
-                    if ((mask & (1u << bit)) == 0) {
-                        continue;
-                    }
-                    // GetWornArmor wants a biped bitmask (1<<bit), not a BIPED_OBJECT index.
-                    if (player->GetWornArmor(static_cast<Slot>(1u << bit)) == armor) {
-                        return true;
-                    }
-                }
-                return false;
-            }
-            if (obj->As<RE::TESObjectWEAP>()) {
-                return player->GetEquippedObject(true) == obj || player->GetEquippedObject(false) == obj;
-            }
-            return false;
-        }
 
         bool IsSendableGear(RE::TESForm* form) {
             if (!form) {
@@ -111,44 +89,48 @@ namespace nffa::game {
             }
         }
 
-        bool TakesBothHands(const RE::TESForm* form) {
-            const auto cls = mission::GearClassOf(form);
-            return cls == mission::GearClass::TwoHanded || cls == mission::GearClass::Bow;
-        }
-
-        // Power of everything they would take off to use this.
-        float ReplacedValue(const mission::Kit& worn, const RE::TESForm* form) {
-            float replaced = 0.0f;
+        // Gain or loss in Power if they use this instead of whatever it pushes out. value: its own Power.
+        float ChangeFrom(const mission::Kit& worn, const RE::TESForm* form, float value, float offHandShare) {
             const auto* armor = form->As<RE::TESObjectARMO>();
-            const bool shield = armor && armor->IsShield();
+            float replaced = 0.0f;
             if (armor) {
                 const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
                 for (const auto& copy : worn.armor) {
                     if ((static_cast<std::uint32_t>(copy.form->GetSlotMask().get()) & mask) != 0) {
-                        replaced += copy.value;
+                        replaced += copy.Power();
                     }
                 }
-                if (!shield) {
-                    return replaced;
-                }
-            }
-            if (!armor && TakesBothHands(form)) {
                 for (const auto& copy : worn.weapons) {
-                    replaced += copy.value;
+                    // A shield takes the off hand, or pushes out a weapon that needs both.
+                    if (armor->IsShield() && (copy.use == mission::GearUse::OffHand ||
+                                                 mission::TakesBothHands(mission::GearClassOf(copy.form)))) {
+                        replaced += copy.Power();
+                    }
                 }
-                for (const auto& copy : worn.armor) {
-                    replaced += copy.form->IsShield() ? copy.value : 0.0f;
-                }
-                return replaced;
+                return value - replaced;
             }
-            float hand = 0.0f;
+
+            float main = 0.0f;
+            float offHand = 0.0f;
+            float shield = 0.0f;
+            bool mainOneHanded = false;
             for (const auto& copy : worn.weapons) {
-                // A shield only pushes out a weapon that needs both hands.
-                if (!shield || TakesBothHands(copy.form)) {
-                    hand = std::max(hand, copy.value);
+                replaced += copy.Power();
+                if (copy.use == mission::GearUse::OffHand) {
+                    offHand = copy.value;
+                } else {
+                    main = copy.value;
+                    mainOneHanded = mission::GearClassOf(copy.form) == mission::GearClass::OneHanded;
                 }
             }
-            return replaced + hand;
+            for (const auto& copy : worn.armor) {
+                shield += copy.form->IsShield() ? copy.Power() : 0.0f;
+            }
+            const auto cls = mission::GearClassOf(form);
+            if (cls == mission::GearClass::OneHanded && mainOneHanded) {
+                return mission::OneHandedChange(value, main, offHand, shield, worn.dualWields, offHandShare);
+            }
+            return value - replaced - (mission::TakesBothHands(cls) ? shield : 0.0f);
         }
 
         // Whoever the rows are valued for.
@@ -167,20 +149,131 @@ namespace nffa::game {
             }
         };
 
-        nlohmann::json GearRow(RE::TESForm* form, std::int32_t count, const RE::InventoryEntryData* entry,
-            const RowContext& ctx) {
-            const auto values = mission::GearCopyValues(form, count, entry, ctx.who);
-            const float value = values.empty() ? 0.0f : values.front();
+        bool IsWornCopy(const RE::ExtraDataList* list) {
+            return list && (list->HasType<RE::ExtraWorn>() || list->HasType<RE::ExtraWornLeft>());
+        }
+
+        // Custom enchantments and tempering live on the copy, not the item.
+        bool IsImproved(const RE::ExtraDataList* list) {
+            return list && (list->HasType<RE::ExtraEnchantment>() || list->HasType<RE::ExtraHealth>());
+        }
+
+        // Tells copies of one item apart, for the board: the same enchantment, tempering and custom name give
+        // the same key. Empty for a plain copy.
+        std::string CopyKey(const RE::ExtraDataList* list) {
+            if (!list) {
+                return {};
+            }
+            const auto* extra = list->GetByType<RE::ExtraEnchantment>();
+            const auto* health = list->GetByType<RE::ExtraHealth>();
+            const auto* text = list->GetByType<RE::ExtraTextDisplayData>();
+            const auto enchantment = extra && extra->enchantment ? extra->enchantment->GetFormID() : 0u;
+            const auto temper = health ? std::lround(health->health * 100.0f) : 100;
+            std::string_view name;
+            // Without the "(Fine)" part, which the game only adds once it has shown the item.
+            if (text && text->ownerInstance == RE::ExtraTextDisplayData::DisplayDataType::kCustomName) {
+                name = std::string_view(text->displayName).substr(0, text->customNameLength);
+            }
+            if (enchantment == 0 && temper == 100 && name.empty()) {
+                return {};
+            }
+            return std::format("{:X}.{}.{:X}", enchantment, temper, std::hash<std::string_view>{}(name));
+        }
+
+        // Identical copies of one item.
+        struct Stack {
+            std::string key;
+            std::int32_t count = 0;
+            const RE::ExtraDataList* list = nullptr;  // one of them; null if none has data of its own
+            bool favorite = false;
+        };
+
+        std::vector<Stack> StacksOf(std::int32_t count, const RE::InventoryEntryData* entry, bool skipWorn) {
+            std::vector<Stack> stacks;
+            const auto add = [&](const RE::ExtraDataList* list, std::int32_t n) {
+                auto key = CopyKey(list);
+                auto it = std::ranges::find(stacks, key, &Stack::key);
+                if (it == stacks.end()) {
+                    it = stacks.insert(it, { std::move(key), 0, list, false });
+                }
+                it->count += n;
+                it->favorite |= list && list->HasType<RE::ExtraHotkey>();
+            };
+            if (entry && entry->extraLists) {
+                for (const auto* list : *entry->extraLists) {
+                    if (list) {
+                        const auto n = std::max(1, list->GetCount());
+                        count -= n;
+                        if (!skipWorn || !IsWornCopy(list)) {
+                            add(list, n);
+                        }
+                    }
+                }
+            }
+            if (count > 0) {
+                add(nullptr, count);
+            }
+            return stacks;
+        }
+
+        std::string CopyName(const RE::TESForm* form, const RE::ExtraDataList* list) {
+            const auto* text = list ? list->GetByType<RE::ExtraTextDisplayData>() : nullptr;
+            if (text && !text->displayName.empty()) {
+                return text->displayName.c_str();
+            }
+            const char* base = form->GetName();
+            std::string name = base && base[0] ? base : "Unknown";
+            const auto* health = list ? list->GetByType<RE::ExtraHealth>() : nullptr;
+            const std::string_view temper = health ? model::TemperName(health->health) : "";
+            return temper.empty() ? name : std::format("{} ({})", name, temper);
+        }
+
+        // What its enchantment does, one line per effect, as the game words it.
+        nlohmann::json EffectLines(const RE::TESForm* form, const RE::ExtraDataList* list) {
+            auto lines = nlohmann::json::array();
+            const auto* enchantment = mission::EnchantmentOf(form, list);
+            if (!enchantment) {
+                return lines;
+            }
+            for (const auto* effect : enchantment->effects) {
+                const auto* base = effect ? effect->baseEffect : nullptr;
+                if (!base || base->data.flags.any(RE::EffectSetting::EffectSettingData::Flag::kHideInUI)) {
+                    continue;
+                }
+                const auto& item = effect->effectItem;
+                auto line = model::EffectText(base->magicItemDescription.c_str(), item.magnitude,
+                    static_cast<float>(item.duration), static_cast<float>(item.area));
+                if (line.empty()) {
+                    const char* name = base->GetFullName();
+                    line = name ? name : "";
+                    if (!line.empty() && item.magnitude != 0.0f) {
+                        line += " " + model::EffectNumber(item.magnitude);
+                    }
+                }
+                if (!line.empty()) {
+                    lines.push_back(std::move(line));
+                }
+            }
+            if (lines.empty()) {
+                lines.push_back("Enchanted");
+            }
+            return lines;
+        }
+
+        nlohmann::json GearRow(RE::TESForm* form, const Stack& stack, const RowContext& ctx) {
+            const float value = mission::GearCopyValue(form, stack.list, ctx.who);
             const auto ref = model::RefOf(form);
-            const char* name = form->GetName();
             const auto* armor = form->As<RE::TESObjectARMO>();
             nlohmann::json row = {
                 { "slots", armor ? model::SlotNames(static_cast<std::uint32_t>(armor->GetSlotMask().get()))
                                  : std::string{} },
-                { "name", name && name[0] ? name : "Unknown" },
+                { "slotOrder", armor ? model::SlotOrder(static_cast<std::uint32_t>(armor->GetSlotMask().get())) : 0 },
+                { "name", CopyName(form, stack.list) },
+                { "copy", stack.key },
+                { "effects", EffectLines(form, stack.list) },
                 { "kind", GearKind(form) },
                 { "type", GearTypeName(form) },
-                { "count", count },
+                { "count", stack.count },
                 { "value", value },
                 { "formId", form->GetFormID() },
                 { "plugin", ref.plugin },
@@ -188,31 +281,44 @@ namespace nffa::game {
             };
             if (ctx.hasActor) {
                 row["suits"] = std::lround(mission::Suitability(mission::GearClassOf(form), ctx.who, ctx.cfg) * 100.0f);
-                row["change"] = value - ReplacedValue(ctx.kit, form);
+                row["change"] = ChangeFrom(ctx.kit, form, value, ctx.cfg.offHand);
             }
             return row;
         }
 
-        // Custom enchantments and tempering live on the copy, not the item.
-        bool HasImprovedCopy(const RE::InventoryEntryData* entry) {
-            if (entry && entry->extraLists) {
-                for (const auto* list : *entry->extraLists) {
-                    if (list && (list->HasType<RE::ExtraEnchantment>() || list->HasType<RE::ExtraHealth>())) {
-                        return true;
-                    }
-                }
+        bool HigherPower(const nlohmann::json& a, const nlohmann::json& b) {
+            const float va = a.value("value", 0.0f);
+            const float vb = b.value("value", 0.0f);
+            if (va != vb) {
+                return va > vb;
             }
-            return false;
+            return a.value("name", "") < b.value("name", "");
         }
 
         void SortGearRows(nlohmann::json& arr) {
-            std::sort(arr.begin(), arr.end(), [](const nlohmann::json& a, const nlohmann::json& b) {
-                const float va = a.value("value", 0.0f);
-                const float vb = b.value("value", 0.0f);
-                if (va != vb) {
-                    return va > vb;
+            std::sort(arr.begin(), arr.end(), HigherPower);
+        }
+
+        // By slot, and within one: main weapon or worn piece, off hand, backup, then unused. Call after MarkEquipped.
+        void SortKitRows(nlohmann::json& arr) {
+            const auto use = [](const nlohmann::json& row) {
+                if (!row.value("equipped", false)) {
+                    return 3;
                 }
-                return a.value("name", "") < b.value("name", "");
+                if (row.value("inReserve", false)) {
+                    return 2;
+                }
+                return row.value("offHand", false) && !row.value("pair", false) ? 1 : 0;
+            };
+            std::sort(arr.begin(), arr.end(), [&](const nlohmann::json& a, const nlohmann::json& b) {
+                const int sa = a.value("slotOrder", 0);
+                const int sb = b.value("slotOrder", 0);
+                if (sa != sb) {
+                    return sa < sb;
+                }
+                const int ua = use(a);
+                const int ub = use(b);
+                return ua != ub ? ua < ub : HigherPower(a, b);
             });
         }
 
@@ -313,11 +419,11 @@ namespace nffa::game {
             return ArmorKitContainer(actor);
         }
 
-        // Move copies between containers with their extra data, so custom enchantments, tempering
-        // and names survive. bestFirst picks improved copies first; otherwise plain ones go first.
+        // Move identical copies between containers with their extra data, so custom enchantments, tempering
+        // and names survive. Never moves what the player has on, and a follower's worn copies go last.
         // Returns how many moved.
         std::int32_t MoveCopies(RE::TESObjectREFR* from, RE::TESObjectREFR* to, RE::TESBoundObject* bound,
-                                std::int32_t count, bool bestFirst) {
+                                std::int32_t count, const std::string& key) {
             if (!from || !to || !bound) {
                 return 0;
             }
@@ -330,36 +436,35 @@ namespace nffa::game {
                 if (it == inv.end() || it->second.first <= 0) {
                     break;
                 }
-                RE::ExtraDataList* pick = nullptr;
-                int pickRank = 0;
-                bool havePick = false;
-                std::int32_t listed = 0;
-                const auto consider = [&](RE::ExtraDataList* list, int rank) {
-                    if (!havePick || (bestFirst ? rank > pickRank : rank < pickRank)) {
-                        pick = list;
-                        pickRank = rank;
-                        havePick = true;
-                    }
-                };
+                RE::ExtraDataList* loose = nullptr;
+                RE::ExtraDataList* worn = nullptr;
+                auto plain = it->second.first;
                 if (const auto& entry = it->second.second; entry && entry->extraLists) {
                     for (auto* list : *entry->extraLists) {
-                        if (!list) {
-                            continue;
+                        if (list) {
+                            plain -= std::max(1, list->GetCount());
+                            if (CopyKey(list) == key) {
+                                (IsWornCopy(list) ? worn : loose) = list;
+                            }
                         }
-                        listed += std::max(1, list->GetCount());
-                        consider(list, mission::CopyRank(list));
                     }
                 }
-                if (it->second.first > listed) {
-                    consider(nullptr, 0);
+                if (!loose && !(key.empty() && plain > 0)) {
+                    if (!worn || from->IsPlayerRef()) {
+                        break;
+                    }
+                    loose = worn;
                 }
-                from->RemoveItem(bound, 1, reason, pick, to);
+                from->RemoveItem(bound, 1, reason, loose, to);
             }
             return moved;
         }
 
-        // Equip the most improved copy. Not locked on, so NFF and other mods can still change it.
-        void EquipGear(RE::Actor* actor, RE::TESBoundObject* obj) {
+        enum class Hand { Any, Right, Left };
+
+        // Equip the copy with this key; for the left hand, one not already in the right. Not locked on, so NFF
+        // and other mods can still change it.
+        void EquipGear(RE::Actor* actor, RE::TESBoundObject* obj, const std::string& key, Hand hand = Hand::Any) {
             auto* mgr = RE::ActorEquipManager::GetSingleton();
             if (!mgr || !actor || !obj) {
                 return;
@@ -369,8 +474,25 @@ namespace nffa::game {
             if (it == inv.end() || it->second.first <= 0) {
                 return;
             }
-            mgr->EquipObject(actor, obj, mission::BestCopy(it->second.second.get()), 1, nullptr, false, false, false,
-                             true);
+            const RE::BGSEquipSlot* slot = nullptr;
+            if (hand != Hand::Any) {
+                constexpr RE::FormID kRightHand = 0x13F42;
+                constexpr RE::FormID kLeftHand = 0x13F43;
+                slot = RE::TESForm::LookupByID<RE::BGSEquipSlot>(hand == Hand::Left ? kLeftHand : kRightHand);
+                if (!slot) {
+                    return;
+                }
+            }
+            RE::ExtraDataList* copy = nullptr;
+            if (const auto& entry = it->second.second; !key.empty() && entry && entry->extraLists) {
+                for (auto* list : *entry->extraLists) {
+                    if (list && CopyKey(list) == key && !(hand == Hand::Left && list->HasType<RE::ExtraWorn>())) {
+                        copy = list;
+                        break;
+                    }
+                }
+            }
+            mgr->EquipObject(actor, obj, copy, 1, slot, false, false, false, true);
         }
 
         // Diziet's undressing mod holds this on NPCs while they are in a bathing area.
@@ -458,33 +580,22 @@ namespace nffa::game {
             return kit;
         }
 
-        // The part of a best kit that can be on at the same time: one weapon, one ring (the second would
-        // replace the first), and no shield next to a weapon that takes both hands.
+        // The part of a best kit that is on at the same time: everything but the backups.
         mission::Kit WearTogether(mission::Kit best) {
-            if (best.weapons.size() > 1) {
-                best.weapons.resize(1);
-            }
-            const bool bothHands = !best.weapons.empty() && TakesBothHands(best.weapons.front().form);
-            bool ring = false;
-            std::erase_if(best.armor, [&](const auto& copy) {
-                const auto slots = static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
-                return (bothHands && copy.form->IsShield()) ||
-                       ((slots & model::kRingBit) != 0 && std::exchange(ring, true));
-            });
+            const auto isBackup = [](const auto& copy) { return copy.use == mission::GearUse::Backup; };
+            std::erase_if(best.armor, isBackup);
+            std::erase_if(best.weapons, isBackup);
             return best;
         }
 
         // Put on the best kit they carry. Only touches what isn't on yet, and never picks two pieces
         // that push each other off, so running it again changes nothing.
         void EquipBestKit(RE::Actor* actor, const char* reason) {
-            auto kit = mission::CollectKit(actor, nullptr);
-            std::erase_if(kit.armor, [](const auto& copy) { return !IsSendableGear(copy.form); });
-            std::erase_if(kit.weapons, [](const auto& copy) { return !IsSendableGear(copy.form); });
+            auto best = WearTogether(KeptKit(actor));  // highest value first
             // With an NFF outfit, armor belongs to NFF. The faction works before the chest cache is rebuilt.
             if (FollowerSlot(actor) >= 0) {
-                kit.armor.clear();
+                best.armor.clear();
             }
-            const auto best = WearTogether(mission::PickBestKit(kit));  // highest value first
             const auto worn = mission::CollectWornKit(actor, nullptr);
             // By value as well as form: they may be wearing a plain copy of an improved piece.
             const auto isOn = [](const auto& copies, const auto& want) {
@@ -493,18 +604,39 @@ namespace nffa::game {
             };
 
             std::string names;
-            const auto wear = [&](RE::TESBoundObject* obj) {
-                EquipGear(actor, obj);
+            const auto wear = [&](RE::TESBoundObject* obj, const std::string& key, Hand hand = Hand::Any) {
+                EquipGear(actor, obj, key, hand);
                 const char* name = obj->GetName();
                 names += (names.empty() ? "" : ", ") + std::string(name && name[0] ? name : "Unknown");
             };
-            for (const auto& copy : best.armor) {
-                if (!isOn(worn.armor, copy)) {
-                    wear(copy.form);
+            // Read before anything is equipped: that can change the lists.
+            std::vector<std::string> armorKeys;
+            std::vector<std::string> weaponKeys;
+            std::ranges::transform(best.armor, std::back_inserter(armorKeys), [](const auto& c) { return CopyKey(c.list); });
+            std::ranges::transform(best.weapons, std::back_inserter(weaponKeys), [](const auto& c) { return CopyKey(c.list); });
+            for (std::size_t i = 0; i < best.armor.size(); ++i) {
+                if (!isOn(worn.armor, best.armor[i])) {
+                    wear(best.armor[i].form, armorKeys[i]);
                 }
             }
-            if (!best.weapons.empty() && !isOn(worn.weapons, best.weapons.front())) {
-                wear(best.weapons.front().form);
+            if (best.weapons.size() > 1) {
+                // Each needs its own worn copy: the pair can be two of the same item.
+                auto inHand = worn.weapons;
+                const bool bothOn = std::ranges::all_of(best.weapons, [&](const auto& want) {
+                    const auto it = std::ranges::find_if(
+                        inHand, [&](const auto& w) { return w.form == want.form && w.value >= want.value; });
+                    if (it == inHand.end()) {
+                        return false;
+                    }
+                    inHand.erase(it);
+                    return true;
+                });
+                if (!bothOn) {
+                    wear(best.weapons[0].form, weaponKeys[0], Hand::Right);
+                    wear(best.weapons[1].form, weaponKeys[1], Hand::Left);
+                }
+            } else if (!best.weapons.empty() && !isOn(worn.weapons, best.weapons.front())) {
+                wear(best.weapons.front().form, weaponKeys.front());
             }
             if (!names.empty()) {
                 logger::info("OutfitKit: {:08X} {} put on: {}", actor->GetFormID(), reason, names);
@@ -606,11 +738,8 @@ namespace nffa::game {
 
         // Equip any best-kit armor the outfit swap handed over but left off.
         // Returns the names of pieces still not worn.
-        std::vector<std::string> FinishDressing(RE::Actor* actor, RE::TESObjectREFR* chest) {
-            auto kit = mission::CollectKit(actor, chest);
-            std::erase_if(kit.armor, [](const auto& copy) { return !IsSendableGear(copy.form); });
-            kit.weapons.clear();
-            const auto best = mission::PickBestKit(kit);
+        std::vector<std::string> FinishDressing(RE::Actor* actor) {
+            const auto best = WearTogether(KeptKit(actor));
 
             std::vector<std::string> off;
             std::unordered_map<RE::TESObjectARMO*, int> seen;
@@ -664,7 +793,11 @@ namespace nffa::game {
                 wait = true;
                 result = "Outfit saved - they will change when you are next near them";
             } else if (ok && actor && chest) {
-                const auto off = FinishDressing(actor, chest);
+                const auto off = FinishDressing(actor);
+                // A shield that went on with the outfit, or is gone from it, changes what the left hand holds.
+                if (CanEquipNow(actor)) {
+                    EquipBestKit(actor, "outfit applied,");
+                }
                 if (!off.empty()) {
                     std::string names;
                     for (const auto& name : off) {
@@ -752,32 +885,30 @@ namespace nffa::game {
     }
 
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor) {
-        struct Copies {
-            int count = 0;
+        struct Kept {
             float value = 0.0f;
+            bool main = false;
+            bool offHand = false;
         };
-        const auto countUp = [](const mission::Kit& kit) {
-            std::unordered_map<RE::FormID, Copies> byForm;
-            const auto add = [&](const auto& copies) {
-                for (const auto& copy : copies) {
-                    auto& c = byForm[copy.form->GetFormID()];
-                    ++c.count;
-                    c.value = std::max(c.value, copy.value);
-                }
-            };
-            add(kit.armor);
-            add(kit.weapons);
-            return byForm;
+        std::map<std::pair<RE::FormID, std::string>, Kept> kept;
+        const auto add = [&](const auto& copies) {
+            for (const auto& copy : copies) {
+                auto& k = kept[{ copy.form->GetFormID(), CopyKey(copy.list) }];
+                k.value += copy.Power();  // an identical pair is one row
+                k.main |= copy.use == mission::GearUse::Main;
+                k.offHand |= copy.use == mission::GearUse::OffHand;
+            }
         };
-        const auto scored = countUp(MissionKit(actor));
-        const auto kept = countUp(WithFixedGear(KeptKit(actor), actor));
+        const auto kit = WithFixedGear(KeptKit(actor), actor);
+        add(kit.armor);
+        add(kit.weapons);
         for (auto& row : rows) {
-            const auto id = row.value("formId", 0u);
-            const auto it = kept.find(id);
+            const auto it = kept.find({ row.value("formId", 0u), row.value("copy", "") });
             const bool on = it != kept.end();
             row["equipped"] = on;
-            row["equippedCount"] = on ? it->second.count : 0;
-            row["inReserve"] = on && !scored.contains(id);
+            row["inReserve"] = on && !it->second.main && !it->second.offHand;
+            row["offHand"] = on && it->second.offHand;
+            row["pair"] = on && it->second.offHand && it->second.main;
             if (on) {
                 row["value"] = it->second.value;
                 row.erase("change");
@@ -810,8 +941,11 @@ namespace nffa::game {
                 if (!form || pair.first <= 0 || !form->As<RE::TESObjectARMO>()) {
                     continue;
                 }
-                // Chest pieces are worn as base forms, so custom enchantments don't count.
-                arr.push_back(GearRow(form, pair.first, armorContainer == actor ? pair.second.get() : nullptr, ctx));
+                for (const auto& stack : StacksOf(pair.first, pair.second.get(), false)) {
+                    auto row = GearRow(form, stack, ctx);
+                    row["wornPlain"] = armorContainer != actor && IsImproved(stack.list);
+                    arr.push_back(std::move(row));
+                }
             }
         }
         // Weapons always from inventory (even when a Normal chest exists).
@@ -819,7 +953,9 @@ namespace nffa::game {
             if (!form || pair.first <= 0 || !form->As<RE::TESObjectWEAP>()) {
                 continue;
             }
-            arr.push_back(GearRow(form, pair.first, pair.second.get(), ctx));
+            for (const auto& stack : StacksOf(pair.first, pair.second.get(), false)) {
+                arr.push_back(GearRow(form, stack, ctx));
+            }
         }
         MarkEquipped(arr, actor);
         // Items the board can't move are listed only while they add Power.
@@ -829,7 +965,7 @@ namespace nffa::game {
                                  !IsSendableGear(RE::TESForm::LookupByID(row.value("formId", 0u)));
                       }),
             arr.end());
-        SortGearRows(arr);
+        SortKitRows(arr);
         return arr;
     }
 
@@ -843,7 +979,8 @@ namespace nffa::game {
         return { { "best", style == mission::GearClass::Cloth        ? "robes and staves"
                            : style == mission::GearClass::LightArmor ? "light armor"
                                                                      : "heavy armor" },
-            { "heavy", pct(mission::GearClass::HeavyArmor) }, { "light", pct(mission::GearClass::LightArmor) } };
+            { "heavy", pct(mission::GearClass::HeavyArmor) }, { "light", pct(mission::GearClass::LightArmor) },
+            { "dualWields", mission::CanDualWield(actor) } };
     }
 
     nlohmann::json PlayerGearJson(RE::Actor* follower) {
@@ -866,23 +1003,20 @@ namespace nffa::game {
             if (!bound || !IsSendableGear(bound)) {
                 continue;
             }
-            if (IsWornByPlayer(bound)) {
-                continue;
+            for (const auto& stack : StacksOf(entry->countDelta, entry, true)) {
+                auto row = GearRow(bound, stack, ctx);
+                // Counts in full on missions, but NFF dresses them in a plain copy of chest armor.
+                row["wornPlain"] = viaChest && bound->As<RE::TESObjectARMO>() && IsImproved(stack.list);
+                row["favorite"] = stack.favorite;
+                arr.push_back(std::move(row));
             }
-            // Keep one spare if the form is also worn as a different instance is rare;
-            // IsEquipped on base form already blocked worn stacks.
-            // Chest armor is worn as its base item, so show what they will really get.
-            const bool plain = viaChest && bound->As<RE::TESObjectARMO>();
-            auto row = GearRow(bound, entry->countDelta, plain ? nullptr : entry, ctx);
-            row["plainOnly"] = plain && HasImprovedCopy(entry);
-            row["favorite"] = entry->IsFavorited();
-            arr.push_back(std::move(row));
         }
         SortGearRows(arr);
         return arr;
     }
 
-    std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, std::int32_t count) {
+    std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, const std::string& copy,
+                                   std::int32_t count) {
         if (count < 1) {
             count = 1;
         }
@@ -900,30 +1034,26 @@ namespace nffa::game {
             return "No kit storage";
         }
         const bool viaChest = container != static_cast<RE::TESObjectREFR*>(actor);
-        if (IsWornByPlayer(bound)) {
-            return "Unequip it first";
-        }
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return "No player";
         }
-        const auto have = CountOn(player, bound);
-        if (have < count) {
-            return "You do not have that many";
+        const auto moved = MoveCopies(player, container, bound, count, copy);
+        if (moved < 1) {
+            return "You no longer have that one free to send";
         }
-        MoveCopies(player, container, bound, count, true);
         if (!viaChest) {
             EquipOrQueue(actor, "sent gear,");
         }
         const char* name = actor->GetDisplayFullName();
         const char* dest = bound->As<RE::TESObjectWEAP>() ? "inventory"
                                                           : (viaChest ? "Normal chest" : "inventory");
-        logger::info("OutfitKit: sent {:08X} x{} to {:08X} {}", itemFormId, count, followerFormId, dest);
+        logger::info("OutfitKit: sent {:08X} x{} to {:08X} {}", itemFormId, moved, followerFormId, dest);
         return std::format("Sent to {}'s adventure kit", name && name[0] ? name : "follower");
     }
 
     std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId,
-                                       std::int32_t count, bool& outNeedsOutfitRefresh) {
+                                       const std::string& copy, std::int32_t count, bool& outNeedsOutfitRefresh) {
         outNeedsOutfitRefresh = false;
         if (count < 1) {
             count = 1;
@@ -946,13 +1076,11 @@ namespace nffa::game {
         if (!player) {
             return "No player";
         }
-        const auto have = CountOn(container, bound);
-        if (have < 1) {
+        const bool wasWorn = IsWearing(actor, bound);
+        const auto take = MoveCopies(container, player, bound, count, copy);
+        if (take < 1) {
             return "Not in their adventure kit";
         }
-        const auto take = std::min(count, have);
-        const bool wasWorn = IsWearing(actor, bound);
-        MoveCopies(container, player, bound, take, true);
         if (wasWorn) {
             // Their next best piece goes on instead.
             if (viaChest) {
@@ -986,63 +1114,44 @@ namespace nffa::game {
         }
         const bool viaChest = armorContainer != static_cast<RE::TESObjectREFR*>(actor);
 
-        std::unordered_map<RE::TESObjectARMO*, std::int32_t> armorCounts;
-        for (const auto& [form, pair] : armorContainer->GetInventory()) {
-            if (!form || pair.first <= 0) {
-                continue;
-            }
-            auto* armor = form->As<RE::TESObjectARMO>();
-            if (!armor || !IsSendableGear(armor)) {
-                continue;
-            }
-            armorCounts[armor] = pair.first;
-        }
-
-        std::unordered_map<RE::TESObjectWEAP*, std::int32_t> weaponCounts;
-        for (const auto& [form, pair] : actor->GetInventory()) {
-            if (!form || pair.first <= 0) {
-                continue;
-            }
-            auto* weap = form->As<RE::TESObjectWEAP>();
-            if (!weap || !IsSendableGear(weap)) {
-                continue;
-            }
-            weaponCounts[weap] = pair.first;
-        }
-
         const auto best = KeptKit(actor);
         const auto& keepArmor = best.armor;
         const auto& keepWeapons = best.weapons;
-        std::unordered_map<RE::TESObjectARMO*, std::int32_t> armorKeepNeed;
-        for (const auto& copy : keepArmor) {
-            ++armorKeepNeed[copy.form];
-        }
-        std::unordered_map<RE::TESObjectWEAP*, std::int32_t> weaponKeepNeed;
-        for (const auto& copy : keepWeapons) {
-            ++weaponKeepNeed[copy.form];
-        }
-
-        // Return surplus / non-kept armor.
-        std::int32_t armorReturned = 0;
-        for (const auto& [armor, have] : armorCounts) {
-            const auto need = armorKeepNeed.contains(armor) ? armorKeepNeed[armor] : 0;
-            const auto give = have - need;
-            if (give > 0) {
-                MoveCopies(armorContainer, player, armor, give, false);
-                armorReturned += give;
-                outReturned += give;
+        std::map<std::pair<RE::TESBoundObject*, std::string>, std::int32_t> keep;
+        const auto need = [&](const auto& copies) {
+            for (const auto& copy : copies) {
+                ++keep[{ copy.form, CopyKey(copy.list) }];
             }
-        }
+        };
+        need(keepArmor);
+        need(keepWeapons);
 
-        // Return surplus / non-kept weapons from inventory.
-        for (const auto& [weap, have] : weaponCounts) {
-            const auto need = weaponKeepNeed.contains(weap) ? weaponKeepNeed[weap] : 0;
-            const auto give = have - need;
-            if (give > 0) {
-                MoveCopies(actor, player, weap, give, false);
-                outReturned += give;
+        const auto returnUnused = [&](RE::TESObjectREFR* container, bool weapons) {
+            struct Give {
+                RE::TESBoundObject* item;
+                std::string key;
+                std::int32_t count;
+            };
+            std::vector<Give> give;  // listed first: moving things changes the inventory
+            for (const auto& [form, pair] : container->GetInventory()) {
+                if (!form || pair.first <= 0 || !IsSendableGear(form) || form->IsWeapon() != weapons) {
+                    continue;
+                }
+                for (auto& stack : StacksOf(pair.first, pair.second.get(), false)) {
+                    const auto it = keep.find({ form, stack.key });
+                    if (const auto spare = stack.count - (it != keep.end() ? it->second : 0); spare > 0) {
+                        give.push_back({ form, std::move(stack.key), spare });
+                    }
+                }
             }
-        }
+            std::int32_t returned = 0;
+            for (const auto& g : give) {
+                returned += MoveCopies(container, player, g.item, g.count, g.key);
+            }
+            return returned;
+        };
+        const auto armorReturned = returnUnused(armorContainer, false);
+        outReturned = armorReturned + returnUnused(actor, true);
 
         EquipOrQueue(actor, "returned unused,");
 

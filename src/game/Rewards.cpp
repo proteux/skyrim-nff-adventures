@@ -473,7 +473,21 @@ namespace nffa::game {
                 if (!actor || scoring.power.gear <= 0.0f) {
                     continue;
                 }
-                const auto best = mission::PickBestKit(mission::CollectKit(actor, NormalOutfitChest(actor)));
+                const auto owned = mission::CollectKit(actor, NormalOutfitChest(actor));
+                auto best = mission::PickBestKit(owned);
+                // A shield they own but have no hand for still counts here, or they'd keep being given more.
+                const auto isShield = [](const auto& copy) { return copy.form->IsShield(); };
+                if (std::ranges::none_of(best.armor, isShield)) {
+                    const mission::GearCopy<RE::TESObjectARMO>* shield = nullptr;
+                    for (const auto& copy : owned.armor) {
+                        if (isShield(copy) && (!shield || copy.value > shield->value)) {
+                            shield = &copy;
+                        }
+                    }
+                    if (shield) {
+                        best.armor.push_back(*shield);
+                    }
+                }
                 mission::OwnedKit kit;
                 for (const auto& copy : best.armor) {
                     kit.armor.push_back({ copy.form->GetFormID(),
