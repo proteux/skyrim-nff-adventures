@@ -44,6 +44,10 @@ NFFA ships `skee64_custom.ini` (body 12 / face·hands·feet 6, `bPlayerOnly=0`) 
 5. Start a mission, wait it out (or recall for a 50% refund), then talk to Sera for the haul chest — take everything to settle, or sell the leftovers. **Track Sera on the map** (left rail) puts a quest marker on her.
 6. Portraits: Roster → **Photograph** (same cell/worldspace) opens a clone booth with a face circle guide. **Mouse** looks for the background (subject stays framed facing you), **hold Space** for live pose/expression settle, **[** / **]** for expression, **,** / **.** for pose, **Enter** / **Photograph** to shoot, **Q** to cancel, then Retake/Accept (Esc on the review screen discards). The **Adventures: Photo Booth** power opens the booth for whoever is under the reticle (or shoots if the booth is already open).
 
+### A follower didn't come back
+
+Stand somewhere safe, then use Board → **Config** → **Stuck followers** → **Bring stuck followers to me**. It finds followers who aren't on a mission but were left in the "NFF Adventures Holding" cell, or came back invisible.
+
 ### Photo booth poses
 
 Board → **Config** → **Photo booth poses** sets what **,** / **.** goes through. Changes save as you make them.

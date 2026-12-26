@@ -383,6 +383,13 @@
             </div>
             <div class="hist-meta" id="poseMore"></div>
           </div>
+          <div class="config-section" id="configUnstick">
+            <div class="frame-title">Stuck followers</div>
+            <p class="hint">Use this if a follower didn't come back from a mission, or came back invisible. It brings them to you, so stand somewhere safe first. Followers on a mission or on leave aren't touched.</p>
+            <div class="config-gate">
+              <button type="button" class="btn ghost" id="btnUnstick">Bring stuck followers to me</button>
+            </div>
+          </div>
           <div class="config-section" id="configCopies">
             <div class="frame-title">Stuck photo copies</div>
             <p class="hint">Use this if photo booth copies of your followers are standing around in a T-pose. It only finds copies near you, so go to where they are first. Your followers aren't touched.</p>
@@ -551,13 +558,6 @@
                   <div class="actions">
                     <button class="btn" id="btnForceOk">Force success</button>
                     <button class="btn" id="btnForceFail">Force fail</button>
-                  </div>
-                </div>
-                <div class="debug-card">
-                  <h4>Unstick followers</h4>
-                  <p>Pull every roster/parked follower who is not on a mission to you and force their 3D visible (fixes invisible markers after return).</p>
-                  <div class="actions">
-                    <button class="btn" id="btnUnstick">Unstick everyone</button>
                   </div>
                 </div>
                 <div class="debug-card">

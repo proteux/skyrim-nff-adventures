@@ -117,9 +117,8 @@ namespace nffa::mission {
         void ReleaseDraftConsumables();
         nlohmann::json DraftConsumablesJson() const;
         std::string ForceComplete(const std::string& missionId, bool success);
-        // Debug: plop every non-mission roster/parked follower at the player and force 3D.
-        // Returns "ok N" or an error string.
-        std::string UnstickFollowers();
+        // Brings followers left in the hold or without a body to the player; returns how many.
+        std::size_t UnstickFollowers();
         // Deposit all unclaimed hauls into Order Haul chest and open it (does not finalize claim).
         std::string OpenHaulForSpeaker(std::uint32_t speakerFormId);
         // Sell remaining staged haul in the chest for gold and mark all pending claims settled.

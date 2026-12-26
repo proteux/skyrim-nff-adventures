@@ -2247,7 +2247,7 @@ namespace nffa::mission {
         return "ok";
     }
 
-    std::string Engine::UnstickFollowers() {
+    std::size_t Engine::UnstickFollowers() {
         std::unordered_set<std::uint32_t> skip;
         {
             std::lock_guard lock(mx_);
@@ -2264,8 +2264,7 @@ namespace nffa::mission {
             }
         }
         // Trackers refresh when the queued unstick pump finishes (one actor per frame).
-        const auto n = game::UnstickFollowersNearPlayer(skip);
-        return std::format("ok {}", n);
+        return game::UnstickFollowersNearPlayer(skip);
     }
 
     void Engine::Tick() {

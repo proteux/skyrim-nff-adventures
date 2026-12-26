@@ -151,7 +151,7 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] All 18 inns (`Leave: … to <inn>` in the log): nobody is stuck in furniture, behind the bar or in a private room
 - [ ] Recruit someone on leave: they follow normally, stay blocked from missions, and go home when dismissed
 - [ ] Be in the inn when the leave ends (End all leave): they don't vanish in front of you, and go home after you leave
-- [ ] Unstick everyone and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
+- [ ] Bring stuck followers to me (Config) and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
 - [ ] Sleep past the end of a mission and of the leave after it in one go
 - [ ] Energy goes up at home, and not while in the party. Recall a mission early: costs only part, never leave
 - [ ] Sera runs out: she stays where she lives and hauls can still be claimed
@@ -294,6 +294,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 - [ ] Add a made-up name in Config: the booth shows "This pose didn't play" and the next pose still works
 - [ ] Config → **Hide the follower's shield in photos**: with it on, a follower with a shield has none in the booth, through pose changes, holding Space and Retake; the real one still wears it afterwards. Off again: the shield is back. The choice survives reopening the board
 - [ ] Booth copies and saves: photograph several followers, save (also within a second of closing the booth), quit, reload: nobody in T-pose. The log says how many `booth copies on record`; `came back with the save` means one was saved alive and then removed. At save time, `N had lost their deleted mark, N of those still have` should be 0 and 0; `can't be marked deleted` means the fix failed. Each deletion logs `persistent=` and `marked=` before and after, then checks again for 5 seconds (`lost its deleted mark by check N`). The session before is in `NFFAdventures.1.log`
+- [ ] Config → **Stuck followers** (also in a `make package` build, where History is hidden): with an NFF follower who isn't on a mission moved into the holding cell (`prid` them, then `moveto` the marker, local ID 831 in NFFAdventures.esp), the button brings them to you, visible and moving. Followers on a mission stay away. With nobody stuck: "No stuck followers found"
 - [ ] Config → **Stuck photo copies**, in a save with old ones (Lair of Succubi, Sleeping Giant Inn): Find names them, Remove clears them, real followers stay. Save and reload: still gone. With none near: "None found near you"
 - [ ] Every pose off: the booth offers only Stand. Accepting a photo in an imported pose adds 1 to `boothCustomPosePhotos` (History → Stats)
 - [ ] Photo with HDR Display on (Open Shaders or Community Shaders) matches the screen, not washed out; log says `Portrait frame format 24: HDR`
