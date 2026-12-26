@@ -85,6 +85,7 @@ const FAMILY_ICON = {
   Excavation: 'icon-dig.jpg',
   Dig: 'icon-dig.jpg',
   Social: 'icon-social.jpg',
+  'R&R': 'icon-rest.jpg',
 };
 
 // Loot pills over the board, in order. Names match rewardTypes from the engine.
@@ -93,6 +94,8 @@ const LOOT_TYPES = ['Gold', 'Gear', 'Collectables', 'Smithing', 'Alchemy', 'Arca
 function activeRunning() { return (state.data?.active || []).filter(m => !m.completed); }
 function pendingClaims() { return (state.data?.active || []).filter(m => m.completed && m.success && !m.claimed); }
 function injured() { return (state.data?.roster || []).filter(f => f.status === 'Injured'); }
+// On leave, wherever they are: also in the party, if the player hired them meanwhile.
+function onLeave() { return (state.data?.roster || []).filter(f => Number(f.leaveHours) > 0); }
 function gmName() {
   return state.data?.guildMasterName || 'Sera Halden';
 }
@@ -121,6 +124,7 @@ function offerFromPending(m) {
     rarity: m.rarity,
     rewardTypes: m.rewardTypes || [],
     demands: m.demands || [],
+    restId: m.restId, place: m.place, joke: m.joke,
   };
 }
 

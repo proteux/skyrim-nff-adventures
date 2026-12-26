@@ -43,6 +43,8 @@ namespace nffa::game {
     RE::TESObjectREFR* HaulChest();
     // nffa_HaulReady global: 1 while a haul waits to be settled. Shows Sera's Settle / Sell lines.
     void SetHaulReady(bool ready);
+    // A cure recipe's global: 1 shows it at the cooking pot.
+    void SetRecipeKnown(RE::FormID globalId, bool known);
     // True after OpenHaul opens the Order Haul chest until ContainerMenu closes.
     bool ConsumeHaulMenuSession();
 

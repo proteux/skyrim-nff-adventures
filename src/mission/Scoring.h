@@ -90,6 +90,14 @@ namespace nffa::mission {
         std::array<float, 5> rarityRelic{ 0.05f, 0.1f, 0.2f, 0.35f, 0.6f };  // chance of a relic in a gear haul
         bool operator==(const LootScoring&) const = default;
     };
+    // Followers' energy: missions use it up, time at home brings it back (Stamina.h).
+    struct StaminaScoring {
+        std::array<float, 5> tierDrain{ 20.0f, 26.0f, 34.0f, 39.0f, 45.0f };  // percent, at 3 stars and 200 Stamina
+        float drainScale = 1.0f;                                            // 0 = nobody ever tires
+        float regenPerDay = 25.0f;  // percent per game day at home
+        float leaveDays = 5.0f;     // how long someone who ran out stays away
+        bool operator==(const StaminaScoring&) const = default;
+    };
     struct Scoring {
         PowerWeights power;
         GearScoring gear;
@@ -98,6 +106,7 @@ namespace nffa::mission {
         OddsScoring odds;
         MissionScoring mission;
         LootScoring loot;
+        StaminaScoring stamina;
         bool operator==(const Scoring&) const = default;
     };
 

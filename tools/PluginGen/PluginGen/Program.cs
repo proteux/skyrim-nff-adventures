@@ -954,6 +954,42 @@ for (uint slot = 0; slot < 8; slot++)
     bedQuest.Aliases.Add(sleeper);
 }
 
+// Leave at an inn: aliases own a Sandbox pack around the inn's marker (filled/cleared by Vacation.cpp, which
+// links each guest to the marker with LinkCustom02). Above NFF's home sandboxes, below bedtime and the depart walk.
+var innPack = (skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0DD837)
+    ?? throw new InvalidOperationException("Missing DefaultSandboxLinkCustom02512 (0x0DD837) in Skyrim.esm"))
+    .Duplicate(Key(0x8C0));
+innPack.EditorID = "nffa_InnSandbox";
+if (innPack.Data.Values.OfType<PackageDataLocation>().Single().Location is not LocationTargetRadius innRadius)
+    throw new InvalidOperationException("Sandbox package has no location radius");
+innRadius.Radius = 800; // keeps LocationKeyword.Link = LinkCustom02 from the vanilla template
+var innQuest = new Quest(Key(0x8C1), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_InnQuest",
+    Name = "NFF Adventures Leave",
+    Flags = Quest.Flag.StartGameEnabled,
+    Priority = 97,
+    NextAliasID = 12,
+};
+innPack.OwnerQuest.SetTo(innQuest.FormKey);
+for (uint slot = 0; slot < 12; slot++)
+{
+    var guest = new QuestAlias
+    {
+        Name = $"Guest{slot}",
+        ID = slot,
+        Type = QuestAlias.TypeEnum.Reference,
+        Flags = QuestAlias.Flag.Optional
+            | QuestAlias.Flag.AllowReserved
+            | QuestAlias.Flag.AllowDead
+            | QuestAlias.Flag.AllowDisabled,
+    };
+    guest.PackageData.Add(new FormLink<IPackageGetter>(innPack.FormKey));
+    innQuest.Aliases.Add(guest);
+}
+
+AddCures();
+
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.Factions.Add(portraitCloneFac);
@@ -962,6 +998,8 @@ mod.Packages.Add(departTravel);
 mod.Quests.Add(departQuest);
 mod.Packages.Add(bedPack);
 mod.Quests.Add(bedQuest);
+mod.Packages.Add(innPack);
+mod.Quests.Add(innQuest);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);
@@ -1015,6 +1053,7 @@ using (var writer = new BinaryWriter(seq))
     writer.Write(seqPrefix | rosterTrackQuest.FormKey.ID);
     writer.Write(seqPrefix | departQuest.FormKey.ID);
     writer.Write(seqPrefix | bedQuest.FormKey.ID);
+    writer.Write(seqPrefix | innQuest.FormKey.ID);
     // Vanilla start-game quests we add lines to; Skyrim.esm is index 0.
     foreach (var vanillaQuest in seraFollowerTopics.Select(t => t.Quest.FormKey).Distinct().OrderBy(k => k.ID))
         if (skyrimMod.Quests.First(q => q.FormKey == vanillaQuest).Flags.HasFlag(Quest.Flag.StartGameEnabled))
@@ -1347,6 +1386,115 @@ ConditionFloat InFaction(FormKey faction)
         ComparisonValue = 1,
         Data = data,
     };
+}
+
+// Our own cures for R&R trips, one per "cures" row with a recipe in mutations.json. Five records per slot, at
+// 0x8D0 + 5*slot: effect, item, cooking recipe, note, known (0x8D0-0x91F are kept for 16 slots). Slots are in
+// saves, and src/mutation/Cures.h derives the same ids: change neither. A bad row stops the build.
+void AddCures()
+{
+    var path = args.Length > 1
+        ? args[1]
+        : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "data", "SKSE", "Plugins", "NFFAdventures", "mutations.json"));
+    using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path),
+        new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
+    var bowl = skyrimMod.Ingestibles.First(i => i.FormKey == SkyrimForm(0x0F431E));   // FoodVegetableSoup
+    var bottle = skyrimMod.Ingestibles.First(i => i.FormKey == SkyrimForm(0x03EADF)); // RestoreHealth03
+    var noteTemplate = skyrimMod.Books.First(b => b.FormKey == SkyrimForm(0x10F786));  // a vanilla recipe note
+    var used = new HashSet<uint>();
+    foreach (var row in json.RootElement.GetProperty("cures").EnumerateArray())
+    {
+        if (!row.TryGetProperty("recipe", out var recipe))
+            continue;
+        var name = row.GetProperty("name").GetString()!;
+        var slot = recipe.GetProperty("slot").GetUInt32();
+        if (slot >= 16 || !used.Add(slot))
+            throw new InvalidOperationException($"{name}: slot {slot} is taken or not in 0-15");
+        var helps = recipe.GetProperty("helps").GetString()!;
+        var inBowl = recipe.GetProperty("look").GetString() switch
+        {
+            "bowl" => true,
+            "bottle" => false,
+            var look => throw new InvalidOperationException($"{name}: look \"{look}\" is not bowl or bottle"),
+        };
+        var stem = "nffa_Cure" + new string(name.Where(char.IsAsciiLetter).ToArray());
+        var id = 0x8D0 + slot * 5;
+
+        // A small real effect, so that eating it is not wasted; the cure itself only happens on a trip.
+        var effect = new MagicEffect(Key(id), SkyrimRelease.SkyrimSE)
+        {
+            EditorID = stem + "Effect",
+            Name = name,
+            Description = $"Restores <mag> points of Stamina. Packed for an R&R trip, it cures {helps}.",
+            Archetype = new MagicEffectArchetype(MagicEffectArchetype.TypeEnum.ValueModifier) { ActorValue = ActorValue.Stamina },
+            CastType = CastType.FireAndForget,
+            TargetType = TargetType.Self,
+            Flags = MagicEffect.Flag.NoDuration | MagicEffect.Flag.NoArea,
+        };
+        var item = (inBowl ? bowl : bottle).Duplicate(Key(id + 1));
+        item.EditorID = stem;
+        item.Name = name;
+        item.Value = 150;
+        item.Flags |= Ingestible.Flag.NoAutoCalc;
+        item.Effects.Clear();
+        item.Effects.Add(new Effect
+        {
+            BaseEffect = effect.ToNullableLink<IMagicEffectGetter>(),
+            Data = new EffectData { Magnitude = 25, Duration = 0, Area = 0 },
+        });
+
+        var known = new GlobalShort(Key(id + 4), SkyrimRelease.SkyrimSE) { EditorID = stem + "Known", Data = 0 };
+
+        var cook = new ConstructibleObject(Key(id + 2), SkyrimRelease.SkyrimSE)
+        {
+            EditorID = stem + "Recipe",
+            CreatedObjectCount = 1,
+            Items = [],
+        };
+        cook.CreatedObject.SetTo(item.FormKey);
+        cook.WorkbenchKeyword.SetTo(SkyrimForm(0x0A5CB3)); // CraftingCookpot
+        cook.Conditions.Add(GlobalIs(known.FormKey, 1));
+        var lines = new List<string>();
+        foreach (var part in recipe.GetProperty("ingredients").EnumerateArray())
+        {
+            var partName = part.GetProperty("name").GetString()!;
+            var form = SkyrimForm(Convert.ToUInt32(part.GetProperty("form").GetString(), 16));
+            var count = part.GetProperty("count").GetInt32();
+            if (count < 1 || skyrimMod.Ingredients.All(i => i.FormKey != form))
+                throw new InvalidOperationException($"{name}: {partName} ({form}) is not an ingredient of Skyrim.esm");
+            var entry = new ContainerEntry { Item = new ContainerItem { Count = count } };
+            entry.Item.Item.SetTo(form);
+            cook.Items.Add(entry);
+            lines.Add($"{partName}{(count > 1 ? $" x{count}" : "")}");
+        }
+        if (lines.Count == 0)
+            throw new InvalidOperationException($"{name}: no ingredients");
+
+        var note = noteTemplate.Duplicate(Key(id + 3));
+        note.EditorID = stem + "Note";
+        note.Name = $"Recipe: {name}";
+        note.Description = null;
+        note.VirtualMachineAdapter = null;
+        note.Value = 0;
+        note.BookText = string.Join("\n",
+        [
+            $"<font face='$HandwrittenFont'>{name}",
+            "",
+            .. lines,
+            "",
+            "Cook it slowly in any cooking pot.",
+            "",
+            $"Good for {helps}. It wants rest to work: pack it when you send someone on an R&R trip.</font>",
+        ]);
+
+        mod.MagicEffects.Add(effect);
+        mod.Ingestibles.Add(item);
+        mod.ConstructibleObjects.Add(cook);
+        mod.Books.Add(note);
+        mod.Globals.Add(known);
+        Console.WriteLine($"Cure slot {slot}: {name}");
+    }
 }
 
 ConditionFloat GlobalIs(FormKey global, float value)

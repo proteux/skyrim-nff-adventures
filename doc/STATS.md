@@ -34,6 +34,11 @@ Each holds an amount and the first and last game day it changed. "Both" means an
 | `talksHeard` | Both | Confessions heard. Also by kind: `.mut`, `.marriage`, `.hemomancy`, `.beastblood`, `.generic` |
 | `beastFormCombat`, `beastFormLunar` | Both | Transformations (not the debug buttons) |
 | `skoomaGiven`, `aleGiven`, `vicesRefused` | Both | Answers to a follower asking for a fix |
+| `vacations` | Both | Times someone ran out of energy and took leave |
+| `restTrips` | Both | R&R trips finished, once per member. Also by trip, Order only and once per trip: `.ski`, `.mudspa` and so on. They aren't missions: no record, and not in the counters above |
+| `restGoldSpent` | Order | Gold paid for R&R trips |
+| `mutationsCured`, `cured.<MutId name>` | Both | Mutations removed on R&R trips, e.g. `cured.Limp` |
+| `recipesFound` | Order | Cure recipes brought back from Alchemy contracts |
 | `portraitsSaved` | Both | Accepted portraits; Order only if the subject isn't a follower |
 | `boothCustomPosePhotos` | Both | Accepted portraits taken in an imported pose. Also counted in `portraitsSaved` |
 | `gearGiven`, `gearTaken` | Both | Times gear was sent to or recalled from a follower on the board |

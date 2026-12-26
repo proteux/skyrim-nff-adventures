@@ -92,7 +92,14 @@ function openSupplyModal(f) {
   const sub = document.getElementById('supplyModalSub');
   const search = document.getElementById('supplySearch');
   const clearBtn = document.getElementById('supplyClear');
-  if (sub) sub.textContent = 'Pack one potion, scroll, or edible for ' + (f.name || 'them') + '.';
+  const rest = !!selectedOffer()?.restId;
+  const title = modal?.querySelector('h3');
+  if (title) title.textContent = rest ? 'Pack a cure' : 'Pack a supply';
+  if (sub) {
+    sub.textContent = rest
+      ? `Pick the trait ${f.name || 'they'} should come back without. The item is used up on the trip.`
+      : 'Pack one potion, scroll, or edible for ' + (f.name || 'them') + '.';
+  }
   if (search) search.value = '';
   if (clearBtn) clearBtn.hidden = !consumableForMember(f.formId);
   if (modal) modal.classList.add('on');
@@ -100,7 +107,21 @@ function openSupplyModal(f) {
   call('listPlayerConsumables', {
     offerId: state.offerId || '',
     missionId: state.editMissionId || '',
+    memberFormId: f.formId,
   });
+}
+
+// R&R trips: one row per trait and item, and what to look for when it isn't carried.
+function cureRowHtml(g) {
+  const trait = traitName(g.treatMut);
+  if (!(g.count > 0)) {
+    const hint = g.recipeMissing ? 'Recipe not found yet: try Alchemy contracts' : g.plugin === 'NFFAdventures.esp' ? 'Cook it at a cooking pot' : 'Not in your inventory';
+    return `<div class="kit-item missing"><span class="nm">${esc(trait)}</span><span class="meta">needs ${esc(g.name)}. ${hint}</span></div>`;
+  }
+  return `<button type="button" class="kit-item" data-plugin="${esc(g.plugin || '')}" data-local="${esc(String(g.localId || 0))}" data-form-id="${esc(String(g.formId || 0))}" data-treat="${esc(g.treatMut)}">
+      <span class="nm">Cure: ${esc(trait)}</span>
+      <span class="meta">uses ${esc(g.name)}${g.count > 1 ? ` (you have ${g.count})` : ''}</span>
+    </button>`;
 }
 
 function closeSupplyModal() {
@@ -116,12 +137,15 @@ function renderSupplyModalList() {
   if (!list) return;
   const q = (state.supplyModal.q || '').trim().toLowerCase();
   let items = state.supplyModal.items || [];
-  if (q) items = items.filter(g => (g.name || '').toLowerCase().includes(q));
+  const rest = !!selectedOffer()?.restId;
+  if (q) items = items.filter(g => `${g.name || ''} ${g.treatMut ? traitName(g.treatMut) : ''}`.toLowerCase().includes(q));
   if (!items.length) {
-    list.innerHTML = `<div class="kit-empty">${(state.supplyModal.items || []).length ? 'No matches' : 'No potions, scrolls, or edibles in your inventory.'}</div>`;
+    const none = rest ? 'They have told you about nothing that can be cured.' : 'No potions, scrolls, or edibles in your inventory.';
+    list.innerHTML = `<div class="kit-empty">${(state.supplyModal.items || []).length ? 'No matches' : none}</div>`;
     return;
   }
   list.innerHTML = items.map(g => {
+    if (g.treatMut) return cureRowHtml(g);
     const count = g.count > 1 ? ` ×${g.count}` : '';
     const match = g.match ? ` · ${g.match}` : '';
     return `<button type="button" class="kit-item" data-plugin="${esc(g.plugin || '')}" data-local="${esc(String(g.localId || 0))}" data-form-id="${esc(String(g.formId || 0))}">
@@ -130,7 +154,7 @@ function renderSupplyModalList() {
       <span class="val">+${Math.round(g.power || 0)}</span>
     </button>`;
   }).join('');
-  list.querySelectorAll('.kit-item').forEach(btn => {
+  list.querySelectorAll('button.kit-item').forEach(btn => {
     btn.onclick = () => {
       const plugin = btn.dataset.plugin || '';
       const localId = Number(btn.dataset.local || 0);
@@ -143,6 +167,7 @@ function renderSupplyModalList() {
         plugin,
         localId,
         formId,
+        treatMut: btn.dataset.treat || '',
         offerId: state.offerId || '',
         missionId: state.editMissionId || '',
       });

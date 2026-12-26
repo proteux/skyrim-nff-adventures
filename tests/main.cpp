@@ -50,6 +50,7 @@
 
 int RunCopyTests();  // copies.cpp; returns how many failed
 int RunUserMutationTests();  // user_mutations.cpp
+int RunRestTests();  // rest.cpp
 
 namespace {
     int failures = 0;
@@ -2420,6 +2421,7 @@ int main() {
 
     failures += RunCopyTests();
     failures += RunUserMutationTests();
+    failures += RunRestTests();
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

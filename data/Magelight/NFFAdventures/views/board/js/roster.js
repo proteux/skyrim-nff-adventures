@@ -14,6 +14,37 @@ function patchLocation(el, location) {
   }
 }
 
+// "Windpeak Inn, 4d 3h left"
+function leaveText(f) {
+  const place = f.leaveAt && f.leaveAt !== 'home' ? f.leaveAt : 'At home';
+  return `${place}, ${formatHours(Math.max(1, f.leaveHours))} left`;
+}
+
+const ENERGY_TITLE = 'Missions use up energy; more Stamina makes it last. It comes back at home, or all at once on an R&R trip. At 0% they finish the mission and take leave';
+
+function energyHtml(f) {
+  return `<div class="vital energy" title="${ENERGY_TITLE}" data-energy>
+    <span class="k">Energy</span><span class="v"></span><div class="bar"><span></span></div>
+  </div>`;
+}
+
+function patchEnergy(card, f) {
+  const pct = Math.max(0, Math.min(100, Math.round(f.energy ?? 100)));
+  const node = card.querySelector('[data-energy]');
+  if (node) {
+    node.classList.toggle('low', pct < 40);
+    node.querySelector('.v').textContent = pct + '%';
+    node.querySelector('.bar span').style.width = pct + '%';
+  }
+  const leave = card.querySelector('[data-leave]');
+  if (leave) {
+    leave.hidden = !(Number(f.leaveHours) > 0);
+    // Where they are is next to it already.
+    leave.textContent = leave.hidden ? '' : `Leave ${formatHours(Math.max(1, f.leaveHours))}`;
+    leave.title = leave.hidden ? '' : `Worn out. ${leaveText(f)}`;
+  }
+}
+
 // Runs on every tick. Touches only live fields, so cards are not rebuilt while being read.
 function patchRosterLive() {
   const roster = state.data?.roster || [];
@@ -51,6 +82,7 @@ function patchRosterLive() {
       if (f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
       else rest.closest('span')?.remove();
     }
+    patchEnergy(card, f);
     patchLocation(card, f.location);
   });
 }
@@ -124,6 +156,8 @@ function stageTitle(f) {
         ? `Injured — resting ${h.toFixed(1)}h`
         : 'Injured — resting';
     }
+    case 'Vacation':
+      return `Worn out and on leave. ${leaveText(f)}`;
     case 'HasLoot':
       return 'Mission haul ready — settle with the guild master';
     default:
@@ -305,6 +339,7 @@ function filteredRoster() {
   list.sort((a, b) => {
     if (sort === 'level') return (b.level || 0) - (a.level || 0) || (a.name || '').localeCompare(b.name || '');
     if (sort === 'power') return finalPowerOf(b) - finalPowerOf(a) || (a.name || '').localeCompare(b.name || '');
+    if (sort === 'energy') return (b.energy ?? 100) - (a.energy ?? 100) || (a.name || '').localeCompare(b.name || '');
     if (sort === 'specialty') {
       const sa = familyOf(a, a.specialty);
       const sb = familyOf(b, b.specialty);
@@ -493,6 +528,7 @@ function fillRosterCard(el, f) {
         <span>Lv <strong>${f.level}</strong></span>
         ${powerHtml(f)}
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
+        <span data-leave hidden></span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>
       <div class="card-tabs" role="tablist">
@@ -508,6 +544,7 @@ function fillRosterCard(el, f) {
         </div>
         <div class="general-main">
           ${rosterLevelMeterHtml(f)}
+          ${energyHtml(f)}
           <div class="families">
             ${FAMILY_KEYS.map(k => {
               const on = specialty === k ? ' on' : '';
@@ -525,6 +562,7 @@ function fillRosterCard(el, f) {
       </div>
     </div>`;
   el.dataset.sig = rosterCardSig(f);
+  patchEnergy(el, f);
   patchKitLock(el, f);
   bindRosterCard(el, f);
 }
@@ -541,6 +579,7 @@ function updateRosterCard(el, f) {
     return;
   }
   // Soft live fields without rebuilding the portrait.
+  patchEnergy(el, f);
   patchKitLock(el, f);
   const btn = el.querySelector('.capture');
   if (btn) {

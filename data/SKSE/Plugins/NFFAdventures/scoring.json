@@ -71,5 +71,15 @@
     "rarityAmount": [0.8, 1.0, 1.3, 1.7, 2.5],
     "rarityKit": [0.9, 1.0, 1.1, 1.2, 1.35],
     "rarityRelic": [0.05, 0.1, 0.2, 0.35, 0.6]
+  },
+  "stamina": {
+    "//tierDrain": "Percent of a follower's energy one mission costs, by tier, at 3 stars and 200 Stamina. More Stamina lowers it.",
+    "tierDrain": [20.0, 26.0, 34.0, 39.0, 45.0],
+    "//drainScale": "Multiplies every mission's cost. 0 = followers never tire.",
+    "drainScale": 1.0,
+    "//regenPerDay": "Percent they get back per game day at home.",
+    "regenPerDay": 25.0,
+    "//leaveDays": "Game days someone who ran out spends at an inn.",
+    "leaveDays": 5.0
   }
 }

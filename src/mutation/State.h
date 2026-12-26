@@ -5,6 +5,7 @@
 #include "mutation/OverlayCatalog.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -20,7 +21,46 @@ namespace nffa::mutation {
         std::int32_t count = 1;
         bool removeInstead = false;  // damaged kit
         bool cursed = false;
+        MutId mutId = MutId::None;  // which mutation brought it; None in older saves
     };
+
+    // A permanent actor value change that comes with a mutation, and goes with its cure.
+    struct StatTweak {
+        MutId id = MutId::None;
+        std::uint32_t actorValue = 0;  // RE::ActorValue
+        float delta = 0.0f;
+    };
+    inline constexpr std::array kStatTweaks{
+        StatTweak{ MutId::Limp, 30, -8.0f },           // SpeedMult
+        StatTweak{ MutId::FelTouched, 41, 25.0f },     // ResistFire
+        StatTweak{ MutId::Frostbitten, 43, 25.0f },    // ResistFrost
+        StatTweak{ MutId::DaedraTouched, 44, 25.0f },  // ResistMagic
+    };
+
+    // Skill points a mutation teaches once. They are learned, so a cure leaves them.
+    inline bool TeachesSkill(MutId id) {
+        switch (id) {
+        case MutId::SkillQuirkCombat:
+        case MutId::SkillQuirkStealth:
+        case MutId::SkillQuirkArcane:
+        case MutId::SkillQuirkDig:
+        case MutId::SkillQuirkSocial:
+        case MutId::BattleHardened:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    inline bool HasOneTimeStats(MutId id) {
+        return TeachesSkill(id) || std::ranges::any_of(kStatTweaks, [id](const StatTweak& t) { return t.id == id; });
+    }
+
+    // Undoing these isn't supported: they change race, blood and form.
+    inline bool IsPermanentMut(MutId id) {
+        return id == MutId::None || id == MutId::VampireReal || id == MutId::VampireCosmetic ||
+               id == MutId::WereReal || id == MutId::WereCosmetic;
+    }
 
     enum class TalkKind : std::uint8_t {
         Mutation = 0,
@@ -48,9 +88,13 @@ namespace nffa::mutation {
         float glowStrength = 1.0f;
     };
 
+    constexpr std::uint32_t kDwemerScrapId = 0x139A0;  // Dwarven Sword, the scrap arm's stand-in
+
     struct FollowerState {
         std::string key;  // FormRef::key()
         std::vector<MutId> muts;
+        // Held mutations whose one-time stat changes are already on the actor (HasOneTimeStats).
+        std::vector<MutId> statsApplied;
         std::vector<GearDelta> gear;
         std::vector<PendingTalk> pendingTalks;  // cleared after reveal dialogue
         std::vector<OverlayAssignment> overlays;
@@ -142,7 +186,88 @@ namespace nffa::mutation {
         }
 
         bool WantsTalk() const { return !pendingTalks.empty(); }
+
+        // Told the player about it, or never had to. Untold traits stay unnamed on the board.
+        bool HasTold(MutId id) const {
+            return Has(id) && std::ranges::none_of(pendingTalks, [id](const PendingTalk& t) {
+                return t.kind == TalkKind::Mutation && t.mutId == id;
+            });
+        }
+
+        // Held mutations whose stat changes still have to go on the actor; marks them as done.
+        std::vector<MutId> TakeUnappliedStats() {
+            std::vector<MutId> due;
+            for (auto id : muts) {
+                if (HasOneTimeStats(id) && !std::ranges::contains(statsApplied, id)) {
+                    statsApplied.push_back(id);
+                    due.push_back(id);
+                }
+            }
+            return due;
+        }
     };
+
+    // What is left to undo on the actor after a mutation is gone from the state.
+    struct CureEffects {
+        std::vector<StatTweak> undoStats;    // subtract these
+        std::vector<GearDelta> removeItems;  // take these back out of their bags
+        bool restoreOpacity = false;
+    };
+
+    // Takes one mutation out of the state. False, with nothing changed, when they don't have it or it is
+    // permanent. Appearance and abilities follow the mutation list on the next ApplyFollower.
+    inline bool CureState(FollowerState& s, MutId id, CureEffects& out) {
+        if (IsPermanentMut(id) || !s.Has(id)) {
+            return false;
+        }
+        std::erase(s.muts, id);
+        std::erase(s.pendingOverlayStacks, id);
+        std::erase_if(s.pendingTalks,
+            [id](const PendingTalk& t) { return t.kind == TalkKind::Mutation && t.mutId == id; });
+
+        if (std::ranges::contains(s.statsApplied, id)) {
+            for (const auto& t : kStatTweaks) {
+                if (t.id == id) {
+                    out.undoStats.push_back(t);
+                }
+            }
+            std::erase(s.statsApplied, id);
+        }
+        if (IsBodyMorphMut(id) && !s.Has(MutId::BodyHeavy) && !s.Has(MutId::BodyGaunt) &&
+            !s.Has(MutId::BodyMuscle)) {
+            s.bodyIntensity = 0.0f;
+        }
+        if (id == MutId::SkoomaHabit) {
+            s.highUntilDays = 0.0f;
+        }
+        if ((id == MutId::SkoomaHabit || id == MutId::AlcoholHabit) && !s.Has(MutId::SkoomaHabit) &&
+            !s.Has(MutId::AlcoholHabit)) {
+            s.withdrawalUntilDays = 0.0f;
+        }
+        out.restoreOpacity = id == MutId::Haunted;
+
+        // Forget what it brought, or the next apply would hand it out again. Only a cursed weapon is taken back.
+        std::erase_if(s.gear, [&](const GearDelta& g) {
+            bool ours = g.mutId == id;
+            if (g.mutId == MutId::None) {  // older saves
+                switch (id) {
+                case MutId::CursedTrophy: ours = g.cursed; break;
+                case MutId::DamagedKit: ours = g.removeInstead || g.localId == 0; break;
+                case MutId::DwemerScrap: ours = g.localId == kDwemerScrapId; break;
+                case MutId::TrophyWeapon:
+                    ours = !g.cursed && !g.removeInstead && g.localId != 0 && g.localId != kDwemerScrapId;
+                    break;
+                default: break;
+                }
+            }
+            if (ours && id == MutId::CursedTrophy) {
+                out.removeItems.push_back(g);
+            }
+            return ours;
+        });
+        s.needsApply = true;
+        return true;
+    }
 
     struct BondEdge {
         std::string a;  // FormRef keys, canonical a < b lexicographically for undirected
@@ -244,6 +369,9 @@ namespace nffa::mutation {
     inline void to_json(nlohmann::json& j, const GearDelta& g) {
         j = nlohmann::json{ { "plugin", g.plugin }, { "formId", g.localId }, { "count", g.count },
             { "remove", g.removeInstead }, { "cursed", g.cursed } };
+        if (g.mutId != MutId::None) {
+            j["mut"] = MutIdName(g.mutId);
+        }
     }
 
     inline void from_json(const nlohmann::json& j, GearDelta& g) {
@@ -252,6 +380,7 @@ namespace nffa::mutation {
         g.count = j.value("count", 1);
         g.removeInstead = j.value("remove", false);
         g.cursed = j.value("cursed", false);
+        g.mutId = MutIdFromName(j.value("mut", ""));
     }
 
     inline const char* TalkKindName(TalkKind k) {
@@ -316,7 +445,11 @@ namespace nffa::mutation {
         for (auto m : s.pendingOverlayStacks) {
             stacks.push_back(MutIdName(m));
         }
-        j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
+        nlohmann::json applied = nlohmann::json::array();
+        for (auto m : s.statsApplied) {
+            applied.push_back(MutIdName(m));
+        }
+        j = nlohmann::json{ { "key", s.key }, { "muts", muts }, { "statsApplied", applied }, { "gear", s.gear }, { "pendingTalks", s.pendingTalks },
             { "overlays", s.overlays }, { "pendingOverlayStacks", stacks }, { "hairOriginal", s.hairOriginal },
             { "hairChosen", s.hairChosen }, { "hairColorOriginal", s.hairColorOriginal },
             { "hairTintRgb", s.hairTintRgb }, { "eyesOriginal", s.eyesOriginal }, { "eyesChosen", s.eyesChosen },
@@ -342,6 +475,18 @@ namespace nffa::mutation {
                     }
                 }
             }
+        }
+        s.statsApplied.clear();
+        if (j.contains("statsApplied")) {
+            for (const auto& m : j["statsApplied"]) {
+                const auto id = m.is_string() ? MutIdFromName(m.get<std::string>()) : MutId::None;
+                if (s.Has(id)) {
+                    s.statsApplied.push_back(id);
+                }
+            }
+        } else {
+            // Older saves applied every held one at least once, and didn't count.
+            s.TakeUnappliedStats();
         }
         s.gear.clear();
         if (j.contains("gear")) {

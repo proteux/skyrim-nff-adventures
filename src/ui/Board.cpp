@@ -14,6 +14,7 @@
 #include "mission/Engine.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
+#include "mission/Rest.h"
 #include "mission/GearFormulas.h"
 #include "mission/Score.h"
 #include "model/FormRef.h"
@@ -308,12 +309,32 @@ namespace nffa::ui {
             g_mod.v4()->InvokeJS(g_view, script.c_str());
         }
 
+        void PushEnergy(nlohmann::json& row, std::uint32_t id) {
+            const auto e = mission::Engine::Get().EnergyOf(id);
+            row["energy"] = e.value;
+            row["leaveHours"] = e.leaveHours;
+            row["leaveAt"] = e.leaveAt;
+        }
+
+        // What the page needs to show a contract as an R&R trip. Nothing for the others.
+        void PushRest(nlohmann::json& row, const std::string& restId) {
+            if (const auto* trip = mission::FindRestTrip(restId)) {
+                row["restId"] = restId;
+                row["place"] = trip->place;
+                row["joke"] = trip->joke;
+            }
+        }
+
         std::string FollowerStatus(RE::Actor* actor, const std::vector<mission::ActiveMission>& active) {
             if (!actor) {
                 return "Available";
             }
             auto& eng = mission::Engine::Get();
             const auto id = actor->GetFormID();
+            // Recruited while on leave, they show as Busy like anyone else in the party.
+            if (eng.EnergyOf(id).leaveHours > 0.0f && !game::IsInPlayerParty(actor)) {
+                return "Vacation";
+            }
             if (eng.HasUnclaimedLoot(id)) {
                 return "HasLoot";
             }
@@ -404,6 +425,7 @@ namespace nffa::ui {
                     { "card", portrait::RosterCard(portrait::ActiveRoot(), stem) },
                     { "location", ActorPlaceName(actor) } };
                 PushVitals(row, actor);
+                PushEnergy(row, id);
                 arr.push_back(std::move(row));
             }
             return arr;
@@ -425,6 +447,7 @@ namespace nffa::ui {
                     { "nearby", portrait::IsNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
                     { "location", ActorPlaceName(actor) } });
+                PushEnergy(arr.back(), id);
             }
             return arr;
         }
@@ -477,7 +500,7 @@ namespace nffa::ui {
                     cons.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
                         { "localId", c.localId }, { "formId", c.formId }, { "quality", c.quality },
                         { "appropriateness", c.appropriateness }, { "power", c.power },
-                        { "match", mission::AppropriatenessHint(c.appropriateness) } });
+                        { "match", mission::AppropriatenessHint(c.appropriateness) }, { "treatMut", c.treatMut } });
                 }
                 arr.push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title }, { "tier", m.tier },
                     { "members", m.memberFormIds }, { "startGameDays", m.startGameDays },
@@ -497,6 +520,7 @@ namespace nffa::ui {
                     { "setback", std::string(view.setback) },
                     { "baseGold", m.baseGold }, { "goldSpent", m.goldSpent }, { "demands", dem },
                     { "consumables", cons } });
+                PushRest(arr.back(), m.restId);
             }
             return arr;
         }
@@ -598,6 +622,7 @@ namespace nffa::ui {
 #else
             j["debugCommands"] = false;
 #endif
+            j["recipesMissing"] = eng.RecipesMissing();
             j["roster"] = RosterJson();
             auto* calendar = RE::Calendar::GetSingleton();
             const float nowDays = calendar ? calendar->GetCurrentGameTime() : 0.0f;
@@ -627,6 +652,7 @@ namespace nffa::ui {
                     { "relicChance", relicChance },
                     { "difficulty", o.difficulty }, { "rarity", o.rarity }, { "rewardTypes", types },
                     { "demands", dem }, { "firstMission", o.firstMission } });
+                PushRest(j["offers"].back(), o.restId);
             }
             j["active"] = ActiveJson(nowDays);
             j["draftConsumables"] = eng.DraftConsumablesJson();
@@ -645,7 +671,8 @@ namespace nffa::ui {
                     }
                     nlohmann::json row = { { "formId", md.formId }, { "name", md.name }, { "skills", std::move(skills) },
                         { "learnedSpells", md.learnedSpells }, { "levelsGained", md.levelsGained },
-                        { "wantsTalk", md.wantsTalk } };
+                        { "wantsTalk", md.wantsTalk }, { "leaveAt", md.leaveAt }, { "curedOf", md.curedOf },
+                        { "curedWith", md.curedWith } };
                     if (md.portraitRecorded) {
                         const portrait::PortraitEntry* shot = nullptr;
                         if (md.portraitRev != 0) {
@@ -689,6 +716,7 @@ namespace nffa::ui {
                     { "goldLoot", r.goldLoot }, { "members", std::move(memIds) }, { "zone", r.zone },
                     { "family", mission::FamilyName(r.family) }, { "tier", r.tier },
                     { "difficulty", r.difficulty }, { "rarity", r.rarity }, { "rewardTypes", std::move(types) } });
+                PushRest(j["reports"].back(), r.restId);
             }
             return j;
         }
@@ -834,6 +862,30 @@ namespace nffa::ui {
                 if (result.starts_with("ok ")) {
                     Notify(std::format("Unstuck {} follower(s) near you", result.substr(3)));
                 } else {
+                    Notify(result);
+                }
+                SendState();
+#else
+                Notify("Debug commands disabled");
+#endif
+                return;
+            }
+            if (cmd == "setEnergy" || cmd == "endLeave" || cmd == "postRest") {
+#ifdef NFFADVENTURES_DEBUG
+                std::string result = "ok";
+                if (cmd == "endLeave") {
+                    result = eng.DebugEndLeave();
+                } else if (cmd == "postRest") {
+                    result = eng.DebugPostRest();
+                } else {
+                    const auto j = nlohmann::json::parse(req.text);
+                    for (auto id : j.value("members", std::vector<std::uint32_t>{})) {
+                        if (const auto err = eng.DebugSetEnergy(id, j.value("energy", 100.0f)); err != "ok") {
+                            result = err;
+                        }
+                    }
+                }
+                if (result != "ok") {
                     Notify(result);
                 }
                 SendState();
@@ -1136,10 +1188,12 @@ namespace nffa::ui {
             if (cmd == "listPlayerConsumables") {
                 std::string offerId;
                 std::string missionId;
+                std::uint32_t memberId = 0;
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
                     offerId = j.value("offerId", "");
                     missionId = j.value("missionId", "");
+                    memberId = j.value("memberFormId", 0u);
                 } catch (...) {
                 }
                 if (offerId.empty()) {
@@ -1149,7 +1203,7 @@ namespace nffa::ui {
                     missionId = req.missionId;
                 }
                 if (g_view && g_mod.v4()) {
-                    const auto list = eng.ListPlayerConsumables(offerId, missionId);
+                    const auto list = eng.ListPlayerConsumables(offerId, missionId, memberId);
                     const auto script = std::format(
                         "window.__nffa && window.__nffa.setPlayerConsumables && window.__nffa.setPlayerConsumables({})",
                         DumpJson(list));
@@ -1164,8 +1218,10 @@ namespace nffa::ui {
                 std::string plugin;
                 std::uint32_t localId = 0;
                 std::uint32_t formId = 0;
+                std::string treatMut;
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    treatMut = j.value("treatMut", "");
                     offerId = j.value("offerId", req.offerId);
                     missionId = j.value("missionId", req.missionId);
                     memberId = j.value("memberFormId", 0u);
@@ -1194,7 +1250,7 @@ namespace nffa::ui {
                     return;
                 }
                 const auto err = cmd == "setConsumable"
-                                     ? eng.SetConsumable(offerId, missionId, memberId, plugin, localId, formId)
+                                     ? eng.SetConsumable(offerId, missionId, memberId, plugin, localId, formId, treatMut)
                                      : eng.ClearConsumable(offerId, missionId, memberId);
                 if (err != "ok") {
                     Notify(err);

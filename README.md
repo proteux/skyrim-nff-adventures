@@ -73,6 +73,50 @@ On mission complete (not recall), each party member may pick up a permanent chan
 
 If one lands, a second has a flat 12% chance. Weights are skewed: light marks and trophies are common; habits uncommon; vampire/were/hagraven-tier themes are rare. Party bonds (friend/rival/lover) are separate affinity rolls, not this table.
 
+## Energy, leave and R&R
+
+Every mission uses up some of a follower's energy: more on higher tiers and harder contracts, less with more Stamina. A mid-tier mission costs about a third of it. It comes back in about four days at home, but not while they travel with you.
+
+Someone who runs out finishes the mission as normal, then takes about five days off at an inn. The board says which one. You can visit or recruit them there, but they can't go on missions until their leave is over. Sera rests at home.
+
+Now and then an **R&R trip** turns up first on the board, and stays for half a day. It costs 1,500 to 4,000 gold and a mission slot, always goes well, and brings up to three followers back at full energy.
+
+### Cures
+
+An R&R trip can also rid each follower of one mutation, good or bad. Click **+ cure** under their portrait: it lists what they have told you about, and what each needs. The item is used up. Vampires and werewolves can't be cured.
+
+| Find or buy | Cures |
+|---|---|
+| Sleeping Tree Sap | Insomnia |
+| Redwater Den Skooma | Skooma habit |
+| Black-Briar Reserve | Drinking habit |
+| Flin | Gambling itch |
+| Potion of Blood | Bloodthirst |
+| Soul Husk Extract | Haunted, draugr-touched, fear of the undead |
+| Ashfire Mead | Fear of fire |
+| Shein | Fear of caves, fear of Falmer |
+| Elsweyr Fondue | Gaunt |
+| Sujamma | Muscular build, battle-hardened |
+| Philter of the Phantom | Shadow-soft |
+
+| Cook at a cooking pot | Cures | Ingredients |
+|---|---|---|
+| Mara's Mending Broth | Facial scar, burn scar, claw scars | Troll Fat, Honeycomb, 2 Red Mountain Flower, 2 Blue Mountain Flower |
+| Bonesetter's Stew | Limp, damaged kit | Giant's Toe, 2 Bone Meal, Garlic, Salt Pile |
+| Eyebright Tonic | Missing eye, Falmer scars, pale eyes | 2 Eye of Sabre Cat, Falmer Ear, Glow Dust |
+| Hagraven's Refund | Hagraven bargain, cursed trophy (the item goes too) | Hagraven Claw, Hagraven Feathers, Briar Heart |
+| Kynareth's Cleansing Tea | Spriggan mark, frostbitten, woodswalker | Spriggan Sap, 3 Snowberries, 2 Lavender |
+| Vigilant's Purgative | Fel-touched, Daedra-touched, zeal for the Daedra | Daedra Heart, 3 Garlic, 2 Salt Pile |
+| Ink-Lifter's Soak | Brand, ritual tattoo, changed hair | Ice Wraith Teeth, 2 Nightshade, Salt Pile |
+| Greybeard's Gruel | Heavy build, zeal for the Divines, divine favor | 3 Wheat, Salt Pile, 2 Juniper Berries |
+| Forget-Me Draught | Any knack (combat, stealth, arcane, digs, people), arcane attunement, lucky charm, trophy weapon (they keep it), Dwemer scrap | Crimson Nirnroot, Void Salts, Lavender |
+
+Contracts with an Alchemy reward bring back one of these nine recipes each time until you know them all. The recipe then appears at the cooking pot. If you have Sera sell the rest of a haul, she gives you any recipe that is still in it.
+
+To change which item cures what, edit the `cures` list in `mutations.json` and restart the game. Any food, drink or potion works, also from another mod: `{ "name": "My Tea", "plugin": "SomeMod.esp", "form": "0x000D62", "removes": ["Insomnia"] }`. The log names any row it can't use. Keep a copy: updates replace this file.
+
+To change how fast followers tire, edit `stamina` in `scoring.json`. `drainScale` 0 turns energy off.
+
 ## Settings
 
 Mutation weights, cryptic lines, reveal dialogue, and overlay soft-maps live in `Data/SKSE/Plugins/NFFAdventures/mutations.json`. Board → **Config** lists every entry from that file. Apply logic for a brand-new id still needs a C++ `MutId`.

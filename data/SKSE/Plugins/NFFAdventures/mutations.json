@@ -1208,5 +1208,147 @@
       "tag": "Wilderness",
       "tagBias": 3.0
     }
+  ],
+  "//cures": "R&R trips: the item that takes each trait away. Any plugin's food, drink or potion works. Rows with a recipe are our own items: their ingredients and texts are built into the ESP, and a slot must never change.",
+  "cures": [
+    {"name": "Sleeping Tree Sap", "plugin": "Skyrim.esm", "form": "0x0AED90", "removes": ["Insomnia"]},
+    {"name": "Redwater Den Skooma", "plugin": "Dawnguard.esm", "form": "0x01391D", "removes": ["SkoomaHabit"]},
+    {"name": "Black-Briar Reserve", "plugin": "Skyrim.esm", "form": "0x0F693F", "removes": ["AlcoholHabit"]},
+    {"name": "Flin", "plugin": "Dragonborn.esm", "form": "0x0207E5", "removes": ["GamblingItch"]},
+    {"name": "Potion of Blood", "plugin": "Dawnguard.esm", "form": "0x018EF3", "removes": ["BloodThirst"]},
+    {"name": "Soul Husk Extract", "plugin": "Dawnguard.esm", "form": "0x015A1E", "removes": ["Haunted", "DraugrTouched", "PhobiaUndead"]},
+    {"name": "Ashfire Mead", "plugin": "Dragonborn.esm", "form": "0x03572F", "removes": ["PhobiaFire"]},
+    {"name": "Shein", "plugin": "Dragonborn.esm", "form": "0x0248CC", "removes": ["PhobiaCaves", "PhobiaFalmer"]},
+    {"name": "Elsweyr Fondue", "plugin": "Skyrim.esm", "form": "0x0F4320", "removes": ["BodyGaunt"]},
+    {"name": "Sujamma", "plugin": "Dragonborn.esm", "form": "0x0207E6", "removes": ["BodyMuscle", "BattleHardened"]},
+    {"name": "Philter of the Phantom", "plugin": "Skyrim.esm", "form": "0x03EB41", "removes": ["ShadowSoft"]},
+    {
+      "name": "Mara's Mending Broth",
+      "removes": ["ScarFace", "ScarBurn", "ScarClaw"],
+      "recipe": {
+        "slot": 0,
+        "look": "bowl",
+        "helps": "scars, burns and claw marks",
+        "ingredients": [
+          {"name": "Troll Fat", "form": "0x03AD72", "count": 1},
+          {"name": "Honeycomb", "form": "0x0B08C5", "count": 1},
+          {"name": "Red Mountain Flower", "form": "0x077E1D", "count": 2},
+          {"name": "Blue Mountain Flower", "form": "0x077E1C", "count": 2}
+        ]
+      }
+    },
+    {
+      "name": "Bonesetter's Stew",
+      "removes": ["Limp", "DamagedKit"],
+      "recipe": {
+        "slot": 1,
+        "look": "bowl",
+        "helps": "a limp, and whatever happened to their kit",
+        "ingredients": [
+          {"name": "Giant's Toe", "form": "0x03AD64", "count": 1},
+          {"name": "Bone Meal", "form": "0x034CDD", "count": 2},
+          {"name": "Garlic", "form": "0x034D22", "count": 1},
+          {"name": "Salt Pile", "form": "0x034CDF", "count": 1}
+        ]
+      }
+    },
+    {
+      "name": "Eyebright Tonic",
+      "removes": ["MissingEye", "FalmerScarred", "PaleEyes"],
+      "recipe": {
+        "slot": 2,
+        "look": "bottle",
+        "helps": "a missing eye, pale eyes and Falmer scars",
+        "ingredients": [
+          {"name": "Eye of Sabre Cat", "form": "0x06BC07", "count": 2},
+          {"name": "Falmer Ear", "form": "0x03AD5D", "count": 1},
+          {"name": "Glow Dust", "form": "0x03AD73", "count": 1}
+        ]
+      }
+    },
+    {
+      "name": "Hagraven's Refund",
+      "removes": ["HagravenBargain", "CursedTrophy"],
+      "recipe": {
+        "slot": 3,
+        "look": "bottle",
+        "helps": "a hagraven's bargain and cursed trophies",
+        "ingredients": [
+          {"name": "Hagraven Claw", "form": "0x06B689", "count": 1},
+          {"name": "Hagraven Feathers", "form": "0x03AD66", "count": 1},
+          {"name": "Briar Heart", "form": "0x03AD61", "count": 1}
+        ]
+      }
+    },
+    {
+      "name": "Kynareth's Cleansing Tea",
+      "removes": ["SprigganMark", "Frostbitten", "Woodswalker"],
+      "recipe": {
+        "slot": 4,
+        "look": "bowl",
+        "helps": "a spriggan's mark, frostbite and the call of the woods",
+        "ingredients": [
+          {"name": "Spriggan Sap", "form": "0x063B5F", "count": 1},
+          {"name": "Snowberries", "form": "0x01B3BD", "count": 3},
+          {"name": "Lavender", "form": "0x045C28", "count": 2}
+        ]
+      }
+    },
+    {
+      "name": "Vigilant's Purgative",
+      "removes": ["FelTouched", "DaedraTouched", "ZealDaedra"],
+      "recipe": {
+        "slot": 5,
+        "look": "bottle",
+        "helps": "the touch of fel things and Daedra, and too much love for them",
+        "ingredients": [
+          {"name": "Daedra Heart", "form": "0x03AD5B", "count": 1},
+          {"name": "Garlic", "form": "0x034D22", "count": 3},
+          {"name": "Salt Pile", "form": "0x034CDF", "count": 2}
+        ]
+      }
+    },
+    {
+      "name": "Ink-Lifter's Soak",
+      "removes": ["TattooBrand", "TattooRitual", "HairShift"],
+      "recipe": {
+        "slot": 6,
+        "look": "bottle",
+        "helps": "brands, ritual tattoos and hair that changed on the road",
+        "ingredients": [
+          {"name": "Ice Wraith Teeth", "form": "0x03AD6A", "count": 1},
+          {"name": "Nightshade", "form": "0x02F44C", "count": 2},
+          {"name": "Salt Pile", "form": "0x034CDF", "count": 1}
+        ]
+      }
+    },
+    {
+      "name": "Greybeard's Gruel",
+      "removes": ["BodyHeavy", "ZealDivine", "DivineFavor"],
+      "recipe": {
+        "slot": 7,
+        "look": "bowl",
+        "helps": "extra weight and too much of the Divines",
+        "ingredients": [
+          {"name": "Wheat", "form": "0x04B0BA", "count": 3},
+          {"name": "Salt Pile", "form": "0x034CDF", "count": 1},
+          {"name": "Juniper Berries", "form": "0x05076E", "count": 2}
+        ]
+      }
+    },
+    {
+      "name": "Forget-Me Draught",
+      "removes": ["SkillQuirkCombat", "SkillQuirkStealth", "SkillQuirkArcane", "SkillQuirkDig", "SkillQuirkSocial", "ArcaneAttuned", "LuckyCharm", "TrophyWeapon", "DwemerScrap"],
+      "recipe": {
+        "slot": 8,
+        "look": "bottle",
+        "helps": "odd skills, arcane gifts, lucky charms, trophies and Dwemer scrap",
+        "ingredients": [
+          {"name": "Crimson Nirnroot", "form": "0x0B701A", "count": 1},
+          {"name": "Void Salts", "form": "0x03AD60", "count": 1},
+          {"name": "Lavender", "form": "0x045C28", "count": 1}
+        ]
+      }
+    }
   ]
 }

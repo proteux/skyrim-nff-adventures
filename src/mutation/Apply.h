@@ -8,8 +8,12 @@
 namespace nffa::mutation {
     void InitAppearanceApis();
 
-    // Morphs + gear always; AV/skill bumps only when state.needsApply (fresh mut).
+    // Morphs + gear always; each mutation's stat and skill changes only once (FollowerState::statsApplied).
     void ApplyFollower(RE::Actor* actor, FollowerState& state);
+
+    // Removes one mutation and everything it changed. Skill points they learned stay. False when they don't
+    // have it, or it can't be cured (IsPermanentMut).
+    bool CureFollower(RE::Actor* actor, FollowerState& state, MutId id);
 
     // Live vs portrait-booth visual apply. Every appearance mut must go through
     // ApplyAppearanceVisuals — booth is the same pipeline with safer flags, not a parallel list.

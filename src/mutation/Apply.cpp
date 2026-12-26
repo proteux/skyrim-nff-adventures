@@ -221,37 +221,34 @@ namespace nffa::mutation {
             if (!av) {
                 return;
             }
-            if (state.Has(MutId::Limp)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, -8.0f);
-            }
             // WereReal anti-limp (+20 SpeedMult) — SyncWereSpeed is idempotent via wereSpeedApplied.
             SyncWereSpeed(actor, state);
-            if (state.Has(MutId::FelTouched)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFire, 25.0f);
+            for (auto id : state.TakeUnappliedStats()) {
+                for (const auto& t : kStatTweaks) {
+                    if (t.id == id) {
+                        av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent,
+                            static_cast<RE::ActorValue>(t.actorValue), t.delta);
+                    }
+                }
+                switch (id) {
+                case MutId::SkillQuirkCombat:
+                case MutId::BattleHardened: game::ApplySkillXp(actor, mission::Family::Combat, 2); break;
+                case MutId::SkillQuirkStealth: game::ApplySkillXp(actor, mission::Family::Stealth, 2); break;
+                case MutId::SkillQuirkArcane: game::ApplySkillXp(actor, mission::Family::Arcane, 2); break;
+                case MutId::SkillQuirkDig: game::ApplySkillXp(actor, mission::Family::Dig, 2); break;
+                case MutId::SkillQuirkSocial: game::ApplySkillXp(actor, mission::Family::Social, 2); break;
+                default: break;
+                }
             }
-            if (state.Has(MutId::Frostbitten)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFrost, 25.0f);
-            }
-            if (state.Has(MutId::DaedraTouched)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistMagic, 25.0f);
-            }
-            if (state.Has(MutId::SkillQuirkCombat)) {
-                game::ApplySkillXp(actor, mission::Family::Combat, 2);
-            }
-            if (state.Has(MutId::SkillQuirkStealth)) {
-                game::ApplySkillXp(actor, mission::Family::Stealth, 2);
-            }
-            if (state.Has(MutId::SkillQuirkArcane)) {
-                game::ApplySkillXp(actor, mission::Family::Arcane, 2);
-            }
-            if (state.Has(MutId::SkillQuirkDig)) {
-                game::ApplySkillXp(actor, mission::Family::Dig, 2);
-            }
-            if (state.Has(MutId::SkillQuirkSocial)) {
-                game::ApplySkillXp(actor, mission::Family::Social, 2);
-            }
-            if (state.Has(MutId::BattleHardened)) {
-                game::ApplySkillXp(actor, mission::Family::Combat, 2);
+        }
+
+        void UndoStats(RE::Actor* actor, const std::vector<StatTweak>& tweaks) {
+            auto* av = actor ? actor->AsActorValueOwner() : nullptr;
+            for (const auto& t : tweaks) {
+                if (av) {
+                    av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent,
+                        static_cast<RE::ActorValue>(t.actorValue), -t.delta);
+                }
             }
         }
 
@@ -485,6 +482,11 @@ namespace nffa::mutation {
                 return;
             }
             const bool wasHaunted = state.Has(MutId::Haunted);
+            std::vector<StatTweak> undo;
+            std::ranges::copy_if(kStatTweaks, std::back_inserter(undo),
+                [&](const StatTweak& t) { return std::ranges::contains(state.statsApplied, t.id); });
+            UndoStats(actor, undo);
+            state.statsApplied.clear();
             state.muts.clear();
             state.gear.clear();
             state.pendingTalks.clear();
@@ -564,7 +566,6 @@ namespace nffa::mutation {
         if (!actor) {
             return;
         }
-        const bool fresh = state.needsApply;
         // BodyMorph ApplyBodyMorphs / NiOverride.AddOverlays during PostLoad CTD in skee
         // (SKSETaskInstallOverlay null). Defer until TickAppearanceWrites grace finishes.
         if (AppearanceWritesAllowed() && actor->Is3DLoaded()) {
@@ -576,10 +577,36 @@ namespace nffa::mutation {
         ApplyVampireWere(actor, state);
         ApplyBoonAbilities(actor, state);
         SyncHauntedOpacity(actor, state);
-        if (fresh) {
-            ApplyAvTweaksOnce(actor, state);
-        }
+        ApplyAvTweaksOnce(actor, state);
         state.needsApply = false;
+    }
+
+    bool CureFollower(RE::Actor* actor, FollowerState& state, MutId id) {
+        if (!actor) {
+            return false;
+        }
+        CureEffects effects;
+        if (!CureState(state, id, effects)) {
+            return false;
+        }
+        UndoStats(actor, effects.undoStats);
+        auto* data = RE::TESDataHandler::GetSingleton();
+        for (const auto& g : effects.removeItems) {
+            auto* form = data ? data->LookupForm(g.localId, g.plugin) : nullptr;
+            auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+            const auto counts = actor->GetInventoryCounts([&](RE::TESBoundObject& o) { return &o == bound; });
+            const auto it = bound ? counts.find(bound) : counts.end();
+            if (it != counts.end() && it->second > 0 && g.count > 0) {
+                actor->RemoveItem(bound, std::min(g.count, it->second), RE::ITEM_REMOVE_REASON::kRemove, nullptr,
+                    nullptr);
+            }
+        }
+        if (effects.restoreOpacity) {
+            actor->SetAlpha(1.0f);
+        }
+        ApplyFollower(actor, state);
+        logger::info("Mutation: {} cured of {}", state.key, MutIdName(id));
+        return true;
     }
 
     void StripFollowerMutations(RE::Actor* actor, FollowerState& state) {

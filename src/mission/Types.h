@@ -51,13 +51,14 @@ namespace nffa::mission {
         int rarity = 3;      // 1–5 Common to Legendary: how much loot and how good; raises dispatch cost
         std::vector<RewardType> rewardTypes;
         bool firstMission = false;  // ApplyFirstMission: never stored on offers_, applied on the way out
+        std::string restId;         // RestTrip::id for an R&R trip; empty = a normal contract
     };
 
     struct StagedItem {
         std::string plugin;
         std::uint32_t localId = 0;
         std::int32_t count = 1;
-        std::string category;  // Gear / Collectables / Smithing / Alchemy / Arcane — set when haul is built
+        std::string category;  // Gear / Collectables / Smithing / Alchemy / Arcane / Recipe — set when haul is built
         std::string enchPlugin;
         std::uint32_t enchLocalId = 0;  // 0 = no ExtraEnchantment
         bool critical = false;
@@ -80,6 +81,9 @@ namespace nffa::mission {
         // those show the current portrait. Recorded with rev 0: they had none.
         bool portraitRecorded = false;
         std::uint64_t portraitRev = 0;
+        std::string leaveAt;    // ran out of energy: the inn's name, or "home"
+        std::string curedOf;    // R&R trip: MutId name
+        std::string curedWith;  // ...and the item that did it
     };
 
     struct LootLine {
@@ -98,6 +102,7 @@ namespace nffa::mission {
         float quality = 0.0f;
         float appropriateness = 0.0f;
         float power = 0.0f;
+        std::string treatMut;  // R&R trips: the MutId name it is packed to cure
     };
 
     struct ActiveMission {
@@ -109,6 +114,8 @@ namespace nffa::mission {
         std::vector<std::uint32_t> memberFormIds;
         // Per member, the portrait rev at Dispatch (portrait::LatestRev). Empty until dispatched.
         std::vector<std::uint64_t> memberPortraitRevs;
+        // Per member, the energy this costs them, fixed at Dispatch. Empty until then, and in older saves.
+        std::vector<float> memberDrain;
         float startGameDays = 0.0f;
         float endGameDays = 0.0f;
         // Total length (travel + work). Clock starts when pending clears on Dispatch.
@@ -145,6 +152,7 @@ namespace nffa::mission {
         std::vector<StagedConsumable> consumables;
         // The Order's first: requirement and hours already cut (ApplyFirstMission), no setbacks.
         bool firstMission = false;
+        std::string restId;  // R&R trip; empty = a normal contract
     };
 
     struct InjuryRecord {
@@ -174,5 +182,6 @@ namespace nffa::mission {
         int rarity = 0;
         std::vector<RewardType> rewardTypes;
         bool recalled = false;
+        std::string restId;
     };
 }

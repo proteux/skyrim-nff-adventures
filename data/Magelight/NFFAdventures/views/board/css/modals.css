@@ -65,6 +65,8 @@
 #kitModal .kit-item .nm, #supplyModal .kit-item .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #kitModal .kit-item .meta, #supplyModal .kit-item .meta { color: var(--faint); font-size: 10px; }
 #kitModal .kit-item .val, #supplyModal .kit-item .val { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+#supplyModal .kit-item.missing { opacity: 0.55; cursor: default; }
+#supplyModal .kit-item[data-treat] .meta, #supplyModal .kit-item.missing .meta { grid-column: 1 / -1; }
 #kitModal .kit-empty, #supplyModal .kit-empty { font-size: 12px; color: var(--faint); padding: 12px 4px; }
 #kitModal .kit-foot, #supplyModal .kit-foot { display: flex; justify-content: flex-end; gap: 8px; }
 #kitModal .kit-fav { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12px; color: var(--muted); }

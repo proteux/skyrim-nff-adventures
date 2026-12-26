@@ -9,7 +9,7 @@ function offerSig(o) {
     estHaulGold: o.estHaulGold,
     hasGearReward: o.hasGearReward, relicChance: o.relicChance,
     difficulty: o.difficulty, rarity: o.rarity, rewardTypes: o.rewardTypes,
-    demands: o.demands, firstMission: !!o.firstMission,
+    demands: o.demands, firstMission: !!o.firstMission, restId: o.restId,
   });
 }
 
@@ -27,37 +27,39 @@ function bindOfferCard(el, o) {
 function fillOfferCard(el, o) {
   const selected = state.offerId === o.id;
   const demPreview = demPreviewForOffer(o);
-  const family = o.family || 'Combat';
+  const kind = missionKind(o);
   const parts = offerTitleParts(o);
-  el.className = 'offer family-' + family + ' ' + rarityClass(o.rarity)
+  el.className = 'offer ' + kindClass(o) + ' ' + rarityClass(o.rarity)
     + (selected ? ' selected' : '');
   el.tabIndex = 0;
   el.innerHTML = `
     <div class="hero">
-      <img src="${zoneAsset(o.zone)}" alt=""/>
-      <span class="family-stamp" title="Mission type: ${esc(family)}">
-        <img src="${familyIcon(family)}" alt=""/>
+      ${missionArtHtml(o)}
+      <span class="family-stamp" title="Mission type: ${esc(kind)}">
+        ${kindIconHtml(o)}
       </span>
       <div class="hero-pills">
-        <div class="family-badge" title="Mission type">${esc(family)}</div>
-        <div class="rarity-badge" title="${esc(rarityHint(o.rarity))}">${esc(rarityLabel(o.rarity))}</div>
+        <div class="family-badge" title="${o.restId ? 'A paid break. It always goes well' : 'Mission type'}">${esc(kind)}</div>
+        <div class="rarity-badge" title="${esc(o.restId ? 'Rarer trips cost more and take less time' : rarityHint(o.rarity))}">${esc(rarityLabel(o.rarity))}</div>
         ${o.firstMission ? `<div class="first-badge" title="${esc(FIRST_MISSION_HINT)}">First mission</div>` : ''}
       </div>
-      <div class="tier-badge">
+      ${o.restId ? '' : `<div class="tier-badge">
         <div class="n">${o.tier}</div>
         <div class="l">Tier</div>
-      </div>
-      <div class="zone-name">${esc(parts.zone || o.zone || '')}</div>
+      </div>`}
+      <div class="zone-name">${esc(o.place || parts.zone || o.zone || '')}</div>
     </div>
     <div class="body">
       <h3><span class="stem">${esc(parts.stem || o.title)}</span></h3>
-      <div class="diff-row">
+      ${o.restId ? `<p class="joke">${esc(o.joke || '')}</p>
+      ${costEffortHtml(o)}
+      ${restPerksHtml()}` : `<div class="diff-row">
         <span class="shape-l">Difficulty</span>
         ${starCell(o.difficulty, 'Raises requirement, duration, and Adventure XP')}
       </div>
       ${rewardsHtml(o)}
       ${costEffortHtml(o)}
-      ${threatsHtml(o.demands, demPreview)}
+      ${threatsHtml(o.demands, demPreview)}`}
     </div>`;
   el.dataset.sig = offerSig(o);
   bindOfferCard(el, o);
@@ -92,18 +94,18 @@ function offersBeforeLoot() {
   if (q) {
     list = list.filter(o => {
       const parts = offerTitleParts(o);
-      const hay = [o.title, o.zone, parts.stem, parts.zone, o.family].join(' ').toLowerCase();
+      const hay = [o.title, o.zone, parts.stem, parts.zone, missionKind(o), o.place, o.joke].join(' ').toLowerCase();
       return hay.includes(q);
     });
   }
-  if (ui.family) list = list.filter(o => o.family === ui.family);
+  if (ui.family) list = list.filter(o => missionKind(o) === ui.family);
   if (ui.zone) {
     const z = ui.zone.toLowerCase();
     list = list.filter(o => (o.zone || '').toLowerCase().includes(z));
   }
   if (ui.tier) {
     const t = Number(ui.tier);
-    list = list.filter(o => Number(o.tier) === t);
+    list = list.filter(o => !o.restId && Number(o.tier) === t);
   }
   return list;
 }
@@ -147,6 +149,8 @@ function filteredOffers() {
   const list = offersBeforeLoot().filter(o => offerPays(o, ui.reward));
   const sort = ui.sort || 'tier';
   list.sort((a, b) => {
+    // The R&R trip is rare and doesn't stay long: always first.
+    if (!!a.restId !== !!b.restId) return a.restId ? -1 : 1;
     if (sort === 'tier') return (b.tier || 0) - (a.tier || 0) || (b.rarity || 0) - (a.rarity || 0) || (a.title || '').localeCompare(b.title || '');
     if (sort === 'gold') {
       const ga = a.estGold ?? a.baseGold ?? 0;

@@ -142,6 +142,34 @@ The Send window says "Can dual wield" for followers whose combat style allows it
 - [ ] Give a follower all three, then **Take unused**: the best one stays and is the one they wear
 - [ ] Search the Send window for "fire": finds items by their effect
 
+### Energy and leave
+
+Debug builds: pick followers on the Roster, then History → Debug → **Energy and R&R**. The log lines start with `Leave:`.
+
+- [ ] **First, one follower:** Wear out. They turn up at the inn the board names, dressed, and sit, eat and wander there. Still there after 2 days of waiting, after save → reload, and after leaving and re-entering the inn. This is the main unknown, because NFF also wants them home
+- [ ] Use up someone's energy with a real mission: it pays out as normal, the report says where they went, and after 5 days they are home at 100%
+- [ ] All 18 inns (`Leave: … to <inn>` in the log): nobody is stuck in furniture, behind the bar or in a private room
+- [ ] Recruit someone on leave: they follow normally, stay blocked from missions, and go home when dismissed
+- [ ] Be in the inn when the leave ends (End all leave): they don't vanish in front of you, and go home after you leave
+- [ ] Unstick everyone and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
+- [ ] Sleep past the end of a mission and of the leave after it in one go
+- [ ] Energy goes up at home, and not while in the party. Recall a mission early: costs only part, never leave
+- [ ] Sera runs out: she stays where she lives and hauls can still be claimed
+- [ ] `drainScale` 0 in `scoring.json`: missions cost nothing
+- [ ] Load a save from before 0.61.0: everyone at 100%, nothing else changed
+
+### R&R trips and cures
+
+- [ ] Post R&R trip: the card is first on the board. Cancel, recall and complete one: gold and packed cures are right each time
+- [ ] **+ cure** lists only what they have told you about. What you don't carry is greyed, with a hint
+- [ ] Cure one each of overlay, hair, eyes, body, limp (`getav speedmult` before and after), Haunted, cursed trophy and boon. Reload and take a booth photo after each
+- [ ] Limp on a werewolf follower: `getav speedmult` is the same before and after a beast form. Stats are now applied once, so one that the change of race wipes would not come back
+- [ ] Win an Alchemy contract: the haul has one new recipe note, and the report lists it. A failed or recalled one gives none
+- [ ] The recipe isn't at the cooking pot before that, and is after, also with the note dropped and after a reload. An older save hides it again
+- [ ] Sell the rest with a note still in the chest: you get the note
+- [ ] Cook all 9 (console: set their `nffa_` globals to 1)
+- [ ] `mutations.json`: move Insomnia to another item, add another mod's drink and a broken row. After a restart the picker shows the change and the log names the bad row
+
 ### Undressed followers
 
 Debug builds write `NFFAdventures-gear.log` next to `NFFAdventures.log`. It survives restarts (4 files of 5 MB). Search it for `>>>`, then read that follower's earlier lines:

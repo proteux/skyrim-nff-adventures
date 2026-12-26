@@ -1,3 +1,15 @@
+Version: 0.61.1
+New: Every R&R trip has its own picture on the board
+
+Version: 0.61.0
+New: Followers now have energy. Every mission uses some, more on higher tiers, and followers with more Stamina last longer. It comes back in about four days at home. Someone who runs out finishes the mission, then takes about five days off at an inn somewhere in Skyrim, where you can visit them
+New: R&R trips, like skiing with the Greybeards. A rare, expensive card on the board that brings up to three followers back at full energy. It always goes well
+New: An R&R trip can also cure a follower of one mutation they have told you about, if you pack the right food, drink or potion. Everything except vampirism and lycanthropy can be cured. The README lists the cures
+New: Nine cures you cook yourself. Contracts that pay in Alchemy bring back one recipe at a time until you know them all
+New: You can choose which item cures what in mutations.json, including items from other mods
+New: The roster shows each follower's energy, can sort by it, and shows who is on leave and where. Staging shows what a mission will cost them
+Fix: Mutations that change speed or resistances, like a limp, were added again each time that follower gained another mutation. Each now counts once. Extra amounts already in a save stay
+
 Version: 0.60.0
 New: The Send window and followers' equipment show what an item's enchantment does, and its real name if you renamed or tempered it. Search in the Send window also finds enchantments
 New: Copies of the same item with different enchantments, tempering or names each get their own row, so you choose which one to send or recall

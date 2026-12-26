@@ -43,6 +43,9 @@ window.__nffa = {
       f.canCapture = u.canCapture;
       f.nearby = u.nearby;
       if ('location' in u) f.location = u.location;
+      f.energy = u.energy;
+      f.leaveHours = u.leaveHours;
+      f.leaveAt = u.leaveAt;
     });
     patchActiveTimers();
     // Soft patch only — full renderRoster on every tick restarts vital bar DOM (and used to
@@ -54,6 +57,7 @@ window.__nffa = {
   setPreview(p) {
     state.preview = p;
     renderChance();
+    renderWells();
     updateStagedMeta();
     renderRoster();
     const offer = selectedOffer();

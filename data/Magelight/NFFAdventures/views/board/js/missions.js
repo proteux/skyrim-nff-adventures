@@ -19,7 +19,7 @@ function activeSig(m) {
     completed: m.completed, success: m.success, claimed: m.claimed,
     delayOutbound: m.delayOutbound, delayWork: m.delayWork, delayReturn: m.delayReturn,
     rarity: m.rarity, difficulty: m.difficulty, rewardTypes: m.rewardTypes,
-    goldSpent: m.goldSpent, baseGold: m.baseGold, demands: m.demands,
+    goldSpent: m.goldSpent, baseGold: m.baseGold, demands: m.demands, restId: m.restId,
   });
 }
 
@@ -144,6 +144,7 @@ function bayStatusText(m) {
     return m.success ? (m.claimed ? 'Claimed' : 'Complete — trade with guild master') : 'Failed';
   }
   if (m.pending) return state.editMissionId === m.id ? 'Editing' : 'Pending — click to edit';
+  if (m.restId) return 'Relaxing';
   return phaseLabel(m.phase || 'outbound');
 }
 
@@ -208,7 +209,7 @@ function fillActiveCard(el, m) {
   const cost = m.pending ? (m.baseGold || 0) : (m.goldSpent != null ? m.goldSpent : (m.baseGold || 0));
   const costBroke = !!(m.pending && (m.goldSpent || 0) <= 0 && !canAffordCost(pendingUnpaidCost()));
   const demPreview = demPreviewForMission(m, editing);
-  el.className = 'bay family-' + family + ' ' + rarityClass(m.rarity)
+  el.className = 'bay ' + kindClass(m) + ' ' + rarityClass(m.rarity)
     + ((state.activeId === m.id || editing) ? ' selected' : '');
   el.dataset.mid = m.id;
   el.tabIndex = 0;
@@ -243,12 +244,12 @@ function fillActiveCard(el, m) {
       <h3>${esc(parts.stem || m.title)}</h3>
       <div class="bay-head-stats">
         ${outcomePill}
-        <div class="tier"><span class="n">${Math.round(m.chance)}</span><span class="l">%</span></div>
+        ${m.restId ? '' : `<div class="tier"><span class="n">${Math.round(m.chance)}</span><span class="l">%</span></div>`}
       </div>
     </div>
     <div class="bay-kicker">
-      <div class="bay-zone">${esc(parts.zone || m.zone || 'Unknown')}</div>
-      <div class="rarity-badge" title="${esc(rarityHint(m.rarity))}">${esc(rarityLabel(m.rarity))}</div>
+      <div class="bay-zone">${esc(m.place || parts.zone || m.zone || 'Unknown')}</div>
+      <div class="rarity-badge"${m.restId ? '' : ` title="${esc(rarityHint(m.rarity))}"`}>${esc(rarityLabel(m.rarity))}</div>
     </div>
     ${bayCrewHtml(m)}
     <div class="bay-setback" data-setback ${setback ? '' : 'hidden'}>${setback ? `Setback — ${esc(setback)}` : ''}</div>
@@ -257,19 +258,19 @@ function fillActiveCard(el, m) {
       ${rem ? `<div class="bay-eta"><img src="${ASSET}icon-clock.jpg" alt=""/><span data-rem>${rem}</span></div>` : '<div class="bay-eta" hidden><span data-rem></span></div>'}
     </div>
     <div class="phase-track">
-      ${seg('outbound', 'Arriving', w.out, w.outDelayed)}
+      ${m.restId ? seg('working', 'Relaxing', w.work, false) : `${seg('outbound', 'Arriving', w.out, w.outDelayed)}
       ${seg('working', 'Working', w.work, w.workDelayed)}
-      ${seg('returning', 'Returning', w.ret, w.retDelayed)}
+      ${seg('returning', 'Returning', w.ret, w.retDelayed)}`}
     </div>
-    <div class="diff-row">
+    ${m.restId ? `<p class="joke">${esc(m.joke || '')}</p>${restPerksHtml()}` : `<div class="diff-row">
       <span class="shape-l">Difficulty</span>
       ${starCell(m.difficulty, 'Raises requirement, duration, and Adventure XP')}
     </div>
-    ${rewardsHtml(m)}
+    ${rewardsHtml(m)}`}
     ${(m.demands && m.demands.length) ? threatsHtml(m.demands, demPreview) : ''}
     <div class="bay-meta">
-      <span class="chip ember">Tier ${m.tier}</span>
-      <span class="chip">${esc(family)}</span>
+      ${m.restId ? '<span class="chip">R&amp;R</span>' : `<span class="chip ember">Tier ${m.tier}</span>
+      <span class="chip">${esc(family)}</span>`}
       <span class="chip ${costBroke ? 'bad' : 'ember'}" title="${costBroke ? 'Not enough gold to dispatch' : (m.pending ? 'Charged on dispatch' : 'Dispatch cost')}">${esc(String(cost))}g</span>
       <span class="chip warn" data-delayed-chip ${delayed ? '' : 'hidden'}>Delayed</span>
     </div>`;
@@ -284,7 +285,7 @@ function fillActiveCard(el, m) {
       e.stopPropagation();
       // Nothing is lost by cancelling before gold is charged, so that needs no second click.
       if (!unpaidPending
-        && !confirmClick(b, m.pending ? 'Click again to cancel' : 'Click again — rewards forfeited')) return;
+        && !confirmClick(b, m.pending ? 'Click again to cancel' : m.restId ? 'Click again to end the trip' : 'Click again — rewards forfeited')) return;
       if (state.editMissionId === m.id) clearStaging();
       call('recall', m.id);
     };

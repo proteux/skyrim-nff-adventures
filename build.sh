@@ -67,7 +67,8 @@ plugin_gen() {
 }
 build_esp() {
   mkdir -p "$DIST/Seq"
-  plugin_gen "$(cygpath -w "$DIST/NFFAdventures.esp")"
+  plugin_gen "$(cygpath -w "$DIST/NFFAdventures.esp")" \
+    "$(cygpath -w "$ROOT/data/SKSE/Plugins/NFFAdventures/mutations.json")"
 }
 # $1: --scrub-pex or --check-pex, $2: folder
 pex_headers() {

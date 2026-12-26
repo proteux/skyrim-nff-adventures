@@ -9,6 +9,7 @@
 #include "game/Park.h"
 #include "game/Rewards.h"
 #include "game/Travel.h"
+#include "game/Vacation.h"
 #include "game/WantsWord.h"
 #include "mission/Catalog.h"
 #include "mission/Chance.h"
@@ -17,6 +18,7 @@
 #include "mission/ConsumableFormulas.h"
 #include "mission/PhaseDelay.h"
 #include "mission/Progression.h"
+#include "mission/Rest.h"
 #include "mission/Score.h"
 #include "mission/Scoring.h"
 #include "mission/SkillFocus.h"
@@ -25,6 +27,7 @@
 #include "mutation/Bonds.h"
 #include "mutation/Catalog.h"
 #include "mutation/CatalogData.h"
+#include "mutation/Cures.h"
 #include "mutation/Ids.h"
 #include "mutation/BeastForm.h"
 #include "mutation/Beastblood.h"
@@ -111,6 +114,7 @@ namespace nffa::mission {
             report.difficulty = m.difficulty;
             report.rarity = m.rarity;
             report.rewardTypes = m.rewardTypes;
+            report.restId = m.restId;
         }
 
         // The portrait member mi had on at Dispatch, if this mission recorded one.
@@ -120,6 +124,13 @@ namespace nffa::mission {
             }
             mr.portraitRecorded = true;
             mr.portraitRev = m.memberPortraitRevs[mi];
+        }
+
+        nlohmann::json ConsumableJson(const StagedConsumable& c) {
+            return { { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
+                { "localId", c.localId }, { "formId", c.formId }, { "quality", c.quality },
+                { "appropriateness", c.appropriateness }, { "power", c.power },
+                { "match", AppropriatenessHint(c.appropriateness) }, { "treatMut", c.treatMut } };
         }
 
         std::vector<std::uint32_t> DedupeIds(const std::vector<std::uint32_t>& in) {
@@ -218,7 +229,9 @@ namespace nffa::mission {
         auto out = offers_;
         if (FirstMissionUnlocked()) {
             for (auto& o : out) {
-                ApplyFirstMission(o);
+                if (o.restId.empty()) {
+                    ApplyFirstMission(o);
+                }
             }
         }
         return out;
@@ -320,11 +333,24 @@ namespace nffa::mission {
     }
 
     void Engine::ResetAll() {
+        std::vector<RE::Actor*> guests;
+        {
+            std::lock_guard lock(mx_);
+            for (const auto& [key, energy] : energyByKey_) {
+                if (auto* actor = energy.inn.empty() ? nullptr : ActorFromKeyUnlocked(key)) {
+                    guests.push_back(actor);
+                }
+            }
+        }
         for (auto id : WipeState()) {
             game::CancelDepart(id);
             game::ReturnActorToNffHome(game::ActorByFormId(id));
         }
         game::ClearParked();
+        // The next tick empties their slots.
+        for (auto* actor : guests) {
+            game::ReturnActorToNffHome(actor);
+        }
         ApplyTrackSera();
         SyncRosterTrackUnlocked();
         SyncHaulReadyUnlocked();
@@ -386,6 +412,11 @@ namespace nffa::mission {
             rosterTrackKeys_.clear();
             skillFocusByKey_.clear();
             charLevelProgressByKey_.clear();
+            energyByKey_.clear();
+            restTrip_.clear();
+            restUntilDays_ = 0.0f;
+            recipesFound_.clear();
+            SyncRecipesUnlocked();
             portraitScope_.clear();
             // Keep mutationChancePercent_ — Config preference for testing.
             RefreshOffersUnlocked(true);
@@ -489,9 +520,37 @@ namespace nffa::mission {
         if (poolSeed_ == 0) {
             poolSeed_ = 1;
         }
+        // The R&R card stays up through refreshes, unless it was taken.
+        if (restUntilDays_ <= now || std::ranges::contains(takenOffers_, "rest-" + restTrip_)) {
+            restTrip_.clear();
+        }
         takenOffers_.clear();
         offers_ = BuildPool(orderRank_, poolSeed_);
         nextRefreshDays_ = now + (4.0f / 24.0f);
+        if (restTrip_.empty() && successes_ > 0) {
+            std::vector<std::string> running;
+            for (const auto& m : active_) {
+                running.push_back(m.restId);
+            }
+            if (const auto* trip = RollRestTrip(poolSeed_, running)) {
+                restTrip_ = trip->id;
+                restUntilDays_ = now + kRestOfferDays;
+                logger::info("R&R card: {}", trip->id);
+            }
+        }
+        PostRestUnlocked();
+    }
+
+    void Engine::PostRestUnlocked() {
+        const auto* trip = FindRestTrip(restTrip_);
+        if (!trip) {
+            return;
+        }
+        auto offer = RestOffer(*trip);
+        const auto here = [&](const MissionOffer& o) { return o.id == offer.id; };
+        if (!std::ranges::contains(takenOffers_, offer.id) && std::ranges::none_of(offers_, here)) {
+            offers_.insert(offers_.begin(), std::move(offer));
+        }
     }
 
     void Engine::RefreshOffers(bool force) {
@@ -511,6 +570,11 @@ namespace nffa::mission {
         // Not in takenOffers_: the board rerolled since it was staged, so the offer has expired.
         const auto taken = std::find(takenOffers_.begin(), takenOffers_.end(), offerId);
         if (taken == takenOffers_.end()) {
+            return;
+        }
+        if (offerId.starts_with("rest-")) {
+            takenOffers_.erase(taken);
+            PostRestUnlocked();
             return;
         }
         const auto pool = BuildPool(orderRank_, poolSeed_ ? poolSeed_ : 1);
@@ -608,7 +672,7 @@ namespace nffa::mission {
         for (const auto& o : offers_) {
             if (o.id == id) {
                 auto copy = o;
-                if (FirstMissionUnlocked()) {
+                if (copy.restId.empty() && FirstMissionUnlocked()) {
                     ApplyFirstMission(copy);
                 }
                 return copy;
@@ -702,7 +766,8 @@ namespace nffa::mission {
             }
             arr.push_back({ { "formId", id }, { "traitMult", mutation::MemberPowerFactor(mod) },
                 { "traits", std::move(traits) }, { "traitsCapped", mod.capped },
-                { "bondMult", mutation::BondMultiplier(bondBonus) }, { "bonds", std::move(bonds) } });
+                { "bondMult", mutation::BondMultiplier(bondBonus) }, { "bonds", std::move(bonds) },
+                { "drain", DrainForUnlocked(id, offer) } });
         }
         return arr;
     }
@@ -723,6 +788,7 @@ namespace nffa::mission {
         o.rarity = m.rarity;
         o.rewardTypes = m.rewardTypes;
         o.firstMission = m.firstMission;
+        o.restId = m.restId;
         return o;
     }
 
@@ -789,10 +855,7 @@ namespace nffa::mission {
         nlohmann::json arr = nlohmann::json::array();
         for (const auto& [id, c] : draftConsumables_) {
             (void)id;
-            arr.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
-                { "localId", c.localId }, { "formId", c.formId }, { "quality", c.quality },
-                { "appropriateness", c.appropriateness }, { "power", c.power },
-                { "match", AppropriatenessHint(c.appropriateness) } });
+            arr.push_back(ConsumableJson(c));
         }
         return nlohmann::json{ { "offerId", draftOfferId_ }, { "items", std::move(arr) } };
     }
@@ -800,6 +863,19 @@ namespace nffa::mission {
     nlohmann::json Engine::PreviewAgainstOfferUnlocked(const MissionOffer& offer,
         const std::vector<std::uint32_t>& memberIds, const std::vector<StagedConsumable>& consumables) {
         nlohmann::json j;
+        if (!offer.restId.empty()) {
+            auto packed = nlohmann::json::array();
+            for (const auto& c : consumables) {
+                if (std::ranges::contains(memberIds, c.memberFormId)) {
+                    packed.push_back(ConsumableJson(c));
+                }
+            }
+            return { { "offerId", offer.id }, { "restId", offer.restId }, { "firstMission", false },
+                { "teamPower", 0.0f }, { "requirement", 0.0f }, { "requiredPower", 0.0f },
+                { "successChance", memberIds.empty() ? 0.0f : 100.0f }, { "consumablePower", 0.0f },
+                { "consumables", std::move(packed) }, { "workHours", offer.durationHours }, { "travelHours", 0.0f },
+                { "durationHours", offer.durationHours }, { "demands", nlohmann::json::array() } };
+        }
         std::vector<RE::Actor*> actors;
         std::vector<MemberPower> powers;
         std::vector<Kit> gear;
@@ -825,10 +901,7 @@ namespace nffa::mission {
             if (!onTeam) {
                 continue;
             }
-            consJson.push_back({ { "memberFormId", c.memberFormId }, { "name", c.name }, { "plugin", c.plugin },
-                { "localId", c.localId }, { "formId", c.formId }, { "quality", c.quality },
-                { "appropriateness", c.appropriateness }, { "power", c.power },
-                { "match", AppropriatenessHint(c.appropriateness) } });
+            consJson.push_back(ConsumableJson(c));
         }
         float teamPower = TeamPower(powers);
         std::vector<std::string> keys;
@@ -927,35 +1000,9 @@ namespace nffa::mission {
             if (!offer) {
                 return "Mission not available";
             }
-            const float now = NowDays();
             for (auto id : unique) {
-                auto* a = game::ActorByFormId(id);
-                if (!a || !game::IsNffFollower(a)) {
-                    return "Invalid follower";
-                }
-                if (game::IsInPlayerParty(a)) {
-                    return "Dismiss followers from your party first";
-                }
-                for (const auto& r : injuries_) {
-                    if (r.formId == id && r.restUntilGameDays > now) {
-                        return "A follower is still resting";
-                    }
-                }
-                for (const auto& m : active_) {
-                    if (m.completed && m.success && !m.claimed) {
-                        for (auto mid : m.memberFormIds) {
-                            if (mid == id) {
-                                return "Claim prior rewards before sending again";
-                            }
-                        }
-                    }
-                    if (!m.completed) {
-                        for (auto mid : m.memberFormIds) {
-                            if (mid == id) {
-                                return "Follower already on a mission";
-                            }
-                        }
-                    }
+                if (auto why = MemberBlockUnlocked(id, {}); !why.empty()) {
+                    return why;
                 }
             }
 
@@ -977,6 +1024,7 @@ namespace nffa::mission {
             staged.baseGold = offer->baseGold;
             staged.demands = offer->demands;
             staged.firstMission = offer->firstMission;
+            staged.restId = offer->restId;
             staged.memberFormIds = unique;
             // Clock + gold charge start on Dispatch (ActivatePendingMissions); keep duration for then.
             staged.durationHours = totalHours;
@@ -1029,11 +1077,13 @@ namespace nffa::mission {
         const auto cfg = CurrentScoring();
         std::lock_guard lock(mx_);
         for (auto& offer : offers_) {
-            offer.requirement = RequirementFor(offer.tier, offer.difficulty, cfg->mission);
+            if (offer.restId.empty()) {
+                offer.requirement = RequirementFor(offer.tier, offer.difficulty, cfg->mission);
+            }
         }
         // Staged missions too; dispatched ones keep the odds they left with.
         for (auto& m : active_) {
-            if (m.pending && !m.completed) {
+            if (m.pending && !m.completed && m.restId.empty()) {
                 m.requirement = RequirementFor(m.tier, m.difficulty, cfg->mission);
                 if (m.firstMission) {
                     m.requirement = std::round(m.requirement * kFirstMissionPowerFactor);
@@ -1053,38 +1103,9 @@ namespace nffa::mission {
         if (!m || !m->pending || m->completed) {
             return "Not a pending mission";
         }
-        const float now = NowDays();
         for (auto id : unique) {
-            auto* a = game::ActorByFormId(id);
-            if (!a || !game::IsNffFollower(a)) {
-                return "Invalid follower";
-            }
-            if (game::IsInPlayerParty(a)) {
-                return "Dismiss followers from your party first";
-            }
-            for (const auto& r : injuries_) {
-                if (r.formId == id && r.restUntilGameDays > now) {
-                    return "A follower is still resting";
-                }
-            }
-            for (const auto& other : active_) {
-                if (other.id == m->id) {
-                    continue;
-                }
-                if (other.completed && other.success && !other.claimed) {
-                    for (auto mid : other.memberFormIds) {
-                        if (mid == id) {
-                            return "Claim prior rewards before sending again";
-                        }
-                    }
-                }
-                if (!other.completed) {
-                    for (auto mid : other.memberFormIds) {
-                        if (mid == id) {
-                            return "Follower already on a mission";
-                        }
-                    }
-                }
+            if (auto why = MemberBlockUnlocked(id, m->id); !why.empty()) {
+                return why;
             }
         }
 
@@ -1103,25 +1124,285 @@ namespace nffa::mission {
         return UpdatePendingMissionUnlocked(missionId, memberIds);
     }
 
-    nlohmann::json Engine::ListPlayerConsumables(const std::string& offerId, const std::string& missionId) {
+    std::string Engine::MemberBlockUnlocked(std::uint32_t formId, const std::string& exceptMission) const {
+        auto* a = game::ActorByFormId(formId);
+        if (!a || !game::IsNffFollower(a)) {
+            return "Invalid follower";
+        }
+        if (game::IsInPlayerParty(a)) {
+            return "Dismiss followers from your party first";
+        }
+        const float now = NowDays();
+        if (std::ranges::any_of(injuries_,
+                [&](const InjuryRecord& r) { return r.formId == formId && r.restUntilGameDays > now; })) {
+            return "A follower is still resting";
+        }
+        if (const auto it = energyByKey_.find(ActorKeyUnlocked(formId));
+            it != energyByKey_.end() && it->second.OnLeave(now)) {
+            return "A follower is on leave";
+        }
+        for (const auto& m : active_) {
+            if (m.id == exceptMission || !std::ranges::contains(m.memberFormIds, formId)) {
+                continue;
+            }
+            if (!m.completed) {
+                return "Follower already on a mission";
+            }
+            if (m.success && !m.claimed) {
+                return "Claim prior rewards before sending again";
+            }
+        }
+        return {};
+    }
+
+    float Engine::DrainForUnlocked(std::uint32_t formId, const MissionOffer& offer) const {
+        auto* actor = game::ActorByFormId(formId);
+        auto* av = actor ? actor->AsActorValueOwner() : nullptr;
+        if (!av || offer.firstMission || !offer.restId.empty()) {
+            return 0.0f;
+        }
+        return MissionDrain(offer.tier, offer.difficulty, av->GetPermanentActorValue(RE::ActorValue::kStamina),
+            CurrentScoring()->stamina);
+    }
+
+    Engine::EnergyView Engine::EnergyOf(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
+        EnergyView view;
+        const auto it = energyByKey_.find(ActorKeyUnlocked(formId));
+        if (it == energyByKey_.end()) {
+            return view;
+        }
+        const float now = NowDays();
+        view.value = it->second.value;
+        if (it->second.OnLeave(now)) {
+            view.leaveHours = (it->second.leaveUntil - now) * 24.0f;
+            const auto* inn = FindInn(it->second.inn);
+            view.leaveAt = inn ? inn->name : "home";
+        }
+        return view;
+    }
+
+    std::string Engine::BeginLeaveUnlocked(std::uint32_t formId, const std::string& key, Energy& energy,
+        float endedDays) {
+        const float now = NowDays();
+        energy.inn.clear();
+        energy.leaveUntil = endedDays + CurrentScoring()->stamina.leaveDays;
+        CountStat(key, "vacations");
+        if (!energy.OnLeave(now)) {
+            // Slept through all of it.
+            energy = {};
+            return {};
+        }
+        auto* actor = game::ActorByFormId(formId);
+        std::string where = "home";
+        // Sera stays where hauls get settled.
+        if (actor && formId != starterNpcId_ && !game::IsInPlayerParty(actor)) {
+            std::map<std::string, int> guests;
+            for (const auto& [other, e] : energyByKey_) {
+                if (other != key && !e.inn.empty()) {
+                    ++guests[e.inn];
+                }
+            }
+            std::uint32_t seed = static_cast<std::uint32_t>(now * 1e4f);
+            for (unsigned char c : key) {
+                seed = seed * 131u + c;
+            }
+            std::mt19937 rng(seed);
+            const auto* avoid = game::PlayerInn();
+            const auto* inn = PickInn(guests, avoid ? avoid->id : "", rng);
+            if (inn && game::SendToInn(actor, *inn)) {
+                energy.inn = inn->id;
+                where = inn->name;
+            }
+        }
+        logger::info("Leave: {} worn out, until day {:.2f} at {}", key, energy.leaveUntil, where);
+        return where;
+    }
+
+    void Engine::EndLeaveUnlocked(const std::string& key, Energy& energy) {
+        energy.value = kFullEnergy;
+        energy.leaveUntil = 0.0f;
+        auto* actor = ActorFromKeyUnlocked(key);
+        if (const char* name = actor ? actor->GetDisplayFullName() : nullptr; name && name[0]) {
+            Notify(std::format("{} is rested and back from leave", name));
+        }
+        logger::info("Leave: {} is over", key);
+    }
+
+    void Engine::TickEnergyUnlocked() {
+        const float now = NowDays();
+        const auto cfg = CurrentScoring();
+        std::vector<game::InnGuest> guests;
+        for (auto& [key, energy] : energyByKey_) {
+            auto* actor = ActorFromKeyUnlocked(key);
+            const bool inParty = actor && game::IsInPlayerParty(actor);
+            const auto id = actor ? actor->GetFormID() : 0u;
+            const bool away = std::ranges::any_of(active_, [id](const ActiveMission& m) {
+                return !m.completed && !m.pending && std::ranges::contains(m.memberFormIds, id);
+            });
+            if (energy.leaveUntil > 0.0f) {
+                energy.updatedDays = now;
+                if (!energy.OnLeave(now)) {
+                    EndLeaveUnlocked(key, energy);
+                }
+            } else {
+                PassTime(energy, now, actor && !inParty && !away && !game::IsOnLotdDig(actor), cfg->stamina);
+            }
+            if (energy.inn.empty()) {
+                continue;
+            }
+            if (inParty || away) {
+                energy.inn.clear();  // they left with someone
+            } else if (energy.leaveUntil <= 0.0f && actor && !actor->Is3DLoaded()) {
+                // Leave is over: home, but never out from under the player's eyes.
+                energy.inn.clear();
+                game::BeginMissionReturn({ id });
+            } else if (const auto* inn = FindInn(energy.inn); inn && actor) {
+                guests.push_back({ id, inn });
+            }
+        }
+        std::erase_if(energyByKey_, [](const auto& row) { return row.second.Forgettable(); });
+        game::SyncInnGuests(guests);
+    }
+
+    std::string Engine::DebugSetEnergy(std::uint32_t formId, float percent) {
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(formId);
+        if (key.empty()) {
+            return "Invalid follower";
+        }
+        if (auto why = MemberBlockUnlocked(formId, {}); !why.empty()) {
+            return why;
+        }
+        auto& energy = energyByKey_[key];
+        energy.value = std::clamp(percent, 0.0f, kFullEnergy);
+        energy.updatedDays = NowDays();
+        if (energy.value <= 0.0f) {
+            BeginLeaveUnlocked(formId, key, energy, NowDays());
+        }
+        return "ok";
+    }
+
+    std::string Engine::DebugEndLeave() {
+        std::lock_guard lock(mx_);
+        int n = 0;
+        for (auto& [_, energy] : energyByKey_) {
+            if (energy.leaveUntil > 0.0f) {
+                energy.leaveUntil = std::min(energy.leaveUntil, NowDays());
+                ++n;
+            }
+        }
+        return n ? "ok" : "Nobody is on leave";
+    }
+
+    std::string Engine::DebugPostRest() {
+        std::lock_guard lock(mx_);
+        const auto trips = RestTrips();
+        std::size_t next = 0;
+        for (std::size_t i = 0; i < trips.size(); ++i) {
+            if (restTrip_ == trips[i].id) {
+                next = (i + 1) % trips.size();
+            }
+        }
+        const std::string tripId = trips[next].id;
+        std::erase_if(offers_, [](const MissionOffer& o) { return !o.restId.empty(); });
+        std::erase(takenOffers_, "rest-" + tripId);
+        restTrip_ = tripId;
+        restUntilDays_ = NowDays() + kRestOfferDays;
+        PostRestUnlocked();
+        return "ok";
+    }
+
+    bool Engine::RecipesMissing() const {
+        std::lock_guard lock(mx_);
+        return std::ranges::any_of(mutation::CureCatalog(), [&](const mutation::CureDef& c) {
+            return c.recipeSlot >= 0 && !std::ranges::contains(recipesFound_, c.recipeSlot);
+        });
+    }
+
+    void Engine::SyncRecipesUnlocked() {
+        for (int slot = 0; slot < mutation::kMaxCureSlots; ++slot) {
+            game::SetRecipeKnown(mutation::CureGlobalId(slot), std::ranges::contains(recipesFound_, slot));
+        }
+    }
+
+    nlohmann::json Engine::CureRowsUnlocked(std::uint32_t memberFormId) const {
+        auto rows = nlohmann::json::array();
+        const auto it = mutations_.followers.find(ActorKeyUnlocked(memberFormId));
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (it == mutations_.followers.end() || !player || !data) {
+            return rows;
+        }
+        const auto carried = player->GetInventoryCounts([](RE::TESBoundObject& o) { return o.IsMagicItem(); });
+        auto missing = nlohmann::json::array();
+        for (auto id : it->second.muts) {
+            if (!it->second.HasTold(id)) {
+                continue;
+            }
+            for (const auto& cure : mutation::CureCatalog()) {
+                auto* form = std::ranges::contains(cure.removes, id)
+                                 ? data->LookupForm<RE::TESBoundObject>(cure.localId, cure.plugin)
+                                 : nullptr;
+                if (!form) {
+                    continue;
+                }
+                const auto have = carried.find(form);
+                const int count = have != carried.end() ? have->second : 0;
+                const char* name = form->GetName();
+                nlohmann::json row{ { "name", name && name[0] ? name : cure.name.c_str() },
+                    { "kind", ConsumableKindName(form) }, { "count", count }, { "formId", form->GetFormID() },
+                    { "plugin", cure.plugin }, { "localId", cure.localId },
+                    { "treatMut", mutation::MutIdName(id) },
+                    { "recipeMissing",
+                        cure.recipeSlot >= 0 && !std::ranges::contains(recipesFound_, cure.recipeSlot) } };
+                (count > 0 ? rows : missing).push_back(std::move(row));
+            }
+        }
+        rows.insert(rows.end(), missing.begin(), missing.end());
+        return rows;
+    }
+
+    std::string Engine::PackCureUnlocked(RE::TESForm* form, std::uint32_t memberFormId, const std::string& treatMut,
+        StagedConsumable& out) const {
+        const auto id = mutation::MutIdFromName(treatMut);
+        const auto it = mutations_.followers.find(ActorKeyUnlocked(memberFormId));
+        if (id == mutation::MutId::None || it == mutations_.followers.end() || !it->second.HasTold(id)) {
+            return "They have nothing that cures";
+        }
+        const auto ref = model::RefOf(form);
+        if (!mutation::FindCure(ref.plugin, ref.localId, id)) {
+            return "That won't cure it";
+        }
+        if (!FillStagedConsumable(form, memberFormId, Family::Social, {}, out)) {
+            return "Could not pack that item";
+        }
+        out.treatMut = mutation::MutIdName(id);
+        out.quality = out.appropriateness = out.power = 0.0f;
+        return "ok";
+    }
+
+    nlohmann::json Engine::ListPlayerConsumables(const std::string& offerId, const std::string& missionId,
+        std::uint32_t memberFormId) {
         std::lock_guard lock(mx_);
         if (!missionId.empty()) {
             auto* m = FindActiveUnlocked(missionId);
             if (!m || !m->pending || m->completed) {
                 return nlohmann::json::array();
             }
-            return PlayerConsumablesJson(m->family, m->demands);
+            return m->restId.empty() ? PlayerConsumablesJson(m->family, m->demands) : CureRowsUnlocked(memberFormId);
         }
         const auto offer = FindOfferUnlocked(offerId);
         if (!offer) {
             return nlohmann::json::array();
         }
-        return PlayerConsumablesJson(offer->family, offer->demands);
+        return offer->restId.empty() ? PlayerConsumablesJson(offer->family, offer->demands)
+                                     : CureRowsUnlocked(memberFormId);
     }
 
     std::string Engine::SetConsumable(const std::string& offerId, const std::string& missionId,
         std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId,
-        std::uint32_t formId) {
+        std::uint32_t formId, const std::string& treatMut) {
         std::lock_guard lock(mx_);
         if (memberFormId == 0 || (formId == 0 && (plugin.empty() || localId == 0))) {
             return "Invalid consumable";
@@ -1153,7 +1434,11 @@ namespace nffa::mission {
                 return "Follower is not on this team";
             }
             StagedConsumable staged;
-            if (!FillStagedConsumable(form, memberFormId, m->family, m->demands, staged)) {
+            if (!m->restId.empty()) {
+                if (auto why = PackCureUnlocked(form, memberFormId, treatMut, staged); why != "ok") {
+                    return why;
+                }
+            } else if (!FillStagedConsumable(form, memberFormId, m->family, m->demands, staged)) {
                 return "Could not pack that item";
             }
             if (!TakeConsumableFromPlayer(form)) {
@@ -1181,7 +1466,11 @@ namespace nffa::mission {
         }
         draftOfferId_ = offerId;
         StagedConsumable staged;
-        if (!FillStagedConsumable(form, memberFormId, offer->family, offer->demands, staged)) {
+        if (!offer->restId.empty()) {
+            if (auto why = PackCureUnlocked(form, memberFormId, treatMut, staged); why != "ok") {
+                return why;
+            }
+        } else if (!FillStagedConsumable(form, memberFormId, offer->family, offer->demands, staged)) {
             return "Could not pack that item";
         }
         if (!TakeConsumableFromPlayer(form)) {
@@ -1266,9 +1555,9 @@ namespace nffa::mission {
                 seed = seed * 131u + c;
             }
             std::mt19937 rng(seed);
-            // The first mission promises one hour, so it skips setbacks.
+            // The first mission promises one hour, so it skips setbacks. R&R trips have none either.
             const auto roll = [&](float base, MissionPhase phase) {
-                return m.firstMission ? PhaseDelayRoll{} : RollPhaseDelay(m.tier, base, phase, rng);
+                return m.firstMission || !m.restId.empty() ? PhaseDelayRoll{} : RollPhaseDelay(m.tier, base, phase, rng);
             };
             const auto outDelay = roll(m.oneWayHours, MissionPhase::Outbound);
             const auto workDelay = roll(m.workHours, MissionPhase::Working);
@@ -1297,7 +1586,13 @@ namespace nffa::mission {
                 outDeparts->emplace_back(m.memberFormIds, m.zone);
             }
             m.memberPortraitRevs.clear();
+            m.memberDrain.clear();
+            if (!m.restId.empty()) {
+                stats::Count(stats_, {}, "restGoldSpent", now, m.goldSpent);
+            }
+            const auto contract = OfferSnapshotFromActive(m);
             for (auto id : m.memberFormIds) {
+                m.memberDrain.push_back(DrainForUnlocked(id, contract));
                 m.memberPortraitRevs.push_back(portrait::LatestRev(portraitRoot, portrait::StemForId(id)));
             }
             m.pending = false;
@@ -1348,11 +1643,35 @@ namespace nffa::mission {
         if (m.completed) {
             return;
         }
+        if (!m.restId.empty()) {
+            CompleteRestUnlocked(m);
+            return;
+        }
         m.completed = true;
         m.success = success;
         m.recalled = false;
 
-        game::BeginMissionReturn(m.memberFormIds);
+        // Whoever this wore out goes straight on leave; the others go home. Dated to when it ended, so what they
+        // rested since then counts when the player slept through the return.
+        std::vector<std::uint32_t> goingHome;
+        std::vector<std::string> leaveAt(m.memberFormIds.size());
+        const float ended = std::min(NowDays(), m.endGameDays);
+        for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
+            const auto id = m.memberFormIds[mi];
+            const auto key = ActorKeyUnlocked(id);
+            const float drain = m.memberDrain.size() == m.memberFormIds.size() ? m.memberDrain[mi] : 0.0f;
+            if (!key.empty() && drain > 0.0f) {
+                auto& energy = energyByKey_[key];
+                if (SpendEnergy(energy, drain, ended)) {
+                    leaveAt[mi] = BeginLeaveUnlocked(id, key, energy, ended);
+                    if (!energy.inn.empty()) {
+                        continue;
+                    }
+                }
+            }
+            goingHome.push_back(id);
+        }
+        game::BeginMissionReturn(goingHome);
 
         const std::vector<std::string>& tags = m.tags;
 
@@ -1574,6 +1893,11 @@ namespace nffa::mission {
             mr.formId = id;
             mr.name = FollowerDisplayName(id);
             CopyPortraitToReport(mr, m, mi);
+            mr.leaveAt = leaveAt[mi];
+            if (!mr.leaveAt.empty()) {
+                Notify(mr.leaveAt == "home" ? std::format("{} is worn out and rests at home", mr.name)
+                                            : std::format("{} is worn out, on leave at {}", mr.name, mr.leaveAt));
+            }
             const auto& key = keys[mi];
             if (!key.empty()) {
                 const auto& st = mutations_.Ensure(key);
@@ -1600,6 +1924,20 @@ namespace nffa::mission {
                 haulSeed ^= m.memberFormIds.front();
             }
             game::BuildHaul(m.tier, m.rarity > 0 ? m.rarity : m.tier, types, perf, m.family, m, haulSeed);
+            // Every alchemy contract teaches a cure recipe until they are all known.
+            if (std::ranges::contains(types, RewardType::Alchemy)) {
+                std::vector<mutation::MutId> told;
+                for (const auto& [_, st] : mutations_.followers) {
+                    std::ranges::copy_if(st.muts, std::back_inserter(told), [&](auto id) { return st.HasTold(id); });
+                }
+                if (const int slot = PickRecipe(mutation::CureCatalog(), recipesFound_, told, haulSeed); slot >= 0) {
+                    recipesFound_.push_back(slot);
+                    SyncRecipesUnlocked();
+                    m.loot.push_back({ mutation::kCurePlugin, mutation::CureNoteId(slot), 1, "Recipe" });
+                    stats::Count(stats_, {}, "recipesFound", NowDays());
+                    logger::info("Recipe slot {} found", slot);
+                }
+            }
             const auto goldBeforeGambling = m.goldLoot;
             m.goldLoot = mutation::GamblingSkim(mutations_, m.memberFormIds, m.goldLoot);
             record.goldGambled = goldBeforeGambling - m.goldLoot;
@@ -1753,6 +2091,68 @@ namespace nffa::mission {
         game::ScheduleForceRefreshTrackers();
     }
 
+    void Engine::CompleteRestUnlocked(ActiveMission& m) {
+        m.completed = true;
+        m.success = true;
+        m.recalled = false;
+        m.claimed = true;  // nothing to settle
+        game::BeginMissionReturn(m.memberFormIds);
+
+        ReportEntry report;
+        report.missionId = m.id;
+        report.title = m.title;
+        report.success = true;
+        report.claimed = true;
+        report.whenGameDays = NowDays();
+        report.members = m.memberFormIds;
+        report.adventureLevelBefore = orderRank_;
+        report.adventureLevelAfter = orderRank_;
+        CopyContractToReport(report, m);
+
+        int cured = 0;
+        for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
+            const auto id = m.memberFormIds[mi];
+            MemberReport mr;
+            mr.formId = id;
+            mr.name = FollowerDisplayName(id);
+            CopyPortraitToReport(mr, m, mi);
+            const auto key = ActorKeyUnlocked(id);
+            energyByKey_.erase(key);  // fully rested
+            CountStat(key, "restTrips");
+
+            const auto pack = std::ranges::find(m.consumables, id, &StagedConsumable::memberFormId);
+            const auto st = mutations_.followers.find(key);
+            if (pack != m.consumables.end()) {
+                const auto mut = mutation::MutIdFromName(pack->treatMut);
+                if (st != mutations_.followers.end() &&
+                    mutation::CureFollower(game::ActorByFormId(id), st->second, mut)) {
+                    ++cured;
+                    mr.curedOf = pack->treatMut;
+                    mr.curedWith = pack->name;
+                    CountStat(key, "mutationsCured");
+                    CountStat(key, "cured." + pack->treatMut);
+                    mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, true, mr.name, key, "mut",
+                        std::format("cured of {}", pack->treatMut) });
+                } else {
+                    ReturnConsumableToPlayer(*pack);
+                }
+            }
+            report.memberDetails.push_back(std::move(mr));
+        }
+        m.consumables.clear();
+        stats::Count(stats_, {}, "restTrips." + m.restId, NowDays());
+
+        report.summary = cured ? "Rested, and rid of a few things" : "Back at full energy";
+        reports_.push_back(std::move(report));
+        if (reports_.size() > 40) {
+            reports_.erase(reports_.begin());
+        }
+        Notify(std::format("Back from R&R: {}", m.title));
+        SyncTalkTrackUnlocked();
+        SyncRosterTrackUnlocked();
+        game::ScheduleForceRefreshTrackers();
+    }
+
     std::string Engine::RecallMissionUnlocked(const std::string& missionId) {
         auto* m = FindActiveUnlocked(missionId);
         if (!m || m->completed) {
@@ -1762,7 +2162,8 @@ namespace nffa::mission {
         const std::int32_t spent = m->goldSpent;
         const auto supplies = static_cast<int>(m->consumables.size());
         // Cancel before dispatch returns packed supplies; post-dispatch they are spent.
-        if (wasPending) {
+        // Cures are only used up at the end of a trip.
+        if (wasPending || !m->restId.empty()) {
             ReturnConsumablesUnlocked(m->consumables);
         } else {
             m->consumables.clear();
@@ -1784,7 +2185,15 @@ namespace nffa::mission {
             stats::Count(stats_, {}, "missionsCancelled", NowDays());
             // Never left, so the contract goes back on the board to pick again.
             ReturnOfferUnlocked(m->offerId);
-        } else {
+        } else if (m->restId.empty()) {
+            const float length = m->endGameDays - m->startGameDays;
+            const float share = length > 0.0f ? (NowDays() - m->startGameDays) / length : 1.0f;
+            for (std::size_t mi = 0; mi < m->memberDrain.size() && mi < m->memberFormIds.size(); ++mi) {
+                const auto key = ActorKeyUnlocked(m->memberFormIds[mi]);
+                if (!key.empty() && m->memberDrain[mi] > 0.0f) {
+                    SpendEnergyRecalled(energyByKey_[key], m->memberDrain[mi], share, NowDays());
+                }
+            }
             auto record = MissionRecordUnlocked(*m, stats::kRecalled);
             record.goldRefunded = refund;
             record.supplies = supplies;
@@ -1802,7 +2211,8 @@ namespace nffa::mission {
             rec.recalled = true;
             rec.whenGameDays = NowDays();
             rec.members = m->memberFormIds;
-            rec.summary = "Recalled - rewards forfeited, 50% cost refunded";
+            rec.summary = m->restId.empty() ? "Recalled - rewards forfeited, 50% cost refunded"
+                                            : "Called home early - 50% cost refunded";
             CopyContractToReport(rec, *m);
             rec.memberDetails.reserve(m->memberFormIds.size());
             for (std::size_t mi = 0; mi < m->memberFormIds.size(); ++mi) {
@@ -1846,6 +2256,11 @@ namespace nffa::mission {
                     continue;
                 }
                 skip.insert(m.memberFormIds.begin(), m.memberFormIds.end());
+            }
+            for (const auto& [key, energy] : energyByKey_) {
+                if (auto* guest = energy.inn.empty() ? nullptr : ActorFromKeyUnlocked(key)) {
+                    skip.insert(guest->GetFormID());
+                }
             }
         }
         // Trackers refresh when the queued unstick pump finishes (one actor per frame).
@@ -1919,6 +2334,7 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [](const ActiveMission& m) { return m.completed && (m.claimed || m.recalled || !m.success); });
+        TickEnergyUnlocked();
         SyncHaulReadyUnlocked();
         // Do not SyncTalkTrack every tick — TalkFollowers early-outs on signature, but skip the Papyrus hop.
     }
@@ -1940,6 +2356,8 @@ namespace nffa::mission {
             std::erase_if(offers_, [&](const MissionOffer& o) {
                 return std::find(takenOffers_.begin(), takenOffers_.end(), o.id) != takenOffers_.end();
             });
+            PostRestUnlocked();
+            SyncRecipesUnlocked();
             // Old saves staged loot virtually — park anything still undeposited in the haul chest.
             DepositPendingHaulsUnlocked(game::HaulChest());
         }
@@ -2716,6 +3134,14 @@ namespace nffa::mission {
             row["progress"] = progress;
             j["charLevelProgress"].push_back(std::move(row));
         }
+        j["restTrip"] = restTrip_;
+        j["restUntil"] = restUntilDays_;
+        j["recipesFound"] = recipesFound_;
+        j["energy"] = nlohmann::json::array();
+        for (const auto& [key, e] : energyByKey_) {
+            j["energy"].push_back({ { "key", key }, { "value", e.value }, { "updated", e.updatedDays },
+                { "leaveUntil", e.leaveUntil }, { "inn", e.inn } });
+        }
         j["mutationChancePercent"] = mutationChancePercent_;
         j["mutationWeights"] = nlohmann::json::object();
         for (const auto& [name, w] : mutationWeightOverrides_) {
@@ -2754,6 +3180,9 @@ namespace nffa::mission {
                 if (c.formId != 0) {
                     row["runtimeFormId"] = c.formId;
                 }
+                if (!c.treatMut.empty()) {
+                    row["treatMut"] = c.treatMut;
+                }
                 cons.push_back(std::move(row));
             }
             j["active"].push_back({ { "id", m.id }, { "offerId", m.offerId }, { "title", m.title },
@@ -2769,7 +3198,8 @@ namespace nffa::mission {
                 { "delayReturn", m.delayReturn }, { "setbackOutbound", m.setbackOutbound },
                 { "setbackWork", m.setbackWork }, { "setbackReturn", m.setbackReturn },
                 { "baseGold", m.baseGold }, { "demands", dem }, { "consumables", cons },
-                { "firstMission", m.firstMission }, { "portraitRevs", m.memberPortraitRevs } });
+                { "firstMission", m.firstMission }, { "portraitRevs", m.memberPortraitRevs },
+                { "drain", m.memberDrain }, { "restId", m.restId } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -2793,6 +3223,13 @@ namespace nffa::mission {
                 if (md.portraitRecorded) {
                     details.back()["portraitRev"] = md.portraitRev;
                 }
+                if (!md.leaveAt.empty()) {
+                    details.back()["leaveAt"] = md.leaveAt;
+                }
+                if (!md.curedOf.empty()) {
+                    details.back()["curedOf"] = md.curedOf;
+                    details.back()["curedWith"] = md.curedWith;
+                }
             }
             nlohmann::json loot = nlohmann::json::array();
             for (const auto& line : r.loot) {
@@ -2808,7 +3245,8 @@ namespace nffa::mission {
                 { "adventureLevelAfter", r.adventureLevelAfter }, { "memberDetails", std::move(details) },
                 { "loot", std::move(loot) }, { "goldLoot", r.goldLoot }, { "zone", r.zone },
                 { "family", static_cast<int>(r.family) }, { "tier", r.tier }, { "difficulty", r.difficulty },
-                { "rarity", r.rarity }, { "rewardTypes", std::move(types) }, { "recalled", r.recalled } });
+                { "rarity", r.rarity }, { "rewardTypes", std::move(types) }, { "recalled", r.recalled },
+                { "restId", r.restId } });
         }
         j["parked"] = nlohmann::json::array();
         for (const auto& ref : game::ParkedRefs()) {
@@ -2931,6 +3369,23 @@ namespace nffa::mission {
                 charLevelProgressByKey_[ref.key()] = progress;
             }
         }
+        restTrip_ = j.value("restTrip", "");
+        restUntilDays_ = j.value("restUntil", 0.0f);
+        recipesFound_ = j.value("recipesFound", std::vector<int>{});
+        energyByKey_.clear();
+        if (const auto it = j.find("energy"); it != j.end() && it->is_array()) {
+            for (const auto& node : *it) {
+                const auto key = node.is_object() ? node.value("key", "") : std::string{};
+                if (key.empty()) {
+                    continue;
+                }
+                auto& e = energyByKey_[key];
+                e.value = std::clamp(node.value("value", kFullEnergy), 0.0f, kFullEnergy);
+                e.updatedDays = node.value("updated", 0.0f);
+                e.leaveUntil = node.value("leaveUntil", 0.0f);
+                e.inn = node.value("inn", "");
+            }
+        }
         mutationChancePercent_ = j.value("mutationChancePercent", -1);
         if (mutationChancePercent_ > 100) {
             mutationChancePercent_ = 100;
@@ -2959,6 +3414,7 @@ namespace nffa::mission {
                 m.tier = a.value("tier", 1);
                 m.memberFormIds.clear();
                 m.memberPortraitRevs.clear();
+                m.restId = a.value("restId", "");
                 if (a.contains("members")) {
                     // portraitRevs runs alongside members; drop a rev with its lost member.
                     std::vector<std::uint64_t> revs;
@@ -2968,14 +3424,20 @@ namespace nffa::mission {
                         }
                     }
                     const bool haveRevs = revs.size() == a["members"].size();
+                    const auto drain = a.value("drain", std::vector<float>{});
+                    const bool haveDrain = drain.size() == a["members"].size();
                     std::size_t mi = 0;
                     for (const auto& mem : a["members"]) {
                         const auto rev = haveRevs ? revs[mi] : 0;
+                        const auto cost = haveDrain ? drain[mi] : 0.0f;
                         ++mi;
                         if (auto id = parseId(mem)) {
                             m.memberFormIds.push_back(id);
                             if (haveRevs) {
                                 m.memberPortraitRevs.push_back(rev);
+                            }
+                            if (haveDrain) {
+                                m.memberDrain.push_back(cost);
                             }
                         } else {
                             logger::warn("Load: mission {} ({}) lost a member, not found: {}", m.id, m.title,
@@ -3106,6 +3568,7 @@ namespace nffa::mission {
                         sc.quality = c.value("quality", 0.0f);
                         sc.appropriateness = c.value("appropriateness", 0.0f);
                         sc.power = c.value("power", 0.0f);
+                        sc.treatMut = c.value("treatMut", "");
                         const bool resolvable =
                             (!sc.plugin.empty() && sc.localId != 0) || sc.formId != 0;
                         if (sc.memberFormId != 0 && resolvable) {
@@ -3151,6 +3614,7 @@ namespace nffa::mission {
                 e.difficulty = r.value("difficulty", 0);
                 e.rarity = r.value("rarity", 0);
                 e.recalled = r.value("recalled", false);
+                e.restId = r.value("restId", "");
                 if (r.contains("rewardTypes")) {
                     for (const auto& t : r["rewardTypes"]) {
                         e.rewardTypes.push_back(static_cast<RewardType>(t.get<int>()));
@@ -3172,6 +3636,9 @@ namespace nffa::mission {
                         mr.name = md.value("name", "");
                         mr.wantsTalk = md.value("wantsTalk", false);
                         mr.levelsGained = md.value("levelsGained", 0);
+                        mr.leaveAt = md.value("leaveAt", "");
+                        mr.curedOf = md.value("curedOf", "");
+                        mr.curedWith = md.value("curedWith", "");
                         if (md.contains("portraitRev") && md["portraitRev"].is_number_unsigned()) {
                             mr.portraitRecorded = true;
                             mr.portraitRev = md["portraitRev"].get<std::uint64_t>();

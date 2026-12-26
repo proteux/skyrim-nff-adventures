@@ -38,9 +38,10 @@ namespace nffa::mutation {
         std::mt19937 rng(seed ^ static_cast<std::uint32_t>(id) * 2654435761u);
         if (id == MutId::TrophyWeapon || id == MutId::CursedTrophy || id == MutId::DwemerScrap) {
             GearDelta g;
+            g.mutId = id;
             g.plugin = "Skyrim.esm";
             if (id == MutId::DwemerScrap) {
-                g.localId = 0x139A0;  // Dwarven Sword as scrap-arm stand-in
+                g.localId = kDwemerScrapId;
             } else {
                 g.localId = PickWeapon(tier, rng, id == MutId::CursedTrophy).id;
             }
@@ -50,6 +51,7 @@ namespace nffa::mutation {
         } else if (id == MutId::DamagedKit) {
             // Marker — Apply layer removes a random weapon/armor from NFF chest.
             GearDelta g;
+            g.mutId = id;
             g.removeInstead = true;
             g.count = 1;
             state.gear.push_back(g);

@@ -85,6 +85,7 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 ## Extending
 
 - Add a `MutId` + name in `src/mutation/Ids.h`.
+- Give it a cure in the `cures` list of `mutations.json`, or add it to `IsPermanentMut` (`State.h`). If it changes a stat, add it to `kStatTweaks`. Anything else it leaves behind must be undone in `CureState` / `CureFollower`.
 - Weight it in `Catalog.cpp` `BuildWeights`; add `RevealDialogue` variants + keep `CrypticHint` for cryptic report flavor.
 - Conflict rules in `Conflicts`.
 - Mission effect in `ScoreMods.cpp`; world effect in `Apply.cpp`.
