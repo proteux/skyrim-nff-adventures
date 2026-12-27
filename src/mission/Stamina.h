@@ -16,9 +16,14 @@ namespace nffa::mission {
         float updatedDays = 0.0f;    // recovery is counted up to here
         float leaveUntil = 0.0f;     // game days; 0 = not on leave
         std::string inn;             // Inn::id while they stay at one; may outlast the leave until nobody watches
+        float boonPercent = 0.0f;    // from an R&R trip: off the energy cost of any team they are on
+        int boonMissions = 0;        // missions it still lasts
 
         bool OnLeave(float now) const { return leaveUntil > now; }
-        bool Forgettable() const { return value >= kFullEnergy && leaveUntil <= 0.0f && inn.empty(); }
+        float Boon() const { return boonMissions > 0 ? boonPercent : 0.0f; }
+        bool Forgettable() const {
+            return value >= kFullEnergy && leaveUntil <= 0.0f && inn.empty() && Boon() <= 0.0f;
+        }
     };
 
     // More Stamina, smaller drain: 300 lasts about twice as long as 100.
@@ -31,6 +36,35 @@ namespace nffa::mission {
         const float base = s.tierDrain[static_cast<std::size_t>(std::clamp(tier, 1, 5) - 1)];
         const float effort = 1.0f + 0.06f * static_cast<float>(std::clamp(stars, 1, 5) - 3);
         return std::max(0.0f, base * effort * EnduranceFactor(stamina) * s.drainScale);
+    }
+
+    // What an R&R trip of this rarity (3 Rare to 5 Legendary) takes off energy costs, in percent.
+    inline float TripBoon(int rarity, const StaminaScoring& s) {
+        return s.boonMissions < 1.0f
+            ? 0.0f
+            : std::min(s.boonPercent[static_cast<std::size_t>(std::clamp(rarity, 3, 5) - 3)], 100.0f);
+    }
+
+    // Back from a trip: full energy. Boons don't add up: the better one stays, with all its missions again.
+    inline void Refresh(Energy& e, int rarity, float now, const StaminaScoring& s) {
+        const float boon = std::max(e.Boon(), TripBoon(rarity, s));
+        e = {};
+        e.updatedDays = now;
+        if (boon > 0.0f && s.boonMissions >= 1.0f) {
+            e.boonPercent = boon;
+            e.boonMissions = static_cast<int>(std::min(s.boonMissions, 1000.0f));
+        }
+    }
+
+    // One mission used up, whoever's boon on the team was the best.
+    inline void UseBoon(Energy& e) {
+        if (e.boonMissions > 0 && --e.boonMissions == 0) {
+            e.boonPercent = 0.0f;
+        }
+    }
+
+    inline float WithBoon(float drain, float boonPercent) {
+        return drain * (1.0f - std::clamp(boonPercent, 0.0f, 100.0f) / 100.0f);
     }
 
     // Counts time up to now. They only recover while resting at home.

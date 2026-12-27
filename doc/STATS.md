@@ -37,6 +37,7 @@ Each holds an amount and the first and last game day it changed. "Both" means an
 | `vacations` | Both | Times someone ran out of energy and took leave |
 | `restTrips` | Both | R&R trips finished, once per member. Also by trip, Order only and once per trip: `.ski`, `.mudspa` and so on. They aren't missions: no record, and not in the counters above |
 | `restGoldSpent` | Order | Gold paid for R&R trips |
+| `boonMissions` | Order | Missions dispatched with an R&R boon on the team |
 | `mutationsCured`, `cured.<MutId name>` | Both | Mutations removed on R&R trips, e.g. `cured.Limp` |
 | `recipesFound` | Order | Cure recipes brought back from Alchemy contracts |
 | `portraitsSaved` | Both | Accepted portraits; Order only if the subject isn't a follower |

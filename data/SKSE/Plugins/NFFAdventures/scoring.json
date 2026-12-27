@@ -80,6 +80,10 @@
     "//regenPerDay": "Percent they get back per game day at home.",
     "regenPerDay": 25.0,
     "//leaveDays": "Game days someone who ran out spends at an inn.",
-    "leaveDays": 5.0
+    "leaveDays": 5.0,
+    "//boonPercent": "After an R&R trip: percent off the whole team's energy cost. Rare, Epic, Legendary.",
+    "boonPercent": [30.0, 40.0, 50.0],
+    "//boonMissions": "How many missions that lasts. 0 = no boon.",
+    "boonMissions": 3.0
   }
 }

@@ -4,6 +4,7 @@
 #include "game/BoardTalk.h"
 #include "game/TutorialNotify.h"
 #include "game/Depart.h"
+#include "game/Mood.h"
 #include "game/Nff.h"
 #include "game/OutfitKit.h"
 #include "game/Park.h"
@@ -724,6 +725,7 @@ namespace nffa::mission {
         constexpr std::size_t kTeamMax = 3;
         auto arr = nlohmann::json::array();
         const auto now = NowDays();
+        const float teamBoon = TeamBoonUnlocked(memberIds);
         for (auto* actor : game::EnumerateStoredFollowers()) {
             if (!actor) {
                 continue;
@@ -767,7 +769,7 @@ namespace nffa::mission {
             arr.push_back({ { "formId", id }, { "traitMult", mutation::MemberPowerFactor(mod) },
                 { "traits", std::move(traits) }, { "traitsCapped", mod.capped },
                 { "bondMult", mutation::BondMultiplier(bondBonus) }, { "bonds", std::move(bonds) },
-                { "drain", DrainForUnlocked(id, offer) } });
+                { "drain", DrainForUnlocked(id, offer, std::max(teamBoon, TeamBoonUnlocked({ id }))) } });
         }
         return arr;
     }
@@ -939,6 +941,7 @@ namespace nffa::mission {
         j["travelHours"] = travelHours;
         j["durationHours"] = totalHours;
         j["demands"] = std::move(demands);
+        j["energyBoon"] = offer.firstMission ? 0.0f : TeamBoonUnlocked(memberIds);
         return j;
     }
 
@@ -1155,14 +1158,25 @@ namespace nffa::mission {
         return {};
     }
 
-    float Engine::DrainForUnlocked(std::uint32_t formId, const MissionOffer& offer) const {
+    float Engine::TeamBoonUnlocked(const std::vector<std::uint32_t>& memberIds) const {
+        float best = 0.0f;
+        for (auto id : memberIds) {
+            if (const auto it = energyByKey_.find(ActorKeyUnlocked(id)); it != energyByKey_.end()) {
+                best = std::max(best, it->second.Boon());
+            }
+        }
+        return best;
+    }
+
+    float Engine::DrainForUnlocked(std::uint32_t formId, const MissionOffer& offer, float boonPercent) const {
         auto* actor = game::ActorByFormId(formId);
         auto* av = actor ? actor->AsActorValueOwner() : nullptr;
         if (!av || offer.firstMission || !offer.restId.empty()) {
             return 0.0f;
         }
-        return MissionDrain(offer.tier, offer.difficulty, av->GetPermanentActorValue(RE::ActorValue::kStamina),
-            CurrentScoring()->stamina);
+        const float drain = MissionDrain(offer.tier, offer.difficulty,
+            av->GetPermanentActorValue(RE::ActorValue::kStamina), CurrentScoring()->stamina);
+        return WithBoon(drain, boonPercent);
     }
 
     Engine::EnergyView Engine::EnergyOf(std::uint32_t formId) const {
@@ -1174,6 +1188,8 @@ namespace nffa::mission {
         }
         const float now = NowDays();
         view.value = it->second.value;
+        view.boonPercent = it->second.Boon();
+        view.boonMissions = it->second.boonMissions;
         if (it->second.OnLeave(now)) {
             view.leaveHours = (it->second.leaveUntil - now) * 24.0f;
             const float total = std::max(CurrentScoring()->stamina.leaveDays * 24.0f, 1.0f);
@@ -1192,7 +1208,8 @@ namespace nffa::mission {
         CountStat(key, "vacations");
         if (!energy.OnLeave(now)) {
             // Slept through all of it.
-            energy = {};
+            energy.value = kFullEnergy;
+            energy.leaveUntil = 0.0f;
             return {};
         }
         auto* actor = game::ActorByFormId(formId);
@@ -1235,8 +1252,12 @@ namespace nffa::mission {
         const float now = NowDays();
         const auto cfg = CurrentScoring();
         std::vector<game::InnGuest> guests;
+        std::vector<std::uint32_t> happy;
         for (auto& [key, energy] : energyByKey_) {
             auto* actor = ActorFromKeyUnlocked(key);
+            if (actor && energy.Boon() > 0.0f) {
+                happy.push_back(actor->GetFormID());
+            }
             const bool inParty = actor && game::IsInPlayerParty(actor);
             const auto id = actor ? actor->GetFormID() : 0u;
             const bool away = std::ranges::any_of(active_, [id](const ActiveMission& m) {
@@ -1265,6 +1286,7 @@ namespace nffa::mission {
         }
         std::erase_if(energyByKey_, [](const auto& row) { return row.second.Forgettable(); });
         game::SyncInnGuests(guests);
+        game::SyncHappyFaces(happy);
     }
 
     std::string Engine::DebugSetEnergy(std::uint32_t formId, float percent) {
@@ -1343,9 +1365,10 @@ namespace nffa::mission {
                 continue;
             }
             for (const auto& cure : mutation::CureCatalog()) {
-                auto* form = std::ranges::contains(cure.removes, id)
-                                 ? data->LookupForm<RE::TESBoundObject>(cure.localId, cure.plugin)
-                                 : nullptr;
+                // Not LookupForm<TESBoundObject>: it wants an exact form type, so a base class never matches.
+                auto* found = std::ranges::contains(cure.removes, id) ? data->LookupForm(cure.localId, cure.plugin)
+                                                                      : nullptr;
+                auto* form = found ? found->As<RE::TESBoundObject>() : nullptr;
                 if (!form) {
                     continue;
                 }
@@ -1593,9 +1616,20 @@ namespace nffa::mission {
                 stats::Count(stats_, {}, "restGoldSpent", now, m.goldSpent);
             }
             const auto contract = OfferSnapshotFromActive(m);
+            const float boon = TeamBoonUnlocked(m.memberFormIds);
             for (auto id : m.memberFormIds) {
-                m.memberDrain.push_back(DrainForUnlocked(id, contract));
+                m.memberDrain.push_back(DrainForUnlocked(id, contract, boon));
                 m.memberPortraitRevs.push_back(portrait::LatestRev(portraitRoot, portrait::StemForId(id)));
+            }
+            // Only a mission that costs energy uses up a boon: not the first one, a trip, or with energy turned off.
+            if (boon > 0.0f && !m.firstMission && m.restId.empty() && CurrentScoring()->stamina.drainScale > 0.0f) {
+                for (auto id : m.memberFormIds) {
+                    if (const auto it = energyByKey_.find(ActorKeyUnlocked(id)); it != energyByKey_.end()) {
+                        UseBoon(it->second);
+                    }
+                }
+                stats::Count(stats_, {}, "boonMissions", now);
+                logger::info("Boon: {} costs {:.0f}% less energy", m.id, boon);
             }
             m.pending = false;
         }
@@ -2111,6 +2145,7 @@ namespace nffa::mission {
         report.adventureLevelAfter = orderRank_;
         CopyContractToReport(report, m);
 
+        const auto cfg = CurrentScoring();
         int cured = 0;
         for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
             const auto id = m.memberFormIds[mi];
@@ -2119,7 +2154,9 @@ namespace nffa::mission {
             mr.name = FollowerDisplayName(id);
             CopyPortraitToReport(mr, m, mi);
             const auto key = ActorKeyUnlocked(id);
-            energyByKey_.erase(key);  // fully rested
+            if (!key.empty()) {
+                Refresh(energyByKey_[key], m.rarity, NowDays(), cfg->stamina);
+            }
             CountStat(key, "restTrips");
 
             const auto pack = std::ranges::find(m.consumables, id, &StagedConsumable::memberFormId);
@@ -2145,6 +2182,9 @@ namespace nffa::mission {
         stats::Count(stats_, {}, "restTrips." + m.restId, NowDays());
 
         report.summary = cured ? "Rested, and rid of a few things" : "Back at full energy";
+        if (const float boon = TeamBoonUnlocked(m.memberFormIds); boon > 0.0f) {
+            report.summary += std::format(" - {:.0f}% less energy used on their next missions", boon);
+        }
         reports_.push_back(std::move(report));
         if (reports_.size() > 40) {
             reports_.erase(reports_.begin());
@@ -3141,7 +3181,8 @@ namespace nffa::mission {
         j["energy"] = nlohmann::json::array();
         for (const auto& [key, e] : energyByKey_) {
             j["energy"].push_back({ { "key", key }, { "value", e.value }, { "updated", e.updatedDays },
-                { "leaveUntil", e.leaveUntil }, { "inn", e.inn } });
+                { "leaveUntil", e.leaveUntil }, { "inn", e.inn }, { "boon", e.boonPercent },
+                { "boonMissions", e.boonMissions } });
         }
         j["mutationChancePercent"] = mutationChancePercent_;
         j["mutationWeights"] = nlohmann::json::object();
@@ -3385,6 +3426,8 @@ namespace nffa::mission {
                 e.updatedDays = node.value("updated", 0.0f);
                 e.leaveUntil = node.value("leaveUntil", 0.0f);
                 e.inn = node.value("inn", "");
+                e.boonPercent = std::clamp(node.value("boon", 0.0f), 0.0f, 100.0f);
+                e.boonMissions = std::max(node.value("boonMissions", 0), 0);
             }
         }
         mutationChancePercent_ = j.value("mutationChancePercent", -1);

@@ -164,6 +164,8 @@ namespace nffa::mission {
         stamina.Read("drainScale", s.stamina.drainScale);
         stamina.Read("regenPerDay", s.stamina.regenPerDay, true);
         stamina.Read("leaveDays", s.stamina.leaveDays, true);
+        stamina.Read("boonPercent", s.stamina.boonPercent, false);
+        stamina.Read("boonMissions", s.stamina.boonMissions);
         return s;
     }
 

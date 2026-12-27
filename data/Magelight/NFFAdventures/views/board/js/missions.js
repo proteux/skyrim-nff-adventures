@@ -262,7 +262,7 @@ function fillActiveCard(el, m) {
       ${seg('working', 'Working', w.work, w.workDelayed)}
       ${seg('returning', 'Returning', w.ret, w.retDelayed)}`}
     </div>
-    ${m.restId ? `<p class="joke">${esc(m.joke || '')}</p>${restPerksHtml()}` : `<div class="diff-row">
+    ${m.restId ? `<p class="joke">${esc(m.joke || '')}</p>${restPerksHtml(m)}` : `<div class="diff-row">
       <span class="shape-l">Difficulty</span>
       ${starCell(m.difficulty, 'Raises requirement, duration, and Adventure XP')}
     </div>

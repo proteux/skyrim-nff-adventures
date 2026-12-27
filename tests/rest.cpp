@@ -161,6 +161,42 @@ namespace {
         CHECK(e.OnLeave(30.0f) && !e.OnLeave(31.0f) && !e.Forgettable());
     }
 
+    void TestBoon() {
+        mission::StaminaScoring s;
+        CHECK(mission::TripBoon(3, s) == 30.0f && mission::TripBoon(4, s) == 40.0f && mission::TripBoon(5, s) == 50.0f);
+        CHECK(mission::WithBoon(34.0f, 50.0f) == 17.0f && mission::WithBoon(34.0f, 0.0f) == 34.0f);
+
+        mission::Energy e;
+        CHECK(e.Boon() == 0.0f);
+        e.value = 12.0f;
+        mission::Refresh(e, 5, 7.0f, s);
+        CHECK(e.value == 100.0f && e.updatedDays == 7.0f && e.Boon() == 50.0f && e.boonMissions == 3);
+        CHECK(!e.Forgettable());  // full energy, but the boon has to last
+        mission::UseBoon(e);
+        mission::UseBoon(e);
+        CHECK(e.Boon() == 50.0f && e.boonMissions == 1);
+        mission::Refresh(e, 3, 8.0f, s);  // a lesser trip: not 80%, not down to 30%
+        CHECK(e.Boon() == 50.0f && e.boonMissions == 3);
+        for (int i = 0; i < 3; ++i) {
+            mission::UseBoon(e);
+        }
+        CHECK(e.Boon() == 0.0f && e.Forgettable());
+        mission::UseBoon(e);
+        CHECK(e.boonMissions == 0);
+        mission::Refresh(e, 3, 9.0f, s);  // a used up one doesn't count
+        CHECK(e.Boon() == 30.0f);
+
+        s.boonMissions = 0.0f;
+        e = {};
+        mission::Refresh(e, 5, 9.0f, s);
+        CHECK(e.Boon() == 0.0f && e.Forgettable());
+        s.boonMissions = 3.0f;
+        s.boonPercent = { 0.0f, 0.0f, 250.0f };
+        mission::Refresh(e, 3, 9.0f, s);
+        CHECK(e.Forgettable());
+        CHECK(mission::TripBoon(5, s) == 100.0f && mission::WithBoon(34.0f, 100.0f) == 0.0f);
+    }
+
     void TestInns() {
         std::set<std::string> ids;
         std::set<std::uint32_t> markers;
@@ -327,6 +363,7 @@ int RunRestTests() {
     TestStatsOnce();
     TestCureState();
     TestEnergy();
+    TestBoon();
     TestInns();
     TestRestTrips();
     TestRecipePick();

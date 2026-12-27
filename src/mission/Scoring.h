@@ -96,6 +96,8 @@ namespace nffa::mission {
         float drainScale = 1.0f;                                            // 0 = nobody ever tires
         float regenPerDay = 25.0f;  // percent per game day at home
         float leaveDays = 5.0f;     // how long someone who ran out stays away
+        std::array<float, 3> boonPercent{ 30.0f, 40.0f, 50.0f };  // off energy costs after a Rare, Epic, Legendary trip
+        float boonMissions = 3.0f;                                // how many missions that lasts; 0 = no boon
         bool operator==(const StaminaScoring&) const = default;
     };
     struct Scoring {

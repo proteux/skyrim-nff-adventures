@@ -281,8 +281,11 @@ function threatsHtml(demands, demPreview) {
   return `<div class="threats"><div class="threats-label">Threats</div><div class="threats-list">${items}</div></div>`;
 }
 
-function restPerksHtml() {
-  return `<div class="rest-perks"><span>Full energy for up to 3</span><span>Cures one trait each, with the right food or drink</span></div>`;
+function restPerksHtml(o) {
+  const n = Number(o?.boonMissions) || 0;
+  const boon = Number(o?.boon) > 0
+    ? `<span>${Math.round(o.boon)}% less energy used on ${n === 1 ? 'their next mission' : `their next ${n} missions`}, for the whole team</span>` : '';
+  return `<div class="rest-perks"><span>Full energy for up to 3</span>${boon}<span>Cures one trait each, with the right food or drink</span></div>`;
 }
 
 function contractShapeHtml(o) {

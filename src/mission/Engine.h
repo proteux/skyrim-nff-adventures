@@ -82,6 +82,8 @@ namespace nffa::mission {
             float leaveHours = 0.0f;  // > 0 while on leave: no missions
             float leaveDone = 0.0f;   // share of the leave behind them, 0 to 1
             std::string leaveAt;      // the inn's name, or "home"
+            float boonPercent = 0.0f;  // from an R&R trip
+            int boonMissions = 0;
         };
         EnergyView EnergyOf(std::uint32_t formId) const;
 
@@ -202,8 +204,10 @@ namespace nffa::mission {
         void CompleteRestUnlocked(ActiveMission& m);
         // Why this follower can't go on exceptMission (or a new one); empty when they can.
         std::string MemberBlockUnlocked(std::uint32_t formId, const std::string& exceptMission) const;
-        // Percent of their energy this offer would cost them.
-        float DrainForUnlocked(std::uint32_t formId, const MissionOffer& offer) const;
+        // Percent of their energy this offer would cost them, with the team's best boon.
+        float DrainForUnlocked(std::uint32_t formId, const MissionOffer& offer, float boonPercent) const;
+        // The best R&R boon among them, in percent. One member's is enough for the whole team.
+        float TeamBoonUnlocked(const std::vector<std::uint32_t>& memberIds) const;
         // Recovery at home, ends of leave, and who is at an inn.
         void TickEnergyUnlocked();
         // Ran out as of endedDays. Returns where they went ("" when the leave is already over).

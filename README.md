@@ -85,6 +85,8 @@ Someone who runs out finishes the mission as normal, then takes about five days 
 
 Now and then an **R&R trip** turns up first on the board, and stays for half a day. It costs 1,500 to 4,000 gold and a mission slot, always goes well, and brings up to three followers back at full energy.
 
+They also come back **refreshed**, and look happy: their next three missions use less energy, 30% for a Rare trip, 40% for Epic and 50% for Legendary. One refreshed follower on a team is enough for everyone on it. Boons don't add up: only the best one counts, though each refreshed follower on the team uses up one of their three missions. Another trip starts the three again and keeps the better percentage.
+
 ### Cures
 
 An R&R trip can also rid each follower of one mutation, good or bad. Click **+ cure** under their portrait: it lists what they have told you about, and what each needs. The item is used up. Vampires and werewolves can't be cured.
@@ -119,7 +121,7 @@ Contracts with an Alchemy reward bring back one of these nine recipes each time 
 
 To change which item cures what, edit the `cures` list in `mutations.json` and restart the game. Any food, drink or potion works, also from another mod: `{ "name": "My Tea", "plugin": "SomeMod.esp", "form": "0x000D62", "removes": ["Insomnia"] }`. The log names any row it can't use. Keep a copy: updates replace this file.
 
-To change how fast followers tire, edit `stamina` in `scoring.json`. `drainScale` 0 turns energy off.
+To change how fast followers tire, edit `stamina` in `scoring.json`. `drainScale` 0 turns energy off. `boonPercent` and `boonMissions` set what an R&R trip gives.
 
 ## Settings
 

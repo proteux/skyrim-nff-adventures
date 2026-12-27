@@ -68,6 +68,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/Travel.cpp
         src/game/Depart.cpp
         src/game/Vacation.cpp
+        src/game/Mood.cpp
         src/game/Rewards.cpp
         src/game/CritLootName.cpp
         src/game/BoardTalk.cpp

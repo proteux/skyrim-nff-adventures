@@ -315,6 +315,8 @@ namespace nffa::ui {
             row["leaveHours"] = e.leaveHours;
             row["leaveDone"] = e.leaveDone;
             row["leaveAt"] = e.leaveAt;
+            row["boon"] = e.boonPercent;
+            row["boonMissions"] = e.boonMissions;
         }
 
         // What the page needs to show a contract as an R&R trip. Nothing for the others.
@@ -323,6 +325,9 @@ namespace nffa::ui {
                 row["restId"] = restId;
                 row["place"] = trip->place;
                 row["joke"] = trip->joke;
+                const auto cfg = mission::CurrentScoring();
+                row["boon"] = mission::TripBoon(trip->rarity, cfg->stamina);
+                row["boonMissions"] = static_cast<int>(cfg->stamina.boonMissions);
             }
         }
 

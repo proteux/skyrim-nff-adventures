@@ -184,7 +184,10 @@ function renderChance() {
   const dem = demandChipsHtml(p.demands || [], p.requirement);
   const consPower = Number(p.consumablePower || 0);
   const supplies = consPower > 0 ? factRowHtml('Supplies', `+${Math.round(consPower)}`) : '';
-  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${supplies}`;
+  const boon = Number(p.energyBoon) > 0
+    ? factRowHtml('Refreshed', `\u2212${Math.round(p.energyBoon)}% energy`,
+      'Someone on this team is back from an R&R trip, so the mission costs everyone less energy. Only the best boon counts', 'enough') : '';
+  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${supplies}${boon}`;
   bindStagingDemandClicks(facts);
 }
 

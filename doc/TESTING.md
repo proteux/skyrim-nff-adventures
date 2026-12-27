@@ -161,6 +161,10 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 
 ### R&R trips and cures
 
+- [ ] Finish a trip: everyone who went smiles (log: `Mood: … is happy`), and their roster card reads **Refreshed · 3 left**. Still so after save → reload, after changing cells, and after talking to them: their lips still move
+- [ ] Stage one of them with two others: all three costs drop by the trip's percentage, and Dispatch takes what staging showed. Two boons on one team: only the higher counts, and both go down by one
+- [ ] Cancel before Dispatch keeps the boon as it was. After the third mission the smile and the label are gone
+- [ ] A refreshed follower with a Magic Tattoos mood keeps the tattoo's expression
 - [ ] Post R&R trip: the card is first on the board. Cancel, recall and complete one: gold and packed cures are right each time
 - [ ] **+ cure** lists only what they have told you about. What you don't carry is greyed, with a hint
 - [ ] Cure one each of overlay, hair, eyes, body, limp (`getav speedmult` before and after), Haunted, cursed trophy and boon. Reload and take a booth photo after each

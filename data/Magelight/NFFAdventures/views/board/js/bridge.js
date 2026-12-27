@@ -47,6 +47,8 @@ window.__nffa = {
       f.leaveHours = u.leaveHours;
       f.leaveDone = u.leaveDone;
       f.leaveAt = u.leaveAt;
+      f.boon = u.boon;
+      f.boonMissions = u.boonMissions;
     });
     patchActiveTimers();
     // Soft patch only — full renderRoster on every tick restarts vital bar DOM (and used to

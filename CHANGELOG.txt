@@ -1,3 +1,10 @@
+Version: 0.62.0
+New: Followers come back from an R&R trip refreshed: their next 3 missions use less energy, 30% for a Rare trip, 40% for Epic and 50% for Legendary. One refreshed follower is enough for the whole team. Boons don't add up, only the best one counts
+New: Refreshed followers look happy until it wears off
+New: The roster shows who is refreshed and for how many missions, and staging shows the saving
+New: boonPercent and boonMissions in scoring.json change how strong it is and how long it lasts
+Fix: Pack a cure on an R&R trip was always empty, even with the right item in your bags
+
 Version: 0.61.6
 Change: Roster cards list Health, Magicka, Stamina, in the same order as your own bars
 Change: The energy bar on a roster card is now above the tabs, so it shows on all of them

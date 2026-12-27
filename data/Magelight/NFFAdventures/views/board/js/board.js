@@ -53,7 +53,7 @@ function fillOfferCard(el, o) {
       <h3><span class="stem">${esc(parts.stem || o.title)}</span></h3>
       ${o.restId ? `<p class="joke">${esc(o.joke || '')}</p>
       ${costEffortHtml(o)}
-      ${restPerksHtml()}` : `<div class="diff-row">
+      ${restPerksHtml(o)}` : `<div class="diff-row">
         <span class="shape-l">Difficulty</span>
         ${starCell(o.difficulty, 'Raises requirement, duration, and Adventure XP')}
       </div>

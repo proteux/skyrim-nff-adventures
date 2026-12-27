@@ -125,6 +125,7 @@
 .card .meta-line [data-location] { color: var(--frost); }
 .card .vital.energy .bar span { background: linear-gradient(90deg, var(--ember-dim), var(--ember)); }
 .card .vital.energy { cursor: help; }
+.card .vital.energy.boon .k { color: var(--ok-text); }
 .card .vital.energy.away .v { color: var(--ember); }
 .card .vital.energy.low .v { color: var(--bad); }
 .card .vital.energy.low .bar span { background: var(--bad); }
