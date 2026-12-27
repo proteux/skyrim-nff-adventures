@@ -45,6 +45,7 @@ window.__nffa = {
       if ('location' in u) f.location = u.location;
       f.energy = u.energy;
       f.leaveHours = u.leaveHours;
+      f.leaveDone = u.leaveDone;
       f.leaveAt = u.leaveAt;
     });
     patchActiveTimers();

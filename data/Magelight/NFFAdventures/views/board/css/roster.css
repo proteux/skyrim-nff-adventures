@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   /* Fixed footprint so switching General/Skills/Equipment does not resize the row */
-  height: 380px;
+  height: 410px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background:
@@ -123,9 +123,9 @@
 .card .meta-line .power.up strong { color: var(--ok); }
 .card .meta-line .power.down strong { color: var(--bad); }
 .card .meta-line [data-location] { color: var(--frost); }
-.card .meta-line [data-leave] { color: var(--ember); }
-.card .meta-line [data-leave][hidden] { display: none; }
 .card .vital.energy .bar span { background: linear-gradient(90deg, var(--ember-dim), var(--ember)); }
+.card .vital.energy { cursor: help; }
+.card .vital.energy.away .v { color: var(--ember); }
 .card .vital.energy.low .v { color: var(--bad); }
 .card .vital.energy.low .bar span { background: var(--bad); }
 .card .vital.level .bar span {

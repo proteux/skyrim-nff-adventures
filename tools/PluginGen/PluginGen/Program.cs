@@ -419,8 +419,8 @@ var inviteLetter = skyrimMod.Books.First(b => b.FormKey == SkyrimForm(0x05224A))
 inviteLetter.EditorID = "nffa_InviteLetter";
 inviteLetter.Name = "Letter from Sera Halden";
 inviteLetter.VirtualMachineAdapter = null;
-inviteLetter.BookText = string.Join("\n",
-    "<font face='$HandwrittenFont'>To the one everybody seems to be following,",
+inviteLetter.BookText = GuildSeal() + string.Join("\n",
+    "<font face='$HandwrittenFont' size='20'>To the one everybody seems to be following,",
     "",
     "Word is you've a home of your own now, and more companions than you can take into one fight. That's good steel sitting by the fire.",
     "",
@@ -1392,6 +1392,11 @@ ConditionFloat InFaction(FormKey faction)
 // Our own cures for R&R trips, one per "cures" row with a recipe in mutations.json. Five records per slot, at
 // 0x8D0 + 5*slot: effect, item, cooking recipe, note, known (0x8D0-0x91F are kept for 16 slots). Slots are in
 // saves, and src/mutation/Cures.h derives the same ids: change neither. A bad row stops the build.
+// The guild's seal, stamped in the top right corner of a page. Made by tools/gen_book_seal.py; books
+// load PNGs, not DDS. The text goes straight after it: a line break there would leave an empty line.
+static string GuildSeal() =>
+    "<p align='right'><img src='img://Textures/Interface/Books/NFFAdventures/Seal.png' height='100' width='100'></p>";
+
 void AddCures()
 {
     var path = args.Length > 1
@@ -1478,14 +1483,16 @@ void AddCures()
         note.Description = null;
         note.VirtualMachineAdapter = null;
         note.Value = 0;
-        note.BookText = string.Join("\n",
+        // Sized to fit one page (about 500 high); anything more turns to a second one.
+        const string gap = "<font size='9'> </font>";
+        note.BookText = GuildSeal() + string.Join("\n",
         [
-            $"<font face='$HandwrittenFont'>{name}",
-            "",
+            $"<font face='$HandwrittenFont' size='18'>{name}",
+            gap,
             .. lines,
-            "",
+            gap,
             "Cook it slowly in any cooking pot.",
-            "",
+            gap,
             $"Good for {helps}. It wants rest to work: pack it when you send someone on an R&R trip.</font>",
         ]);
 

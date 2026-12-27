@@ -1,3 +1,15 @@
+Version: 0.61.6
+Change: Roster cards list Health, Magicka, Stamina, in the same order as your own bars
+Change: The energy bar on a roster card is now above the tabs, so it shows on all of them
+Change: The guild seal on recipe notes is now a dark red stamp in the top right corner, and Sera's invitation has it too
+Fix: The end of a recipe note was pushed onto a second page
+
+Version: 0.61.5
+New: Recipe notes carry the Adventurer's Guild seal
+
+Version: 0.61.4
+Change: On the roster, the energy bar now counts down the time left while someone is on leave, and hovering over it explains how energy works
+
 Version: 0.61.3
 Fix: Followers on leave ran off to their NFF home instead of staying at their inn
 

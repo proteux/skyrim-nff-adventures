@@ -154,6 +154,7 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Bring stuck followers to me (Config) and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
 - [ ] Sleep past the end of a mission and of the leave after it in one go
 - [ ] Energy goes up at home, and not while in the party. Recall a mission early: costs only part, never leave
+- [ ] Roster card of someone on leave: the energy row above the tabs reads **On leave** with the time left, the bar fills as days pass, and hovering explains energy. It goes back to **Energy 100%** when leave ends
 - [ ] Sera runs out: she stays where she lives and hauls can still be claimed
 - [ ] `drainScale` 0 in `scoring.json`: missions cost nothing
 - [ ] Load a save from before 0.61.0: everyone at 100%, nothing else changed
@@ -165,6 +166,7 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Cure one each of overlay, hair, eyes, body, limp (`getav speedmult` before and after), Haunted, cursed trophy and boon. Reload and take a booth photo after each
 - [ ] Limp on a werewolf follower: `getav speedmult` is the same before and after a beast form. Stats are now applied once, so one that the change of race wipes would not come back
 - [ ] Win an Alchemy contract: the haul has one new recipe note, and the report lists it. A failed or recalled one gives none
+- [ ] Read a recipe note: the guild seal is stamped in the top right corner, and all the text fits on one page, down to "R&R trip". Longest: Forget-Me Draught. Sera's invitation (new game) has the seal too, on two pages
 - [ ] The recipe isn't at the cooking pot before that, and is after, also with the note dropped and after a reload. An older save hides it again
 - [ ] Sell the rest with a note still in the chest: you get the note
 - [ ] Cook all 9 (console: set their `nffa_` globals to 1)

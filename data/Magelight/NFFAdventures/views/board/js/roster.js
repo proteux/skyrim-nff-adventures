@@ -20,29 +20,26 @@ function leaveText(f) {
   return `${place}, ${formatHours(Math.max(1, f.leaveHours))} left`;
 }
 
-const ENERGY_TITLE = 'Missions use up energy; more Stamina makes it last. It comes back at home, or all at once on an R&R trip. At 0% they finish the mission and take leave';
+const ENERGY_TITLE = 'Energy is used to go on missions, and recovers automatically while they stay at home. More Stamina makes it last longer. If it runs out, they finish the mission and take leave';
 
-function energyHtml(f) {
-  return `<div class="vital energy" title="${ENERGY_TITLE}" data-energy>
-    <span class="k">Energy</span><span class="v"></span><div class="bar"><span></span></div>
+function energyHtml() {
+  return `<div class="vital energy" data-energy>
+    <span class="k"></span><span class="v"></span><div class="bar"><span></span></div>
   </div>`;
 }
 
+// On leave, the row counts down to their return instead and the bar fills as they rest.
 function patchEnergy(card, f) {
-  const pct = Math.max(0, Math.min(100, Math.round(f.energy ?? 100)));
   const node = card.querySelector('[data-energy]');
-  if (node) {
-    node.classList.toggle('low', pct < 40);
-    node.querySelector('.v').textContent = pct + '%';
-    node.querySelector('.bar span').style.width = pct + '%';
-  }
-  const leave = card.querySelector('[data-leave]');
-  if (leave) {
-    leave.hidden = !(Number(f.leaveHours) > 0);
-    // Where they are is next to it already.
-    leave.textContent = leave.hidden ? '' : `Leave ${formatHours(Math.max(1, f.leaveHours))}`;
-    leave.title = leave.hidden ? '' : `Worn out. ${leaveText(f)}`;
-  }
+  if (!node) return;
+  const away = Number(f.leaveHours) > 0;
+  const pct = Math.max(0, Math.min(100, Math.round(away ? (f.leaveDone || 0) * 100 : f.energy ?? 100)));
+  node.classList.toggle('low', !away && pct < 40);
+  node.classList.toggle('away', away);
+  node.title = away ? `Worn out and on leave. ${leaveText(f)}, then back at full energy.\n${ENERGY_TITLE}` : ENERGY_TITLE;
+  node.querySelector('.k').textContent = away ? 'On leave' : 'Energy';
+  node.querySelector('.v').textContent = away ? `${formatHours(Math.max(1, f.leaveHours))} left` : pct + '%';
+  node.querySelector('.bar span').style.width = pct + '%';
 }
 
 // Runs on every tick. Touches only live fields, so cards are not rebuilt while being read.
@@ -366,8 +363,8 @@ function vitalsHtml(f) {
   const peak = Math.max(h, s, m);
   const rows = [
     ['health', 'Health', h],
-    ['stamina', 'Stamina', s],
     ['magicka', 'Magicka', m],
+    ['stamina', 'Stamina', s],
   ];
   return `<div class="vitals">${rows.map(([cls, label, v]) => {
     return `<div class="vital ${cls}">
@@ -528,9 +525,9 @@ function fillRosterCard(el, f) {
         <span>Lv <strong>${f.level}</strong></span>
         ${powerHtml(f)}
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
-        <span data-leave hidden></span>
         ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>
+      ${energyHtml()}
       <div class="card-tabs" role="tablist">
         <button type="button" class="card-tab${tab === 'general' ? ' on' : ''}" data-ctab="general">General</button>
         <button type="button" class="card-tab${tab === 'skills' ? ' on' : ''}" data-ctab="skills">${focusCapped(f) ? `<span class="cap-alert" title="${esc(CAP_TITLE)}" aria-label="Focus skill at training cap">⚠</span>` : ''}Skills</button>
@@ -544,7 +541,6 @@ function fillRosterCard(el, f) {
         </div>
         <div class="general-main">
           ${rosterLevelMeterHtml(f)}
-          ${energyHtml(f)}
           <div class="families">
             ${FAMILY_KEYS.map(k => {
               const on = specialty === k ? ' on' : '';

@@ -30,7 +30,8 @@ case "$TARGET" in
       "$DATA/SKSE/Plugins/NFFAdventuresPortrait.ini" \
       "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
       "$DATA/Scripts/NFFAdventures.pex" "$DATA/Scripts/nffa_"*.pex
-    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT" "$DATA/meshes/NFFAdventures" "$DATA/textures/NFFAdv_Sera"
+    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT" "$DATA/meshes/NFFAdventures" "$DATA/textures/NFFAdv_Sera" \
+      "$DATA/textures/Interface/Books/NFFAdventures"
     rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
     # Keep player portraits/dossiers; only strip shipped views + assets.
     rm -rf "$DATA/Magelight/NFFAdventures/views" "$DATA/Magelight/NFFAdventures/assets"
@@ -176,6 +177,10 @@ touch "$DIST/Magelight/NFFAdventures/dossiers/.gitkeep"
 mkdir -p "$DIST/meshes/NFFAdventures" "$DIST/textures/NFFAdv_Sera"
 cp -a "$ROOT/data/meshes/NFFAdventures/." "$DIST/meshes/NFFAdventures/"
 cp -a "$ROOT/data/textures/NFFAdv_Sera/." "$DIST/textures/NFFAdv_Sera/"
+
+# The guild seal printed on recipe notes (tools/gen_book_seal.py).
+mkdir -p "$DIST/textures/Interface/Books/NFFAdventures"
+cp -a "$ROOT/data/textures/Interface/Books/NFFAdventures/." "$DIST/textures/Interface/Books/NFFAdventures/"
 
 # NFFA wash overlay DDS (FelTouched etc.)
 WASH_SRC="$ROOT/data/textures/actors/character/overlays/NFFA"

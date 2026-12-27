@@ -313,6 +313,7 @@ namespace nffa::ui {
             const auto e = mission::Engine::Get().EnergyOf(id);
             row["energy"] = e.value;
             row["leaveHours"] = e.leaveHours;
+            row["leaveDone"] = e.leaveDone;
             row["leaveAt"] = e.leaveAt;
         }
 

@@ -80,6 +80,7 @@ namespace nffa::mission {
         struct EnergyView {
             float value = kFullEnergy;
             float leaveHours = 0.0f;  // > 0 while on leave: no missions
+            float leaveDone = 0.0f;   // share of the leave behind them, 0 to 1
             std::string leaveAt;      // the inn's name, or "home"
         };
         EnergyView EnergyOf(std::uint32_t formId) const;

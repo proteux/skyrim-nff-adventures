@@ -1176,6 +1176,8 @@ namespace nffa::mission {
         view.value = it->second.value;
         if (it->second.OnLeave(now)) {
             view.leaveHours = (it->second.leaveUntil - now) * 24.0f;
+            const float total = std::max(CurrentScoring()->stamina.leaveDays * 24.0f, 1.0f);
+            view.leaveDone = std::clamp(1.0f - view.leaveHours / total, 0.0f, 1.0f);
             const auto* inn = FindInn(it->second.inn);
             view.leaveAt = inn ? inn->name : "home";
         }
