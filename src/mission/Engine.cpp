@@ -2548,7 +2548,7 @@ namespace nffa::mission {
     }
 
     void Engine::SyncTalkTrackUnlocked() {
-        game::SyncWantsWordFaction(mutations_, starterNpcId_);
+        game::SyncWantsWordFaction(mutations_);
         game::NotifyTalkFollowers("SyncFromNative");
     }
 
