@@ -38,6 +38,14 @@ namespace nffa::game {
             return marker && !marker->IsDeleted() ? marker : nullptr;
         }
 
+        // NFF's home quest is steering them instead of ours.
+        bool HeadingHome(const RE::Actor* actor) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            const auto* home = data ? data->LookupForm<RE::TESQuest>(kNffHomeQuest, kNffEsp) : nullptr;
+            const auto* pack = actor->GetCurrentPackage();
+            return home && pack && pack->ownerQuest == home;
+        }
+
         RE::BGSKeyword* InnLink() { return RE::TESForm::LookupByID<RE::BGSKeyword>(kLinkCustom02); }
 
         // Papyrus, because CommonLib's ForceRefTo(nullptr) doesn't clear. The slot empties a little later.
@@ -157,6 +165,12 @@ namespace nffa::game {
                 continue;
             }
             next = now + kStrayCheck;
+            // A save can keep the quest order from when NFF's home quest ranked above ours. Emptying the slot
+            // makes the next tick fill it again.
+            if (const auto slot = slotOf.find(id); slot != slotOf.end() && HeadingHome(actor)) {
+                logger::info("Leave: NFF is sending {:08X} home, checking them in again", id);
+                ClearSlot(quest, slot->second, actor);
+            }
             const auto* player = RE::PlayerCharacter::GetSingleton();
             const auto* cell = actor->GetParentCell();
             const auto* innCell = marker->GetParentCell();

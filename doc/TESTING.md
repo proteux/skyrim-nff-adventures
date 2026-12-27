@@ -146,7 +146,7 @@ The Send window says "Can dual wield" for followers whose combat style allows it
 
 Debug builds: pick followers on the Roster, then History → Debug → **Energy and R&R**. The log lines start with `Leave:`.
 
-- [ ] **First, one follower:** Wear out. They turn up at the inn the board names, dressed, and sit, eat and wander there. Still there after 2 days of waiting, after save → reload, and after leaving and re-entering the inn. This is the main unknown, because NFF also wants them home
+- [ ] **First, one follower:** Wear out. They turn up at the inn the board names, dressed, and sit, eat and wander there. Still there after 2 days of waiting, after save → reload, and after leaving and re-entering the inn. Use someone with an NFF home: until 0.61.3 they ran off to it. `NFF is sending … home` in the log may show once after loading an older save, but not again and again
 - [ ] Use up someone's energy with a real mission: it pays out as normal, the report says where they went, and after 5 days they are home at 100%
 - [ ] All 18 inns (`Leave: … to <inn>` in the log): nobody is stuck in furniture, behind the bar or in a private room
 - [ ] Recruit someone on leave: they follow normally, stay blocked from missions, and go home when dismissed

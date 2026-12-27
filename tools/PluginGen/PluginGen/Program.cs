@@ -955,7 +955,8 @@ for (uint slot = 0; slot < 8; slot++)
 }
 
 // Leave at an inn: aliases own a Sandbox pack around the inn's marker (filled/cleared by Vacation.cpp, which
-// links each guest to the marker with LinkCustom02). Above NFF's home sandboxes, below bedtime and the depart walk.
+// links each guest to the marker with LinkCustom02). NFF's home quest has priority 98 and wins over anything lower:
+// guests ran off home. Keep this above it, and below the depart walk (100).
 var innPack = (skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0DD837)
     ?? throw new InvalidOperationException("Missing DefaultSandboxLinkCustom02512 (0x0DD837) in Skyrim.esm"))
     .Duplicate(Key(0x8C0));
@@ -968,7 +969,7 @@ var innQuest = new Quest(Key(0x8C1), SkyrimRelease.SkyrimSE)
     EditorID = "nffa_InnQuest",
     Name = "NFF Adventures Leave",
     Flags = Quest.Flag.StartGameEnabled,
-    Priority = 97,
+    Priority = 99,
     NextAliasID = 12,
 };
 innPack.OwnerQuest.SetTo(innQuest.FormKey);

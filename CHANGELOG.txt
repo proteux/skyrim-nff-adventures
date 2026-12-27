@@ -1,3 +1,10 @@
+Version: 0.61.3
+Fix: Followers on leave ran off to their NFF home instead of staying at their inn
+
+Version: 0.61.2
+New: Config has a button that brings stuck followers to you, for anyone who didn't come back from a mission or came back invisible. Followers on a mission or on leave stay where they are
+Change: New picture for the mud spa trip
+
 Version: 0.61.1
 New: Every R&R trip has its own picture on the board
 
