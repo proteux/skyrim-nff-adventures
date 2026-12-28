@@ -2,7 +2,9 @@
 #include "mission/Inns.h"
 #include "mission/Rest.h"
 #include "mission/Stamina.h"
+#include "mutation/Bonds.h"
 #include "mutation/Cures.h"
+#include "mutation/Roll.h"
 #include "mutation/State.h"
 
 #include <algorithm>
@@ -10,6 +12,7 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <random>
 #include <iterator>
 #include <set>
@@ -155,6 +158,26 @@ namespace {
         CHECK(mission::MissionDrain(5, 5, 100.0f, off) == 0.0f);
         e.value = 0.0f;
         CHECK(!mission::SpendEnergy(e, 0.0f, 1.0f));  // no drain never means leave
+        e.value = 10.0f;
+        const auto overdraft = mission::SpendEnergy(e, 45.0f, 1.0f);
+        CHECK(overdraft && *overdraft == 35.0f && e.value == 0.0f);
+        e.value = 45.0f;
+        const auto exact = mission::SpendEnergy(e, 45.0f, 1.0f);
+        CHECK(exact && *exact == 0.0f);
+
+        // Working someone into the ground is never quicker than resting them for the same missions.
+        for (int tier = 1; tier <= 5; ++tier) {
+            for (float stamina : { 100.0f, 200.0f, 300.0f, 500.0f }) {
+                const float drain = mission::MissionDrain(tier, 5, stamina, s);
+                const float atHome = MissionsToEmpty(drain) * drain / s.regenPerDay;
+                mission::Energy worn;
+                std::optional<float> over;
+                while (!(over = mission::SpendEnergy(worn, drain, 0.0f))) {
+                }
+                CHECK(mission::LeaveDays(*over, s) >= atHome - 0.01f);
+            }
+        }
+        CHECK(mission::LeaveDays(0.0f, s) == 4.0f && mission::LeaveDays(1e6f, s) == 8.0f);
 
         // A mission that ended two days ago: they have rested since.
         e = {};
@@ -184,6 +207,74 @@ namespace {
         CHECK(e.OnLeave(30.0f) && !e.OnLeave(31.0f) && !e.Forgettable());
     }
 
+    void TestStrain() {
+        mission::StaminaScoring s;
+        CHECK(mission::Strain(100.0f, s) == 0.0f && mission::Strain(40.0f, s) == 0.0f);
+        CHECK(Near(mission::Strain(39.9f, s), 0.5f, 0.01f) && mission::Strain(0.0f, s) == 1.0f);
+        CHECK(mission::Strain(20.0f, s) == 0.75f);
+        CHECK(mission::StrainInjury(1.0f, s) == 30.0f && mission::StrainChange(0.5f, s) == 15.0f);
+        CHECK(mission::StrainInjury(0.0f, s) == 0.0f);
+        s.tiredBelow = 0.0f;
+        CHECK(mission::Strain(0.0f, s) == 0.0f);
+
+        // Tiredness only ever adds unwelcome mutations, on a success too, and never vampires or werewolves.
+        using mutation::MutId;
+        CHECK(mutation::IsUnwelcomeMut(MutId::Limp) && mutation::IsUnwelcomeMut(MutId::PhobiaFire));
+        CHECK(!mutation::IsUnwelcomeMut(MutId::VampireReal) && !mutation::IsUnwelcomeMut(MutId::SkillQuirkDig));
+        mutation::RollContext ctx;
+        ctx.tier = 5;
+        ctx.success = true;
+        ctx.offerTags = { "undead", "cave" };
+        int rested = 0;
+        int tired = 0;
+        bool failureOnly = false;
+        constexpr int kRolls = 8000;
+        for (std::uint32_t seed = 1; seed <= kRolls; ++seed) {
+            ctx.rngSeed = seed * 7919u;
+            mutation::FollowerState a;
+            ctx.tiredChance = 0.0f;
+            const auto usual = mutation::RollForFollower(a, ctx).applied;
+            mutation::FollowerState b;
+            ctx.tiredChance = 0.3f;
+            const auto worn = mutation::RollForFollower(b, ctx).applied;
+            rested += !usual.empty();
+            tired += !worn.empty();
+            if (!usual.empty()) {
+                CHECK(worn == usual);
+            } else if (!worn.empty()) {
+                CHECK(worn.size() == 1 && mutation::IsUnwelcomeMut(worn[0]));
+                failureOnly |= worn[0] == MutId::PhobiaCaves;
+            }
+        }
+        CHECK(failureOnly);
+        CHECK(std::abs((tired - rested) / static_cast<double>(kRolls - rested) - 0.3) < 0.03);
+        // Config's own chance has the last word.
+        ctx.anyChanceOverride = 0.0f;
+        ctx.tiredChance = 1.0f;
+        mutation::FollowerState none;
+        CHECK(mutation::RollForFollower(none, ctx).applied.empty());
+    }
+
+    void TestTripBonds() {
+        using mutation::RelKind;
+        mutation::Ledger L;
+        auto& rivals = L.EnsureBond("a", "b");
+        rivals.kind = RelKind::Rival;
+        rivals.level = 1;
+        rivals.affinity = -15.0f;
+        auto bump = mutation::WarmBond(L, "a", "b", mission::kRestBond, true, false, false);
+        CHECK(!bump.kindChanged && rivals.kind == RelKind::Rival && rivals.affinity == -5.0f);
+        bump = mutation::WarmBond(L, "b", "a", mission::kRestBond, true, false, false);
+        CHECK(bump.kindChanged && rivals.kind == RelKind::Friend && rivals.affinity == 5.0f);
+        bump = mutation::WarmBond(L, "a", "c", mission::kRestBond, true, false, false);
+        CHECK(bump.kind == RelKind::Friend && L.FindBond("a", "c")->affinity == mission::kRestBond);
+
+        bump = mutation::SparkRomance(L, "a", "c");
+        CHECK(bump.kindChanged && bump.kind == RelKind::Lover && bump.level == 2 && mutation::HasRomance(L, "c"));
+        CHECK(!mutation::SparkRomance(L, "a", "c").kindChanged);
+        CHECK(mutation::SparkRomance(L, "a", "a").kind == RelKind::None);
+    }
+
     void TestBoon() {
         mission::StaminaScoring s;
         CHECK(mission::TripBoon(3, s) == 30.0f && mission::TripBoon(4, s) == 40.0f && mission::TripBoon(5, s) == 50.0f);
@@ -208,6 +299,26 @@ namespace {
         CHECK(e.boonMissions == 0);
         mission::Refresh(e, 3, 9.0f, s);  // a used up one doesn't count
         CHECK(e.Boon() == 30.0f);
+
+        // Three back from one trip and sent out together: one boon a mission, so nine missions in all.
+        mission::Energy a;
+        mission::Energy b;
+        mission::Energy c;
+        mission::Refresh(a, 4, 9.0f, s);
+        mission::Refresh(b, 4, 9.0f, s);
+        mission::Refresh(c, 4, 9.0f, s);
+        std::vector<mission::Energy*> team{ &a, nullptr, &b, &c };
+        int missions = 0;
+        while (auto* giver = mission::BoonGiver(team)) {
+            mission::UseBoon(*giver);
+            if (++missions > 20) {
+                break;
+            }
+        }
+        CHECK(missions == 9);
+        mission::Refresh(a, 3, 9.0f, s);
+        mission::Refresh(b, 5, 9.0f, s);
+        CHECK(mission::BoonGiver(team) == &b);
 
         s.boonMissions = 0.0f;
         e = {};
@@ -264,6 +375,39 @@ namespace {
         }
         CHECK(ids.size() == mission::RestTrips().size());
 
+        for (const auto& t : mission::RestTrips()) {
+            for (const auto* story : t.stories) {
+                const std::string text = story ? story : "";
+                CHECK(text.size() > 20);
+                const auto brace = text.find('{');
+                CHECK(brace == std::string::npos || text.compare(brace, 6, "{name}") == 0);
+                CHECK(brace == std::string::npos || text.find('{', brace + 1) == std::string::npos);
+                for (unsigned char ch : text) {
+                    CHECK(ch < 0x80);
+                }
+            }
+            std::set<std::string> told;
+            for (std::uint32_t seed = 0; seed < 200; ++seed) {
+                const auto story = mission::RestStory(t, { "Lydia" }, seed);
+                CHECK(story.find('{') == std::string::npos);
+                told.insert(story);
+            }
+            CHECK(told.size() == t.stories.size());
+            CHECK(!mission::RestStory(t, {}, 1).empty());
+        }
+        CHECK(mission::FindRestTrip(mission::kSparkTrip));
+
+        // Sleeping a day is six refreshes, not one.
+        CHECK(mission::RefreshesDue(10.0f, 0.0f) == 1 && mission::RefreshesDue(10.0f, 10.0f) == 1);
+        CHECK(mission::RefreshesDue(10.01f, 10.0f) == 1 && mission::RefreshesDue(10.9f, 10.0f) == 6);
+        CHECK(mission::RefreshesDue(9000.0f, 1.0f) <= 1001);
+        int slept = 0;
+        for (std::uint32_t seed = 1; seed <= 6000; ++seed) {
+            slept += mission::RollRestTrip(seed, {}, 6) != nullptr;
+            CHECK(mission::RollRestTrip(seed, {}, 1, mission::kRestDrySpell));  // certain after a dry spell
+        }
+        CHECK(std::abs(slept / 6000.0 - 0.665) < 0.03);
+
         int up = 0;
         std::set<std::string> seen;
         constexpr int kRolls = 12000;
@@ -294,6 +438,11 @@ namespace {
         for (std::uint32_t seed = 0; seed < 50; ++seed) {
             CHECK(mission::PickRecipe(cures, {}, { MutId::Haunted }, seed) == 5);
             CHECK(mission::PickRecipe(cures, { 5 }, { MutId::Haunted }, seed) != 5);
+            auto gifts = cures;
+            gifts[1].removes = { MutId::LuckyCharm, MutId::SkillQuirkDig };
+            // A gift they told you about comes after anything unwelcome, told or not.
+            CHECK(mission::PickRecipe(gifts, {}, { MutId::LuckyCharm }, seed) != 2);
+            CHECK(mission::PickRecipe(gifts, { 5, 7 }, {}, seed) == 2);
             std::vector<int> known;
             for (int slot; (slot = mission::PickRecipe(cures, known, {}, seed + static_cast<std::uint32_t>(known.size()))) >= 0;) {
                 CHECK(std::ranges::find(known, slot) == known.end());
@@ -387,6 +536,8 @@ int RunRestTests() {
     TestLostStats();
     TestCureState();
     TestEnergy();
+    TestStrain();
+    TestTripBonds();
     TestBoon();
     TestInns();
     TestRestTrips();

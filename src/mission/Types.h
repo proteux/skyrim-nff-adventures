@@ -82,6 +82,7 @@ namespace nffa::mission {
         bool portraitRecorded = false;
         std::uint64_t portraitRev = 0;
         std::string leaveAt;    // ran out of energy: the inn's name, or "home"
+        bool injured = false;
         std::string curedOf;    // R&R trip: MutId name
         std::string curedWith;  // ...and the item that did it
     };
@@ -116,6 +117,7 @@ namespace nffa::mission {
         std::vector<std::uint64_t> memberPortraitRevs;
         // Per member, the energy this costs them, fixed at Dispatch. Empty until then, and in older saves.
         std::vector<float> memberDrain;
+        std::vector<float> memberStrain;  // how tired each left (Strain), alongside memberDrain
         float startGameDays = 0.0f;
         float endGameDays = 0.0f;
         // Total length (travel + work). Clock starts when pending clears on Dispatch.

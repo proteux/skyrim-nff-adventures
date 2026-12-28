@@ -147,7 +147,10 @@ The Send window says "Can dual wield" for followers whose combat style allows it
 Debug builds: pick followers on the Roster, then History → Debug → **Energy and R&R**. The log lines start with `Leave:`.
 
 - [ ] **First, one follower:** Wear out. They turn up at the inn the board names, dressed, and sit, eat and wander there. Still there after 2 days of waiting, after save → reload, and after leaving and re-entering the inn. Use someone with an NFF home: until 0.61.3 they ran off to it. `NFF is sending … home` in the log may show once after loading an older save, but not again and again
-- [ ] Use up someone's energy with a real mission: it pays out as normal, the report says where they went, and after 5 days they are home at 100%
+- [ ] Use up someone's energy with a real mission: it pays out as normal, the report says where they went, and after the days staging promised (4 or more) they are home at 100%
+- [ ] **Buy a round:** talk to a guest at an inn: "This round's on me. (50 gold)" is offered, one of four answers shows, 50 gold is gone and the roster shows a day less. Not offered again on that leave, with less than 50 gold, to anyone else, or after a reload; offered again on their next leave
+- [ ] Set energy to 30% and stage them: the well turns yellow and staging says "is tired" with the risk. Send them out a few times (Force success): some come back injured or with an unwelcome mutation. The report shows **Injured**
+- [ ] Hurt and worn out on the same mission: no separate injury, the leave is longer
 - [ ] All 18 inns (`Leave: … to <inn>` in the log): nobody is stuck in furniture, behind the bar or in a private room
 - [ ] Recruit someone on leave: they follow normally, stay blocked from missions, and go home when dismissed
 - [ ] Be in the inn when the leave ends (End all leave): they don't vanish in front of you, and go home after you leave. Someone without an NFF home doesn't appear next to you: they go back to their own routine (`has no NFF home` in the log)
@@ -163,7 +166,10 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 ### R&R trips and cures
 
 - [ ] Finish a trip: everyone who went smiles (log: `Mood: … is happy`), and their roster card reads **Refreshed · 3 left**. Still so after save → reload, after changing cells, and after talking to them: their lips still move
-- [ ] Stage one of them with two others: all three costs drop by the trip's percentage, and Dispatch takes what staging showed. Two boons on one team: only the higher counts, and both go down by one
+- [ ] Stage one of them with two others: all three costs drop by the trip's percentage, and Dispatch takes what staging showed. Two boons on one team: only the higher counts, and only that one goes down
+- [ ] Someone on leave can be staged for a trip, but not for a contract: pick a trip, stage them, pick a contract, and they are dropped. Cancel before Dispatch: they are still at the inn. Dispatch: they walk off and come back at 100%. Recall early: the rest of their leave is still there
+- [ ] The report tells a story with somebody's name in it. History → Debug shows the bonds going up. Two rivals on a trip make up
+- [ ] A notification names the trip when a card is posted. Sleep a day at a time: a trip about every other time
 - [ ] Cancel before Dispatch keeps the boon as it was. After the third mission the smile and the label are gone
 - [ ] A refreshed follower with a Magic Tattoos mood keeps the tattoo's expression
 - [ ] Post R&R trip: the card is first on the board. Cancel, recall and complete one: gold and packed cures are right each time

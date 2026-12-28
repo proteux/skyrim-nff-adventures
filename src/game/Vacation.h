@@ -13,10 +13,14 @@ namespace nffa::game {
     struct InnGuest {
         std::uint32_t actorId = 0;
         const mission::Inn* inn = nullptr;
+        bool wantsRound = false;
     };
 
     // The inn the player is in, or nullptr.
     const mission::Inn* PlayerInn();
+
+    // Whether their dialogue offers to buy them a round (nffa_InnGuestFac).
+    void SetWantsRound(RE::Actor* actor, bool on);
 
     // Moves a follower to an inn and gives them the sandbox package that keeps them there (NFF's home package
     // would walk them home). False, with nothing done, when it can't: no free slot, or the marker is missing.

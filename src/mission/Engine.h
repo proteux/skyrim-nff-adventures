@@ -4,11 +4,13 @@
 #include "mission/Stamina.h"
 #include "mission/Types.h"
 #include "model/FormRef.h"
+#include "mutation/Bonds.h"
 #include "mutation/State.h"
 #include "stats/Stats.h"
 
 #include <mutex>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -79,6 +81,7 @@ namespace nffa::mission {
         // Energy: missions use it up, rest at home brings it back. Out of it, they take leave at an inn.
         struct EnergyView {
             float value = kFullEnergy;
+            bool tired = false;       // too little to go on a mission without more risk
             float leaveHours = 0.0f;  // > 0 while on leave: no missions
             float leaveDone = 0.0f;   // share of the leave behind them, 0 to 1
             std::string leaveAt;      // the inn's name, or "home"
@@ -86,6 +89,9 @@ namespace nffa::mission {
             int boonMissions = 0;
         };
         EnergyView EnergyOf(std::uint32_t formId) const;
+
+        // Someone on leave at an inn gets a drink from the player: one day less leave, once per leave.
+        bool BuyRound(RE::Actor* guest);
 
         // Alchemy contracts bring back a cure recipe until they are all known.
         bool RecipesMissing() const;
@@ -200,18 +206,29 @@ namespace nffa::mission {
         ActiveMission* FindActiveUnlocked(const std::string& id);
         // forced: debug completion; kept on record but left out of the stat counters.
         void CompleteMissionUnlocked(ActiveMission& m, bool success, bool forced = false);
-        // R&R trips always go well: energy back, one cure each, no loot, XP or mutations.
+        // R&R trips always go well: energy back, one cure each, closer friends, no loot, XP or mutations.
         void CompleteRestUnlocked(ActiveMission& m);
-        // Why this follower can't go on exceptMission (or a new one); empty when they can.
-        std::string MemberBlockUnlocked(std::uint32_t formId, const std::string& exceptMission) const;
+        // Why this follower can't go on exceptMission (or a new one); empty when they can. onTrip: it is an R&R
+        // trip, which also takes people who are on leave.
+        std::string MemberBlockUnlocked(std::uint32_t formId, const std::string& exceptMission, bool onTrip) const;
+        bool AwayUnlocked(std::uint32_t formId) const;  // on a dispatched mission or trip
+        // Whether these two could fall for each other.
+        bool RomanceOkUnlocked(RE::Actor* a, RE::Actor* b, const std::string& keyA, const std::string& keyB);
+        // History, rings and vows after a bond changed. record is the mission's; trips have none.
+        void AfterBondUnlocked(RE::Actor* a, RE::Actor* b, const std::string& keyA, const std::string& keyB,
+            const mutation::BondBumpResult& bump, mutation::RelKind kindBefore, const std::string& title, bool success,
+            std::mt19937& rng, stats::MissionRecord* record);
+        // Everyone on a trip gets closer. Returns a hint for the report that names nobody; may be empty.
+        std::string WarmBondsUnlocked(const ActiveMission& m, const std::vector<std::string>& keys, std::mt19937& rng);
         // Percent of their energy this offer would cost them, with the team's best boon.
         float DrainForUnlocked(std::uint32_t formId, const MissionOffer& offer, float boonPercent) const;
         // The best R&R boon among them, in percent. One member's is enough for the whole team.
         float TeamBoonUnlocked(const std::vector<std::uint32_t>& memberIds) const;
         // Recovery at home, ends of leave, and who is at an inn.
         void TickEnergyUnlocked();
-        // Ran out as of endedDays. Returns where they went ("" when the leave is already over).
-        std::string BeginLeaveUnlocked(std::uint32_t formId, const std::string& key, Energy& energy, float endedDays);
+        // Ran out as of endedDays, for this many days. Returns where they went ("" when the leave is already over).
+        std::string BeginLeaveUnlocked(std::uint32_t formId, const std::string& key, Energy& energy, float endedDays,
+            float days);
         void EndLeaveUnlocked(const std::string& key, Energy& energy);
         void PostRestUnlocked();  // the R&R card, first on the board while it is up
         void SyncRecipesUnlocked();
@@ -283,6 +300,7 @@ namespace nffa::mission {
         // The R&R card: its trip and how long it stays. Outlives the 4-hour refresh. Empty = none up.
         std::string restTrip_;
         float restUntilDays_ = 0.0f;
+        int restMisses_ = 0;  // board refreshes since the last card
         std::vector<int> recipesFound_;  // CureDef::recipeSlot
         std::unordered_map<std::string, Energy> energyByKey_;  // ActorKey; missing = fully rested
         std::uint32_t nextMissionSeq_ = 1;

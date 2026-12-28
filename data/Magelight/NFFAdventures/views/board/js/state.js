@@ -138,6 +138,8 @@ function selectedOffer() {
 function canStageFollower(f) {
   if (!f) return false;
   if (f.status === 'Available') return true;
+  // An R&R trip also takes people who are on leave.
+  if (f.status === 'Vacation' && selectedOffer()?.restId) return true;
   if (!state.editMissionId) return false;
   if (state.members.includes(f.formId)) return true;
   const m = editingPending();

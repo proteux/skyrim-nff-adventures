@@ -416,6 +416,7 @@ namespace nffa::mission {
             energyByKey_.clear();
             restTrip_.clear();
             restUntilDays_ = 0.0f;
+            restMisses_ = 0;
             recipesFound_.clear();
             SyncRecipesUnlocked();
             portraitScope_.clear();
@@ -517,6 +518,7 @@ namespace nffa::mission {
         if (!force && now < nextRefreshDays_ && !offers_.empty()) {
             return;
         }
+        const int refreshes = RefreshesDue(now, nextRefreshDays_);
         poolSeed_ = static_cast<std::uint32_t>(now * 1000.0f) ^ static_cast<std::uint32_t>(successes_ * 97);
         if (poolSeed_ == 0) {
             poolSeed_ = 1;
@@ -527,16 +529,20 @@ namespace nffa::mission {
         }
         takenOffers_.clear();
         offers_ = BuildPool(orderRank_, poolSeed_);
-        nextRefreshDays_ = now + (4.0f / 24.0f);
+        nextRefreshDays_ = now + kRefreshDays;
         if (restTrip_.empty() && successes_ > 0) {
             std::vector<std::string> running;
             for (const auto& m : active_) {
                 running.push_back(m.restId);
             }
-            if (const auto* trip = RollRestTrip(poolSeed_, running)) {
+            if (const auto* trip = RollRestTrip(poolSeed_, running, refreshes, restMisses_)) {
+                logger::info("R&R card: {} (after {} refreshes without one)", trip->id, restMisses_ + refreshes - 1);
                 restTrip_ = trip->id;
                 restUntilDays_ = now + kRestOfferDays;
-                logger::info("R&R card: {}", trip->id);
+                restMisses_ = 0;
+                Notify(std::format("R&R trip on the board for half a day: {}", trip->title));
+            } else {
+                restMisses_ += refreshes;
             }
         }
         PostRestUnlocked();
@@ -726,6 +732,7 @@ namespace nffa::mission {
         auto arr = nlohmann::json::array();
         const auto now = NowDays();
         const float teamBoon = TeamBoonUnlocked(memberIds);
+        const auto cfg = CurrentScoring();
         for (auto* actor : game::EnumerateStoredFollowers()) {
             if (!actor) {
                 continue;
@@ -766,10 +773,17 @@ namespace nffa::mission {
                         { "level", std::max(1, edge->level) }, { "bonus", bonus } });
                 }
             }
+            const float drain = DrainForUnlocked(id, offer, std::max(teamBoon, TeamBoonUnlocked({ id })));
+            const auto rested = energyByKey_.find(key);
+            const float energy = rested != energyByKey_.end() ? rested->second.value : kFullEnergy;
+            const float strain = drain > 0.0f ? Strain(energy, cfg->stamina) : 0.0f;
             arr.push_back({ { "formId", id }, { "traitMult", mutation::MemberPowerFactor(mod) },
                 { "traits", std::move(traits) }, { "traitsCapped", mod.capped },
                 { "bondMult", mutation::BondMultiplier(bondBonus) }, { "bonds", std::move(bonds) },
-                { "drain", DrainForUnlocked(id, offer, std::max(teamBoon, TeamBoonUnlocked({ id }))) } });
+                { "drain", drain }, { "leaveDays", drain >= energy ? LeaveDays(drain - energy, cfg->stamina) : 0.0f },
+                { "tiredInjury", StrainInjury(strain, cfg->stamina) },
+                // Config's own mutation chance replaces this one too.
+                { "tiredChange", mutationChancePercent_ >= 0 ? 0.0f : StrainChange(strain, cfg->stamina) } });
         }
         return arr;
     }
@@ -1004,7 +1018,7 @@ namespace nffa::mission {
                 return "Mission not available";
             }
             for (auto id : unique) {
-                if (auto why = MemberBlockUnlocked(id, {}); !why.empty()) {
+                if (auto why = MemberBlockUnlocked(id, {}, !offer->restId.empty()); !why.empty()) {
                     return why;
                 }
             }
@@ -1107,7 +1121,7 @@ namespace nffa::mission {
             return "Not a pending mission";
         }
         for (auto id : unique) {
-            if (auto why = MemberBlockUnlocked(id, m->id); !why.empty()) {
+            if (auto why = MemberBlockUnlocked(id, m->id, !m->restId.empty()); !why.empty()) {
                 return why;
             }
         }
@@ -1127,7 +1141,14 @@ namespace nffa::mission {
         return UpdatePendingMissionUnlocked(missionId, memberIds);
     }
 
-    std::string Engine::MemberBlockUnlocked(std::uint32_t formId, const std::string& exceptMission) const {
+    bool Engine::AwayUnlocked(std::uint32_t formId) const {
+        return formId != 0 && std::ranges::any_of(active_, [formId](const ActiveMission& m) {
+            return !m.completed && !m.pending && std::ranges::contains(m.memberFormIds, formId);
+        });
+    }
+
+    std::string Engine::MemberBlockUnlocked(std::uint32_t formId, const std::string& exceptMission,
+        bool onTrip) const {
         auto* a = game::ActorByFormId(formId);
         if (!a || !game::IsNffFollower(a)) {
             return "Invalid follower";
@@ -1141,7 +1162,7 @@ namespace nffa::mission {
             return "A follower is still resting";
         }
         if (const auto it = energyByKey_.find(ActorKeyUnlocked(formId));
-            it != energyByKey_.end() && it->second.OnLeave(now)) {
+            !onTrip && it != energyByKey_.end() && it->second.OnLeave(now)) {
             return "A follower is on leave";
         }
         for (const auto& m : active_) {
@@ -1190,9 +1211,12 @@ namespace nffa::mission {
         view.value = it->second.value;
         view.boonPercent = it->second.Boon();
         view.boonMissions = it->second.boonMissions;
-        if (it->second.OnLeave(now)) {
+        view.tired = Strain(view.value, CurrentScoring()->stamina) > 0.0f;
+        // Out on a trip, the rest of their leave only counts if they are called home early.
+        if (it->second.OnLeave(now) && !AwayUnlocked(formId)) {
             view.leaveHours = (it->second.leaveUntil - now) * 24.0f;
-            const float total = std::max(CurrentScoring()->stamina.leaveDays * 24.0f, 1.0f);
+            const float days = it->second.leaveDays > 0.0f ? it->second.leaveDays : CurrentScoring()->stamina.leaveDays;
+            const float total = std::max(days * 24.0f, 1.0f);
             view.leaveDone = std::clamp(1.0f - view.leaveHours / total, 0.0f, 1.0f);
             const auto* inn = FindInn(it->second.inn);
             view.leaveAt = inn ? inn->name : "home";
@@ -1201,15 +1225,17 @@ namespace nffa::mission {
     }
 
     std::string Engine::BeginLeaveUnlocked(std::uint32_t formId, const std::string& key, Energy& energy,
-        float endedDays) {
+        float endedDays, float days) {
         const float now = NowDays();
         energy.inn.clear();
-        energy.leaveUntil = endedDays + CurrentScoring()->stamina.leaveDays;
+        energy.leaveDays = days;
+        energy.leaveUntil = endedDays + days;
+        energy.round = false;
         CountStat(key, "vacations");
         if (!energy.OnLeave(now)) {
             // Slept through all of it.
             energy.value = kFullEnergy;
-            energy.leaveUntil = 0.0f;
+            energy.leaveUntil = energy.leaveDays = 0.0f;
             return {};
         }
         auto* actor = game::ActorByFormId(formId);
@@ -1240,12 +1266,43 @@ namespace nffa::mission {
 
     void Engine::EndLeaveUnlocked(const std::string& key, Energy& energy) {
         energy.value = kFullEnergy;
-        energy.leaveUntil = 0.0f;
+        energy.leaveUntil = energy.leaveDays = 0.0f;
+        energy.round = false;
         auto* actor = ActorFromKeyUnlocked(key);
         if (const char* name = actor ? actor->GetDisplayFullName() : nullptr; name && name[0]) {
             Notify(std::format("{} is rested and back from leave", name));
         }
         logger::info("Leave: {} is over", key);
+    }
+
+    bool Engine::BuyRound(RE::Actor* guest) {
+        if (!guest) {
+            return false;
+        }
+        std::lock_guard lock(mx_);
+        const auto key = ActorKeyUnlocked(guest->GetFormID());
+        const auto it = energyByKey_.find(key);
+        const float now = NowDays();
+        // Also when a save kept the dialogue option longer than the leave.
+        if (it == energyByKey_.end() || !it->second.OnLeave(now) || it->second.inn.empty() || it->second.round) {
+            game::SetWantsRound(guest, false);
+            return false;
+        }
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player || player->GetGoldAmount() < kRoundGold) {
+            return false;
+        }
+        player->RemoveItem(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), kRoundGold, RE::ITEM_REMOVE_REASON::kRemove,
+            nullptr, nullptr);
+        auto& energy = it->second;
+        energy.round = true;
+        energy.leaveUntil = std::max(now, energy.leaveUntil - kRoundDays);
+        game::SetWantsRound(guest, false);
+        CountStat(key, "roundsBought");
+        logger::info("Leave: a round for {}, now until day {:.2f}", key, energy.leaveUntil);
+        const char* name = guest->GetDisplayFullName();
+        Notify(std::format("{} will be back a day sooner", name && name[0] ? name : "Your follower"));
+        return true;
     }
 
     void Engine::TickEnergyUnlocked() {
@@ -1260,12 +1317,11 @@ namespace nffa::mission {
             }
             const bool inParty = actor && game::IsInPlayerParty(actor);
             const auto id = actor ? actor->GetFormID() : 0u;
-            const bool away = std::ranges::any_of(active_, [id](const ActiveMission& m) {
-                return !m.completed && !m.pending && std::ranges::contains(m.memberFormIds, id);
-            });
+            const bool away = AwayUnlocked(id);
             if (energy.leaveUntil > 0.0f) {
                 energy.updatedDays = now;
-                if (!energy.OnLeave(now)) {
+                // Away means on a trip: that gives them their energy back itself.
+                if (!away && !energy.OnLeave(now)) {
                     EndLeaveUnlocked(key, energy);
                 }
             } else {
@@ -1286,7 +1342,7 @@ namespace nffa::mission {
                     logger::info("Leave: {} has no NFF home, checks out where they are", key);
                 }
             } else if (const auto* inn = FindInn(energy.inn); inn && actor) {
-                guests.push_back({ id, inn });
+                guests.push_back({ id, inn, energy.OnLeave(now) && !energy.round });
             }
         }
         std::erase_if(energyByKey_, [](const auto& row) { return row.second.Forgettable(); });
@@ -1300,14 +1356,14 @@ namespace nffa::mission {
         if (key.empty()) {
             return "Invalid follower";
         }
-        if (auto why = MemberBlockUnlocked(formId, {}); !why.empty()) {
+        if (auto why = MemberBlockUnlocked(formId, {}, false); !why.empty()) {
             return why;
         }
         auto& energy = energyByKey_[key];
         energy.value = std::clamp(percent, 0.0f, kFullEnergy);
         energy.updatedDays = NowDays();
         if (energy.value <= 0.0f) {
-            BeginLeaveUnlocked(formId, key, energy, NowDays());
+            BeginLeaveUnlocked(formId, key, energy, NowDays(), LeaveDays(0.0f, CurrentScoring()->stamina));
         }
         return "ok";
     }
@@ -1617,21 +1673,31 @@ namespace nffa::mission {
             }
             m.memberPortraitRevs.clear();
             m.memberDrain.clear();
+            m.memberStrain.clear();
             if (!m.restId.empty()) {
                 stats::Count(stats_, {}, "restGoldSpent", now, m.goldSpent);
             }
             const auto contract = OfferSnapshotFromActive(m);
             const float boon = TeamBoonUnlocked(m.memberFormIds);
+            std::vector<Energy*> team;
             for (auto id : m.memberFormIds) {
-                m.memberDrain.push_back(DrainForUnlocked(id, contract, boon));
+                const auto key = ActorKeyUnlocked(id);
+                const auto it = energyByKey_.find(key);
+                auto* energy = it != energyByKey_.end() ? &it->second : nullptr;
+                team.push_back(energy);
+                const float drain = DrainForUnlocked(id, contract, boon);
+                const float strain = energy && drain > 0.0f ? Strain(energy->value, CurrentScoring()->stamina) : 0.0f;
+                if (strain > 0.0f) {
+                    CountStat(key, "tiredMissions");
+                }
+                m.memberDrain.push_back(drain);
+                m.memberStrain.push_back(strain);
                 m.memberPortraitRevs.push_back(portrait::LatestRev(portraitRoot, portrait::StemForId(id)));
             }
             // Only a mission that costs energy uses up a boon: not the first one, a trip, or with energy turned off.
             if (boon > 0.0f && !m.firstMission && m.restId.empty() && CurrentScoring()->stamina.drainScale > 0.0f) {
-                for (auto id : m.memberFormIds) {
-                    if (const auto it = energyByKey_.find(ActorKeyUnlocked(id)); it != energyByKey_.end()) {
-                        UseBoon(it->second);
-                    }
+                if (auto* giver = BoonGiver(team)) {
+                    UseBoon(*giver);
                 }
                 stats::Count(stats_, {}, "boonMissions", now);
                 logger::info("Boon: {} costs {:.0f}% less energy", m.id, boon);
@@ -1680,6 +1746,97 @@ namespace nffa::mission {
         return "ok";
     }
 
+    bool Engine::RomanceOkUnlocked(RE::Actor* a, RE::Actor* b, const std::string& keyA, const std::string& keyB) {
+        // Attraction: opposite/same sex defaults allow both until we read TESNPC sex.
+        if (!a || !b) {
+            return true;
+        }
+        const auto likes = [](const mutation::FollowerState& st, RE::Actor* other) {
+            const auto sex = other->GetActorBase() ? other->GetActorBase()->GetSex() : RE::SEX::kNone;
+            return sex == RE::SEX::kMale ? st.attractionToMen : sex == RE::SEX::kFemale ? st.attractionToWomen : true;
+        };
+        return likes(mutations_.Ensure(keyA), b) && likes(mutations_.Ensure(keyB), a);
+    }
+
+    void Engine::AfterBondUnlocked(RE::Actor* a, RE::Actor* b, const std::string& keyA, const std::string& keyB,
+        const mutation::BondBumpResult& bump, mutation::RelKind kindBefore, const std::string& title, bool success,
+        std::mt19937& rng, stats::MissionRecord* record) {
+        if (bump.kindChanged || bump.levelChanged) {
+            if (record) {
+                record->bonds.push_back(
+                    { keyA, keyB, mutation::RelKindName(kindBefore), mutation::RelKindName(bump.kind), bump.level });
+            }
+            const auto nameOf = [](RE::Actor* actor, const std::string& key) {
+                const char* name = actor && actor->GetActorBase() ? actor->GetActorBase()->GetName() : nullptr;
+                return std::string(name ? name : key.c_str());
+            };
+            mutations_.PushHistory({ NowDays(), NowGameTimestamp(), title, success,
+                std::format("{} + {}", nameOf(a, keyA), nameOf(b, keyB)), keyA, "bond",
+                std::format("{} Lv{}", mutation::RelKindName(bump.kind), bump.level) });
+        }
+        if (bump.kindChanged && bump.kind == mutation::RelKind::Married) {
+            mutation::GrantMarriageRings(a, b);
+            for (const auto& key : { keyA, keyB }) {
+                const auto variant = static_cast<std::uint8_t>(rng() & 1u);
+                mutations_.Ensure(key).pendingTalks.push_back(
+                    mutation::PendingTalk{ mutation::TalkKind::Marriage, mutation::MutId::None, variant });
+            }
+        }
+    }
+
+    std::string Engine::WarmBondsUnlocked(const ActiveMission& m, const std::vector<std::string>& keys,
+        std::mt19937& rng) {
+        using mutation::RelKind;
+        struct Pair {
+            std::size_t a = 0;
+            std::size_t b = 0;
+        };
+        std::vector<Pair> pairs;
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            for (std::size_t j = i + 1; j < keys.size(); ++j) {
+                if (!keys[i].empty() && !keys[j].empty()) {
+                    pairs.push_back({ i, j });
+                }
+            }
+        }
+        const auto free = [&](const std::string& key) { return !mutation::HasRomance(mutations_, key); };
+        const auto actor = [&](std::size_t i) { return game::ActorByFormId(m.memberFormIds[i]); };
+
+        bool sparked = false;
+        if (m.restId == kSparkTrip && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < kSparkChance) {
+            std::vector<Pair> willing;
+            std::ranges::copy_if(pairs, std::back_inserter(willing), [&](const Pair& p) {
+                return free(keys[p.a]) && free(keys[p.b]) &&
+                       RomanceOkUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b]);
+            });
+            if (!willing.empty()) {
+                const auto p = willing[rng() % willing.size()];
+                const auto* edge = mutations_.FindBond(keys[p.a], keys[p.b]);
+                const auto before = edge ? edge->kind : RelKind::None;
+                const auto bump = mutation::SparkRomance(mutations_, keys[p.a], keys[p.b]);
+                AfterBondUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b], bump, before, m.title, true, rng, nullptr);
+                stats::Count(stats_, {}, "tripRomances", NowDays());
+                sparked = true;
+            }
+        }
+        bool madeUp = false;
+        bool inLove = false;
+        for (const auto& p : pairs) {
+            const auto* edge = mutations_.FindBond(keys[p.a], keys[p.b]);
+            const auto before = edge ? edge->kind : RelKind::None;
+            const auto bump = mutation::WarmBond(mutations_, keys[p.a], keys[p.b], kRestBond,
+                RomanceOkUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b]), !free(keys[p.a]), !free(keys[p.b]));
+            AfterBondUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b], bump, before, m.title, true, rng, nullptr);
+            madeUp |= before == RelKind::Rival && bump.kindChanged;
+            inLove |= bump.kindChanged && (bump.kind == RelKind::Lover || bump.kind == RelKind::Married);
+        }
+        // Hints only: who feels what is for the player to find out.
+        return sparked ? "Two of them woke up holding hands, and neither has let go yet."
+             : inLove  ? "Two of them took the long way home."
+             : madeUp  ? "Two old rivals came back laughing at the same joke."
+                       : "";
+    }
+
     void Engine::CompleteMissionUnlocked(ActiveMission& m, bool success, bool forced) {
         if (m.completed) {
             return;
@@ -1697,18 +1854,34 @@ namespace nffa::mission {
         std::vector<std::uint32_t> goingHome;
         std::vector<std::string> leaveAt(m.memberFormIds.size());
         const float ended = std::min(NowDays(), m.endGameDays);
+        const auto stamina = CurrentScoring()->stamina;
+        const auto strainOf = [&](std::size_t mi) { return mi < m.memberStrain.size() ? m.memberStrain[mi] : 0.0f; };
+        // Failing hurts; being tired adds to that, and can hurt even when it went well.
+        std::vector<bool> injured(m.memberFormIds.size());
+        const float injuryDays = (12.0f + static_cast<float>(m.tier) * 8.0f) / 24.0f;
+        std::mt19937 injuryRng(static_cast<std::uint32_t>(NowDays() * 10000));
+        std::uniform_real_distribution<float> injuryRoll(0.0f, 1.0f);
         for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
             const auto id = m.memberFormIds[mi];
+            injured[mi] = injuryRoll(injuryRng) < (success ? 0.0f : 0.25f + 0.08f * static_cast<float>(m.tier)) +
+                                                      StrainInjury(strainOf(mi), stamina) / 100.0f;
             const auto key = ActorKeyUnlocked(id);
             const float drain = m.memberDrain.size() == m.memberFormIds.size() ? m.memberDrain[mi] : 0.0f;
+            bool wornOut = false;
             if (!key.empty() && drain > 0.0f) {
                 auto& energy = energyByKey_[key];
-                if (SpendEnergy(energy, drain, ended)) {
-                    leaveAt[mi] = BeginLeaveUnlocked(id, key, energy, ended);
+                if (const auto overdraft = SpendEnergy(energy, drain, ended)) {
+                    wornOut = true;
+                    // Hurt on top of worn out: they get over that at the inn, so it adds to the leave.
+                    leaveAt[mi] = BeginLeaveUnlocked(id, key, energy, ended,
+                        LeaveDays(*overdraft, stamina) + (injured[mi] ? injuryDays : 0.0f));
                     if (!energy.inn.empty()) {
                         continue;
                     }
                 }
+            }
+            if (injured[mi] && !wornOut) {
+                injuries_.push_back({ id, NowDays() + injuryDays });
             }
             goingHome.push_back(id);
         }
@@ -1720,6 +1893,9 @@ namespace nffa::mission {
         auto record = MissionRecordUnlocked(m, success ? stats::kSuccess : stats::kFailure);
         record.forced = forced;
         record.supplies = static_cast<int>(m.consumables.size());
+        for (std::size_t mi = 0; mi < injured.size(); ++mi) {
+            record.members[mi].injured = injured[mi];
+        }
 
         std::vector<std::string> keys;
         keys.reserve(m.memberFormIds.size());
@@ -1752,51 +1928,13 @@ namespace nffa::mission {
                 const bool mentor = std::abs(lvlA - lvlB) >= 10;
                 const float points = mutation::BondPointsForMission(success, mentor);
 
-                auto& sa = mutations_.Ensure(keys[i]);
-                auto& sb = mutations_.Ensure(keys[j]);
-                // Attraction: opposite/same sex defaults allow both until we read TESNPC sex.
-                bool romanceOk = true;
-                if (a && b) {
-                    const auto sexA = a->GetActorBase() ? a->GetActorBase()->GetSex() : RE::SEX::kNone;
-                    const auto sexB = b->GetActorBase() ? b->GetActorBase()->GetSex() : RE::SEX::kNone;
-                    if (sexA == RE::SEX::kMale) {
-                        romanceOk = sb.attractionToMen;
-                    } else if (sexA == RE::SEX::kFemale) {
-                        romanceOk = sb.attractionToWomen;
-                    }
-                    bool okOther = true;
-                    if (sexB == RE::SEX::kMale) {
-                        okOther = sa.attractionToMen;
-                    } else if (sexB == RE::SEX::kFemale) {
-                        okOther = sa.attractionToWomen;
-                    }
-                    romanceOk = romanceOk && okOther;
-                }
+                const bool romanceOk = RomanceOkUnlocked(a, b, keys[i], keys[j]);
                 const bool preferRival = uni(bondRng) < 0.12f;
                 const auto* edge = mutations_.FindBond(keys[i], keys[j]);
                 const auto kindBefore = edge ? edge->kind : mutation::RelKind::None;
-                auto bump = mutation::BumpBond(mutations_, keys[i], keys[j], points, romanceOk,
+                const auto bump = mutation::BumpBond(mutations_, keys[i], keys[j], points, romanceOk,
                     mutation::HasRomance(mutations_, keys[i]), mutation::HasRomance(mutations_, keys[j]), preferRival);
-                if (bump.kindChanged || bump.levelChanged) {
-                    record.bonds.push_back({ keys[i], keys[j], mutation::RelKindName(kindBefore),
-                        mutation::RelKindName(bump.kind), bump.level });
-                    const char* na = a && a->GetActorBase() && a->GetActorBase()->GetName() ? a->GetActorBase()->GetName()
-                                                                                           : keys[i].c_str();
-                    const char* nb = b && b->GetActorBase() && b->GetActorBase()->GetName() ? b->GetActorBase()->GetName()
-                                                                                           : keys[j].c_str();
-                    mutations_.PushHistory({ NowDays(), NowGameTimestamp(), m.title, success,
-                        std::format("{} + {}", na, nb), keys[i], "bond",
-                        std::format("{} Lv{}", mutation::RelKindName(bump.kind), bump.level) });
-                }
-                if (bump.kindChanged && bump.kind == mutation::RelKind::Married) {
-                    mutation::GrantMarriageRings(a, b);
-                    const std::uint8_t varA = static_cast<std::uint8_t>(bondRng() & 1u);
-                    const std::uint8_t varB = static_cast<std::uint8_t>(bondRng() & 1u);
-                    sa.pendingTalks.push_back(
-                        mutation::PendingTalk{ mutation::TalkKind::Marriage, mutation::MutId::None, varA });
-                    sb.pendingTalks.push_back(
-                        mutation::PendingTalk{ mutation::TalkKind::Marriage, mutation::MutId::None, varB });
-                }
+                AfterBondUnlocked(a, b, keys[i], keys[j], bump, kindBefore, m.title, success, bondRng, &record);
             }
         }
         // Third-wheel jealousy: if 3 members and a lover pair exists, nick affinity.
@@ -1831,6 +1969,7 @@ namespace nffa::mission {
             ctx.offerTags = tags;
             ctx.rngSeed = seedBase + static_cast<std::uint32_t>(mi) * 97u;
             ctx.maxMuts = 2;
+            ctx.tiredChance = StrainChange(strainOf(mi), stamina) / 100.0f;
             if (mutationChancePercent_ >= 0) {
                 ctx.anyChanceOverride = static_cast<float>(mutationChancePercent_) / 100.0f;
                 // At 100%, also force the second-mut roll so testing overlays is fast.
@@ -1935,9 +2074,12 @@ namespace nffa::mission {
             mr.name = FollowerDisplayName(id);
             CopyPortraitToReport(mr, m, mi);
             mr.leaveAt = leaveAt[mi];
+            mr.injured = injured[mi];
             if (!mr.leaveAt.empty()) {
                 Notify(mr.leaveAt == "home" ? std::format("{} is worn out and rests at home", mr.name)
                                             : std::format("{} is worn out, on leave at {}", mr.name, mr.leaveAt));
+            } else if (mr.injured && success) {
+                Notify(std::format("{} was too tired and got hurt", mr.name));
             }
             const auto& key = keys[mi];
             if (!key.empty()) {
@@ -2098,15 +2240,6 @@ namespace nffa::mission {
         } else {
             m.loot.clear();
             m.goldLoot = 0;
-            const float restHours = 12.0f + static_cast<float>(m.tier) * 8.0f;
-            std::mt19937 rng(static_cast<std::uint32_t>(NowDays() * 10000));
-            std::uniform_real_distribution<float> dist(0.0f, 1.0f);
-            for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
-                if (dist(rng) < 0.25f + 0.08f * static_cast<float>(m.tier)) {
-                    injuries_.push_back({ m.memberFormIds[mi], NowDays() + restHours / 24.0f });
-                    record.members[mi].injured = true;
-                }
-            }
             Notify(std::format("Mission failed: {}", m.title));
         }
 
@@ -2150,16 +2283,29 @@ namespace nffa::mission {
         report.adventureLevelAfter = orderRank_;
         CopyContractToReport(report, m);
 
+        std::vector<std::string> keys;
+        std::vector<std::string> names;
+        std::vector<std::size_t> talksBefore;
+        std::uint32_t seed = static_cast<std::uint32_t>(m.endGameDays * 1e4f);
+        for (auto id : m.memberFormIds) {
+            keys.push_back(ActorKeyUnlocked(id));
+            names.push_back(FollowerDisplayName(id));
+            talksBefore.push_back(keys.back().empty() ? 0 : mutations_.Ensure(keys.back()).pendingTalks.size());
+            seed = seed * 131u + id;
+        }
+        std::mt19937 rng(seed);
+        const auto hint = WarmBondsUnlocked(m, keys, rng);
+
         const auto cfg = CurrentScoring();
-        int cured = 0;
         for (std::size_t mi = 0; mi < m.memberFormIds.size(); ++mi) {
             const auto id = m.memberFormIds[mi];
             MemberReport mr;
             mr.formId = id;
             mr.name = FollowerDisplayName(id);
             CopyPortraitToReport(mr, m, mi);
-            const auto key = ActorKeyUnlocked(id);
+            const auto& key = keys[mi];
             if (!key.empty()) {
+                mr.wantsTalk = mutations_.Ensure(key).pendingTalks.size() > talksBefore[mi];
                 Refresh(energyByKey_[key], m.rarity, NowDays(), cfg->stamina);
             }
             CountStat(key, "restTrips");
@@ -2170,7 +2316,6 @@ namespace nffa::mission {
                 const auto mut = mutation::MutIdFromName(pack->treatMut);
                 if (st != mutations_.followers.end() &&
                     mutation::CureFollower(game::ActorByFormId(id), st->second, mut)) {
-                    ++cured;
                     mr.curedOf = pack->treatMut;
                     mr.curedWith = pack->name;
                     CountStat(key, "mutationsCured");
@@ -2186,9 +2331,13 @@ namespace nffa::mission {
         m.consumables.clear();
         stats::Count(stats_, {}, "restTrips." + m.restId, NowDays());
 
-        report.summary = cured ? "Rested, and rid of a few things" : "Back at full energy";
-        if (const float boon = TeamBoonUnlocked(m.memberFormIds); boon > 0.0f) {
-            report.summary += std::format(" - {:.0f}% less energy used on their next missions", boon);
+        if (const auto* trip = FindRestTrip(m.restId)) {
+            report.summary = RestStory(*trip, names, rng());
+        }
+        for (const auto& part : { hint, std::string("Everyone is back at full energy.") }) {
+            if (!part.empty()) {
+                report.summary += (report.summary.empty() ? "" : " ") + part;
+            }
         }
         reports_.push_back(std::move(report));
         if (reports_.size() > 40) {
@@ -2227,7 +2376,15 @@ namespace nffa::mission {
         if (player && refund > 0) {
             player->AddObjectToContainer(RE::TESForm::LookupByID<RE::TESBoundObject>(0xF), nullptr, refund, nullptr);
         }
-        game::BeginMissionReturn(m->memberFormIds);
+        auto goingHome = m->memberFormIds;
+        if (wasPending) {
+            // Picked for a trip while on leave: they never left the inn.
+            std::erase_if(goingHome, [&](std::uint32_t id) {
+                const auto it = energyByKey_.find(ActorKeyUnlocked(id));
+                return it != energyByKey_.end() && !it->second.inn.empty();
+            });
+        }
+        game::BeginMissionReturn(goingHome);
         if (wasPending) {
             stats::Count(stats_, {}, "missionsCancelled", NowDays());
             // Never left, so the contract goes back on the board to pick again.
@@ -3182,12 +3339,13 @@ namespace nffa::mission {
         }
         j["restTrip"] = restTrip_;
         j["restUntil"] = restUntilDays_;
+        j["restMisses"] = restMisses_;
         j["recipesFound"] = recipesFound_;
         j["energy"] = nlohmann::json::array();
         for (const auto& [key, e] : energyByKey_) {
             j["energy"].push_back({ { "key", key }, { "value", e.value }, { "updated", e.updatedDays },
                 { "leaveUntil", e.leaveUntil }, { "inn", e.inn }, { "boon", e.boonPercent },
-                { "boonMissions", e.boonMissions } });
+                { "boonMissions", e.boonMissions }, { "leaveDays", e.leaveDays }, { "round", e.round } });
         }
         j["mutationChancePercent"] = mutationChancePercent_;
         j["mutationWeights"] = nlohmann::json::object();
@@ -3246,7 +3404,7 @@ namespace nffa::mission {
                 { "setbackWork", m.setbackWork }, { "setbackReturn", m.setbackReturn },
                 { "baseGold", m.baseGold }, { "demands", dem }, { "consumables", cons },
                 { "firstMission", m.firstMission }, { "portraitRevs", m.memberPortraitRevs },
-                { "drain", m.memberDrain }, { "restId", m.restId } });
+                { "drain", m.memberDrain }, { "strain", m.memberStrain }, { "restId", m.restId } });
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
@@ -3272,6 +3430,9 @@ namespace nffa::mission {
                 }
                 if (!md.leaveAt.empty()) {
                     details.back()["leaveAt"] = md.leaveAt;
+                }
+                if (md.injured) {
+                    details.back()["injured"] = true;
                 }
                 if (!md.curedOf.empty()) {
                     details.back()["curedOf"] = md.curedOf;
@@ -3418,6 +3579,7 @@ namespace nffa::mission {
         }
         restTrip_ = j.value("restTrip", "");
         restUntilDays_ = j.value("restUntil", 0.0f);
+        restMisses_ = std::max(j.value("restMisses", 0), 0);
         recipesFound_ = j.value("recipesFound", std::vector<int>{});
         energyByKey_.clear();
         if (const auto it = j.find("energy"); it != j.end() && it->is_array()) {
@@ -3430,6 +3592,8 @@ namespace nffa::mission {
                 e.value = std::clamp(node.value("value", kFullEnergy), 0.0f, kFullEnergy);
                 e.updatedDays = node.value("updated", 0.0f);
                 e.leaveUntil = node.value("leaveUntil", 0.0f);
+                e.leaveDays = node.value("leaveDays", 0.0f);
+                e.round = node.value("round", false);
                 e.inn = node.value("inn", "");
                 e.boonPercent = std::clamp(node.value("boon", 0.0f), 0.0f, 100.0f);
                 e.boonMissions = std::max(node.value("boonMissions", 0), 0);
@@ -3475,10 +3639,13 @@ namespace nffa::mission {
                     const bool haveRevs = revs.size() == a["members"].size();
                     const auto drain = a.value("drain", std::vector<float>{});
                     const bool haveDrain = drain.size() == a["members"].size();
+                    const auto strain = a.value("strain", std::vector<float>{});
+                    const bool haveStrain = strain.size() == a["members"].size();
                     std::size_t mi = 0;
                     for (const auto& mem : a["members"]) {
                         const auto rev = haveRevs ? revs[mi] : 0;
                         const auto cost = haveDrain ? drain[mi] : 0.0f;
+                        const auto tired = haveStrain ? strain[mi] : 0.0f;
                         ++mi;
                         if (auto id = parseId(mem)) {
                             m.memberFormIds.push_back(id);
@@ -3487,6 +3654,9 @@ namespace nffa::mission {
                             }
                             if (haveDrain) {
                                 m.memberDrain.push_back(cost);
+                            }
+                            if (haveStrain) {
+                                m.memberStrain.push_back(tired);
                             }
                         } else {
                             logger::warn("Load: mission {} ({}) lost a member, not found: {}", m.id, m.title,
@@ -3686,6 +3856,7 @@ namespace nffa::mission {
                         mr.wantsTalk = md.value("wantsTalk", false);
                         mr.levelsGained = md.value("levelsGained", 0);
                         mr.leaveAt = md.value("leaveAt", "");
+                        mr.injured = md.value("injured", false);
                         mr.curedOf = md.value("curedOf", "");
                         mr.curedWith = md.value("curedWith", "");
                         if (md.contains("portraitRev") && md["portraitRev"].is_number_unsigned()) {

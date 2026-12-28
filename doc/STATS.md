@@ -35,6 +35,9 @@ Each holds an amount and the first and last game day it changed. "Both" means an
 | `beastFormCombat`, `beastFormLunar` | Both | Transformations (not the debug buttons) |
 | `skoomaGiven`, `aleGiven`, `vicesRefused` | Both | Answers to a follower asking for a fix |
 | `vacations` | Both | Times someone ran out of energy and took leave |
+| `tiredMissions` | Both | Missions someone was sent on while tired |
+| `roundsBought` | Both | Rounds bought for followers on leave |
+| `tripRomances` | Order | Couples made on a pub crawl |
 | `restTrips` | Both | R&R trips finished, once per member. Also by trip, Order only and once per trip: `.ski`, `.mudspa` and so on. They aren't missions: no record, and not in the counters above |
 | `restGoldSpent` | Order | Gold paid for R&R trips |
 | `boonMissions` | Order | Missions dispatched with an R&R boon on the team |

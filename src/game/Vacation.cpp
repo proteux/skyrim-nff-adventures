@@ -15,6 +15,7 @@ namespace nffa::game {
         // PluginGen local IDs. The package looks for the marker under LinkCustom02.
         constexpr const char* kEsp = "NFFAdventures.esp";
         constexpr RE::FormID kInnQuest = 0x8C1;
+        constexpr RE::FormID kInnGuestFac = 0x8C2;
         constexpr RE::FormID kLinkCustom02 = 0x5D5E7;  // Skyrim.esm
         constexpr int kSlots = 12;
         constexpr auto kStrayCheck = std::chrono::seconds(30);
@@ -85,6 +86,21 @@ namespace nffa::game {
         }
     }
 
+    void SetWantsRound(RE::Actor* actor, bool on) {
+        static RE::TESFaction* faction = [] {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            return data ? data->LookupForm<RE::TESFaction>(kInnGuestFac, kEsp) : nullptr;
+        }();
+        if (!actor || !faction || actor->IsInFaction(faction) == on) {
+            return;
+        }
+        if (on) {
+            actor->AddToFaction(faction, 0);
+        } else {
+            actor->RemoveFromFaction(faction);
+        }
+    }
+
     const mission::Inn* PlayerInn() {
         auto* player = RE::PlayerCharacter::GetSingleton();
         const auto* cell = player ? player->GetParentCell() : nullptr;
@@ -128,6 +144,7 @@ namespace nffa::game {
         std::unordered_map<std::uint32_t, const mission::Inn*> wanted;
         for (const auto& g : guests) {
             wanted[g.actorId] = g.inn;
+            SetWantsRound(ActorByFormId(g.actorId), g.wantsRound);
         }
         std::unordered_map<std::uint32_t, int> slotOf;
         for (int i = 0; i < kSlots; ++i) {
@@ -141,6 +158,7 @@ namespace nffa::game {
             }
             if (auto* actor = guest->As<RE::Actor>(); actor && !wanted.contains(id)) {
                 actor->extraList.SetLinkedRef(nullptr, InnLink());
+                SetWantsRound(actor, false);
                 logger::info("Leave: {:08X} checks out", id);
             }
             ClearSlot(quest, i, guest.get());

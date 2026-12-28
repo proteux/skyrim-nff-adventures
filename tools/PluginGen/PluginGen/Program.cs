@@ -991,8 +991,50 @@ for (uint slot = 0; slot < 12; slot++)
     innQuest.Aliases.Add(guest);
 }
 
+// "This round's on me": for guests who haven't had one on this leave (Vacation.cpp keeps the faction, and the
+// price is Stamina.h's kRoundGold). One of four answers, picked at random.
+const int roundGold = 50;
+var innGuestFac = new Faction(Key(0x8C2), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_InnGuestFac",
+    Name = "NFF Adventures Inn Guest",
+};
+var roundTopic = MakeTopic(Key(0x8C3), "nffa_RoundTopic", $"This round's on me. ({roundGold} gold)");
+roundTopic.Quest.SetTo(innQuest);
+roundTopic.Priority = 56;
+string[] roundLines =
+[
+    "Now that's what I call leave. Sit down, sit down.",
+    "You're buying? Then I'm feeling better already.",
+    "One more of these and I might even miss the road.",
+    "Don't tell Sera. She'll have me back on the ledger by morning.",
+];
+for (var i = 0; i < roundLines.Length; i++)
+{
+    var info = MakeInfo(Key(0x8C5 + (uint)i), $"nffa_Round_{i}", roundLines[i]);
+    info.Flags!.Flags |= DialogResponses.Flag.Random;
+    if (i == roundLines.Length - 1)
+        info.Flags.Flags |= DialogResponses.Flag.RandomEnd;
+    info.Conditions.Clear();
+    info.Conditions.Add(InFaction(innGuestFac.FormKey));
+    info.Conditions.Add(PlayerHasGold(roundGold));
+    roundTopic.Responses.Add(info);
+}
+LinkResponseChain(roundTopic);
+AttachTalkRevealScript(roundTopic, "nffa_BuyRoundFragment");
+var roundBranch = new DialogBranch(Key(0x8C4), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_RoundBranch",
+    Quest = innQuest.ToLink(),
+    StartingTopic = roundTopic.ToNullableLink(),
+    Flags = DialogBranch.Flag.TopLevel,
+    Category = DialogBranch.CategoryType.Player,
+};
+roundTopic.Branch = roundBranch.ToNullableLink();
+
 AddCures();
 
+mod.Factions.Add(innGuestFac);
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.Factions.Add(portraitCloneFac);
@@ -1009,6 +1051,7 @@ mod.DialogTopics.Add(openHaulTopic);
 mod.DialogTopics.Add(sellHaulTopic);
 mod.DialogTopics.Add(skipTopic);
 mod.DialogTopics.Add(talkTopicWord);
+mod.DialogTopics.Add(roundTopic);
 foreach (var t in seraFollowerTopics)
     mod.DialogTopics.Add(t);
 mod.DialogBranches.Add(introBranch);
@@ -1017,6 +1060,7 @@ mod.DialogBranches.Add(openHaulBranch);
 mod.DialogBranches.Add(sellHaulBranch);
 mod.DialogBranches.Add(skipBranch);
 mod.DialogBranches.Add(talkTopicWordBranch);
+mod.DialogBranches.Add(roundBranch);
 
 mod.ModHeader.Author = "white";
 mod.ModHeader.Description =
@@ -1579,9 +1623,21 @@ void AttachTopicScript(DialogTopic topic, string scriptName, FormLink<ISkyrimMaj
     }
 }
 
-void AttachTalkRevealScript(DialogTopic topic)
+ConditionFloat PlayerHasGold(int amount)
 {
-    const string scriptName = "nffa_TalkRevealFragment";
+    var data = new GetItemCountConditionData { RunOnType = Condition.RunOnType.Reference };
+    data.Reference.SetTo(SkyrimForm(0x14)); // PlayerRef
+    data.ItemOrList = new FormLinkOrIndex<IItemOrListGetter>(data, SkyrimForm(0xF)); // Gold001
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.GreaterThanOrEqualTo,
+        ComparisonValue = amount,
+        Data = data,
+    };
+}
+
+void AttachTalkRevealScript(DialogTopic topic, string scriptName = "nffa_TalkRevealFragment")
+{
     foreach (var info in topic.Responses)
     {
         info.VirtualMachineAdapter = new DialogResponsesAdapter { Version = 5, ObjectFormat = 2 };

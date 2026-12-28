@@ -1,3 +1,16 @@
+Version: 0.63.0
+New: Followers sent out with less than 40% energy are tired. They get hurt more easily, even when the mission goes well, and may come back with a mutation nobody would want. Staging shows how big the risk is
+New: Every R&R trip has a story to tell in its report
+New: R&R trips bring followers closer together, and rivals can make up. Strange things happen on a pub crawl
+New: Followers on leave can go on an R&R trip
+New: Buy a follower on leave a round at their inn, and they are back a day sooner
+New: A notification when an R&R trip is on the board
+New: tiredBelow, tiredInjury and tiredChange in scoring.json change what being tired does
+Change: Leave now takes four days, plus the time it takes to win back the energy they used beyond empty. An injury on that mission adds to it
+Change: Only the best R&R boon on a team uses up a mission, so followers who took a trip together can stay together and get all of theirs
+Change: Sleeping or waiting no longer makes R&R trips rarer, and one always turns up after about two days without
+Change: Alchemy contracts teach cures for unwelcome mutations first
+
 Version: 0.62.2
 Fix: Followers without an NFF home no longer appear next to you when their leave ends
 Fix: Werewolf followers keep their speed and resistances from mutations after a beast form, and don't get faster each time

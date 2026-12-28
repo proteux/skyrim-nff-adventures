@@ -20,7 +20,7 @@ function leaveText(f) {
   return `${place}, ${formatHours(Math.max(1, f.leaveHours))} left`;
 }
 
-const ENERGY_TITLE = 'Energy is used to go on missions, and recovers automatically while they stay at home. More Stamina makes it last longer. If it runs out, they finish the mission and take leave';
+const ENERGY_TITLE = 'Energy is used to go on missions, and recovers automatically while they stay at home. More Stamina makes it last longer. If it runs out, they finish the mission and take leave. Sent out tired, they get hurt more easily and may come back worse off';
 
 // "Missions cost 50% less energy for the whole team. 3 missions left"
 function boonText(f) {
@@ -40,13 +40,14 @@ function patchEnergy(card, f) {
   if (!node) return;
   const away = Number(f.leaveHours) > 0;
   const pct = Math.max(0, Math.min(100, Math.round(away ? (f.leaveDone || 0) * 100 : f.energy ?? 100)));
-  node.classList.toggle('low', !away && pct < 40);
+  node.classList.toggle('low', !away && !!f.tired);
   node.classList.toggle('away', away);
   const boon = Number(f.boon) > 0;
   node.title = (away ? `Worn out and on leave. ${leaveText(f)}, then back at full energy.\n` : '')
     + (boon ? `${boonText(f)}.\n` : '') + ENERGY_TITLE;
   node.classList.toggle('boon', boon);
   node.querySelector('.k').textContent = away ? 'On leave'
+    : f.tired ? 'Tired'
     : boon ? `Refreshed \u00b7 ${f.boonMissions} left` : 'Energy';
   node.querySelector('.v').textContent = away ? `${formatHours(Math.max(1, f.leaveHours))} left` : pct + '%';
   node.querySelector('.bar span').style.width = pct + '%';

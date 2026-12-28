@@ -312,6 +312,7 @@ namespace nffa::ui {
         void PushEnergy(nlohmann::json& row, std::uint32_t id) {
             const auto e = mission::Engine::Get().EnergyOf(id);
             row["energy"] = e.value;
+            row["tired"] = e.tired;
             row["leaveHours"] = e.leaveHours;
             row["leaveDone"] = e.leaveDone;
             row["leaveAt"] = e.leaveAt;
@@ -337,6 +338,14 @@ namespace nffa::ui {
             }
             auto& eng = mission::Engine::Get();
             const auto id = actor->GetFormID();
+            // First, because an R&R trip also takes people on leave.
+            if (!game::IsInPlayerParty(actor)) {
+                for (const auto& m : active) {
+                    if (!m.completed && std::ranges::contains(m.memberFormIds, id)) {
+                        return m.pending ? "Pending" : "OnMission";
+                    }
+                }
+            }
             // Recruited while on leave, they show as Busy like anyone else in the party.
             if (eng.EnergyOf(id).leaveHours > 0.0f && !game::IsInPlayerParty(actor)) {
                 return "Vacation";
@@ -349,15 +358,6 @@ namespace nffa::ui {
             }
             if (game::IsInPlayerParty(actor) || game::IsOnLotdDig(actor)) {
                 return "Busy";
-            }
-            for (const auto& m : active) {
-                if (!m.completed) {
-                    for (auto mid : m.memberFormIds) {
-                        if (mid == id) {
-                            return m.pending ? "Pending" : "OnMission";
-                        }
-                    }
-                }
             }
             return "Available";
         }
@@ -677,7 +677,7 @@ namespace nffa::ui {
                     }
                     nlohmann::json row = { { "formId", md.formId }, { "name", md.name }, { "skills", std::move(skills) },
                         { "learnedSpells", md.learnedSpells }, { "levelsGained", md.levelsGained },
-                        { "wantsTalk", md.wantsTalk }, { "leaveAt", md.leaveAt }, { "curedOf", md.curedOf },
+                        { "wantsTalk", md.wantsTalk }, { "leaveAt", md.leaveAt }, { "injured", md.injured }, { "curedOf", md.curedOf },
                         { "curedWith", md.curedWith } };
                     if (md.portraitRecorded) {
                         const portrait::PortraitEntry* shot = nullptr;

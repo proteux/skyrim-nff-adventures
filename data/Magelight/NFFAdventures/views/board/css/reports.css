@@ -253,6 +253,7 @@
 }
 .report-crew .sk-pill.cured { color: var(--ok-text); }
 .report-crew .sk-pill.leave { color: var(--ember); }
+.report-crew .sk-pill.hurt { color: var(--bad-text); }
 .report-crew .sk-pill em {
   font-style: normal; font-weight: 700; color: var(--ink);
 }

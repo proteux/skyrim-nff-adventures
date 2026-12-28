@@ -58,15 +58,14 @@ namespace nffa::mutation {
         }
     }
 
-    RollResult RollForFollower(FollowerState& state, const RollContext& ctx) {
-        RollResult out;
-        auto weights = BuildWeights(ctx);
-        if (ctx.maxMuts <= 0) {
-            return out;
-        }
-
-        // Config absolute weights: override catalog, or inject muts filtered out by tier/success.
-        if (!ctx.weightOverrides.empty()) {
+    namespace {
+        // Catalog weights with Config's on top.
+        std::vector<WeightEntry> Weights(const RollContext& ctx) {
+            auto weights = BuildWeights(ctx);
+            // Config absolute weights: override catalog, or inject muts filtered out by tier/success.
+            if (ctx.weightOverrides.empty()) {
+                return weights;
+            }
             for (const auto& [id, w] : ctx.weightOverrides) {
                 const auto* def = FindMutDef(id);
                 if (id == MutId::None || (def && def->userOff)) {
@@ -81,9 +80,18 @@ namespace nffa::mutation {
                 }
             }
             std::erase_if(weights, [](const WeightEntry& e) { return e.weight <= 0.0f; });
+            return weights;
         }
+    }
 
-        if (weights.empty()) {
+    RollResult RollForFollower(FollowerState& state, const RollContext& ctx) {
+        RollResult out;
+        if (ctx.maxMuts <= 0) {
+            return out;
+        }
+        const float tiredChance = ctx.anyChanceOverride >= 0.0f ? 0.0f : ctx.tiredChance;
+        auto weights = Weights(ctx);
+        if (weights.empty() && tiredChance <= 0.0f) {
             return out;
         }
 
@@ -97,15 +105,24 @@ namespace nffa::mutation {
         if (ctx.anyChanceOverride >= 0.0f) {
             anyChance = std::clamp(ctx.anyChanceOverride, 0.0f, 1.0f);
         }
-        if (uni(rng) > anyChance) {
-            return out;
+        int maxMuts = ctx.maxMuts;
+        if (weights.empty() || uni(rng) > anyChance) {
+            if (tiredChance <= 0.0f || uni(rng) >= tiredChance) {
+                return out;
+            }
+            // Limps and phobias normally come from failures only.
+            auto worse = ctx;
+            worse.success = false;
+            weights = Weights(worse);
+            std::erase_if(weights, [](const WeightEntry& e) { return !IsUnwelcomeMut(e.id); });
+            maxMuts = 1;
         }
 
         const float secondChance = ctx.secondChanceOverride >= 0.0f
                                        ? std::clamp(ctx.secondChanceOverride, 0.0f, 1.0f)
                                        : 0.12f;
 
-        for (int n = 0; n < ctx.maxMuts; ++n) {
+        for (int n = 0; n < maxMuts; ++n) {
             float total = 0.0f;
             std::vector<WeightEntry> pool;
             for (const auto& e : weights) {
@@ -159,7 +176,7 @@ namespace nffa::mutation {
             state.pendingTalks.push_back(PendingTalk{ TalkKind::Mutation, chosen, variant });
 
             // Second mut is rare even when the first lands (unless Config overrides).
-            if (n + 1 < ctx.maxMuts && uni(rng) > secondChance) {
+            if (n + 1 < maxMuts && uni(rng) > secondChance) {
                 break;
             }
         }

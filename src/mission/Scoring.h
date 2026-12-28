@@ -95,9 +95,12 @@ namespace nffa::mission {
         std::array<float, 5> tierDrain{ 20.0f, 26.0f, 34.0f, 39.0f, 45.0f };  // percent, at 3 stars and 200 Stamina
         float drainScale = 1.0f;                                            // 0 = nobody ever tires
         float regenPerDay = 25.0f;  // percent per game day at home
-        float leaveDays = 5.0f;     // how long someone who ran out stays away
+        float leaveDays = 4.0f;     // shortest leave of someone who ran out; Stamina.h adds what they overdrew
         std::array<float, 3> boonPercent{ 30.0f, 40.0f, 50.0f };  // off energy costs after a Rare, Epic, Legendary trip
         float boonMissions = 3.0f;                                // how many missions that lasts; 0 = no boon
+        float tiredBelow = 40.0f;   // sent out with less energy than this, they are tired; 0 = never
+        float tiredInjury = 30.0f;  // percentage points more injury risk with nothing left, half of it when barely tired
+        float tiredChange = 30.0f;  // the same for coming back with an unwelcome mutation
         bool operator==(const StaminaScoring&) const = default;
     };
     struct Scoring {

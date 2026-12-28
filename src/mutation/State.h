@@ -65,6 +65,34 @@ namespace nffa::mutation {
                id == MutId::WereReal || id == MutId::WereCosmetic;
     }
 
+    // What nobody would ask for: exhausted followers bring these home, and cure recipes start with them. Gifts,
+    // trophies and a new haircut aren't, and neither is anything permanent: tiredness makes no vampires.
+    inline bool IsUnwelcomeMut(MutId id) {
+        if (IsPermanentMut(id)) {
+            return false;
+        }
+        switch (id) {
+        case MutId::SkillQuirkCombat:
+        case MutId::SkillQuirkStealth:
+        case MutId::SkillQuirkArcane:
+        case MutId::SkillQuirkDig:
+        case MutId::SkillQuirkSocial:
+        case MutId::DivineFavor:
+        case MutId::ArcaneAttuned:
+        case MutId::BattleHardened:
+        case MutId::ShadowSoft:
+        case MutId::LuckyCharm:
+        case MutId::Woodswalker:
+        case MutId::TrophyWeapon:
+        case MutId::DwemerScrap:
+        case MutId::BodyMuscle:
+        case MutId::HairShift:
+            return false;
+        default:
+            return true;
+        }
+    }
+
     enum class TalkKind : std::uint8_t {
         Mutation = 0,
         Marriage = 1,

@@ -79,11 +79,17 @@
     "drainScale": 1.0,
     "//regenPerDay": "Percent they get back per game day at home.",
     "regenPerDay": 25.0,
-    "//leaveDays": "Game days someone who ran out spends at an inn.",
-    "leaveDays": 5.0,
+    "//leaveDays": "Shortest leave of someone who ran out, in game days. Energy they used beyond empty adds to it, at regenPerDay.",
+    "leaveDays": 4.0,
     "//boonPercent": "After an R&R trip: percent off the whole team's energy cost. Rare, Epic, Legendary.",
     "boonPercent": [30.0, 40.0, 50.0],
     "//boonMissions": "How many missions that lasts. 0 = no boon.",
-    "boonMissions": 3.0
+    "boonMissions": 3.0,
+    "//tiredBelow": "Sent on a mission with less energy than this, a follower is tired. 0 = never.",
+    "tiredBelow": 40.0,
+    "//tiredInjury": "Extra chance, in percentage points, that a tired follower gets hurt, even on a success. This much at no energy, half as much when barely tired.",
+    "tiredInjury": 30.0,
+    "//tiredChange": "The same for coming back with an unwelcome mutation. Not used when Config sets the mutation chance.",
+    "tiredChange": 30.0
   }
 }

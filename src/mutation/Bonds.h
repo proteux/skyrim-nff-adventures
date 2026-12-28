@@ -31,6 +31,13 @@ namespace nffa::mutation {
     BondBumpResult BumpBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romanceOk,
         bool alreadyInRomanceA, bool alreadyInRomanceB, bool preferRival);
 
+    // Time off together: like BumpBond, but rivals make up instead of digging in.
+    BondBumpResult WarmBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romanceOk,
+        bool alreadyInRomanceA, bool alreadyInRomanceB);
+
+    // They fall in love, whatever they were before. The caller checks that both are free and willing.
+    BondBumpResult SparkRomance(Ledger& L, const std::string& keyA, const std::string& keyB);
+
     bool HasRomance(const Ledger& L, const std::string& key);
 
     // One pair's share of the multiplier, e.g. 0.035 for level 1 lovers. Rivals are negative.

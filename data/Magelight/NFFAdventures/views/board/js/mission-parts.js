@@ -284,8 +284,8 @@ function threatsHtml(demands, demPreview) {
 function restPerksHtml(o) {
   const n = Number(o?.boonMissions) || 0;
   const boon = Number(o?.boon) > 0
-    ? `<span>${Math.round(o.boon)}% less energy used on ${n === 1 ? 'their next mission' : `their next ${n} missions`}, for the whole team</span>` : '';
-  return `<div class="rest-perks"><span>Full energy for up to 3</span>${boon}<span>Cures one trait each, with the right food or drink</span></div>`;
+    ? `<span>Each brings their team ${n === 1 ? '1 mission' : `${n} missions`} at ${Math.round(o.boon)}% less energy</span>` : '';
+  return `<div class="rest-perks"><span>Full energy for up to 3, even on leave</span>${boon}<span>Brings them closer together</span><span>Cures one trait each, with the right food or drink</span></div>`;
 }
 
 function contractShapeHtml(o) {

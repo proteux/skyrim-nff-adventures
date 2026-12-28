@@ -166,6 +166,9 @@ namespace nffa::mission {
         stamina.Read("leaveDays", s.stamina.leaveDays, true);
         stamina.Read("boonPercent", s.stamina.boonPercent, false);
         stamina.Read("boonMissions", s.stamina.boonMissions);
+        stamina.Read("tiredBelow", s.stamina.tiredBelow);
+        stamina.Read("tiredInjury", s.stamina.tiredInjury);
+        stamina.Read("tiredChange", s.stamina.tiredChange);
         return s;
     }
 

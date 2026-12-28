@@ -34,6 +34,17 @@ function supplyChipLabel() {
   return selectedOffer()?.restId ? '+ cure' : '+ supply';
 }
 
+// What setting out tired adds, or '' when they are fit to go.
+function tiredRisk(f) {
+  const adjust = f ? powerAdjustOf(f) : null;
+  const hurt = Math.round(Number(adjust?.tiredInjury) || 0);
+  const change = Math.round(Number(adjust?.tiredChange) || 0);
+  const parts = [];
+  if (hurt > 0) parts.push(`+${hurt}% risk of injury, even if it goes well`);
+  if (change > 0) parts.push(`+${change}% risk of coming back worse off`);
+  return parts.length ? `Tired: ${parts.join(', ')}` : '';
+}
+
 // What the staged contract does to their energy: "64% -> 30%".
 function patchWellEnergy(col, f) {
   let line = col.querySelector('.well-energy');
@@ -52,12 +63,15 @@ function patchWellEnergy(col, f) {
     if (drain != null) after = Math.max(0, (f.energy ?? 100) - drain);
   }
   const leave = !offer?.restId && after != null && after <= 0;
+  const risk = tiredRisk(f);
   line.textContent = !f ? '' : after == null ? `Energy ${now}%`
     : leave ? 'Will need leave' : `${now}% \u2192 ${Math.max(1, Math.round(after))}%`;
   line.classList.toggle('out', leave);
+  line.classList.toggle('tired', !leave && !!risk);
+  const days = Math.max(1, Math.round(Number(powerAdjustOf(f)?.leaveDays) || 0));
   line.title = !f ? '' : leave
-    ? 'This uses up their energy. They finish the mission, then take about 5 days off'
-    : offer?.restId ? 'They come back fully rested' : 'Energy now, and after this mission. They recover at home';
+    ? `This uses up their energy. They finish the mission, then take about ${days} ${days === 1 ? 'day' : 'days'} off.${risk ? ` ${risk}` : ''}`
+    : risk ? risk : offer?.restId ? 'They come back fully rested' : 'Energy now, and after this mission. They recover at home';
 }
 
 function renderWells() {
@@ -186,8 +200,12 @@ function renderChance() {
   const supplies = consPower > 0 ? factRowHtml('Supplies', `+${Math.round(consPower)}`) : '';
   const boon = Number(p.energyBoon) > 0
     ? factRowHtml('Refreshed', `\u2212${Math.round(p.energyBoon)}% energy`,
-      'Someone on this team is back from an R&R trip, so the mission costs everyone less energy. Only the best boon counts', 'enough') : '';
-  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${supplies}${boon}`;
+      'Someone on this team is back from an R&R trip, so the mission costs everyone less energy. Only the best boon counts, and only that one uses up a mission', 'enough') : '';
+  const tired = stagedRosterMembers().map(f => {
+    const risk = tiredRisk(f);
+    return risk ? factRowHtml(`${f.name} is tired`, `+${Math.round(Number(powerAdjustOf(f).tiredInjury) || 0)}% injury`, risk, 'short') : '';
+  }).join('');
+  facts.innerHTML = `${dem || 'No skill gates on this contract.'}${powerLineHtml(offer, p)}${supplies}${boon}${tired}`;
   bindStagingDemandClicks(facts);
 }
 
@@ -275,6 +293,16 @@ function toggleMember(id) {
 
 // Ask the engine to score the staged team. The answer arrives through __nffa.setPreview.
 function preview() {
+  // Picked for an R&R trip while on leave, then another contract was chosen: they can't go on that one.
+  const offer = selectedOffer();
+  if (offer && !offer.restId) {
+    const roster = state.data?.roster || [];
+    state.members = state.members.filter(id => {
+      const stays = roster.find(f => f.formId === id)?.status !== 'Vacation';
+      if (!stays) clearMemberConsumable(id);
+      return stays;
+    });
+  }
   if (state.editMissionId) {
     call('previewPending', { missionId: state.editMissionId, members: state.members });
   } else if (state.offerId) {

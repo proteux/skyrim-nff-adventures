@@ -4,10 +4,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <span>
 #include <string>
 
 namespace nffa::mission {
     inline constexpr float kFullEnergy = 100.0f;
+
+    // A round for someone on leave at an inn, once per leave. The price is also in the dialogue (PluginGen).
+    inline constexpr int kRoundGold = 50;
+    inline constexpr float kRoundDays = 1.0f;
 
     // How rested one follower is. The board calls it Energy, because their Stamina stat is shown too.
     // No record means fully rested.
@@ -15,6 +21,8 @@ namespace nffa::mission {
         float value = kFullEnergy;   // percent
         float updatedDays = 0.0f;    // recovery is counted up to here
         float leaveUntil = 0.0f;     // game days; 0 = not on leave
+        float leaveDays = 0.0f;      // how long that leave is in all; 0 in older saves
+        bool round = false;          // the player bought them one on this leave
         std::string inn;             // Inn::id while they stay at one; may outlast the leave until nobody watches
         float boonPercent = 0.0f;    // from an R&R trip: off the energy cost of any team they are on
         int boonMissions = 0;        // missions it still lasts
@@ -56,7 +64,21 @@ namespace nffa::mission {
         }
     }
 
-    // One mission used up, whoever's boon on the team was the best.
+    // Whose boon a team uses: the best one, and among equals the one with the most missions left. The others keep
+    // theirs, so friends who took a trip together can stay together. nullptr when nobody has one.
+    inline Energy* BoonGiver(std::span<Energy* const> team) {
+        Energy* best = nullptr;
+        for (auto* e : team) {
+            if (e && e->Boon() > 0.0f &&
+                (!best || e->Boon() > best->Boon() ||
+                    (e->Boon() == best->Boon() && e->boonMissions > best->boonMissions))) {
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    // One mission used up.
     inline void UseBoon(Energy& e) {
         if (e.boonMissions > 0 && --e.boonMissions == 0) {
             e.boonPercent = 0.0f;
@@ -76,14 +98,36 @@ namespace nffa::mission {
     }
 
     // Takes a mission's cost as of the moment it ended, so rest since then still counts.
-    // True when that used up everything they had: they need leave.
-    inline bool SpendEnergy(Energy& e, float drain, float endedDays) {
+    // Has a value when that used up everything they had: they need leave, and the value is what they overdrew.
+    inline std::optional<float> SpendEnergy(Energy& e, float drain, float endedDays) {
         e.updatedDays = endedDays;
         if (drain <= 0.0f) {
-            return false;
+            return std::nullopt;
         }
-        e.value = std::max(0.0f, e.value - drain);
-        return e.value <= 0.0f;
+        const float left = e.value - drain;
+        e.value = std::max(0.0f, left);
+        return left <= 0.0f ? std::optional(-left) : std::nullopt;
+    }
+
+    // What they overdrew takes as long to win back as it would at home, so leave is never quicker than resting.
+    inline float LeaveDays(float overdraft, const StaminaScoring& s) {
+        return s.leaveDays + std::clamp(overdraft, 0.0f, kFullEnergy) / std::max(s.regenPerDay, 1.0f);
+    }
+
+    // How tired someone leaves on a mission: 0 = not, 0.5 = barely, 1 = nothing left.
+    inline float Strain(float energy, const StaminaScoring& s) {
+        if (energy >= s.tiredBelow) {
+            return 0.0f;
+        }
+        return 0.5f + 0.5f * std::clamp((s.tiredBelow - energy) / s.tiredBelow, 0.0f, 1.0f);
+    }
+
+    // Percentage points on top of the usual chances. Injury also counts on a success.
+    inline float StrainInjury(float strain, const StaminaScoring& s) {
+        return std::clamp(strain * s.tiredInjury, 0.0f, 100.0f);
+    }
+    inline float StrainChange(float strain, const StaminaScoring& s) {
+        return std::clamp(strain * s.tiredChange, 0.0f, 100.0f);
     }
 
     // Called home early: only the part of the way they went, and never enough to need leave.

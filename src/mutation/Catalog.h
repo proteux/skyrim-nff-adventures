@@ -31,6 +31,9 @@ namespace nffa::mutation {
         // < 0 = default tier formula / 12% second; else absolute 0..1 chances (Config tab).
         float anyChanceOverride = -1.0f;
         float secondChanceOverride = -1.0f;
+        // Sent out tired: when nothing else landed, 0..1 for one unwelcome mutation, even on a success. Left out
+        // when Config sets the any-chance.
+        float tiredChance = 0.0f;
         // Absolute weight overrides from Config (missing = catalog). 0 excludes; >0 injects even if tier/success filtered.
         std::unordered_map<MutId, float> weightOverrides;
     };

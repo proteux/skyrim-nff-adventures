@@ -145,6 +145,7 @@
   font-size: 10px; line-height: 14px; text-align: center; white-space: nowrap;
   color: var(--muted); font-variant-numeric: tabular-nums;
 }
+.well-energy.tired { color: var(--warn); font-weight: 700; }
 .well-energy.out { color: var(--bad); font-weight: 700; }
 .supply-chip {
   display: block; width: 100%; box-sizing: border-box;

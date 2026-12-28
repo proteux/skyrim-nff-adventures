@@ -52,7 +52,7 @@ function reportCrew(r) {
         learnedSpells: md.learnedSpells || [],
         levelsGained: md.levelsGained || 0,
         wantsTalk: !!md.wantsTalk,
-        leaveAt: md.leaveAt || '', curedOf: md.curedOf || '', curedWith: md.curedWith || '',
+        leaveAt: md.leaveAt || '', injured: !!md.injured, curedOf: md.curedOf || '', curedWith: md.curedWith || '',
       };
     });
   }
@@ -96,7 +96,9 @@ function reportCrewHtml(r) {
     const cured = c.curedOf
       ? `<span class="sk-pill cured" title="With ${esc(c.curedWith)}">Cured: ${esc(traitName(c.curedOf))}</span>` : '';
     const leave = c.leaveAt
-      ? `<span class="sk-pill leave" title="Out of energy: about 5 days off">${c.leaveAt === 'home' ? 'Resting at home' : `On leave at ${esc(c.leaveAt)}`}</span>` : '';
+      ? `<span class="sk-pill leave" title="Out of energy, so they took some days off">${c.leaveAt === 'home' ? 'Resting at home' : `On leave at ${esc(c.leaveAt)}`}</span>` : '';
+    const hurt = c.injured
+      ? `<span class="sk-pill hurt" title="${c.leaveAt ? 'Added to their leave' : 'Can\'t go on missions until it heals'}">Injured</span>` : '';
     const pick = c.portraitMug || (c.formIdHex ? portrait(c.formIdHex, c.portraitRev) : '');
     const zoom = c.formId && !c.portraitGone && pick
       ? ` data-zoom="${esc(String(c.formId))}" data-name="${esc(c.name)}" data-pick="${esc(pick)}" title="View ${esc(c.name)}'s portraits"`
@@ -104,7 +106,7 @@ function reportCrewHtml(r) {
     return `<div class="mate${c.wantsTalk ? ' talk' : ''}${zoom ? ' zoom' : ''}"${zoom}>
       ${shot}
       <div class="nm" title="${esc(c.name)}">${esc(c.name)}</div>
-      ${(levelPill || skills || spells || cured || leave) ? `<div class="sk">${cured}${leave}${levelPill}${skills}${spells}</div>` : ''}
+      ${(levelPill || skills || spells || cured || leave || hurt) ? `<div class="sk">${cured}${hurt}${leave}${levelPill}${skills}${spells}</div>` : ''}
     </div>`;
   });
   return `<div class="report-crew">${parts.join('')}</div>`;
