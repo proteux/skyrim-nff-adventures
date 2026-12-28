@@ -1277,9 +1277,14 @@ namespace nffa::mission {
             if (inParty || away) {
                 energy.inn.clear();  // they left with someone
             } else if (energy.leaveUntil <= 0.0f && actor && !actor->Is3DLoaded()) {
-                // Leave is over: home, but never out from under the player's eyes.
+                // Leave is over: home, but never out from under the player's eyes. Without an NFF home a return
+                // would drop them next to the player, so they only check out and their own packages take over.
                 energy.inn.clear();
-                game::BeginMissionReturn({ id });
+                if (game::NffHomeAnchor(actor)) {
+                    game::BeginMissionReturn({ id });
+                } else {
+                    logger::info("Leave: {} has no NFF home, checks out where they are", key);
+                }
             } else if (const auto* inn = FindInn(energy.inn); inn && actor) {
                 guests.push_back({ id, inn });
             }

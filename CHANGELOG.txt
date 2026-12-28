@@ -1,3 +1,8 @@
+Version: 0.62.2
+Fix: Followers without an NFF home no longer appear next to you when their leave ends
+Fix: Werewolf followers keep their speed and resistances from mutations after a beast form, and don't get faster each time
+Fix: Followers with a drinking habit go to bed at night while on leave at an inn
+
 Version: 0.62.1
 Fix: Sera can now tell you what happened to her on a mission, so her mutations can be cured too
 

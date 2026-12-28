@@ -150,7 +150,8 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Use up someone's energy with a real mission: it pays out as normal, the report says where they went, and after 5 days they are home at 100%
 - [ ] All 18 inns (`Leave: … to <inn>` in the log): nobody is stuck in furniture, behind the bar or in a private room
 - [ ] Recruit someone on leave: they follow normally, stay blocked from missions, and go home when dismissed
-- [ ] Be in the inn when the leave ends (End all leave): they don't vanish in front of you, and go home after you leave
+- [ ] Be in the inn when the leave ends (End all leave): they don't vanish in front of you, and go home after you leave. Someone without an NFF home doesn't appear next to you: they go back to their own routine (`has no NFF home` in the log)
+- [ ] Someone with AlcoholHabit on leave, from 17:00: `Vice: … off to bed`, and they sleep in a bed at the inn, then get up at 6 and wander there again. Try a new game and an older save
 - [ ] Bring stuck followers to me (Config) and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
 - [ ] Sleep past the end of a mission and of the leave after it in one go
 - [ ] Energy goes up at home, and not while in the party. Recall a mission early: costs only part, never leave
@@ -168,7 +169,7 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Post R&R trip: the card is first on the board. Cancel, recall and complete one: gold and packed cures are right each time
 - [ ] **+ cure** lists only what they have told you about. What you don't carry is greyed, with a hint
 - [ ] Cure one each of overlay, hair, eyes, body, limp (`getav speedmult` before and after), Haunted, cursed trophy and boon. Reload and take a booth photo after each
-- [ ] Limp on a werewolf follower: `getav speedmult` is the same before and after a beast form. Stats are now applied once, so one that the change of race wipes would not come back
+- [ ] Limp on a werewolf follower: `getav speedmult` is the same before and after a beast form. Also with FelTouched and `getav fireresist`, and after a second beast form. `BeastForm: … lost actor value` in the log means the change of race wiped one and it was put back
 - [ ] Win an Alchemy contract: the haul has one new recipe note, and the report lists it. A failed or recalled one gives none
 - [ ] Read a recipe note: the guild seal is stamped in the top right corner, and all the text fits on one page, down to "R&R trip". Longest: Forget-Me Draught. Sera's invitation (new game) has the seal too, on two pages
 - [ ] The recipe isn't at the cooking pot before that, and is after, also with the note dropped and after a reload. An older save hides it again

@@ -51,6 +51,29 @@ namespace {
         CHECK(fx.undoStats.size() == 1 && fx.undoStats[0].delta == -8.0f);
     }
 
+    void TestLostStats() {
+        using mutation::MutId;
+        mutation::FollowerState s;
+        s.Add(MutId::WereReal);
+        s.Add(MutId::Limp);
+        s.Add(MutId::FelTouched);
+        s.Add(MutId::SkillQuirkCombat);
+        const auto wiped = [](std::uint32_t) { return 0.0f; };
+        CHECK(s.LostStats(wiped).empty());  // nothing applied yet
+
+        s.TakeUnappliedStats();
+        s.wereSpeedApplied = true;
+        const auto lost = s.LostStats(wiped);
+        CHECK(lost.size() == 2);  // the lesson is learned, not a stat to put back
+        for (const auto& t : lost) {
+            CHECK(t.delta == (t.actorValue == 30 ? 12.0f : 25.0f));  // limp and werewolf speed share one
+        }
+        CHECK(s.LostStats([](std::uint32_t av) { return av == 30 ? 12.0f : 25.0f; }).empty());
+        // Only fire resistance went.
+        const auto fire = s.LostStats([](std::uint32_t av) { return av == 30 ? 12.0f : 0.0f; });
+        CHECK(fire.size() == 1 && fire[0].actorValue == 41);
+    }
+
     void TestCureState() {
         using mutation::MutId;
         mutation::FollowerState s;
@@ -361,6 +384,7 @@ namespace {
 
 int RunRestTests() {
     TestStatsOnce();
+    TestLostStats();
     TestCureState();
     TestEnergy();
     TestBoon();

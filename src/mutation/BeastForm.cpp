@@ -132,6 +132,26 @@ namespace nffa::mutation {
             }
         }
 
+        // A race swap may wipe permanent modifiers. Put back what is gone, so the actor keeps matching
+        // statsApplied and wereSpeedApplied, and a later cure takes off only what is there.
+        void SwapRace(RE::Actor* actor, const FollowerState& state, RE::TESRace* race) {
+            actor->SwitchRace(race, false);
+            auto* av = actor->AsActorValueOwner();
+            if (!av) {
+                return;
+            }
+            const auto lost = state.LostStats([actor](std::uint32_t value) {
+                return actor->GetActorValueModifier(
+                    RE::ACTOR_VALUE_MODIFIER::kPermanent, static_cast<RE::ActorValue>(value));
+            });
+            for (const auto& t : lost) {
+                av->ModActorValue(
+                    RE::ACTOR_VALUE_MODIFIER::kPermanent, static_cast<RE::ActorValue>(t.actorValue), t.delta);
+                logger::info("BeastForm: {} lost actor value {} in the race swap, put back {:+.0f}", state.key,
+                    t.actorValue, t.delta);
+            }
+        }
+
         bool OnCombatCooldown(std::uint32_t formId) {
             std::lock_guard lock(g_mx);
             auto it = g_runtime.find(formId);
@@ -176,10 +196,10 @@ namespace nffa::mutation {
         }
         const bool want = state.Has(MutId::WereReal) || state.Has(MutId::WereCosmetic);
         if (want && !state.wereSpeedApplied) {
-            av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, 20.0f);
+            av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, kWereSpeed.delta);
             state.wereSpeedApplied = true;
         } else if (!want && state.wereSpeedApplied) {
-            av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, -20.0f);
+            av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, -kWereSpeed.delta);
             state.wereSpeedApplied = false;
         }
     }
@@ -224,7 +244,7 @@ namespace nffa::mutation {
             return false;
         }
         game::TraceGear(actor, "before beast form");
-        actor->SwitchRace(wolf, false);
+        SwapRace(actor, state, wolf);
         SyncWerewolfSkin(actor, true);
         state.wereTransformed = true;
         state.wereBeastCombatLinked = kind == BeastFormKind::Combat;
@@ -232,8 +252,6 @@ namespace nffa::mutation {
         if (kind == BeastFormKind::Lunar) {
             state.wereLastLunarDay = CurrentLunarDay();
         }
-        // Race swap may wipe permanent SpeedMult — reassert after revert.
-        state.wereSpeedApplied = false;
         logger::info("BeastForm: enter {} ({}, until {:.4f})", state.key,
             kind == BeastFormKind::Lunar ? "lunar" : "combat", state.wereBeastUntilDays);
         return true;
@@ -260,7 +278,7 @@ namespace nffa::mutation {
         }
         const bool wasCombat = state.wereBeastCombatLinked;
         SyncWerewolfSkin(actor, false);
-        actor->SwitchRace(race, false);
+        SwapRace(actor, state, race);
         game::TraceGear(actor, "beast form ended");
         state.wereTransformed = false;
         state.wereBeastUntilDays = 0.0f;
@@ -268,7 +286,6 @@ namespace nffa::mutation {
         if (wasCombat) {
             ArmCombatCooldown(actor->GetFormID());
         }
-        state.wereSpeedApplied = false;
         SyncWereSpeed(actor, state);
         state.needsApply = true;
         if (AppearanceWritesAllowed() && actor->Is3DLoaded()) {

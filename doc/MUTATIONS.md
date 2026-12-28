@@ -40,7 +40,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 |---|---|---|
 | Hungover | Alcohol, 06:00-12:00 | Sweaty skin |
 | Drunk | Alcohol, 12:00-17:00 | Vanilla `DrunkStart` / `DrunkStop` graph state; re-sent when `iState` shows it was lost |
-| Bedtime | Alcohol, 17:00-06:00, not in the party, bed nearby | Alias in `nffa_ViceBedQuest` (priority 98) with a copy of vanilla's sleep package |
+| Bedtime | Alcohol, 17:00-06:00, not in the party, bed nearby | Alias in `nffa_ViceBedQuest` (priority 100, above leave at an inn) with a copy of vanilla's sleep package |
 | High | Skooma, 2 game hours after being given one | `nffa_SkoomaHighAb` |
 | Withdrawal | Either habit, half a day after being refused | `nffa_WithdrawalAb`, sweaty skin, `IdleNervous` fidgets; hidden while drunk or high |
 

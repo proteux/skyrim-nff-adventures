@@ -916,7 +916,9 @@ Console.WriteLine($"Depart travel package {departTravel.FormKey}");
 Console.WriteLine($"Depart quest {departQuest.FormKey} priority {departQuest.Priority} slots {departQuest.Aliases.Count}");
 
 // Alcohol habit bedtime: aliases own a Sleep pack (filled/cleared by ViceApply.cpp). Priority sits above
-// NFF home sandboxes and below the depart walk. Vanilla pack with no door locks and no trespass warning.
+// NFF's home quest (98) and leave at an inn (99), or guests with the habit never go to bed. It shares 100 with the
+// depart walk: TickVices empties the slot of anyone on a mission, so the two only meet for a moment.
+// Vanilla pack with no door locks and no trespass warning.
 var bedPack = (skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x10F6A0)
     ?? throw new InvalidOperationException("Missing DefaultSleepAnytimeNoLockNoWarn (0x10F6A0) in Skyrim.esm"))
     .Duplicate(Key(0x894));
@@ -934,7 +936,7 @@ var bedQuest = new Quest(Key(0x895), SkyrimRelease.SkyrimSE)
     EditorID = "nffa_ViceBedQuest",
     Name = "NFF Adventures Bedtime",
     Flags = Quest.Flag.StartGameEnabled,
-    Priority = 98,
+    Priority = 100,
     NextAliasID = 8,
 };
 bedPack.OwnerQuest.SetTo(bedQuest.FormKey);
@@ -956,7 +958,7 @@ for (uint slot = 0; slot < 8; slot++)
 
 // Leave at an inn: aliases own a Sandbox pack around the inn's marker (filled/cleared by Vacation.cpp, which
 // links each guest to the marker with LinkCustom02). NFF's home quest has priority 98 and wins over anything lower:
-// guests ran off home. Keep this above it, and below the depart walk (100).
+// guests ran off home. Keep this above it, and below bedtime and the depart walk (100).
 var innPack = (skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0DD837)
     ?? throw new InvalidOperationException("Missing DefaultSandboxLinkCustom02512 (0x0DD837) in Skyrim.esm"))
     .Duplicate(Key(0x8C0));

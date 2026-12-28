@@ -37,6 +37,9 @@ namespace nffa::mutation {
         StatTweak{ MutId::DaedraTouched, 44, 25.0f },  // ResistMagic
     };
 
+    // The werewolf's own speed, tracked by FollowerState::wereSpeedApplied.
+    inline constexpr StatTweak kWereSpeed{ MutId::WereReal, 30, 20.0f };  // SpeedMult
+
     // Skill points a mutation teaches once. They are learned, so a cure leaves them.
     inline bool TeachesSkill(MutId id) {
         switch (id) {
@@ -204,6 +207,34 @@ namespace nffa::mutation {
                 }
             }
             return due;
+        }
+
+        // Stat changes the actor should have but lost, per actor value, given what each one's permanent modifier
+        // is now. A wipe takes everything, so only a modifier back at zero counts: other mods share it.
+        template <class ModifierOf>
+        std::vector<StatTweak> LostStats(ModifierOf&& modifierOf) const {
+            std::vector<StatTweak> sums;
+            const auto add = [&sums](const StatTweak& t) {
+                const auto it = std::ranges::find(sums, t.actorValue, &StatTweak::actorValue);
+                if (it == sums.end()) {
+                    sums.push_back(t);
+                } else {
+                    it->delta += t.delta;
+                }
+            };
+            for (const auto& t : kStatTweaks) {
+                if (std::ranges::contains(statsApplied, t.id)) {
+                    add(t);
+                }
+            }
+            if (wereSpeedApplied) {
+                add(kWereSpeed);
+            }
+            std::erase_if(sums, [&](const StatTweak& t) {
+                const float now = modifierOf(t.actorValue);
+                return t.delta == 0.0f || now > 0.01f || now < -0.01f;
+            });
+            return sums;
         }
     };
 
