@@ -76,6 +76,8 @@ namespace nffa::mission {
 
         bool IsInjured(std::uint32_t formId) const;
         float InjuryRemainingHours(std::uint32_t formId) const;
+        // How far healed, 0-1.
+        float InjuryDone(std::uint32_t formId) const;
         bool HasUnclaimedLoot(std::uint32_t formId) const;
 
         // Energy: missions use it up, rest at home brings it back. Out of it, they take leave at an inn.

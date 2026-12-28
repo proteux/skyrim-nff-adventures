@@ -40,6 +40,7 @@ window.__nffa = {
       if (!u) return;
       f.status = u.status;
       f.injuryHours = u.injuryHours;
+      f.injuryDone = u.injuryDone;
       f.canCapture = u.canCapture;
       f.nearby = u.nearby;
       if ('location' in u) f.location = u.location;

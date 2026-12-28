@@ -1,3 +1,6 @@
+Version: 0.65.4
+Change: An injured follower's roster card shows their recovery on the same bar as energy and leave
+
 Version: 0.65.3
 Fix: A new hairstyle could leave smeared war paint on a follower's face. Their own makeup stays now, and faces already smeared are repaired on load
 
@@ -8,6 +11,9 @@ Version: 0.65.1
 Change: Followers can have any number of partners, and marry more than one
 Change: Close friends now have a 25% chance of becoming lovers each time they go out together. It used to be certain
 Change: A couple no longer drifts apart on a team of three if the third is with one of them too
+
+Version: 0.65.0
+New: Friends and lovers who are on leave at the same time stay at the same inn, up to three at each
 
 Version: 0.64.0
 New: Ten cursed weapons, each with its own name and enchantment. You find each only once

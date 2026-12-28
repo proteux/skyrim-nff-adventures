@@ -154,6 +154,21 @@ namespace nffa::mutation {
         return out;
     }
 
+    int LeaveCompany(const BondEdge* e) {
+        if (!e) {
+            return 0;
+        }
+        switch (e->kind) {
+        case RelKind::Married:
+        case RelKind::Lover:
+            return 10;
+        case RelKind::Friend:
+            return 1;
+        default:
+            return 0;
+        }
+    }
+
     float BondPairBonus(const BondEdge& e) {
         const float lvl = static_cast<float>(std::max(1, e.level));
         switch (e.kind) {

@@ -40,7 +40,7 @@ function tiredRisk(f) {
   const hurt = Math.round(Number(adjust?.tiredInjury) || 0);
   const change = Math.round(Number(adjust?.tiredChange) || 0);
   const parts = [];
-  if (hurt > 0) parts.push(`+${hurt}% risk of injury, even if it goes well`);
+  if (hurt > 0) parts.push(`+${hurt}% risk of injury`);
   if (change > 0) parts.push(`+${change}% risk of coming back worse off`);
   return parts.length ? `Tired: ${parts.join(', ')}` : '';
 }

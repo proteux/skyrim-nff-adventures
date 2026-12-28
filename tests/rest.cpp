@@ -419,7 +419,7 @@ namespace {
         std::mt19937 rng(7);
         std::map<std::string, int> guests;
         std::size_t placed = 0;
-        while (const auto* inn = mission::PickInn(guests, "windpeak", rng)) {
+        while (const auto* inn = mission::PickInn(guests, {}, "windpeak", rng)) {
             CHECK(std::string(inn->id) != "windpeak");
             CHECK(++guests[inn->id] <= mission::kMaxGuestsPerInn);
             if (++placed > 100) {
@@ -427,6 +427,33 @@ namespace {
             }
         }
         CHECK(placed == (mission::kInns.size() - 1) * mission::kMaxGuestsPerInn);
+
+        const auto pick = [&](const std::map<std::string, int>& taken, const std::map<std::string, int>& company,
+                              const char* avoid = "") {
+            const auto* inn = mission::PickInn(taken, company, avoid, rng);
+            return std::string(inn ? inn->id : "");
+        };
+        for (int i = 0; i < 50; ++i) {
+            // Friends share, up to three; a partner beats friends.
+            CHECK(pick({ { "vilemyr", 1 } }, { { "vilemyr", 1 } }) == "vilemyr");
+            CHECK(pick({ { "vilemyr", 2 } }, { { "vilemyr", 1 } }) == "vilemyr");
+            CHECK(pick({ { "vilemyr", 3 } }, { { "vilemyr", 1 } }) != "vilemyr");
+            CHECK(pick({ { "vilemyr", 2 }, { "moorside", 1 } }, { { "vilemyr", 2 }, { "moorside", 10 } }) == "moorside");
+            // Never in front of the player, and strangers keep to themselves while they can.
+            CHECK(pick({ { "vilemyr", 1 } }, { { "vilemyr", 1 } }, "vilemyr") != "vilemyr");
+            CHECK(pick({ { "vilemyr", 1 } }, { { "vilemyr", 0 } }) != "vilemyr");
+        }
+
+        mutation::BondEdge bond;
+        const auto company = [&](mutation::RelKind kind) {
+            bond.kind = kind;
+            return mutation::LeaveCompany(&bond);
+        };
+        const int friends = company(mutation::RelKind::Friend);
+        CHECK(friends > 0 && company(mutation::RelKind::Lover) > friends * mission::kMaxGuestsPerInn);
+        CHECK(company(mutation::RelKind::Married) == company(mutation::RelKind::Lover));
+        CHECK(company(mutation::RelKind::Rival) == 0 && company(mutation::RelKind::None) == 0);
+        CHECK(mutation::LeaveCompany(nullptr) == 0);
     }
 
     void TestRestTrips() {

@@ -160,6 +160,7 @@ namespace nffa::mission {
     struct InjuryRecord {
         std::uint32_t formId = 0;
         float restUntilGameDays = 0.0f;
+        float days = 0.0f;  // how long it takes to heal in all; 0 = from a save that didn't keep it
     };
 
     struct ReportEntry {

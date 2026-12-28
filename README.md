@@ -83,7 +83,7 @@ Every mission uses up some of a follower's energy: more on higher tiers and hard
 
 Someone who sets out with less than 40% energy is **tired**. They get hurt more easily, even when the mission goes well, and may come back with a mutation nobody would want. The less energy they have left, the bigger the risk; staging shows it.
 
-Someone who runs out finishes the mission as normal, then takes at least four days off at an inn, longer if the mission took much more than they had left, or if they got hurt. The board says which inn. You can visit or recruit them there, but they can't go on missions until their leave is over. Buy them a round (50 gold, once per leave) and they are back a day sooner. Sera rests at home.
+Someone who runs out finishes the mission as normal, then takes at least four days off at an inn, longer if the mission took much more than they had left, or if they got hurt. The board says which inn. Friends and lovers on leave at the same time share one, up to three at each. You can visit or recruit them there, but they can't go on missions until their leave is over. Buy them a round (50 gold, once per leave) and they are back a day sooner. Sera rests at home.
 
 Now and then an **R&R trip** turns up first on the board, and stays for half a day. It costs 1,500 to 4,000 gold and a mission slot, always goes well, and brings up to three followers back at full energy, even if they are on leave. You get a notification when one is posted, and never wait much longer than two days for the next. Going together brings them closer, and rivals can make up.
 

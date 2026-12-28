@@ -46,6 +46,10 @@ namespace nffa::mutation {
     // when everyone has a partner there.
     bool HasThirdWheel(const Ledger& L, const std::vector<std::string>& memberKeys);
 
+    // How much two followers want to spend their leave at the same inn: 0 unless friends or lovers. A partner
+    // counts for more than a whole inn of friends.
+    int LeaveCompany(const BondEdge* e);
+
     // One pair's share of the multiplier, e.g. 0.035 for level 1 lovers. Rivals are negative.
     float BondPairBonus(const BondEdge& e);
 

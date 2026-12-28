@@ -151,7 +151,9 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Use up someone's energy with a real mission: it pays out as normal, the report says where they went, and after the days staging promised (4 or more) they are home at 100%
 - [ ] **Buy a round:** talk to a guest at an inn: "This round's on me. (50 gold)" is offered, one of four answers shows, 50 gold is gone and the roster shows a day less. Not offered again on that leave, with less than 50 gold, to anyone else, or after a reload; offered again on their next leave
 - [ ] Set energy to 30% and stage them: the well turns yellow and staging says "is tired" with the risk. Send them out a few times (Force success): some come back injured or with an unwelcome mutation. The report shows **Injured**
+- [ ] Injured on the roster: the energy bar reads **Injured** with the time left and fills as they heal, then goes back to **Energy**
 - [ ] Hurt and worn out on the same mission: no separate injury, the leave is longer
+- [ ] **Leave together:** Wear out two friends or lovers, one after the other: both at the same inn. A third friend joins them, a fourth goes elsewhere. Rivals and strangers get inns of their own. Stand in the inn of someone on leave and wear out their friend: the friend goes to another inn
 - [ ] All 18 inns (`Leave: … to <inn>` in the log): nobody is stuck in furniture, behind the bar or in a private room
 - [ ] Recruit someone on leave: they follow normally, stay blocked from missions, and go home when dismissed
 - [ ] Be in the inn when the leave ends (End all leave): they don't vanish in front of you, and go home after you leave. Someone without an NFF home doesn't appear next to you: they go back to their own routine (`has no NFF home` in the log)
@@ -163,6 +165,29 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Sera runs out: she stays where she lives and hauls can still be claimed
 - [ ] `drainScale` 0 in `scoring.json`: missions cost nothing
 - [ ] Load a save from before 0.61.0: everyone at 100%, nothing else changed
+
+To get to an inn, use its console command. Wear out everyone you want to test first: nobody is sent to the inn you are standing in.
+
+| Inn | Command |
+|---|---|
+| The Bannered Mare | `player.moveto 1F88C` |
+| The Drunken Huntsman | `player.moveto 1F88D` |
+| Sleeping Giant Inn | `player.moveto 8AFC4` |
+| The Bee and Barb | `player.moveto 44367` |
+| The Winking Skeever | `player.moveto 10C073` |
+| Silver-Blood Inn | `player.moveto 1F320` |
+| Candlehearth Hall | `player.moveto 209D3` |
+| New Gnisis Cornerclub | `player.moveto 209DA` |
+| Windpeak Inn | `player.moveto 10FCC6` |
+| The Frozen Hearth | `player.moveto 1EB7F` |
+| Moorside Inn | `player.moveto 10DE51` |
+| Dead Man's Drink | `player.moveto 7266A` |
+| Four Shields Tavern | `player.moveto 20007` |
+| Vilemyr Inn | `player.moveto 226AB` |
+| Braidwood Inn | `player.moveto 20A08` |
+| Frostfruit Inn | `player.moveto 65654` |
+| Old Hroldan Inn | `player.moveto 1F7D2` |
+| Nightgate Inn | `player.moveto 20059` |
 
 ### R&R trips and cures
 

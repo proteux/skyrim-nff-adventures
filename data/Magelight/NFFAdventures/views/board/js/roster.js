@@ -34,22 +34,29 @@ function energyHtml() {
   </div>`;
 }
 
-// On leave, the row counts down to their return instead and the bar fills as they rest.
+// On leave or injured, the row counts down to their return instead and the bar fills as they rest.
 function patchEnergy(card, f) {
   const node = card.querySelector('[data-energy]');
   if (!node) return;
   const away = Number(f.leaveHours) > 0;
-  const pct = Math.max(0, Math.min(100, Math.round(away ? (f.leaveDone || 0) * 100 : f.energy ?? 100)));
-  node.classList.toggle('low', !away && !!f.tired);
-  node.classList.toggle('away', away);
+  const hurt = !away && f.status === 'Injured';
+  const resting = away || hurt;
+  const hoursLeft = Math.max(1, Number(away ? f.leaveHours : f.injuryHours) || 0);
+  const energy = Math.round(f.energy ?? 100);
+  const pct = Math.max(0, Math.min(100, away ? Math.round((f.leaveDone || 0) * 100)
+    : hurt ? Math.round((f.injuryDone || 0) * 100) : energy));
+  node.classList.toggle('low', !resting && !!f.tired);
+  node.classList.toggle('away', resting);
   const boon = Number(f.boon) > 0;
   node.title = (away ? `Worn out and on leave. ${leaveText(f)}, then back at full energy.\n` : '')
+    + (hurt ? `Injured, ${formatHours(hoursLeft)} left. Energy ${energy}%.\n` : '')
     + (boon ? `${boonText(f)}.\n` : '') + ENERGY_TITLE;
   node.classList.toggle('boon', boon);
   node.querySelector('.k').textContent = away ? 'On leave'
+    : hurt ? 'Injured'
     : f.tired ? 'Tired'
     : boon ? `Refreshed \u00b7 ${f.boonMissions} left` : 'Energy';
-  node.querySelector('.v').textContent = away ? `${formatHours(Math.max(1, f.leaveHours))} left` : pct + '%';
+  node.querySelector('.v').textContent = resting ? `${formatHours(hoursLeft)} left` : pct + '%';
   node.querySelector('.bar span').style.width = pct + '%';
 }
 
@@ -84,11 +91,6 @@ function patchRosterLive() {
       const key = (f.status || '').toLowerCase().replace(/\s/g, '');
       badge.className = 'badge ' + key;
       badge.textContent = f.status || '';
-    }
-    const rest = card.querySelector('[data-injury]');
-    if (rest) {
-      if (f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
-      else rest.closest('span')?.remove();
     }
     patchEnergy(card, f);
     patchLocation(card, f.location);
@@ -536,7 +538,6 @@ function fillRosterCard(el, f) {
         <span>Lv <strong>${f.level}</strong></span>
         ${powerHtml(f)}
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
-        ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>
       ${energyHtml()}
       <div class="card-tabs" role="tablist">
@@ -606,8 +607,6 @@ function updateRosterCard(el, f) {
     badge.className = 'badge ' + key;
     badge.textContent = f.status || '';
   }
-  const rest = el.querySelector('[data-injury]');
-  if (rest && f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
   patchLocation(el, f.location);
   bindRosterCard(el, f);
 }

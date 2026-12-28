@@ -419,6 +419,7 @@ namespace nffa::ui {
                     { "hasAdventureKit", game::HasAdventureKit(actor) },
                     { "hasNormalChest", chest != nullptr },
                     { "status", FollowerStatus(actor, active) }, { "injuryHours", eng.InjuryRemainingHours(id) },
+                    { "injuryDone", eng.InjuryDone(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "nearby", portrait::IsNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },
@@ -448,7 +449,7 @@ namespace nffa::ui {
                 }
                 const auto id = actor->GetFormID();
                 arr.push_back({ { "formId", id }, { "status", FollowerStatus(actor, active) },
-                    { "injuryHours", eng.InjuryRemainingHours(id) },
+                    { "injuryHours", eng.InjuryRemainingHours(id) }, { "injuryDone", eng.InjuryDone(id) },
                     { "canCapture", portrait::CanCaptureNearPlayer(actor) },
                     { "nearby", portrait::IsNearPlayer(actor) },
                     { "tracked", eng.IsRosterTracked(id) },

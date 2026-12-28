@@ -500,6 +500,17 @@ namespace nffa::mission {
         return 0.0f;
     }
 
+    float Engine::InjuryDone(std::uint32_t formId) const {
+        std::lock_guard lock(mx_);
+        const float now = NowDays();
+        for (const auto& r : injuries_) {
+            if (r.formId == formId && r.restUntilGameDays > now) {
+                return r.days > 0.0f ? std::clamp(1.0f - (r.restUntilGameDays - now) / r.days, 0.0f, 1.0f) : 0.0f;
+            }
+        }
+        return 0.0f;
+    }
+
     bool Engine::HasUnclaimedLoot(std::uint32_t formId) const {
         std::lock_guard lock(mx_);
         for (const auto& m : active_) {
@@ -1246,9 +1257,15 @@ namespace nffa::mission {
         // Sera stays where hauls get settled.
         if (actor && formId != starterNpcId_ && !game::IsInPlayerParty(actor)) {
             std::map<std::string, int> guests;
+            std::map<std::string, int> company;
             for (const auto& [other, e] : energyByKey_) {
-                if (other != key && !e.inn.empty()) {
-                    ++guests[e.inn];
+                if (other == key || e.inn.empty()) {
+                    continue;
+                }
+                ++guests[e.inn];
+                // Someone whose leave is over is only there until nobody watches.
+                if (e.OnLeave(now)) {
+                    company[e.inn] += mutation::LeaveCompany(mutations_.FindBond(key, other));
                 }
             }
             std::uint32_t seed = static_cast<std::uint32_t>(now * 1e4f);
@@ -1257,7 +1274,7 @@ namespace nffa::mission {
             }
             std::mt19937 rng(seed);
             const auto* avoid = game::PlayerInn();
-            const auto* inn = PickInn(guests, avoid ? avoid->id : "", rng);
+            const auto* inn = PickInn(guests, company, avoid ? avoid->id : "", rng);
             if (inn && game::SendToInn(actor, *inn)) {
                 energy.inn = inn->id;
                 where = inn->name;
@@ -1916,7 +1933,7 @@ namespace nffa::mission {
                 }
             }
             if (injured[mi] && !wornOut) {
-                injuries_.push_back({ id, NowDays() + injuryDays });
+                injuries_.push_back({ id, NowDays() + injuryDays, injuryDays });
             }
             goingHome.push_back(id);
         }
@@ -3456,7 +3473,8 @@ namespace nffa::mission {
         }
         j["injuries"] = nlohmann::json::array();
         for (const auto& r : injuries_) {
-            j["injuries"].push_back({ { "actor", FormRefOrLegacy(r.formId) }, { "until", r.restUntilGameDays } });
+            j["injuries"].push_back({ { "actor", FormRefOrLegacy(r.formId) }, { "until", r.restUntilGameDays },
+                { "days", r.days } });
         }
         j["reports"] = nlohmann::json::array();
         for (const auto& r : reports_) {
@@ -3855,7 +3873,7 @@ namespace nffa::mission {
                 } else {
                     id = r.value("formId", 0u);
                 }
-                injuries_.push_back({ id, r.value("until", 0.0f) });
+                injuries_.push_back({ id, r.value("until", 0.0f), r.value("days", 0.0f) });
             }
         }
         reports_.clear();
