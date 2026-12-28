@@ -313,17 +313,40 @@ namespace {
         rivals.kind = RelKind::Rival;
         rivals.level = 1;
         rivals.affinity = -15.0f;
-        auto bump = mutation::WarmBond(L, "a", "b", mission::kRestBond, true, false, false);
+        auto bump = mutation::WarmBond(L, "a", "b", mission::kRestBond, true);
         CHECK(!bump.kindChanged && rivals.kind == RelKind::Rival && rivals.affinity == -5.0f);
-        bump = mutation::WarmBond(L, "b", "a", mission::kRestBond, true, false, false);
+        bump = mutation::WarmBond(L, "b", "a", mission::kRestBond, true);
         CHECK(bump.kindChanged && rivals.kind == RelKind::Friend && rivals.affinity == 5.0f);
-        bump = mutation::WarmBond(L, "a", "c", mission::kRestBond, true, false, false);
+        bump = mutation::WarmBond(L, "a", "c", mission::kRestBond, true);
         CHECK(bump.kind == RelKind::Friend && L.FindBond("a", "c")->affinity == mission::kRestBond);
 
         bump = mutation::SparkRomance(L, "a", "c");
-        CHECK(bump.kindChanged && bump.kind == RelKind::Lover && bump.level == 2 && mutation::HasRomance(L, "c"));
+        CHECK(bump.kindChanged && bump.kind == RelKind::Lover && bump.level == 2 && mutation::InRomance(L.FindBond("c", "a")));
         CHECK(!mutation::SparkRomance(L, "a", "c").kindChanged);
         CHECK(mutation::SparkRomance(L, "a", "a").kind == RelKind::None);
+
+        // Close friends stay friends until the romance roll comes up.
+        mutation::Ledger P;
+        const auto outing = [&](const char* a, const char* b, bool romance) {
+            return mutation::BumpBond(P, a, b, 6.0f, romance, false).kind;
+        };
+        for (int i = 0; i < 12; ++i) {
+            CHECK(outing("x", "y", false) == RelKind::Friend);
+            CHECK(outing("x", "z", false) == RelKind::Friend);
+            CHECK(outing("y", "z", false) == RelKind::Friend);
+        }
+        const std::vector<std::string> team{ "x", "y", "z" };
+        CHECK(!mutation::HasThirdWheel(P, team));
+        CHECK(outing("x", "y", true) == RelKind::Lover);
+        CHECK(mutation::HasThirdWheel(P, team) && !mutation::HasThirdWheel(P, { "x", "y" }));
+        // Having a partner doesn't stop anyone finding another, or marrying both.
+        CHECK(outing("x", "z", true) == RelKind::Lover && !mutation::HasThirdWheel(P, team));
+        for (int i = 0; i < 6; ++i) {
+            outing("x", "y", false);
+            outing("x", "z", false);
+        }
+        CHECK(P.FindBond("x", "y")->kind == RelKind::Married && P.FindBond("x", "z")->kind == RelKind::Married);
+        CHECK(outing("y", "z", true) == RelKind::Lover && !mutation::HasThirdWheel(P, team));
     }
 
     void TestBoon() {

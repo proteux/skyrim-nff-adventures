@@ -26,19 +26,25 @@ namespace nffa::mutation {
     // success: +6 base; fail: +3. Mentor bonus if level gap large (caller passes).
     float BondPointsForMission(bool success, bool mentorPair);
 
-    // Update one pair. romanceOk if mutual attraction flags allow lovers.
-    // alreadyInRomance: either party already has Lover/Married with someone else.
-    BondBumpResult BumpBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romanceOk,
-        bool alreadyInRomanceA, bool alreadyInRomanceB, bool preferRival);
+    // Friends close enough to become lovers do so on this share of their outings together.
+    inline constexpr float kRomanceChance = 0.25f;
+
+    // Update one pair. romance: both are willing and the caller's kRomanceChance roll came up, so they become
+    // lovers if they are close enough. Anyone can have any number of partners.
+    BondBumpResult BumpBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romance,
+        bool preferRival);
 
     // Time off together: like BumpBond, but rivals make up instead of digging in.
-    BondBumpResult WarmBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romanceOk,
-        bool alreadyInRomanceA, bool alreadyInRomanceB);
+    BondBumpResult WarmBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romance);
 
-    // They fall in love, whatever they were before. The caller checks that both are free and willing.
+    // They fall in love, whatever they were before. The caller checks that both are willing.
     BondBumpResult SparkRomance(Ledger& L, const std::string& keyA, const std::string& keyB);
 
-    bool HasRomance(const Ledger& L, const std::string& key);
+    bool InRomance(const BondEdge* e);
+
+    // Three on a mission and only two of them together: the one left out strains the couple. Nobody is left out
+    // when everyone has a partner there.
+    bool HasThirdWheel(const Ledger& L, const std::vector<std::string>& memberKeys);
 
     // One pair's share of the multiplier, e.g. 0.035 for level 1 lovers. Rivals are negative.
     float BondPairBonus(const BondEdge& e);

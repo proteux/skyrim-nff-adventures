@@ -281,6 +281,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 
 - [ ] Friend affinity rises on shared success
 - [ ] Rival / lover thresholds fire talk
+- [ ] Someone with a partner can find another; three who are all together have no third wheel
 - [ ] Married → gold rings on both + marriage talk
 
 ---

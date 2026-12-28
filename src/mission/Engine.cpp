@@ -1831,18 +1831,20 @@ namespace nffa::mission {
                 }
             }
         }
-        const auto free = [&](const std::string& key) { return !mutation::HasRomance(mutations_, key); };
         const auto actor = [&](std::size_t i) { return game::ActorByFormId(m.memberFormIds[i]); };
+        const auto willing = [&](const Pair& p) {
+            return RomanceOkUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b]);
+        };
+        std::uniform_real_distribution<float> uni(0.0f, 1.0f);
 
         bool sparked = false;
-        if (m.restId == kSparkTrip && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < kSparkChance) {
-            std::vector<Pair> willing;
-            std::ranges::copy_if(pairs, std::back_inserter(willing), [&](const Pair& p) {
-                return free(keys[p.a]) && free(keys[p.b]) &&
-                       RomanceOkUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b]);
+        if (m.restId == kSparkTrip && uni(rng) < kSparkChance) {
+            std::vector<Pair> open;
+            std::ranges::copy_if(pairs, std::back_inserter(open), [&](const Pair& p) {
+                return !mutation::InRomance(mutations_.FindBond(keys[p.a], keys[p.b])) && willing(p);
             });
-            if (!willing.empty()) {
-                const auto p = willing[rng() % willing.size()];
+            if (!open.empty()) {
+                const auto p = open[rng() % open.size()];
                 const auto* edge = mutations_.FindBond(keys[p.a], keys[p.b]);
                 const auto before = edge ? edge->kind : RelKind::None;
                 const auto bump = mutation::SparkRomance(mutations_, keys[p.a], keys[p.b]);
@@ -1857,7 +1859,7 @@ namespace nffa::mission {
             const auto* edge = mutations_.FindBond(keys[p.a], keys[p.b]);
             const auto before = edge ? edge->kind : RelKind::None;
             const auto bump = mutation::WarmBond(mutations_, keys[p.a], keys[p.b], kRestBond,
-                RomanceOkUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b]), !free(keys[p.a]), !free(keys[p.b]));
+                willing(p) && uni(rng) < mutation::kRomanceChance);
             AfterBondUnlocked(actor(p.a), actor(p.b), keys[p.a], keys[p.b], bump, before, m.title, true, rng, nullptr);
             madeUp |= before == RelKind::Rival && bump.kindChanged;
             inLove |= bump.kindChanged && (bump.kind == RelKind::Lover || bump.kind == RelKind::Married);
@@ -1960,25 +1962,22 @@ namespace nffa::mission {
                 const bool mentor = std::abs(lvlA - lvlB) >= 10;
                 const float points = mutation::BondPointsForMission(success, mentor);
 
-                const bool romanceOk = RomanceOkUnlocked(a, b, keys[i], keys[j]);
+                const bool romance =
+                    RomanceOkUnlocked(a, b, keys[i], keys[j]) && uni(bondRng) < mutation::kRomanceChance;
                 const bool preferRival = uni(bondRng) < 0.12f;
                 const auto* edge = mutations_.FindBond(keys[i], keys[j]);
                 const auto kindBefore = edge ? edge->kind : mutation::RelKind::None;
-                const auto bump = mutation::BumpBond(mutations_, keys[i], keys[j], points, romanceOk,
-                    mutation::HasRomance(mutations_, keys[i]), mutation::HasRomance(mutations_, keys[j]), preferRival);
+                const auto bump = mutation::BumpBond(mutations_, keys[i], keys[j], points, romance,
+                    preferRival);
                 AfterBondUnlocked(a, b, keys[i], keys[j], bump, kindBefore, m.title, success, bondRng, &record);
             }
         }
-        // Third-wheel jealousy: if 3 members and a lover pair exists, nick affinity.
-        if (keys.size() == 3) {
+        // Third-wheel jealousy: nick the couple's affinity.
+        if (mutation::HasThirdWheel(mutations_, keys)) {
             for (std::size_t i = 0; i < 3; ++i) {
                 for (std::size_t j = i + 1; j < 3; ++j) {
-                    if (auto* e = mutations_.FindBond(keys[i], keys[j])) {
-                        if (e->kind == mutation::RelKind::Lover || e->kind == mutation::RelKind::Married) {
-                            if (!e->locked) {
-                                e->affinity -= 4.0f;
-                            }
-                        }
+                    if (auto* e = mutations_.FindBond(keys[i], keys[j]); mutation::InRomance(e) && !e->locked) {
+                        e->affinity -= 4.0f;
                     }
                 }
             }

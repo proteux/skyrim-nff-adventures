@@ -1,3 +1,8 @@
+Version: 0.65.1
+Change: Followers can have any number of partners, and marry more than one
+Change: Close friends now have a 25% chance of becoming lovers each time they go out together. It used to be certain
+Change: A couple no longer drifts apart on a team of three if the third is with one of them too
+
 Version: 0.64.0
 New: Ten cursed weapons, each with its own name and enchantment. You find each only once
 New: The curse now belongs to the weapon. Whoever carries it is cursed, so take it from them to lift it, or hand it to someone else. A cursed weapon you already have is swapped for one of the new ones

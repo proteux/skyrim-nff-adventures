@@ -26,7 +26,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 ## How it runs
 
 1. Mission completes (`CompleteMissionUnlocked`) — not on recall.
-2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings.
+2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings. Close friends become lovers on 25% of outings (`kRomanceChance`), with no limit on partners. A third wheel strains a couple, unless they are with one of them too (`HasThirdWheel`).
 3. Each member has a low chance of 0–2 mutations (skewed weights: scars/trophies common, habits uncommon, rare themes scarce).
 4. World apply: morphs, RaceMenu overlays (when Override + texture files exist), HairShift HeadPart swap, hair tint ColorForm, catalog `eyes` HeadPart swap, chest gear, boon abilities (persist shaders), AV tweaks (once), Sacrosanct hemomancy ladder or Sanguinare when safe, Growl Beastblood ladder when present. Nightlife/undead successes can unlock the next hemomancy spell (~28%) with a talk reveal; wilderness successes can unlock the next Beastblood gift the same way. WereReal followers may temporarily SwitchRace to WerewolfBeastRace on night party combat (combat end / 2h cap) or on full Masser nights (sky phase days 1–3) while you share their location (2 game hours, once per night) — always reverts on load/dispatch/strip.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.

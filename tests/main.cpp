@@ -1123,7 +1123,6 @@ int main() {
         using nffa::mutation::CrypticHint;
         using nffa::mutation::CrypticReportFragment;
         using nffa::mutation::FollowerState;
-        using nffa::mutation::HasRomance;
         using nffa::mutation::Ledger;
         using nffa::mutation::LedgerFromJson;
         using nffa::mutation::LedgerToJson;
@@ -1433,18 +1432,16 @@ int main() {
         (void)RollForFollower(st2, ctx);
 
         Ledger L;
-        auto b1 = BumpBond(L, "a", "b", BondPointsForMission(true, false), true, false, false, false);
+        auto b1 = BumpBond(L, "a", "b", BondPointsForMission(true, false), true, false);
         CHECK(b1.kind == RelKind::Friend || b1.kind == RelKind::Lover || b1.kind == RelKind::None ||
               b1.kind == RelKind::Rival);
         for (int i = 0; i < 20; ++i) {
-            BumpBond(L, "a", "b", BondPointsForMission(true, true), true, false, false, false);
+            BumpBond(L, "a", "b", BondPointsForMission(true, true), true, false);
         }
         auto* edge = L.FindBond("a", "b");
         CHECK(edge != nullptr);
         CHECK(edge->affinity > 0.0f || edge->kind == RelKind::Rival);
 
-        // Romance exclusivity
-        BumpBond(L, "a", "c", 50.0f, true, HasRomance(L, "a"), false, false);
 
         float mult = BondTeamMultiplier(L, { "a", "b" });
         CHECK(mult >= 0.7f && mult <= 1.35f);
