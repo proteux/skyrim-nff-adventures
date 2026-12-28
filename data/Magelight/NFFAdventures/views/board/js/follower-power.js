@@ -60,7 +60,7 @@ const BOND_LABEL = { Friend: 'Friends', Lover: 'Lovers', Married: 'Married', Riv
 function powerAdjustOf(f) {
   const p = state.preview;
   const offer = selectedOffer();
-  if (!offer || !p || p.error || p.offerId !== offer.id) return null;
+  if (!f || !offer || !p || p.error || p.offerId !== offer.id) return null;
   return (p.roster || []).find(a => a.formId === f.formId) || null;
 }
 
