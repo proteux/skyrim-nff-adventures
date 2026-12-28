@@ -581,6 +581,7 @@ namespace nffa::mutation {
 
             // Magelight can delay Papyrus QueueNiNodeUpdate; force a mesh rebuild now.
             CallHairUtilRefresh(actor);
+            state.headRebuilt = true;
             actor->DoReset3D(false);
             actor->Update3DModel();
             logger::info("Mutation: stripped appearance for {}", state.key);

@@ -32,6 +32,7 @@
 #include "mutation/Ids.h"
 #include "mutation/BeastForm.h"
 #include "mutation/Beastblood.h"
+#include "mutation/FaceTintApply.h"
 #include "mutation/Hemomancy.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/Roll.h"
@@ -2509,6 +2510,8 @@ namespace nffa::mission {
         game::TickOutfits();
         std::lock_guard lock(mx_);
         mutation::TickAppearanceWrites(mutations_);
+        mutation::TickFaceTints(
+            mutations_, [this](const std::string& key) -> RE::Actor* { return ActorFromKeyUnlocked(key); });
         mutation::TickBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
             return ActorFromKeyUnlocked(key);
         });
@@ -2683,6 +2686,17 @@ namespace nffa::mission {
         // Reapply NFFA mut appearance (live soft paths). Foreign MTF overlays stay in BodySync
         // CopySubjectOverlaysToClone — PlaceAtMe does not inherit per-actor NiOverride.
         mutation::ApplyBoothAppearance(clone, it->second, allowRebuild);
+    }
+
+    void Engine::SyncCloneFaceTint(RE::Actor* subject, RE::Actor* clone) {
+        if (!subject || !clone) {
+            return;
+        }
+        std::lock_guard lock(mx_);
+        const auto it = mutations_.followers.find(ActorKeyUnlocked(subject->GetFormID()));
+        if (it != mutations_.followers.end() && it->second.headRebuilt) {
+            mutation::RestoreBakedFaceTint(clone);
+        }
     }
 
     std::vector<std::string> Engine::PendingTalkKeysUnlocked() const {
@@ -3005,6 +3019,7 @@ namespace nffa::mission {
         // so History → Debug removes them immediately.
         mutation::StripFollowerMutations(actor, it->second);
         mutations_.followers.erase(it);
+        mutations_.Ensure(key).headRebuilt = true;  // the strip rebuilt it
         SyncTalkTrackUnlocked();
         logger::info("Debug: cleared mutations for {} ({})", actor->GetDisplayFullName()
                 ? actor->GetDisplayFullName()

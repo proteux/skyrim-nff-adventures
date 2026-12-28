@@ -92,6 +92,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mutation/OverlayApply.cpp
         src/mutation/HairApply.cpp
         src/mutation/HairTintApply.cpp
+        src/mutation/FaceTintApply.cpp
         src/mutation/EyesApply.cpp
         src/portrait/Settings.cpp
         src/portrait/Capture.cpp

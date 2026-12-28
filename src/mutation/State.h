@@ -158,6 +158,9 @@ namespace nffa::mutation {
         std::int32_t hairTintRgb = -1;     // currently applied 0x00RRGGBB; -1 = none
         model::FormRef eyesOriginal;  // HeadPart before catalog eyes swap
         model::FormRef eyesChosen;    // Soft-picked eye HeadPart for active eyes mut
+        // We had the game rebuild their head at least once. Stays set after a cure: the game goes on painting the
+        // face itself (TickFaceTints).
+        bool headRebuilt = false;
         // Accumulated BodyHeavy/Gaunt/Muscle strength under SKEE key "NFFA" (0..1). Additive vs OBody.
         float bodyIntensity = 0.0f;
         // Sacrosanct hemomancy ladder (0=none, 1=Blood Seed … 5=Blood Guillotine). Soft-dep apply.
@@ -549,6 +552,7 @@ namespace nffa::mutation {
             { "overlays", s.overlays }, { "pendingOverlayStacks", stacks }, { "hairOriginal", s.hairOriginal },
             { "hairChosen", s.hairChosen }, { "hairColorOriginal", s.hairColorOriginal },
             { "hairTintRgb", s.hairTintRgb }, { "eyesOriginal", s.eyesOriginal }, { "eyesChosen", s.eyesChosen },
+            { "headRebuilt", s.headRebuilt },
             { "bodyIntensity", s.bodyIntensity }, { "vampHemomancyRank", s.vampHemomancyRank },
             { "wereBeastbloodRank", s.wereBeastbloodRank }, { "raceOriginal", s.raceOriginal },
             { "wereTransformed", s.wereTransformed }, { "wereBeastUntilDays", s.wereBeastUntilDays },
@@ -649,6 +653,7 @@ namespace nffa::mutation {
         if (j.contains("eyesChosen")) {
             from_json(j["eyesChosen"], s.eyesChosen);
         }
+        s.headRebuilt = j.value("headRebuilt", !s.hairChosen.empty());  // older saves: anyone with new hair
         s.hairTintRgb = j.value("hairTintRgb", -1);
         s.bodyIntensity = j.value("bodyIntensity", 0.0f);
         s.vampHemomancyRank = j.value("vampHemomancyRank", 0);

@@ -1,3 +1,6 @@
+Version: 0.65.3
+Fix: A new hairstyle could leave smeared war paint on a follower's face. Their own makeup stays now, and faces already smeared are repaired on load
+
 Version: 0.65.2
 Fix: Missions and R&R trips could only be planned with a full team of three. One or two followers are enough again
 

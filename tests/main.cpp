@@ -1082,6 +1082,11 @@ int main() {
         CHECK(SplitFormId(0xFF001234).created);
     }
     {
+        using nffa::model::FaceTintPath;
+        CHECK(FaceTintPath({ "TrustyHPFollowerPack.esp", 0xF17 }) ==
+              "Actors\\Character\\FaceGenData\\FaceTint\\TrustyHPFollowerPack.esp\\00000F17.dds");
+        CHECK(FaceTintPath({}).empty());
+
         FormRef r{ "nwsFollowerFramework.esp", 0x487C1 };
         CHECK(r.stem() == "nwsfollowerframework_esp_0487c1");
         CHECK(r.key() == "nwsFollowerFramework.esp:0487C1");
@@ -1697,6 +1702,18 @@ int main() {
         CHECK(L2.followers["hair:000001"].hairOriginal.localId == 0x12345);
         CHECK(L2.followers["hair:000001"].hairChosen.localId == 0x6789A);
         CHECK(L2.followers["hair:000001"].Has(MutId::HairShift));
+
+        // A rebuilt head is remembered after the cure; saves from before that go by the new hair.
+        CHECK(!L2.followers["hair:000001"].headRebuilt);
+        for (auto& f : j["followers"]) {
+            f.erase("headRebuilt");
+        }
+        LedgerFromJson(j, L2);
+        CHECK(L2.followers["hair:000001"].headRebuilt);
+        st.hairChosen = {};
+        st.headRebuilt = true;
+        LedgerFromJson(LedgerToJson(L), L2);
+        CHECK(L2.followers["hair:000001"].headRebuilt);
 
         // Cosave round-trip for hair tint + catalog hairTint parse.
         using nffa::mutation::HairTintFor;

@@ -144,6 +144,8 @@ namespace nffa::mission {
 
         // Portrait booth: re-apply stored RaceMenu overlays onto the preview clone.
         void SyncCloneOverlays(RE::Actor* subject, RE::Actor* clone, bool allowRebuild);
+        // The clone of someone whose head was rebuilt gets their baked face tint too (TickFaceTints).
+        void SyncCloneFaceTint(RE::Actor* subject, RE::Actor* clone);
 
         // Talk-required returns: quest markers + WantsWord dialogue.
         void SyncTalkTrack();
