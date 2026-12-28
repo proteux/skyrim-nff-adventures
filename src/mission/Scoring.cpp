@@ -158,6 +158,17 @@ namespace nffa::mission {
         loot.Read("rarityAmount", s.loot.rarityAmount);
         loot.Read("rarityKit", s.loot.rarityKit);
         loot.Read("rarityRelic", s.loot.rarityRelic, false);
+
+        Section stamina(root, "stamina", warnings);
+        stamina.Read("tierDrain", s.stamina.tierDrain, false);
+        stamina.Read("drainScale", s.stamina.drainScale);
+        stamina.Read("regenPerDay", s.stamina.regenPerDay, true);
+        stamina.Read("leaveDays", s.stamina.leaveDays, true);
+        stamina.Read("boonPercent", s.stamina.boonPercent, false);
+        stamina.Read("boonMissions", s.stamina.boonMissions);
+        stamina.Read("tiredBelow", s.stamina.tiredBelow);
+        stamina.Read("tiredInjury", s.stamina.tiredInjury);
+        stamina.Read("tiredChange", s.stamina.tiredChange);
         return s;
     }
 

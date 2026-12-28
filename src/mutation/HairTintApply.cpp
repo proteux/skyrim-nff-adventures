@@ -456,6 +456,7 @@ namespace nffa::mutation {
             if (!bypassGrace && AppearanceWritesAllowed() && !GetOverrideApi() &&
                 actor->Get3D(false) == nullptr && FaceRebuildSafe()) {
                 WriteHairColorRemesh(actor, tintForm);
+                state.headRebuilt = true;
                 logger::info("HairTint: {} -> {:06X} (remesh fallback)", state.key, rgb);
             } else {
                 NFFA_DEBUG("HairTint: {} -> {:06X} deferred soft (3D/grace)", state.key, rgb);

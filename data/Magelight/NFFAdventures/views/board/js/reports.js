@@ -17,6 +17,7 @@ function reportFlavor(r) {
   let s = String(r.summary || '').trim();
   s = s.replace(/^Success - trade the haul with Sera(?: - )?/i, '');
   s = s.replace(/^Failure - team returned empty-handed(?: - )?/i, '');
+  s = s.replace(/^Called home early - 50% cost refunded(?: - )?/i, '');
   s = s.replace(/^Recalled - rewards forfeited, 50% cost refunded(?: - )?/i, '');
   return s.trim();
 }
@@ -51,6 +52,7 @@ function reportCrew(r) {
         learnedSpells: md.learnedSpells || [],
         levelsGained: md.levelsGained || 0,
         wantsTalk: !!md.wantsTalk,
+        leaveAt: md.leaveAt || '', injured: !!md.injured, curedOf: md.curedOf || '', curedWith: md.curedWith || '',
       };
     });
   }
@@ -91,6 +93,12 @@ function reportCrewHtml(r) {
     const spells = (c.learnedSpells || []).map(s =>
       `<span class="sk-pill spell">learned ${esc(s)}</span>`
     ).join('');
+    const cured = c.curedOf
+      ? `<span class="sk-pill cured" title="With ${esc(c.curedWith)}">Cured: ${esc(traitName(c.curedOf))}</span>` : '';
+    const leave = c.leaveAt
+      ? `<span class="sk-pill leave" title="Out of energy, so they took some days off">${c.leaveAt === 'home' ? 'Resting at home' : `On leave at ${esc(c.leaveAt)}`}</span>` : '';
+    const hurt = c.injured
+      ? `<span class="sk-pill hurt" title="${c.leaveAt ? 'Added to their leave' : 'Can\'t go on missions until it heals'}">Injured</span>` : '';
     const pick = c.portraitMug || (c.formIdHex ? portrait(c.formIdHex, c.portraitRev) : '');
     const zoom = c.formId && !c.portraitGone && pick
       ? ` data-zoom="${esc(String(c.formId))}" data-name="${esc(c.name)}" data-pick="${esc(pick)}" title="View ${esc(c.name)}'s portraits"`
@@ -98,7 +106,7 @@ function reportCrewHtml(r) {
     return `<div class="mate${c.wantsTalk ? ' talk' : ''}${zoom ? ' zoom' : ''}"${zoom}>
       ${shot}
       <div class="nm" title="${esc(c.name)}">${esc(c.name)}</div>
-      ${(levelPill || skills || spells) ? `<div class="sk">${levelPill}${skills}${spells}</div>` : ''}
+      ${(levelPill || skills || spells || cured || leave || hurt) ? `<div class="sk">${cured}${hurt}${leave}${levelPill}${skills}${spells}</div>` : ''}
     </div>`;
   });
   return `<div class="report-crew">${parts.join('')}</div>`;
@@ -171,19 +179,19 @@ function reportClaimHtml(r) {
 function fillReportCard(el, r) {
   const outcome = reportOutcome(r);
   const parts = offerTitleParts(r);
-  const family = (r.zone || r.tier) ? (r.family || '') : '';
+  const family = (r.zone || r.tier) ? missionKind(r) : '';
   const flavor = reportFlavor(r);
   const when = reportWhenLabel(r);
-  const zone = parts.zone || r.zone || '';
+  const zone = r.place || parts.zone || r.zone || '';
   const crewHtml = reportCrewHtml(r);
   el.className = 'report ' + outcome.key
-    + (family ? ' family-' + family : '')
+    + (family ? ' ' + kindClass(r) : '')
     + (r.rarity ? ' ' + rarityClass(r.rarity) : '');
   el.innerHTML = `
     <div class="hero">
-      <img src="${zoneAsset(zone)}" alt=""/>
+      ${missionArtHtml(r.restId ? r : { zone })}
       ${family ? `<span class="family-stamp" title="Mission type: ${esc(family)}">
-        <img src="${familyIcon(family)}" alt=""/>
+        ${kindIconHtml(r)}
       </span>` : ''}
       <div class="hero-pills">
         <div class="outcome-badge">${esc(outcome.label)}</div>
@@ -191,7 +199,7 @@ function fillReportCard(el, r) {
         ${r.rarity ? `<div class="rarity-badge">${esc(rarityLabel(r.rarity))}</div>` : ''}
       </div>
       <div class="zone-name">${esc(zone)}</div>
-      ${r.tier ? `<div class="tier-badge"><div class="n">${r.tier}</div><div class="l">Tier</div></div>` : ''}
+      ${r.tier && !r.restId ? `<div class="tier-badge"><div class="n">${r.tier}</div><div class="l">Tier</div></div>` : ''}
     </div>
     <div class="body${crewHtml ? '' : ' no-crew'}">
       ${crewHtml}
@@ -201,7 +209,7 @@ function fillReportCard(el, r) {
           ${when ? `<span class="when">${esc(when)}</span>` : ''}
         </div>
         ${flavor ? `<p class="flavor">${esc(flavor)}</p>` : ''}
-        ${r.difficulty ? `<div class="diff-row"><span class="shape-l">Difficulty</span>${starCell(r.difficulty, 'Raises requirement, duration, and Adventure XP')}</div>` : ''}
+        ${r.difficulty && !r.restId ? `<div class="diff-row"><span class="shape-l">Difficulty</span>${starCell(r.difficulty, 'Raises requirement, duration, and Adventure XP')}</div>` : ''}
         ${rewardsHtml(r)}
         ${reportStatsHtml(r)}
         ${reportLootHtml(r)}
@@ -233,7 +241,7 @@ function filteredReports() {
     list = list.filter(r => {
       const parts = offerTitleParts(r);
       const crew = (r.memberDetails || []).map(m => m.name).join(' ');
-      const hay = [r.title, r.zone, parts.stem, parts.zone, r.family, r.summary, crew].join(' ').toLowerCase();
+      const hay = [r.title, r.zone, parts.stem, parts.zone, r.zone || r.tier ? missionKind(r) : '', r.place, r.summary, crew].join(' ').toLowerCase();
       return hay.includes(q);
     });
   }

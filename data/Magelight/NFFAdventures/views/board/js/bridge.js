@@ -40,9 +40,17 @@ window.__nffa = {
       if (!u) return;
       f.status = u.status;
       f.injuryHours = u.injuryHours;
+      f.injuryDone = u.injuryDone;
       f.canCapture = u.canCapture;
       f.nearby = u.nearby;
       if ('location' in u) f.location = u.location;
+      f.energy = u.energy;
+      f.tired = u.tired;
+      f.leaveHours = u.leaveHours;
+      f.leaveDone = u.leaveDone;
+      f.leaveAt = u.leaveAt;
+      f.boon = u.boon;
+      f.boonMissions = u.boonMissions;
     });
     patchActiveTimers();
     // Soft patch only — full renderRoster on every tick restarts vital bar DOM (and used to
@@ -54,6 +62,7 @@ window.__nffa = {
   setPreview(p) {
     state.preview = p;
     renderChance();
+    renderWells();
     updateStagedMeta();
     renderRoster();
     const offer = selectedOffer();

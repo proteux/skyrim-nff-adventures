@@ -30,7 +30,7 @@ namespace nffa::game {
         }
     }
 
-    void SyncWantsWordFaction(const mutation::Ledger& ledger, std::uint32_t seraId) {
+    void SyncWantsWordFaction(const mutation::Ledger& ledger) {
         auto* fac = WantsWordFaction();
         if (!fac) {
             return;
@@ -38,10 +38,6 @@ namespace nffa::game {
 
         for (auto* a : EnumerateStoredFollowers()) {
             if (!a) {
-                continue;
-            }
-            if (seraId != 0 && a->GetFormID() == seraId) {
-                SetWantsWord(a, false);
                 continue;
             }
             const auto ref = model::RefOf(a);
@@ -73,9 +69,6 @@ namespace nffa::game {
             auto* form = model::Resolve(ref);
             auto* actor = form ? form->As<RE::Actor>() : nullptr;
             if (!actor) {
-                continue;
-            }
-            if (seraId != 0 && actor->GetFormID() == seraId) {
                 continue;
             }
             SetWantsWord(actor, true);

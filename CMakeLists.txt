@@ -35,10 +35,12 @@ add_library(nffa_core STATIC
     src/mission/Catalog.cpp
     src/mission/Scoring.cpp
     src/mission/GearLoot.cpp
+    src/mission/Rest.cpp
     src/model/Slots.cpp
     src/mutation/Bonds.cpp
     src/mutation/Catalog.cpp
     src/mutation/CatalogData.cpp
+    src/mutation/Cures.cpp
     src/mutation/OverlayCatalog.cpp
     src/mutation/HairCatalog.cpp
     src/mutation/Hemomancy.cpp
@@ -65,6 +67,8 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/game/Park.cpp
         src/game/Travel.cpp
         src/game/Depart.cpp
+        src/game/Vacation.cpp
+        src/game/Mood.cpp
         src/game/Rewards.cpp
         src/game/CritLootName.cpp
         src/game/BoardTalk.cpp
@@ -88,6 +92,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/mutation/OverlayApply.cpp
         src/mutation/HairApply.cpp
         src/mutation/HairTintApply.cpp
+        src/mutation/FaceTintApply.cpp
         src/mutation/EyesApply.cpp
         src/portrait/Settings.cpp
         src/portrait/Capture.cpp
@@ -123,9 +128,11 @@ if(NFFADVENTURES_DEBUG)
 endif()
 
 if(BUILD_TESTING)
-    add_executable(nffa_tests tests/main.cpp tests/copies.cpp tests/user_mutations.cpp)
+    add_executable(nffa_tests tests/main.cpp tests/copies.cpp tests/user_mutations.cpp tests/rest.cpp)
     target_include_directories(nffa_tests PRIVATE src)
     target_link_libraries(nffa_tests PRIVATE nffa_core nlohmann_json::nlohmann_json)
-    target_compile_definitions(nffa_tests PRIVATE NFFA_SCORING_JSON="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/scoring.json")
+    target_compile_definitions(nffa_tests PRIVATE NFFA_SCORING_JSON="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/scoring.json"
+        NFFA_MUTATIONS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/data/SKSE/Plugins/NFFAdventures/mutations.json"
+        NFFA_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/Magelight/NFFAdventures/assets/")
     add_test(NAME nffa_tests COMMAND nffa_tests)
 endif()

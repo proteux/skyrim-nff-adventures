@@ -30,7 +30,8 @@ case "$TARGET" in
       "$DATA/SKSE/Plugins/NFFAdventuresPortrait.ini" \
       "$DATA/NFFAdventures.esp" "$DATA/Seq/NFFAdventures.seq" \
       "$DATA/Scripts/NFFAdventures.pex" "$DATA/Scripts/nffa_"*.pex
-    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT" "$DATA/meshes/NFFAdventures" "$DATA/textures/NFFAdv_Sera"
+    rm -rf "$DATA/$FACE_REL_GEOM" "$DATA/$FACE_REL_TINT" "$DATA/meshes/NFFAdventures" "$DATA/textures/NFFAdv_Sera" \
+      "$DATA/textures/Interface/Books/NFFAdventures"
     rm -f "$DATA/Scripts/Source/NFFAdventures.psc" "$DATA/Scripts/Source/nffa_"*.psc
     # Keep player portraits/dossiers; only strip shipped views + assets.
     rm -rf "$DATA/Magelight/NFFAdventures/views" "$DATA/Magelight/NFFAdventures/assets"
@@ -67,7 +68,8 @@ plugin_gen() {
 }
 build_esp() {
   mkdir -p "$DIST/Seq"
-  plugin_gen "$(cygpath -w "$DIST/NFFAdventures.esp")"
+  plugin_gen "$(cygpath -w "$DIST/NFFAdventures.esp")" \
+    "$(cygpath -w "$ROOT/data/SKSE/Plugins/NFFAdventures/mutations.json")"
 }
 # $1: --scrub-pex or --check-pex, $2: folder
 pex_headers() {
@@ -176,6 +178,10 @@ mkdir -p "$DIST/meshes/NFFAdventures" "$DIST/textures/NFFAdv_Sera"
 cp -a "$ROOT/data/meshes/NFFAdventures/." "$DIST/meshes/NFFAdventures/"
 cp -a "$ROOT/data/textures/NFFAdv_Sera/." "$DIST/textures/NFFAdv_Sera/"
 
+# The guild seal printed on recipe notes (tools/gen_book_seal.py).
+mkdir -p "$DIST/textures/Interface/Books/NFFAdventures"
+cp -a "$ROOT/data/textures/Interface/Books/NFFAdventures/." "$DIST/textures/Interface/Books/NFFAdventures/"
+
 # NFFA wash overlay DDS (FelTouched etc.)
 WASH_SRC="$ROOT/data/textures/actors/character/overlays/NFFA"
 if [[ -d "$WASH_SRC" ]]; then
@@ -230,7 +236,7 @@ fi
 
 INC="$(cygpath -w "$ROOT/Scripts/Source");$(cygpath -w "$ROOT/Scripts/CompileStubs")"
 OUT="$(cygpath -w "$DIST/Scripts")"
-SCRIPTS=(NFFAdventures nffa_OverlayUtil nffa_HairUtil nffa_EyesUtil nffa_DepartUtil nffa_SweatUtil nffa_MainQuest nffa_TrackSera nffa_TalkFollowers nffa_TrackFollowers nffa_TalkRevealFragment nffa_OpenEffect nffa_PortraitEffect nffa_GuildContact nffa_OpenBoardFragment nffa_OpenHaulFragment nffa_SellHaulFragment nffa_IntroFragment nffa_SkipFragment nffa_PlayerAlias)
+SCRIPTS=(NFFAdventures nffa_OverlayUtil nffa_HairUtil nffa_EyesUtil nffa_DepartUtil nffa_SweatUtil nffa_MainQuest nffa_TrackSera nffa_TalkFollowers nffa_TrackFollowers nffa_TalkRevealFragment nffa_OpenEffect nffa_PortraitEffect nffa_GuildContact nffa_OpenBoardFragment nffa_OpenHaulFragment nffa_SellHaulFragment nffa_BuyRoundFragment nffa_IntroFragment nffa_SkipFragment nffa_PlayerAlias)
 export MSYS_NO_PATHCONV=1
 for script in "${SCRIPTS[@]}"; do
   "$COMPILER" "$script.psc" -f="$FLAGS" -i="$INC" -o="$OUT" -op

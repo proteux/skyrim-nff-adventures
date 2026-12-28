@@ -50,6 +50,7 @@
 
 int RunCopyTests();  // copies.cpp; returns how many failed
 int RunUserMutationTests();  // user_mutations.cpp
+int RunRestTests();  // rest.cpp
 
 namespace {
     int failures = 0;
@@ -1081,6 +1082,11 @@ int main() {
         CHECK(SplitFormId(0xFF001234).created);
     }
     {
+        using nffa::model::FaceTintPath;
+        CHECK(FaceTintPath({ "TrustyHPFollowerPack.esp", 0xF17 }) ==
+              "Actors\\Character\\FaceGenData\\FaceTint\\TrustyHPFollowerPack.esp\\00000F17.dds");
+        CHECK(FaceTintPath({}).empty());
+
         FormRef r{ "nwsFollowerFramework.esp", 0x487C1 };
         CHECK(r.stem() == "nwsfollowerframework_esp_0487c1");
         CHECK(r.key() == "nwsFollowerFramework.esp:0487C1");
@@ -1122,7 +1128,6 @@ int main() {
         using nffa::mutation::CrypticHint;
         using nffa::mutation::CrypticReportFragment;
         using nffa::mutation::FollowerState;
-        using nffa::mutation::HasRomance;
         using nffa::mutation::Ledger;
         using nffa::mutation::LedgerFromJson;
         using nffa::mutation::LedgerToJson;
@@ -1432,18 +1437,16 @@ int main() {
         (void)RollForFollower(st2, ctx);
 
         Ledger L;
-        auto b1 = BumpBond(L, "a", "b", BondPointsForMission(true, false), true, false, false, false);
+        auto b1 = BumpBond(L, "a", "b", BondPointsForMission(true, false), true, false);
         CHECK(b1.kind == RelKind::Friend || b1.kind == RelKind::Lover || b1.kind == RelKind::None ||
               b1.kind == RelKind::Rival);
         for (int i = 0; i < 20; ++i) {
-            BumpBond(L, "a", "b", BondPointsForMission(true, true), true, false, false, false);
+            BumpBond(L, "a", "b", BondPointsForMission(true, true), true, false);
         }
         auto* edge = L.FindBond("a", "b");
         CHECK(edge != nullptr);
         CHECK(edge->affinity > 0.0f || edge->kind == RelKind::Rival);
 
-        // Romance exclusivity
-        BumpBond(L, "a", "c", 50.0f, true, HasRomance(L, "a"), false, false);
 
         float mult = BondTeamMultiplier(L, { "a", "b" });
         CHECK(mult >= 0.7f && mult <= 1.35f);
@@ -1699,6 +1702,18 @@ int main() {
         CHECK(L2.followers["hair:000001"].hairOriginal.localId == 0x12345);
         CHECK(L2.followers["hair:000001"].hairChosen.localId == 0x6789A);
         CHECK(L2.followers["hair:000001"].Has(MutId::HairShift));
+
+        // A rebuilt head is remembered after the cure; saves from before that go by the new hair.
+        CHECK(!L2.followers["hair:000001"].headRebuilt);
+        for (auto& f : j["followers"]) {
+            f.erase("headRebuilt");
+        }
+        LedgerFromJson(j, L2);
+        CHECK(L2.followers["hair:000001"].headRebuilt);
+        st.hairChosen = {};
+        st.headRebuilt = true;
+        LedgerFromJson(LedgerToJson(L), L2);
+        CHECK(L2.followers["hair:000001"].headRebuilt);
 
         // Cosave round-trip for hair tint + catalog hairTint parse.
         using nffa::mutation::HairTintFor;
@@ -2420,6 +2435,7 @@ int main() {
 
     failures += RunCopyTests();
     failures += RunUserMutationTests();
+    failures += RunRestTests();
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

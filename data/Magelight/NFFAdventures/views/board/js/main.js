@@ -186,6 +186,10 @@ document.getElementById('btnForceFail').onclick = () => {
   const m = activeMissionLabel();
   if (m) call('forceComplete', { id: m.id, success: false });
 };
+document.getElementById('btnWearOut').onclick = () => call('setEnergy', { members: state.members, energy: 0 });
+document.getElementById('btnTire').onclick = () => call('setEnergy', { members: state.members, energy: 30 });
+document.getElementById('btnEndLeave').onclick = () => call('endLeave', '');
+document.getElementById('btnPostRest').onclick = () => call('postRest', '');
 document.getElementById('btnUnstick').onclick = () => call('unstickFollowers', '');
 
 document.querySelectorAll('.hist-sub').forEach(btn => {

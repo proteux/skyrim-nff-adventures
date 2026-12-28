@@ -45,14 +45,16 @@ function renderAttention() {
   const box = document.getElementById('attention');
   const claims = pendingClaims();
   const hurt = injured();
+  const away = onLeave();
   box.onclick = null;
   box.classList.remove('pulse');
-  if (!claims.length && !hurt.length) {
+  if (!claims.length && !hurt.length && !away.length) {
     box.className = 'attn empty';
     box.innerHTML = `<div class="tag">ALL CLEAR</div><p>No claims pending.</p><div class="tiny">Trade with ${esc(gmName())} when a haul is ready.</div>`;
     return;
   }
-  box.className = 'attn pulse';
+  const urgent = claims.length || hurt.length;
+  box.className = urgent ? 'attn pulse' : 'attn calm';
   let html = '';
   if (claims.length) {
     html += `<div class="tag">UNCLAIMED</div><p>${claims.length} mission${claims.length>1?'s':''} await turn-in.</p>`;
@@ -61,6 +63,10 @@ function renderAttention() {
   if (hurt.length) {
     html += `<div class="tag" style="margin-top:8px;color:var(--warn)">INJURED</div><p>${hurt.map(f => esc(f.name)).join(', ')} resting.</p>`;
   }
+  if (away.length) {
+    html += `<div class="tag leave"${urgent ? ' style="margin-top:8px"' : ''}>ON LEAVE</div>`;
+    html += away.map(f => `<p>${esc(f.name)} <span class="tiny">${esc(leaveText(f))}</span></p>`).join('');
+  }
   box.innerHTML = html;
-  box.onclick = () => setTab(hurt.length && !claims.length ? 'roster' : 'reports');
+  box.onclick = () => setTab(claims.length ? 'reports' : 'roster');
 }

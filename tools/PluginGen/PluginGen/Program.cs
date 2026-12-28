@@ -419,8 +419,8 @@ var inviteLetter = skyrimMod.Books.First(b => b.FormKey == SkyrimForm(0x05224A))
 inviteLetter.EditorID = "nffa_InviteLetter";
 inviteLetter.Name = "Letter from Sera Halden";
 inviteLetter.VirtualMachineAdapter = null;
-inviteLetter.BookText = string.Join("\n",
-    "<font face='$HandwrittenFont'>To the one everybody seems to be following,",
+inviteLetter.BookText = GuildSeal() + string.Join("\n",
+    "<font face='$HandwrittenFont' size='20'>To the one everybody seems to be following,",
     "",
     "Word is you've a home of your own now, and more companions than you can take into one fight. That's good steel sitting by the fire.",
     "",
@@ -916,7 +916,9 @@ Console.WriteLine($"Depart travel package {departTravel.FormKey}");
 Console.WriteLine($"Depart quest {departQuest.FormKey} priority {departQuest.Priority} slots {departQuest.Aliases.Count}");
 
 // Alcohol habit bedtime: aliases own a Sleep pack (filled/cleared by ViceApply.cpp). Priority sits above
-// NFF home sandboxes and below the depart walk. Vanilla pack with no door locks and no trespass warning.
+// NFF's home quest (98) and leave at an inn (99), or guests with the habit never go to bed. It shares 100 with the
+// depart walk: TickVices empties the slot of anyone on a mission, so the two only meet for a moment.
+// Vanilla pack with no door locks and no trespass warning.
 var bedPack = (skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x10F6A0)
     ?? throw new InvalidOperationException("Missing DefaultSleepAnytimeNoLockNoWarn (0x10F6A0) in Skyrim.esm"))
     .Duplicate(Key(0x894));
@@ -934,7 +936,7 @@ var bedQuest = new Quest(Key(0x895), SkyrimRelease.SkyrimSE)
     EditorID = "nffa_ViceBedQuest",
     Name = "NFF Adventures Bedtime",
     Flags = Quest.Flag.StartGameEnabled,
-    Priority = 98,
+    Priority = 100,
     NextAliasID = 8,
 };
 bedPack.OwnerQuest.SetTo(bedQuest.FormKey);
@@ -954,6 +956,86 @@ for (uint slot = 0; slot < 8; slot++)
     bedQuest.Aliases.Add(sleeper);
 }
 
+// Leave at an inn: aliases own a Sandbox pack around the inn's marker (filled/cleared by Vacation.cpp, which
+// links each guest to the marker with LinkCustom02). NFF's home quest has priority 98 and wins over anything lower:
+// guests ran off home. Keep this above it, and below bedtime and the depart walk (100).
+var innPack = (skyrimMod.Packages.FirstOrDefault(p => p.FormKey.ID == 0x0DD837)
+    ?? throw new InvalidOperationException("Missing DefaultSandboxLinkCustom02512 (0x0DD837) in Skyrim.esm"))
+    .Duplicate(Key(0x8C0));
+innPack.EditorID = "nffa_InnSandbox";
+if (innPack.Data.Values.OfType<PackageDataLocation>().Single().Location is not LocationTargetRadius innRadius)
+    throw new InvalidOperationException("Sandbox package has no location radius");
+innRadius.Radius = 800; // keeps LocationKeyword.Link = LinkCustom02 from the vanilla template
+var innQuest = new Quest(Key(0x8C1), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_InnQuest",
+    Name = "NFF Adventures Leave",
+    Flags = Quest.Flag.StartGameEnabled,
+    Priority = 99,
+    NextAliasID = 12,
+};
+innPack.OwnerQuest.SetTo(innQuest.FormKey);
+for (uint slot = 0; slot < 12; slot++)
+{
+    var guest = new QuestAlias
+    {
+        Name = $"Guest{slot}",
+        ID = slot,
+        Type = QuestAlias.TypeEnum.Reference,
+        Flags = QuestAlias.Flag.Optional
+            | QuestAlias.Flag.AllowReserved
+            | QuestAlias.Flag.AllowDead
+            | QuestAlias.Flag.AllowDisabled,
+    };
+    guest.PackageData.Add(new FormLink<IPackageGetter>(innPack.FormKey));
+    innQuest.Aliases.Add(guest);
+}
+
+// "This round's on me": for guests who haven't had one on this leave (Vacation.cpp keeps the faction, and the
+// price is Stamina.h's kRoundGold). One of four answers, picked at random.
+const int roundGold = 50;
+var innGuestFac = new Faction(Key(0x8C2), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_InnGuestFac",
+    Name = "NFF Adventures Inn Guest",
+};
+var roundTopic = MakeTopic(Key(0x8C3), "nffa_RoundTopic", $"This round's on me. ({roundGold} gold)");
+roundTopic.Quest.SetTo(innQuest);
+roundTopic.Priority = 56;
+string[] roundLines =
+[
+    "Now that's what I call leave. Sit down, sit down.",
+    "You're buying? Then I'm feeling better already.",
+    "One more of these and I might even miss the road.",
+    "Don't tell Sera. She'll have me back on the ledger by morning.",
+];
+for (var i = 0; i < roundLines.Length; i++)
+{
+    var info = MakeInfo(Key(0x8C5 + (uint)i), $"nffa_Round_{i}", roundLines[i]);
+    info.Flags!.Flags |= DialogResponses.Flag.Random;
+    if (i == roundLines.Length - 1)
+        info.Flags.Flags |= DialogResponses.Flag.RandomEnd;
+    info.Conditions.Clear();
+    info.Conditions.Add(InFaction(innGuestFac.FormKey));
+    info.Conditions.Add(PlayerHasGold(roundGold));
+    roundTopic.Responses.Add(info);
+}
+LinkResponseChain(roundTopic);
+AttachTalkRevealScript(roundTopic, "nffa_BuyRoundFragment");
+var roundBranch = new DialogBranch(Key(0x8C4), SkyrimRelease.SkyrimSE)
+{
+    EditorID = "nffa_RoundBranch",
+    Quest = innQuest.ToLink(),
+    StartingTopic = roundTopic.ToNullableLink(),
+    Flags = DialogBranch.Flag.TopLevel,
+    Category = DialogBranch.CategoryType.Player,
+};
+roundTopic.Branch = roundBranch.ToNullableLink();
+
+AddCures();
+AddCursedWeapons();
+
+mod.Factions.Add(innGuestFac);
 mod.Factions.Add(boardTalkFac);
 mod.Factions.Add(wantsWordFac);
 mod.Factions.Add(portraitCloneFac);
@@ -962,12 +1044,15 @@ mod.Packages.Add(departTravel);
 mod.Quests.Add(departQuest);
 mod.Packages.Add(bedPack);
 mod.Quests.Add(bedQuest);
+mod.Packages.Add(innPack);
+mod.Quests.Add(innQuest);
 mod.DialogTopics.Add(introTopic);
 mod.DialogTopics.Add(openBoardTopic);
 mod.DialogTopics.Add(openHaulTopic);
 mod.DialogTopics.Add(sellHaulTopic);
 mod.DialogTopics.Add(skipTopic);
 mod.DialogTopics.Add(talkTopicWord);
+mod.DialogTopics.Add(roundTopic);
 foreach (var t in seraFollowerTopics)
     mod.DialogTopics.Add(t);
 mod.DialogBranches.Add(introBranch);
@@ -976,6 +1061,7 @@ mod.DialogBranches.Add(openHaulBranch);
 mod.DialogBranches.Add(sellHaulBranch);
 mod.DialogBranches.Add(skipBranch);
 mod.DialogBranches.Add(talkTopicWordBranch);
+mod.DialogBranches.Add(roundBranch);
 
 mod.ModHeader.Author = "white";
 mod.ModHeader.Description =
@@ -1015,6 +1101,7 @@ using (var writer = new BinaryWriter(seq))
     writer.Write(seqPrefix | rosterTrackQuest.FormKey.ID);
     writer.Write(seqPrefix | departQuest.FormKey.ID);
     writer.Write(seqPrefix | bedQuest.FormKey.ID);
+    writer.Write(seqPrefix | innQuest.FormKey.ID);
     // Vanilla start-game quests we add lines to; Skyrim.esm is index 0.
     foreach (var vanillaQuest in seraFollowerTopics.Select(t => t.Quest.FormKey).Distinct().OrderBy(k => k.ID))
         if (skyrimMod.Quests.First(q => q.FormKey == vanillaQuest).Flags.HasFlag(Quest.Flag.StartGameEnabled))
@@ -1349,6 +1436,155 @@ ConditionFloat InFaction(FormKey faction)
     };
 }
 
+// Our own cures for R&R trips, one per "cures" row with a recipe in mutations.json. Five records per slot, at
+// 0x8D0 + 5*slot: effect, item, cooking recipe, note, known (0x8D0-0x91F are kept for 16 slots). Slots are in
+// saves, and src/mutation/Cures.h derives the same ids: change neither. A bad row stops the build.
+// The guild's seal, stamped in the top right corner of a page. Made by tools/gen_book_seal.py; books
+// load PNGs, not DDS. The text goes straight after it: a line break there would leave an empty line.
+static string GuildSeal() =>
+    "<p align='right'><img src='img://Textures/Interface/Books/NFFAdventures/Seal.png' height='100' width='100'></p>";
+
+void AddCures()
+{
+    var path = args.Length > 1
+        ? args[1]
+        : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "data", "SKSE", "Plugins", "NFFAdventures", "mutations.json"));
+    using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path),
+        new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
+    var bowl = skyrimMod.Ingestibles.First(i => i.FormKey == SkyrimForm(0x0F431E));   // FoodVegetableSoup
+    var bottle = skyrimMod.Ingestibles.First(i => i.FormKey == SkyrimForm(0x03EADF)); // RestoreHealth03
+    var noteTemplate = skyrimMod.Books.First(b => b.FormKey == SkyrimForm(0x10F786));  // a vanilla recipe note
+    var used = new HashSet<uint>();
+    foreach (var row in json.RootElement.GetProperty("cures").EnumerateArray())
+    {
+        if (!row.TryGetProperty("recipe", out var recipe))
+            continue;
+        var name = row.GetProperty("name").GetString()!;
+        var slot = recipe.GetProperty("slot").GetUInt32();
+        if (slot >= 16 || !used.Add(slot))
+            throw new InvalidOperationException($"{name}: slot {slot} is taken or not in 0-15");
+        var helps = recipe.GetProperty("helps").GetString()!;
+        var inBowl = recipe.GetProperty("look").GetString() switch
+        {
+            "bowl" => true,
+            "bottle" => false,
+            var look => throw new InvalidOperationException($"{name}: look \"{look}\" is not bowl or bottle"),
+        };
+        var stem = "nffa_Cure" + new string(name.Where(char.IsAsciiLetter).ToArray());
+        var id = 0x8D0 + slot * 5;
+
+        // A small real effect, so that eating it is not wasted; the cure itself only happens on a trip.
+        var effect = new MagicEffect(Key(id), SkyrimRelease.SkyrimSE)
+        {
+            EditorID = stem + "Effect",
+            Name = name,
+            Description = $"Restores <mag> points of Stamina. Packed for an R&R trip, it cures {helps}.",
+            Archetype = new MagicEffectArchetype(MagicEffectArchetype.TypeEnum.ValueModifier) { ActorValue = ActorValue.Stamina },
+            CastType = CastType.FireAndForget,
+            TargetType = TargetType.Self,
+            Flags = MagicEffect.Flag.NoDuration | MagicEffect.Flag.NoArea,
+        };
+        var item = (inBowl ? bowl : bottle).Duplicate(Key(id + 1));
+        item.EditorID = stem;
+        item.Name = name;
+        item.Value = 150;
+        item.Flags |= Ingestible.Flag.NoAutoCalc;
+        item.Effects.Clear();
+        item.Effects.Add(new Effect
+        {
+            BaseEffect = effect.ToNullableLink<IMagicEffectGetter>(),
+            Data = new EffectData { Magnitude = 25, Duration = 0, Area = 0 },
+        });
+
+        var known = new GlobalShort(Key(id + 4), SkyrimRelease.SkyrimSE) { EditorID = stem + "Known", Data = 0 };
+
+        var cook = new ConstructibleObject(Key(id + 2), SkyrimRelease.SkyrimSE)
+        {
+            EditorID = stem + "Recipe",
+            CreatedObjectCount = 1,
+            Items = [],
+        };
+        cook.CreatedObject.SetTo(item.FormKey);
+        cook.WorkbenchKeyword.SetTo(SkyrimForm(0x0A5CB3)); // CraftingCookpot
+        cook.Conditions.Add(GlobalIs(known.FormKey, 1));
+        var lines = new List<string>();
+        foreach (var part in recipe.GetProperty("ingredients").EnumerateArray())
+        {
+            var partName = part.GetProperty("name").GetString()!;
+            var form = SkyrimForm(Convert.ToUInt32(part.GetProperty("form").GetString(), 16));
+            var count = part.GetProperty("count").GetInt32();
+            if (count < 1 || skyrimMod.Ingredients.All(i => i.FormKey != form))
+                throw new InvalidOperationException($"{name}: {partName} ({form}) is not an ingredient of Skyrim.esm");
+            var entry = new ContainerEntry { Item = new ContainerItem { Count = count } };
+            entry.Item.Item.SetTo(form);
+            cook.Items.Add(entry);
+            lines.Add($"{partName}{(count > 1 ? $" x{count}" : "")}");
+        }
+        if (lines.Count == 0)
+            throw new InvalidOperationException($"{name}: no ingredients");
+
+        var note = noteTemplate.Duplicate(Key(id + 3));
+        note.EditorID = stem + "Note";
+        note.Name = $"Recipe: {name}";
+        note.Description = null;
+        note.VirtualMachineAdapter = null;
+        note.Value = 0;
+        // Sized to fit one page (about 500 high); anything more turns to a second one.
+        const string gap = "<font size='9'> </font>";
+        note.BookText = GuildSeal() + string.Join("\n",
+        [
+            $"<font face='$HandwrittenFont' size='18'>{name}",
+            gap,
+            .. lines,
+            gap,
+            "Cook it slowly in any cooking pot.",
+            gap,
+            $"Good for {helps}. It wants rest to work: pack it when you send someone on an R&R trip.</font>",
+        ]);
+
+        mod.MagicEffects.Add(effect);
+        mod.Ingestibles.Add(item);
+        mod.ConstructibleObjects.Add(cook);
+        mod.Books.Add(note);
+        mod.Globals.Add(known);
+        Console.WriteLine($"Cure slot {slot}: {name}");
+    }
+}
+
+// Whoever carries one of these has the Cursed Trophy mutation. Saves store the ids, so add new ones at the end. Keep
+// in step with kCursedWeapons in src/mutation/State.h.
+void AddCursedWeapons()
+{
+    // Vanilla weapon, vanilla enchantment, charge.
+    (string Name, uint Weapon, uint Enchantment, ushort Charge)[] weapons =
+    [
+        ("The Quiet Hunger", 0x0139A9, 0x0AA15A, 1500),   // glass sword, absorb 10 health
+        ("Whisper-in-Sleep", 0x0139A6, 0x05B468, 700),    // glass dagger, fear
+        ("Last Light", 0x0139A5, 0x045D4B, 800),          // glass bow, 20 frost
+        ("Widow's Oath", 0x0139B1, 0x0AA15B, 2300),       // ebony sword, absorb 15 health
+        ("Grudgekeeper", 0x0139AB, 0x045C2D, 1000),       // ebony war axe, 20 fire
+        ("The Long Regret", 0x0139AF, 0x0AA164, 900),     // ebony greatsword, absorb 25 stamina
+        ("Mourner's Call", 0x0139AD, 0x05B463, 900),      // ebony bow, soul trap
+        ("Oathbreaker's Due", 0x0139B9, 0x0AA15C, 3200),  // daedric sword, absorb 20 health
+        ("The Hollow Bell", 0x0139B8, 0x05B457, 1200),    // daedric mace, 50 magicka damage
+        ("Red Arrears", 0x0139B4, 0x045C30, 1300),        // daedric battleaxe, 25 fire
+    ];
+    for (var i = 0; i < weapons.Length; i++)
+    {
+        var (name, vanilla, enchantment, charge) = weapons[i];
+        if (skyrimMod.ObjectEffects.All(e => e.FormKey != SkyrimForm(enchantment)))
+            throw new InvalidOperationException($"{name}: no enchantment {enchantment:X6} in Skyrim.esm");
+        var weapon = skyrimMod.Weapons.First(w => w.FormKey == SkyrimForm(vanilla)).Duplicate(Key(0x920 + (uint)i));
+        weapon.EditorID = "nffa_Cursed" + new string(name.Where(char.IsAsciiLetter).ToArray());
+        weapon.Name = name;
+        weapon.ObjectEffect.SetTo(SkyrimForm(enchantment));
+        weapon.EnchantmentAmount = charge;
+        (weapon.Keywords ??= []).Add(SkyrimForm(0x0C27BD)); // MagicDisallowEnchanting: can't be disenchanted
+        mod.Weapons.Add(weapon);
+    }
+}
+
 ConditionFloat GlobalIs(FormKey global, float value)
 {
     var data = new GetGlobalValueConditionData { RunOnType = Condition.RunOnType.Subject };
@@ -1421,9 +1657,21 @@ void AttachTopicScript(DialogTopic topic, string scriptName, FormLink<ISkyrimMaj
     }
 }
 
-void AttachTalkRevealScript(DialogTopic topic)
+ConditionFloat PlayerHasGold(int amount)
 {
-    const string scriptName = "nffa_TalkRevealFragment";
+    var data = new GetItemCountConditionData { RunOnType = Condition.RunOnType.Reference };
+    data.Reference.SetTo(SkyrimForm(0x14)); // PlayerRef
+    data.ItemOrList = new FormLinkOrIndex<IItemOrListGetter>(data, SkyrimForm(0xF)); // Gold001
+    return new ConditionFloat
+    {
+        CompareOperator = CompareOperator.GreaterThanOrEqualTo,
+        ComparisonValue = amount,
+        Data = data,
+    };
+}
+
+void AttachTalkRevealScript(DialogTopic topic, string scriptName = "nffa_TalkRevealFragment")
+{
     foreach (var info in topic.Responses)
     {
         info.VirtualMachineAdapter = new DialogResponsesAdapter { Version = 5, ObjectFormat = 2 };

@@ -21,3 +21,5 @@
 - idea: photo effects?
 - horses: let them get there and return faster (unless they're overloaded?)
 - potion that lets them decrease mission time
+- relationships are kind of static
+    - when two become lovers there's a chance the third becomes a rival

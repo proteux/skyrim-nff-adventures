@@ -1,6 +1,7 @@
 #include "mutation/CatalogData.h"
 
 #include "mutation/Catalog.h"
+#include "mutation/Cures.h"
 
 #include "EmbeddedMutations.h"
 
@@ -196,7 +197,11 @@ namespace nffa::mutation {
     bool LoadMutationCatalogJson(std::string_view json, std::string* err) {
         try {
             const auto root = nlohmann::json::parse(json);
-            return ParseCatalogObject(root, err);
+            if (!ParseCatalogObject(root, err)) {
+                return false;
+            }
+            LoadCures(json);
+            return true;
         } catch (const std::exception& e) {
             if (err) {
                 *err = e.what();

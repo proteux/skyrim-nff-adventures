@@ -14,6 +14,52 @@ function patchLocation(el, location) {
   }
 }
 
+// "Windpeak Inn, 4d 3h left"
+function leaveText(f) {
+  const place = f.leaveAt && f.leaveAt !== 'home' ? f.leaveAt : 'At home';
+  return `${place}, ${formatHours(Math.max(1, f.leaveHours))} left`;
+}
+
+const ENERGY_TITLE = 'Energy is used to go on missions, and recovers automatically while they stay at home. More Stamina makes it last longer. If it runs out, they finish the mission and take leave. Sent out tired, they get hurt more easily and may come back worse off';
+
+// "Missions cost 50% less energy for the whole team. 3 missions left"
+function boonText(f) {
+  const n = f.boonMissions;
+  return `Refreshed by R&R: missions cost ${Math.round(f.boon)}% less energy for the whole team. ${n} mission${n === 1 ? '' : 's'} left`;
+}
+
+function energyHtml() {
+  return `<div class="vital energy" data-energy>
+    <span class="k"></span><span class="v"></span><div class="bar"><span></span></div>
+  </div>`;
+}
+
+// On leave or injured, the row counts down to their return instead and the bar fills as they rest.
+function patchEnergy(card, f) {
+  const node = card.querySelector('[data-energy]');
+  if (!node) return;
+  const away = Number(f.leaveHours) > 0;
+  const hurt = !away && f.status === 'Injured';
+  const resting = away || hurt;
+  const hoursLeft = Math.max(1, Number(away ? f.leaveHours : f.injuryHours) || 0);
+  const energy = Math.round(f.energy ?? 100);
+  const pct = Math.max(0, Math.min(100, away ? Math.round((f.leaveDone || 0) * 100)
+    : hurt ? Math.round((f.injuryDone || 0) * 100) : energy));
+  node.classList.toggle('low', !resting && !!f.tired);
+  node.classList.toggle('away', resting);
+  const boon = Number(f.boon) > 0;
+  node.title = (away ? `Worn out and on leave. ${leaveText(f)}, then back at full energy.\n` : '')
+    + (hurt ? `Injured, ${formatHours(hoursLeft)} left. Energy ${energy}%.\n` : '')
+    + (boon ? `${boonText(f)}.\n` : '') + ENERGY_TITLE;
+  node.classList.toggle('boon', boon);
+  node.querySelector('.k').textContent = away ? 'On leave'
+    : hurt ? 'Injured'
+    : f.tired ? 'Tired'
+    : boon ? `Refreshed \u00b7 ${f.boonMissions} left` : 'Energy';
+  node.querySelector('.v').textContent = resting ? `${formatHours(hoursLeft)} left` : pct + '%';
+  node.querySelector('.bar span').style.width = pct + '%';
+}
+
 // Runs on every tick. Touches only live fields, so cards are not rebuilt while being read.
 function patchRosterLive() {
   const roster = state.data?.roster || [];
@@ -46,11 +92,7 @@ function patchRosterLive() {
       badge.className = 'badge ' + key;
       badge.textContent = f.status || '';
     }
-    const rest = card.querySelector('[data-injury]');
-    if (rest) {
-      if (f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
-      else rest.closest('span')?.remove();
-    }
+    patchEnergy(card, f);
     patchLocation(card, f.location);
   });
 }
@@ -124,6 +166,8 @@ function stageTitle(f) {
         ? `Injured — resting ${h.toFixed(1)}h`
         : 'Injured — resting';
     }
+    case 'Vacation':
+      return `Worn out and on leave. ${leaveText(f)}`;
     case 'HasLoot':
       return 'Mission haul ready — settle with the guild master';
     default:
@@ -305,6 +349,7 @@ function filteredRoster() {
   list.sort((a, b) => {
     if (sort === 'level') return (b.level || 0) - (a.level || 0) || (a.name || '').localeCompare(b.name || '');
     if (sort === 'power') return finalPowerOf(b) - finalPowerOf(a) || (a.name || '').localeCompare(b.name || '');
+    if (sort === 'energy') return (b.energy ?? 100) - (a.energy ?? 100) || (a.name || '').localeCompare(b.name || '');
     if (sort === 'specialty') {
       const sa = familyOf(a, a.specialty);
       const sb = familyOf(b, b.specialty);
@@ -331,8 +376,8 @@ function vitalsHtml(f) {
   const peak = Math.max(h, s, m);
   const rows = [
     ['health', 'Health', h],
-    ['stamina', 'Stamina', s],
     ['magicka', 'Magicka', m],
+    ['stamina', 'Stamina', s],
   ];
   return `<div class="vitals">${rows.map(([cls, label, v]) => {
     return `<div class="vital ${cls}">
@@ -493,8 +538,8 @@ function fillRosterCard(el, f) {
         <span>Lv <strong>${f.level}</strong></span>
         ${powerHtml(f)}
         <span data-location${loc ? '' : ' hidden'}>${esc(loc)}</span>
-        ${f.status === 'Injured' ? `<span>Rest <strong data-injury>${Number(f.injuryHours || 0).toFixed(1)}h</strong></span>` : ''}
       </div>
+      ${energyHtml()}
       <div class="card-tabs" role="tablist">
         <button type="button" class="card-tab${tab === 'general' ? ' on' : ''}" data-ctab="general">General</button>
         <button type="button" class="card-tab${tab === 'skills' ? ' on' : ''}" data-ctab="skills">${focusCapped(f) ? `<span class="cap-alert" title="${esc(CAP_TITLE)}" aria-label="Focus skill at training cap">⚠</span>` : ''}Skills</button>
@@ -525,6 +570,7 @@ function fillRosterCard(el, f) {
       </div>
     </div>`;
   el.dataset.sig = rosterCardSig(f);
+  patchEnergy(el, f);
   patchKitLock(el, f);
   bindRosterCard(el, f);
 }
@@ -541,6 +587,7 @@ function updateRosterCard(el, f) {
     return;
   }
   // Soft live fields without rebuilding the portrait.
+  patchEnergy(el, f);
   patchKitLock(el, f);
   const btn = el.querySelector('.capture');
   if (btn) {
@@ -560,8 +607,6 @@ function updateRosterCard(el, f) {
     badge.className = 'badge ' + key;
     badge.textContent = f.status || '';
   }
-  const rest = el.querySelector('[data-injury]');
-  if (rest && f.status === 'Injured') rest.textContent = Number(f.injuryHours || 0).toFixed(1) + 'h';
   patchLocation(el, f.location);
   bindRosterCard(el, f);
 }

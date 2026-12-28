@@ -22,7 +22,7 @@
   display: flex;
   flex-direction: column;
   /* Fixed footprint so switching General/Skills/Equipment does not resize the row */
-  height: 380px;
+  height: 410px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background:
@@ -123,6 +123,12 @@
 .card .meta-line .power.up strong { color: var(--ok); }
 .card .meta-line .power.down strong { color: var(--bad); }
 .card .meta-line [data-location] { color: var(--frost); }
+.card .vital.energy .bar span { background: linear-gradient(90deg, var(--ember-dim), var(--ember)); }
+.card .vital.energy { cursor: help; }
+.card .vital.energy.boon .k { color: var(--ok-text); }
+.card .vital.energy.away .v { color: var(--ember); }
+.card .vital.energy.low .v { color: var(--bad); }
+.card .vital.energy.low .bar span { background: var(--bad); }
 .card .vital.level .bar span {
   background: linear-gradient(90deg, rgba(var(--ember-rgb), 0.55), var(--ember));
 }
@@ -179,7 +185,7 @@
 }
 .card .fam {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 5px 8px; border-radius: 6px;
+  padding: 2px 8px; border-radius: 6px;
   background: rgba(var(--frost-rgb), 0.06);
   border: 1px solid transparent;
 }

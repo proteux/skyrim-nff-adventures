@@ -157,6 +157,9 @@
   letter-spacing: 0.14em; color: var(--bad); margin-bottom: 6px;
 }
 .attn.empty .tag { color: var(--ok); }
+.attn .tag.leave { display: block; color: var(--ember); }
+.attn.calm { border-color: rgba(var(--ember-rgb), 0.35); background: rgba(var(--ember-rgb), 0.06); }
+.attn.calm:hover { border-color: rgba(var(--ember-rgb), 0.6); }
 .attn p { margin: 0; font-size: 13px; color: var(--ink); }
 .attn .tiny { color: var(--muted); font-size: 12px; margin-top: 4px; }
 .attn.pulse { animation: pulseSoft 1.8s ease-in-out infinite; }

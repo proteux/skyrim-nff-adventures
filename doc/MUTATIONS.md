@@ -14,7 +14,7 @@ Discovery-first permanent changes for NFF Adventures. Followers can come back fr
 |---|---|---|
 | Appearance | Body heavy/gaunt/muscle (SKEE morphs under key `NFFA`, additive vs OBody; +0.15–0.55/hit; Heavy/Gaunt silent ×0.75 heal per return); scars/brands/marks via RaceMenu overlays soft-mapped to installed SFO/WP/CO2/Lyru textures (skip if pack missing); FelTouched / Frostbitten / DaedraTouched / VampireReal skin washes via shipped `overlays/NFFA/wash.dds` + tint/alpha (exclusive); catalog `eyes` picks matching `kEyes` HeadParts when ValidRaces match and soft-applies via `SetEyeTexture` (VampireReal / ZealDivine white / LuckyCharm green / SkillQuirkSocial blue / WereReal yellow); HairShift soft HeadPart style swap; catalog `hairTint` ColorForm swap (BloodThirst / Insomnia / ZealDaedra / ZealDivine / HagravenBargain / VampireReal / WereReal dark) | SKEE BodyMorph + Override / RaceMenu (`NiOverride.AddOverlays` per follower; shipped `skee64_custom.ini`); hair style needs any loaded hair HeadParts; hair tint ColorForm + NiOverride/material soft tint (ESP ships the CLFMs; FaceGen styles kept) |
 | Vices | Skooma, alcohol, gambling, insomnia, phobias, zeal | None (vanilla items); Wet Function Redux for sweaty skin |
-| Gear / skills | Trophy / cursed / Dwemer weapons on the follower; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
+| Gear / skills | Trophy / cursed / Dwemer weapons on the follower, handed over once; the curse follows whoever carries the cursed weapon; damaged kit chews NFF Normal chest; family skill quirks | NFF chest only for damaged-kit removals |
 | Boons | Divine favor, arcane attunement, battle-hardened, shadow-soft, lucky charm, woodswalker (success-leaning) | Persist shaders via ESP abilities |
 | Bonds | Friend → rival / lover → married (rings); silent team chemistry | None |
 | Rare themes | VampireReal (corpse wash + ashen hair + vamp eyes when ValidRaces match; Sacrosanct → hemomancy ladder starting at Blood Seed, more spells on nightlife/undead successes; no overhaul → Sanguinare; Better Vampires alone → looks only), WereReal (WP marks + dark brown hair + yellow/amber eyes + SpeedMult +20; Growl → Beastblood ladder on wilderness successes; night party combat → temp WerewolfBeastRace; full Masser stretch (3 nights, sky-synced) while colocated → 2 game-hour Beast Form once per night; Moonlight-only → looks only; legacy WereCosmetic coalesces to Real), draugr-touched, Falmer-scarred, Dwemer scrap, hagraven bargain, frostbitten / fel / daedra washes, spriggan mark | Sacrosanct hemomancy soft-add; Growl Beastblood soft-add; NFFA-driven temp Beast Form |
@@ -26,7 +26,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 ## How it runs
 
 1. Mission completes (`CompleteMissionUnlocked`) — not on recall.
-2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings.
+2. Pair affinity bumps for the 1–3 party; romance/rival thresholds; marriage grants gold rings. Close friends become lovers on 25% of outings (`kRomanceChance`), with no limit on partners. A third wheel strains a couple, unless they are with one of them too (`HasThirdWheel`).
 3. Each member has a low chance of 0–2 mutations (skewed weights: scars/trophies common, habits uncommon, rare themes scarce).
 4. World apply: morphs, RaceMenu overlays (when Override + texture files exist), HairShift HeadPart swap, hair tint ColorForm, catalog `eyes` HeadPart swap, chest gear, boon abilities (persist shaders), AV tweaks (once), Sacrosanct hemomancy ladder or Sanguinare when safe, Growl Beastblood ladder when present. Nightlife/undead successes can unlock the next hemomancy spell (~28%) with a talk reveal; wilderness successes can unlock the next Beastblood gift the same way. WereReal followers may temporarily SwitchRace to WerewolfBeastRace on night party combat (combat end / 2h cap) or on full Masser nights (sky phase days 1–3) while you share their location (2 game hours, once per night) — always reverts on load/dispatch/strip.
 5. Report gets one cryptic fragment (“Someone came back changed.”) — never a trait list.
@@ -40,7 +40,7 @@ Do **not** use `ApplyEffectShader` as the source of truth — it does not surviv
 |---|---|---|
 | Hungover | Alcohol, 06:00-12:00 | Sweaty skin |
 | Drunk | Alcohol, 12:00-17:00 | Vanilla `DrunkStart` / `DrunkStop` graph state; re-sent when `iState` shows it was lost |
-| Bedtime | Alcohol, 17:00-06:00, not in the party, bed nearby | Alias in `nffa_ViceBedQuest` (priority 98) with a copy of vanilla's sleep package |
+| Bedtime | Alcohol, 17:00-06:00, not in the party, bed nearby | Alias in `nffa_ViceBedQuest` (priority 100, above leave at an inn) with a copy of vanilla's sleep package |
 | High | Skooma, 2 game hours after being given one | `nffa_SkoomaHighAb` |
 | Withdrawal | Either habit, half a day after being refused | `nffa_WithdrawalAb`, sweaty skin, `IdleNervous` fidgets; hidden while drunk or high |
 
@@ -85,6 +85,7 @@ SKSE cosave JSON key `mutations` (record version 3): per-`FormRef` follower stat
 ## Extending
 
 - Add a `MutId` + name in `src/mutation/Ids.h`.
+- Give it a cure in the `cures` list of `mutations.json`, or add it to `IsPermanentMut` (`State.h`). If it changes a stat, add it to `kStatTweaks`. Anything else it leaves behind must be undone in `CureState` / `CureFollower`.
 - Weight it in `Catalog.cpp` `BuildWeights`; add `RevealDialogue` variants + keep `CrypticHint` for cryptic report flavor.
 - Conflict rules in `Conflicts`.
 - Mission effect in `ScoreMods.cpp`; world effect in `Apply.cpp`.

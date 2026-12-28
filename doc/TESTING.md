@@ -53,6 +53,7 @@ Mods with an SKSE plugin can crash 1.7 if only their plugin is installed, with n
 - [ ] **Relationship Dialogue Overhaul:** Sera shows one "Follow me" and her follower commands
 - [ ] **Face Discoloration Fix SE** (required; 1.0.4 on 1.7, 1.0.3 only loads on 1.6): Config lists it as found. **Without it:** Config shows it missing, the log warns at load, and HairShift changes nobody's hair (no dark faces)
 - [ ] **HairShift on a follower** (any follower, 1.7), with Face Discoloration Fix: the new hair shows and the face isn't dark. Without the fix, any hair or eye change at runtime turns the face dark, on vanilla hair too
+- [ ] **HairShift on a follower with custom makeup** (Vel Rosi, whose contour sits in the war paint slots): no war paint on her face within a second or two (log: `FaceTint: … back to`). Same after a reload, in the photo booth, and after the cure
 - [ ] **HairShift with KS Hairdo's:** the log's `Hair:` line names `KS Hairdo's.esp`, never `KSHairdosSMP.esp` or another mod. Config lists KS Hairdo's as found
 - [ ] **HairShift without KS Hairdo's**, or on a Khajiit or Argonian: the `Hair:` line names a base game master and says `fallback`
 
@@ -142,6 +143,72 @@ The Send window says "Can dual wield" for followers whose combat style allows it
 - [ ] Give a follower all three, then **Take unused**: the best one stays and is the one they wear
 - [ ] Search the Send window for "fire": finds items by their effect
 
+### Energy and leave
+
+Debug builds: pick followers on the Roster, then History → Debug → **Energy and R&R**. The log lines start with `Leave:`.
+
+- [ ] **First, one follower:** Wear out. They turn up at the inn the board names, dressed, and sit, eat and wander there. Still there after 2 days of waiting, after save → reload, and after leaving and re-entering the inn. Use someone with an NFF home: until 0.61.3 they ran off to it. `NFF is sending … home` in the log may show once after loading an older save, but not again and again
+- [ ] Use up someone's energy with a real mission: it pays out as normal, the report says where they went, and after the days staging promised (4 or more) they are home at 100%
+- [ ] **Buy a round:** talk to a guest at an inn: "This round's on me. (50 gold)" is offered, one of four answers shows, 50 gold is gone and the roster shows a day less. Not offered again on that leave, with less than 50 gold, to anyone else, or after a reload; offered again on their next leave
+- [ ] Set energy to 30% and stage them: the well turns yellow and staging says "is tired" with the risk. Send them out a few times (Force success): some come back injured or with an unwelcome mutation. The report shows **Injured**
+- [ ] Injured on the roster: the energy bar reads **Injured** with the time left and fills as they heal, then goes back to **Energy**
+- [ ] Hurt and worn out on the same mission: no separate injury, the leave is longer
+- [ ] **Leave together:** Wear out two friends or lovers, one after the other: both at the same inn. A third friend joins them, a fourth goes elsewhere. Rivals and strangers get inns of their own. Stand in the inn of someone on leave and wear out their friend: the friend goes to another inn
+- [ ] All 18 inns (`Leave: … to <inn>` in the log): nobody is stuck in furniture, behind the bar or in a private room
+- [ ] Recruit someone on leave: they follow normally, stay blocked from missions, and go home when dismissed
+- [ ] Be in the inn when the leave ends (End all leave): they don't vanish in front of you, and go home after you leave. Someone without an NFF home doesn't appear next to you: they go back to their own routine (`has no NFF home` in the log)
+- [ ] Someone with AlcoholHabit on leave, from 17:00: `Vice: … off to bed`, and they sleep in a bed at the inn, then get up at 6 and wander there again. Try a new game and an older save
+- [ ] Bring stuck followers to me (Config) and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
+- [ ] Sleep past the end of a mission and of the leave after it in one go
+- [ ] Energy goes up at home, and not while in the party. Recall a mission early: costs only part, never leave
+- [ ] Roster card of someone on leave: the energy row above the tabs reads **On leave** with the time left, the bar fills as days pass, and hovering explains energy. It goes back to **Energy 100%** when leave ends
+- [ ] Sera runs out: she stays where she lives and hauls can still be claimed
+- [ ] `drainScale` 0 in `scoring.json`: missions cost nothing
+- [ ] Load a save from before 0.61.0: everyone at 100%, nothing else changed
+
+To get to an inn, use its console command. Wear out everyone you want to test first: nobody is sent to the inn you are standing in.
+
+| Inn | Command |
+|---|---|
+| The Bannered Mare | `player.moveto 1F88C` |
+| The Drunken Huntsman | `player.moveto 1F88D` |
+| Sleeping Giant Inn | `player.moveto 8AFC4` |
+| The Bee and Barb | `player.moveto 44367` |
+| The Winking Skeever | `player.moveto 10C073` |
+| Silver-Blood Inn | `player.moveto 1F320` |
+| Candlehearth Hall | `player.moveto 209D3` |
+| New Gnisis Cornerclub | `player.moveto 209DA` |
+| Windpeak Inn | `player.moveto 10FCC6` |
+| The Frozen Hearth | `player.moveto 1EB7F` |
+| Moorside Inn | `player.moveto 10DE51` |
+| Dead Man's Drink | `player.moveto 7266A` |
+| Four Shields Tavern | `player.moveto 20007` |
+| Vilemyr Inn | `player.moveto 226AB` |
+| Braidwood Inn | `player.moveto 20A08` |
+| Frostfruit Inn | `player.moveto 65654` |
+| Old Hroldan Inn | `player.moveto 1F7D2` |
+| Nightgate Inn | `player.moveto 20059` |
+
+### R&R trips and cures
+
+- [ ] Finish a trip: everyone who went smiles (log: `Mood: … is happy`), and their roster card reads **Refreshed · 3 left**. Still so after save → reload, after changing cells, and after talking to them: their lips still move
+- [ ] Stage one of them with two others: all three costs drop by the trip's percentage, and Dispatch takes what staging showed. Two boons on one team: only the higher counts, and only that one goes down
+- [ ] Someone on leave can be staged for a trip, but not for a contract: pick a trip, stage them, pick a contract, and they are dropped. Cancel before Dispatch: they are still at the inn. Dispatch: they walk off and come back at 100%. Recall early: the rest of their leave is still there
+- [ ] The report tells a story with somebody's name in it. History → Debug shows the bonds going up. Two rivals on a trip make up
+- [ ] A notification names the trip when a card is posted. Sleep a day at a time: a trip about every other time
+- [ ] Cancel before Dispatch keeps the boon as it was. After the third mission the smile and the label are gone
+- [ ] A refreshed follower with a Magic Tattoos mood keeps the tattoo's expression
+- [ ] Post R&R trip: the card is first on the board. Cancel, recall and complete one: gold and packed cures are right each time
+- [ ] **+ cure** lists only what they have told you about. What you don't carry is greyed, with a hint
+- [ ] Cure one each of overlay, hair, eyes, body, limp (`getav speedmult` before and after), Haunted and boon. Reload and take a booth photo after each
+- [ ] Limp on a werewolf follower: `getav speedmult` is the same before and after a beast form. Also with FelTouched and `getav fireresist`, and after a second beast form. `BeastForm: … lost actor value` in the log means the change of race wiped one and it was put back
+- [ ] Win an Alchemy contract: the haul has one new recipe note, and the report lists it. A failed or recalled one gives none
+- [ ] Read a recipe note: the guild seal is stamped in the top right corner, and all the text fits on one page, down to "R&R trip". Longest: Forget-Me Draught. Sera's invitation (new game) has the seal too, on two pages
+- [ ] The recipe isn't at the cooking pot before that, and is after, also with the note dropped and after a reload. An older save hides it again
+- [ ] Sell the rest with a note still in the chest: you get the note
+- [ ] Cook all 9 (console: set their `nffa_` globals to 1)
+- [ ] `mutations.json`: move Insomnia to another item, add another mod's drink and a broken row. After a restart the picker shows the change and the log names the bad row
+
 ### Undressed followers
 
 Debug builds write `NFFAdventures-gear.log` next to `NFFAdventures.log`. It survives restarts (4 files of 5 MB). Search it for `>>>`, then read that follower's earlier lines:
@@ -205,7 +272,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | Done | Id | Expect |
 |---|---|---|
 | [ ] | **TrophyWeapon** | Vanilla-ish weapon on the follower. |
-| [ ] | **CursedTrophy** | Cursed weapon + combat score swing. |
+| [ ] | **CursedTrophy** | One of ten named weapons on the follower + combat score swing. Take it: the curse lifts and no second one appears, also after a reload. Give it to someone else: they get the curse. Same through the Normal chest. |
 | [ ] | **DwemerScrap** | Dwemer-flavored weapon; Dig/Dwemer bias. |
 | [ ] | **DamagedKit** | One weapon/armor removed from NFF Normal chest (or actor inv). |
 | [ ] | **SkillQuirkCombat** / **Stealth** / **Arcane** / **Dig** / **Social** | One-shot family XP + score bias; Solo only rolls the quirk matching the mission family. Social also soft-swaps blue eyes. |
@@ -240,6 +307,7 @@ Send 2–3 followers together repeatedly (no Solo needed).
 
 - [ ] Friend affinity rises on shared success
 - [ ] Rival / lover thresholds fire talk
+- [ ] Someone with a partner can find another; three who are all together have no third wheel
 - [ ] Married → gold rings on both + marriage talk
 
 ---

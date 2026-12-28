@@ -1,13 +1,16 @@
 #pragma once
 
 #include "mission/Score.h"
+#include "mission/Stamina.h"
 #include "mission/Types.h"
 #include "model/FormRef.h"
+#include "mutation/Bonds.h"
 #include "mutation/State.h"
 #include "stats/Stats.h"
 
 #include <mutex>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -73,7 +76,32 @@ namespace nffa::mission {
 
         bool IsInjured(std::uint32_t formId) const;
         float InjuryRemainingHours(std::uint32_t formId) const;
+        // How far healed, 0-1.
+        float InjuryDone(std::uint32_t formId) const;
         bool HasUnclaimedLoot(std::uint32_t formId) const;
+
+        // Energy: missions use it up, rest at home brings it back. Out of it, they take leave at an inn.
+        struct EnergyView {
+            float value = kFullEnergy;
+            bool tired = false;       // too little to go on a mission without more risk
+            float leaveHours = 0.0f;  // > 0 while on leave: no missions
+            float leaveDone = 0.0f;   // share of the leave behind them, 0 to 1
+            std::string leaveAt;      // the inn's name, or "home"
+            float boonPercent = 0.0f;  // from an R&R trip
+            int boonMissions = 0;
+        };
+        EnergyView EnergyOf(std::uint32_t formId) const;
+
+        // Someone on leave at an inn gets a drink from the player: one day less leave, once per leave.
+        bool BuyRound(RE::Actor* guest);
+
+        // Alchemy contracts bring back a cure recipe until they are all known.
+        bool RecipesMissing() const;
+
+        // Debug commands.
+        std::string DebugSetEnergy(std::uint32_t formId, float percent);  // 0 sends them on leave
+        std::string DebugEndLeave();
+        std::string DebugPostRest();  // each call posts the next trip
 
         nlohmann::json PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds);
         nlohmann::json PreviewPending(const std::string& missionId, const std::vector<std::uint32_t>& memberIds);
@@ -87,10 +115,13 @@ namespace nffa::mission {
 
         // Pack one consumable per follower from the player inventory (taken immediately).
         // Pass offerId for pre-Plan draft escrow, or missionId for a pending outing.
-        nlohmann::json ListPlayerConsumables(const std::string& offerId, const std::string& missionId);
+        // On an R&R trip: one row per cure and trait of memberFormId, and what to look for when it isn't carried.
+        nlohmann::json ListPlayerConsumables(const std::string& offerId, const std::string& missionId,
+            std::uint32_t memberFormId = 0);
+        // treatMut: the MutId name to cure, R&R trips only.
         std::string SetConsumable(const std::string& offerId, const std::string& missionId,
             std::uint32_t memberFormId, const std::string& plugin, std::uint32_t localId,
-            std::uint32_t formId = 0);
+            std::uint32_t formId = 0, const std::string& treatMut = {});
         std::string ClearConsumable(const std::string& offerId, const std::string& missionId,
             std::uint32_t memberFormId);
         // Return every draft-escrow item to the player (Clear staging / offer switch).
@@ -115,6 +146,8 @@ namespace nffa::mission {
 
         // Portrait booth: re-apply stored RaceMenu overlays onto the preview clone.
         void SyncCloneOverlays(RE::Actor* subject, RE::Actor* clone, bool allowRebuild);
+        // The clone of someone whose head was rebuilt gets their baked face tint too (TickFaceTints).
+        void SyncCloneFaceTint(RE::Actor* subject, RE::Actor* clone);
 
         // Talk-required returns: quest markers + WantsWord dialogue.
         void SyncTalkTrack();
@@ -177,6 +210,36 @@ namespace nffa::mission {
         ActiveMission* FindActiveUnlocked(const std::string& id);
         // forced: debug completion; kept on record but left out of the stat counters.
         void CompleteMissionUnlocked(ActiveMission& m, bool success, bool forced = false);
+        // R&R trips always go well: energy back, one cure each, closer friends, no loot, XP or mutations.
+        void CompleteRestUnlocked(ActiveMission& m);
+        // Why this follower can't go on exceptMission (or a new one); empty when they can. onTrip: it is an R&R
+        // trip, which also takes people who are on leave.
+        std::string MemberBlockUnlocked(std::uint32_t formId, const std::string& exceptMission, bool onTrip) const;
+        bool AwayUnlocked(std::uint32_t formId) const;  // on a dispatched mission or trip
+        // Whether these two could fall for each other.
+        bool RomanceOkUnlocked(RE::Actor* a, RE::Actor* b, const std::string& keyA, const std::string& keyB);
+        // History, rings and vows after a bond changed. record is the mission's; trips have none.
+        void AfterBondUnlocked(RE::Actor* a, RE::Actor* b, const std::string& keyA, const std::string& keyB,
+            const mutation::BondBumpResult& bump, mutation::RelKind kindBefore, const std::string& title, bool success,
+            std::mt19937& rng, stats::MissionRecord* record);
+        // Everyone on a trip gets closer. Returns a hint for the report that names nobody; may be empty.
+        std::string WarmBondsUnlocked(const ActiveMission& m, const std::vector<std::string>& keys, std::mt19937& rng);
+        // Percent of their energy this offer would cost them, with the team's best boon.
+        float DrainForUnlocked(std::uint32_t formId, const MissionOffer& offer, float boonPercent) const;
+        // The best R&R boon among them, in percent. One member's is enough for the whole team.
+        float TeamBoonUnlocked(const std::vector<std::uint32_t>& memberIds) const;
+        // Recovery at home, ends of leave, and who is at an inn.
+        void TickEnergyUnlocked();
+        // Ran out as of endedDays, for this many days. Returns where they went ("" when the leave is already over).
+        std::string BeginLeaveUnlocked(std::uint32_t formId, const std::string& key, Energy& energy, float endedDays,
+            float days);
+        void EndLeaveUnlocked(const std::string& key, Energy& energy);
+        void PostRestUnlocked();  // the R&R card, first on the board while it is up
+        void SyncRecipesUnlocked();
+        void SyncCursesUnlocked();  // whoever carries a cursed weapon has the curse
+        nlohmann::json CureRowsUnlocked(std::uint32_t memberFormId) const;
+        std::string PackCureUnlocked(RE::TESForm* form, std::uint32_t memberFormId, const std::string& treatMut,
+            StagedConsumable& out) const;
         // What both a finished and a recalled mission put on record.
         stats::MissionRecord MissionRecordUnlocked(const ActiveMission& m, const char* outcome) const;
         void ClearInjuryIfDueUnlocked();
@@ -239,6 +302,12 @@ namespace nffa::mission {
         // Offers planned or skipped since the last refresh. Loading rebuilds the pool from its seed,
         // so these are taken out again.
         std::vector<std::string> takenOffers_;
+        // The R&R card: its trip and how long it stays. Outlives the 4-hour refresh. Empty = none up.
+        std::string restTrip_;
+        float restUntilDays_ = 0.0f;
+        int restMisses_ = 0;  // board refreshes since the last card
+        std::vector<int> recipesFound_;  // CureDef::recipeSlot
+        std::unordered_map<std::string, Energy> energyByKey_;  // ActorKey; missing = fully rested
         std::uint32_t nextMissionSeq_ = 1;
         std::vector<MissionOffer> offers_;
         std::vector<ActiveMission> active_;

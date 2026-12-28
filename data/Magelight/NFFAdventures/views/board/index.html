@@ -105,6 +105,7 @@
               <option value="Arcane">Arcane</option>
               <option value="Excavation">Excavation</option>
               <option value="Social">Social</option>
+              <option value="R&amp;R">R&amp;R</option>
             </select>
           </div>
           <div class="field">
@@ -185,6 +186,7 @@
               <option value="Pending">Pending</option>
               <option value="Busy">Busy</option>
               <option value="Injured">Injured</option>
+              <option value="Vacation">On leave</option>
               <option value="HasLoot">Has loot</option>
             </select>
           </div>
@@ -253,6 +255,7 @@
               <option value="name">Name</option>
               <option value="level">Level</option>
               <option value="power">Power</option>
+              <option value="energy">Most rested</option>
               <option value="specialty">Specialty</option>
               <option value="skill">Selected skill</option>
             </select>
@@ -382,7 +385,7 @@
           </div>
           <div class="config-section" id="configUnstick">
             <div class="frame-title">Stuck followers</div>
-            <p class="hint">Use this if a follower didn't come back from a mission, or came back invisible. It brings them to you, so stand somewhere safe first. Followers still on a mission aren't touched.</p>
+            <p class="hint">Use this if a follower didn't come back from a mission, or came back invisible. It brings them to you, so stand somewhere safe first. Followers on a mission or on leave aren't touched.</p>
             <div class="config-gate">
               <button type="button" class="btn ghost" id="btnUnstick">Bring stuck followers to me</button>
             </div>
@@ -555,6 +558,16 @@
                   <div class="actions">
                     <button class="btn" id="btnForceOk">Force success</button>
                     <button class="btn" id="btnForceFail">Force fail</button>
+                  </div>
+                </div>
+                <div class="debug-card">
+                  <h4>Energy and R&amp;R</h4>
+                  <p>Energy buttons act on the followers picked on the Roster. Each press of Post R&amp;R trip puts up the next one.</p>
+                  <div class="actions">
+                    <button class="btn" id="btnWearOut">Wear out (go on leave)</button>
+                    <button class="btn" id="btnTire">Set energy to 30%</button>
+                    <button class="btn" id="btnEndLeave">End all leave</button>
+                    <button class="btn" id="btnPostRest">Post R&amp;R trip</button>
                   </div>
                 </div>
                 <div class="debug-card">

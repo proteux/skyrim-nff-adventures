@@ -2,6 +2,7 @@
 
 #include "Debug.h"
 #include "game/Nff.h"
+#include "mission/Engine.h"
 #include "mutation/HairTintApply.h"
 #include "portrait/BodySync.h"
 #include "portrait/BoothUi.h"
@@ -217,6 +218,7 @@ namespace nffa::portrait {
         constexpr int kHoldStopSteps = 100;
         constexpr float kSettleStep = 1.0F / 60.0F;
         constexpr int kSmpRebindEvery = 12;
+        constexpr int kFaceTintEvery = 10;
 
         using UEFlag = RE::UserEvents::USER_EVENT_FLAG;
         using FaceExpr = RE::BSFaceGenKeyframeMultiple::Expression;
@@ -1361,6 +1363,11 @@ namespace nffa::portrait {
                 logger::info("Portrait stage: waiting FaceGen head on {:08X} ticks={}", copyId_,
                     cloneAppearanceWaitTicks_);
             }
+        }
+        // The head may still be rebuilding when its look settles, so keep checking.
+        if (cloneAppearanceSettled_ && ++faceTintTicks_ >= kFaceTintEvery) {
+            faceTintTicks_ = 0;
+            mission::Engine::Get().SyncCloneFaceTint(target_.get(), copy_.get());
         }
         if (live_) {
             if (auto* copy = copy_.get()) {

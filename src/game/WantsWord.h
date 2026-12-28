@@ -6,8 +6,8 @@
 #include <vector>
 
 namespace nffa::game {
-    // Grant/remove nffa_WantsWordFac from actors based on pendingTalks. Never touches Sera.
-    void SyncWantsWordFaction(const mutation::Ledger& ledger, std::uint32_t seraId);
+    // Grant/remove nffa_WantsWordFac from actors based on pendingTalks. Sera too: she goes on missions like anyone else.
+    void SyncWantsWordFaction(const mutation::Ledger& ledger);
 
     void SetWantsWord(RE::Actor* actor, bool on);
 }

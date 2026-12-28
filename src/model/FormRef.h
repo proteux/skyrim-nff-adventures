@@ -78,6 +78,13 @@ namespace nffa::model {
         }
     }
 
+    // The tint texture exported with an NPC's FaceGen, under Data/Textures.
+    inline std::string FaceTintPath(const FormRef& npc) {
+        return npc.empty() ? std::string{}
+                           : std::format("Actors\\Character\\FaceGenData\\FaceTint\\{}\\{:08X}.dds", npc.plugin,
+                                 npc.localId & 0xFFFFFFu);
+    }
+
     FormRef RefOf(RE::TESForm* form);
     FormRef RefOfRuntimeId(std::uint32_t runtimeId);
     RE::TESForm* Resolve(const FormRef& ref);

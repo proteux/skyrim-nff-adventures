@@ -195,6 +195,7 @@ namespace nffa::portrait {
         Expression expression_ = Expression::Neutral;
         float lastPlaceYaw_ = 0.0F;
         int liveTicksSinceSmp_ = 0;
+        int faceTintTicks_ = 0;
         int cloneAppearanceWaitTicks_ = 0;
 
         RE::FormID targetId_ = 0;

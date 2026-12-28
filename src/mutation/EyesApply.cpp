@@ -423,7 +423,8 @@ namespace nffa::mutation {
             return true;
         }
 
-        void ApplyEyeHeadPart(RE::Actor* actor, RE::BGSHeadPart* eyes, bool remeshFallback, bool bypassGrace) {
+        void ApplyEyeHeadPart(RE::Actor* actor, FollowerState& state, RE::BGSHeadPart* eyes, bool remeshFallback,
+            bool bypassGrace) {
             if (!actor || !eyes) {
                 return;
             }
@@ -442,6 +443,7 @@ namespace nffa::mutation {
                 }
                 auto* cur = CurrentEyes(actor);
                 WriteEyeSwapRemesh(actor, cur, eyes);
+                state.headRebuilt = true;
                 logger::info("Eyes: remesh fallback (no TextureSet) on {:08X}", actor->GetFormID());
             }
         }
@@ -453,7 +455,7 @@ namespace nffa::mutation {
             ClearOverrideEyeGlow(actor);
             auto* orig = ResolveEyes(state.eyesOriginal);
             if (orig) {
-                ApplyEyeHeadPart(actor, orig, /*remeshFallback=*/true, /*bypassGrace=*/false);
+                ApplyEyeHeadPart(actor, state, orig, /*remeshFallback=*/true, /*bypassGrace=*/false);
             } else if (auto* cur = CurrentEyes(actor); cur && TextureForEyes(cur)) {
                 // No stored original — re-push current base eyes texture to clear soft override.
                 WriteEyeTextureSoft(actor, cur);
@@ -524,7 +526,7 @@ namespace nffa::mutation {
             return;
         }
         // Soft SetEyeTexture; remesh only when allowed (never on portrait booth clones).
-        ApplyEyeHeadPart(actor, chosen, opts.remeshFallback, opts.bypassGrace);
+        ApplyEyeHeadPart(actor, state, chosen, opts.remeshFallback, opts.bypassGrace);
         SyncEyeGlow(actor, want, opts.bypassGrace);
     }
 

@@ -13,6 +13,7 @@
 #include "mutation/Apply.h"
 #include "mutation/BeastForm.h"
 #include "mutation/CatalogData.h"
+#include "mutation/Cures.h"
 #include "mutation/OverlayApply.h"
 #include "mutation/SoftDeps.h"
 #include "mutation/UserMutations.h"
@@ -175,6 +176,10 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse) {
             nffa::mutation::LoadEmbeddedMutationCatalog();
             logger::warn("mutations.json unavailable ({}) — using embedded catalog ({} entries)", err,
                 nffa::mutation::MutationCatalog().size());
+        }
+        logger::info("Cures: {} items", nffa::mutation::CureCatalog().size());
+        for (const auto& w : nffa::mutation::CureWarnings()) {
+            logger::warn("mutations.json: skipped in {}", w);
         }
         const auto& user = nffa::mutation::LoadUserMutationsFile(path.parent_path() / "mutations.user.json");
         if (!user.error.empty()) {

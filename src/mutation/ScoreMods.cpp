@@ -98,7 +98,7 @@ namespace nffa::mutation {
                 bumpFam(mission::Family::Dig, 0.92f, 1.0f);
                 break;
             case MutId::CursedTrophy:
-                bumpFam(mission::Family::Combat, 1.12f, 0.92f);
+                bumpFam(mission::Family::Combat, 1.12f, 0.85f);
                 break;
             case MutId::SkillQuirkCombat:
                 bumpFam(mission::Family::Combat, 1.1f, 1.0f);

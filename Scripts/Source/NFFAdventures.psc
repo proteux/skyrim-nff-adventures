@@ -21,6 +21,7 @@ Int Function GetPendingTalkCount() Global Native
 Actor Function GetPendingTalkActor(Int aiIndex) Global Native
 Int Function GetPendingTalkSignature() Global Native
 Function DeliverTalkReveal(Actor akSpeaker) Global Native
+Bool Function BuyRound(Actor akGuest) Global Native
 Int Function GetRosterTrackCount() Global Native
 Actor Function GetRosterTrackActor(Int aiIndex) Global Native
 Int Function GetRosterTrackSignature() Global Native

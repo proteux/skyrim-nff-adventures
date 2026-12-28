@@ -1,4 +1,5 @@
 #include "mutation/Apply.h"
+#include "mutation/Roll.h"
 
 #include "Debug.h"
 #include "game/Nff.h"
@@ -221,37 +222,34 @@ namespace nffa::mutation {
             if (!av) {
                 return;
             }
-            if (state.Has(MutId::Limp)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kSpeedMult, -8.0f);
-            }
             // WereReal anti-limp (+20 SpeedMult) — SyncWereSpeed is idempotent via wereSpeedApplied.
             SyncWereSpeed(actor, state);
-            if (state.Has(MutId::FelTouched)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFire, 25.0f);
+            for (auto id : state.TakeUnappliedStats()) {
+                for (const auto& t : kStatTweaks) {
+                    if (t.id == id) {
+                        av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent,
+                            static_cast<RE::ActorValue>(t.actorValue), t.delta);
+                    }
+                }
+                switch (id) {
+                case MutId::SkillQuirkCombat:
+                case MutId::BattleHardened: game::ApplySkillXp(actor, mission::Family::Combat, 2); break;
+                case MutId::SkillQuirkStealth: game::ApplySkillXp(actor, mission::Family::Stealth, 2); break;
+                case MutId::SkillQuirkArcane: game::ApplySkillXp(actor, mission::Family::Arcane, 2); break;
+                case MutId::SkillQuirkDig: game::ApplySkillXp(actor, mission::Family::Dig, 2); break;
+                case MutId::SkillQuirkSocial: game::ApplySkillXp(actor, mission::Family::Social, 2); break;
+                default: break;
+                }
             }
-            if (state.Has(MutId::Frostbitten)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistFrost, 25.0f);
-            }
-            if (state.Has(MutId::DaedraTouched)) {
-                av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kResistMagic, 25.0f);
-            }
-            if (state.Has(MutId::SkillQuirkCombat)) {
-                game::ApplySkillXp(actor, mission::Family::Combat, 2);
-            }
-            if (state.Has(MutId::SkillQuirkStealth)) {
-                game::ApplySkillXp(actor, mission::Family::Stealth, 2);
-            }
-            if (state.Has(MutId::SkillQuirkArcane)) {
-                game::ApplySkillXp(actor, mission::Family::Arcane, 2);
-            }
-            if (state.Has(MutId::SkillQuirkDig)) {
-                game::ApplySkillXp(actor, mission::Family::Dig, 2);
-            }
-            if (state.Has(MutId::SkillQuirkSocial)) {
-                game::ApplySkillXp(actor, mission::Family::Social, 2);
-            }
-            if (state.Has(MutId::BattleHardened)) {
-                game::ApplySkillXp(actor, mission::Family::Combat, 2);
+        }
+
+        void UndoStats(RE::Actor* actor, const std::vector<StatTweak>& tweaks) {
+            auto* av = actor ? actor->AsActorValueOwner() : nullptr;
+            for (const auto& t : tweaks) {
+                if (av) {
+                    av->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kPermanent,
+                        static_cast<RE::ActorValue>(t.actorValue), -t.delta);
+                }
             }
         }
 
@@ -301,6 +299,75 @@ namespace nffa::mutation {
             actor->AddObjectToContainer(bound, nullptr, count, nullptr);
         }
 
+        bool IsCursedWeapon(const RE::TESForm* form) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            return form && data && std::ranges::any_of(kCursedWeapons, [&](const CursedWeapon& w) {
+                return data->LookupFormID(w.localId, kCursedPlugin) == form->GetFormID();
+            });
+        }
+
+        bool HoldsCursedWeapon(RE::TESObjectREFR* ref) {
+            if (!ref) {
+                return false;
+            }
+            const auto counts = ref->GetInventoryCounts([](RE::TESBoundObject& o) { return IsCursedWeapon(&o); });
+            return std::ranges::any_of(counts, [](const auto& c) { return c.second > 0; });
+        }
+
+        // Takes one ordinary copy, never one that was enchanted, tempered or renamed.
+        bool TakePlainCopy(RE::TESObjectREFR* ref, const RE::TESBoundObject* item) {
+            if (!ref || !item) {
+                return false;
+            }
+            for (const auto& [form, pair] : ref->GetInventory([&](RE::TESBoundObject& o) { return &o == item; })) {
+                std::int32_t plain = pair.first;
+                RE::ExtraDataList* from = nullptr;
+                if (pair.second && pair.second->extraLists) {
+                    for (auto* list : *pair.second->extraLists) {
+                        if (!list) {
+                            continue;
+                        }
+                        if (list->HasType<RE::ExtraEnchantment>() || list->HasType<RE::ExtraHealth>() ||
+                            list->HasType<RE::ExtraTextDisplayData>()) {
+                            plain -= list->GetCount();
+                        } else if (!from) {
+                            from = list;
+                        }
+                    }
+                }
+                if (plain > 0) {
+                    ref->RemoveItem(form, 1, RE::ITEM_REMOVE_REASON::kRemove, from, nullptr);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Before 0.64 the curse came with an ordinary weapon. Whoever still has it gets one of ours instead; for
+        // the rest the curse is over.
+        void UpgradeOldCurse(RE::Actor* actor, Ledger& ledger, FollowerState& state) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            const auto old = [](const GearDelta& g) { return g.cursed && g.plugin != kCursedPlugin; };
+            for (auto& g : state.gear) {
+                if (!old(g)) {
+                    continue;
+                }
+                const auto id = PickCursedWeapon(4, actor->GetFormID(), CursedTaken(ledger));
+                auto* form = data ? data->LookupForm(g.localId, g.plugin) : nullptr;
+                auto* item = form ? form->As<RE::TESBoundObject>() : nullptr;
+                if (id != 0 && data->LookupForm(id, kCursedPlugin) &&
+                    (TakePlainCopy(actor, item) || TakePlainCopy(game::NormalOutfitChest(actor), item))) {
+                    g.plugin = kCursedPlugin;
+                    g.localId = id;
+                    g.count = 1;
+                    g.given = false;
+                    g.mutId = MutId::CursedTrophy;
+                    logger::info("Mutation: {} swapped an old cursed weapon for {:03X}", state.key, id);
+                }
+            }
+            std::erase_if(state.gear, old);
+        }
+
         void ApplyGear(RE::Actor* actor, FollowerState& state) {
             auto* data = RE::TESDataHandler::GetSingleton();
             if (!actor || !data) {
@@ -312,7 +379,7 @@ namespace nffa::mutation {
                     RE::TESObjectREFR* container = actor;
                     RE::TESBoundObject* victim = nullptr;
                     for (const auto& [form, pair] : actor->GetInventory()) {
-                        if (form && pair.first > 0 && form->As<RE::TESObjectWEAP>()) {
+                        if (form && pair.first > 0 && form->As<RE::TESObjectWEAP>() && !IsCursedWeapon(form)) {
                             victim = form->As<RE::TESBoundObject>();
                             break;
                         }
@@ -335,7 +402,7 @@ namespace nffa::mutation {
                     g.count = 0;
                     continue;
                 }
-                if (g.localId == 0 || g.count <= 0) {
+                if (g.given || g.localId == 0 || g.count <= 0) {
                     continue;
                 }
                 auto* form = data->LookupForm(g.localId, g.plugin);
@@ -343,17 +410,8 @@ namespace nffa::mutation {
                 if (!bound) {
                     continue;
                 }
-                std::int32_t have = 0;
-                const auto inv = actor->GetInventory();
-                for (const auto& [f, pair] : inv) {
-                    if (f == bound) {
-                        have = pair.first;
-                        break;
-                    }
-                }
-                if (have < g.count) {
-                    AddToActorInventory(actor, bound, g.count - have);
-                }
+                AddToActorInventory(actor, bound, g.count);
+                g.given = true;
             }
         }
 
@@ -485,8 +543,13 @@ namespace nffa::mutation {
                 return;
             }
             const bool wasHaunted = state.Has(MutId::Haunted);
+            std::vector<StatTweak> undo;
+            std::ranges::copy_if(kStatTweaks, std::back_inserter(undo),
+                [&](const StatTweak& t) { return std::ranges::contains(state.statsApplied, t.id); });
+            UndoStats(actor, undo);
+            state.statsApplied.clear();
             state.muts.clear();
-            state.gear.clear();
+            std::erase_if(state.gear, [](const GearDelta& g) { return !g.cursed; });  // still handed out
             state.pendingTalks.clear();
             state.pendingOverlayStacks.clear();
             state.bodyIntensity = 0.0f;
@@ -518,6 +581,7 @@ namespace nffa::mutation {
 
             // Magelight can delay Papyrus QueueNiNodeUpdate; force a mesh rebuild now.
             CallHairUtilRefresh(actor);
+            state.headRebuilt = true;
             actor->DoReset3D(false);
             actor->Update3DModel();
             logger::info("Mutation: stripped appearance for {}", state.key);
@@ -564,7 +628,6 @@ namespace nffa::mutation {
         if (!actor) {
             return;
         }
-        const bool fresh = state.needsApply;
         // BodyMorph ApplyBodyMorphs / NiOverride.AddOverlays during PostLoad CTD in skee
         // (SKSETaskInstallOverlay null). Defer until TickAppearanceWrites grace finishes.
         if (AppearanceWritesAllowed() && actor->Is3DLoaded()) {
@@ -576,10 +639,48 @@ namespace nffa::mutation {
         ApplyVampireWere(actor, state);
         ApplyBoonAbilities(actor, state);
         SyncHauntedOpacity(actor, state);
-        if (fresh) {
-            ApplyAvTweaksOnce(actor, state);
-        }
+        ApplyAvTweaksOnce(actor, state);
         state.needsApply = false;
+    }
+
+    bool CureFollower(RE::Actor* actor, FollowerState& state, MutId id) {
+        if (!actor) {
+            return false;
+        }
+        CureEffects effects;
+        if (!CureState(state, id, effects)) {
+            return false;
+        }
+        UndoStats(actor, effects.undoStats);
+        if (effects.restoreOpacity) {
+            actor->SetAlpha(1.0f);
+        }
+        ApplyFollower(actor, state);
+        logger::info("Mutation: {} cured of {}", state.key, MutIdName(id));
+        return true;
+    }
+
+    bool SyncCursedWeapon(RE::Actor* actor, Ledger& ledger, const std::string& key) {
+        if (!actor || key.empty()) {
+            return false;
+        }
+        const auto it = ledger.followers.find(key);
+        if (it != ledger.followers.end()) {
+            UpgradeOldCurse(actor, ledger, it->second);
+            if (std::ranges::any_of(it->second.gear, [](const GearDelta& g) { return g.cursed && !g.given; })) {
+                ApplyGear(actor, it->second);
+            }
+        }
+        const bool carrying = HoldsCursedWeapon(actor) || HoldsCursedWeapon(game::NormalOutfitChest(actor));
+        if (it == ledger.followers.end() && !carrying) {
+            return false;
+        }
+        auto& state = ledger.Ensure(key);
+        if (!state.SyncCurse(carrying, static_cast<std::uint8_t>(actor->GetFormID() & 1u))) {
+            return false;
+        }
+        logger::info("Mutation: {} {} a cursed weapon", key, carrying ? "now carries" : "no longer carries");
+        return true;
     }
 
     void StripFollowerMutations(RE::Actor* actor, FollowerState& state) {

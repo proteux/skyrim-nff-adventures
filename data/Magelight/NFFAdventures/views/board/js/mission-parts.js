@@ -6,6 +6,16 @@ function zoneAsset(zone) {
 }
 function familyIcon(fam) { return ASSET + (FAMILY_ICON[fam] || 'icon-combat.jpg'); }
 
+// R&R trips have their own pictures; until one exists, the zone or a stock icon stands in.
+function imgHtml(src, fallback, cls = '') {
+  return `<img${cls ? ` class="${cls}"` : ''} src="${src}" alt=""${src === fallback ? '' : ` onerror="this.onerror=null;this.src='${fallback}'"`}/>`;
+}
+function missionArt(o) { return o.restId ? `${ASSET}rest-${o.restId}.jpg` : zoneAsset(o.zone); }
+function missionArtHtml(o) { return imgHtml(missionArt(o), zoneAsset(o.zone), o.restId ? 'trip-art' : ''); }
+function missionKind(o) { return o.restId ? 'R&R' : (o.family || 'Combat'); }
+function kindClass(o) { return 'family-' + (o.restId ? 'Rest' : (o.family || 'Combat')); }
+function kindIconHtml(o) { return imgHtml(familyIcon(missionKind(o)), familyIcon(o.restId ? 'Social' : missionKind(o))); }
+
 // Titles arrive as "name - zone" in one string; cards show the two separately.
 function offerTitleParts(o) {
   const raw = o.title || '';
@@ -84,6 +94,7 @@ const ICON_PATHS = {
   Alchemy: '<path d="M9 3h6"/><path d="M10 3v5L6 18a3 3 0 0 0 2.7 4h6.6A3 3 0 0 0 18 18L14 8V3"/><path d="M8 14h8"/>',
   Arcane: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>',
   Crafting: '<path d="M14 4 20 10M4 20l7-7"/><path d="M15.5 5.5 18.5 8.5"/><path d="M8 16l-3 5h5z"/>',
+  Recipe: '<path d="M6 3h10l3 3v15H6z"/><path d="M9 9h7M9 13h7M9 17h4"/>',
   Training: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/><path d="m8.5 8.5 1.5 1.5M14 14l1.5 1.5M15.5 8.5 14 10M10 14 8.5 15.5"/>',
   Experience: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/><path d="m8.5 8.5 1.5 1.5M14 14l1.5 1.5M15.5 8.5 14 10M10 14 8.5 15.5"/>',
   'One-handed': '<path d="M8 20 11 5h2l3 15"/><path d="M9 9h6M10 13h4"/>',
@@ -129,7 +140,10 @@ function rewardHint(type) {
   if (type === 'Gear') return 'Weapons and armor budget; rare Critical Success relics';
   if (type === 'Collectables') return 'Museum finds, gems, jewelry, and rare curios';
   if (type === 'Smithing') return 'Ores, ingots, hides, and smithing materials from your load order';
-  if (type === 'Alchemy') return 'Alchemy ingredients from your load order';
+  if (type === 'Alchemy') {
+    return 'Alchemy ingredients from your load order'
+      + (state.data?.recipesMissing ? ', plus a new recipe for an R&R cure' : '');
+  }
   if (type === 'Arcane') return 'Soul gems and arcane materials from your load order';
   if (type === 'Crafting') return 'Ores, ingots, and smithing materials';
   return '';
@@ -198,10 +212,10 @@ function costEffortHtml(o) {
         <span class="name">${esc(String(cost))}g</span>
       </span>
     </div>
-    <div class="reward effort" title="Time on site (travel added when a team is staged)">
+    <div class="reward effort" title="${o.restId ? 'Door to door, travel included' : 'Time on site (travel added when a team is staged)'}">
       <span class="ico">${iconSvg('Clock')}</span>
       <span class="txt">
-        <span class="role">Effort</span>
+        <span class="role">${o.restId ? 'Away for' : 'Effort'}</span>
         <span class="name">${esc(offerEffortLabel(o))}</span>
       </span>
     </div>
@@ -267,7 +281,15 @@ function threatsHtml(demands, demPreview) {
   return `<div class="threats"><div class="threats-label">Threats</div><div class="threats-list">${items}</div></div>`;
 }
 
+function restPerksHtml(o) {
+  const n = Number(o?.boonMissions) || 0;
+  const boon = Number(o?.boon) > 0
+    ? `<span>Each brings their team ${n === 1 ? '1 mission' : `${n} missions`} at ${Math.round(o.boon)}% less energy</span>` : '';
+  return `<div class="rest-perks"><span>Full energy for up to 3, even on leave</span>${boon}<span>Brings them closer together</span><span>Cures one trait each, with the right food or drink</span></div>`;
+}
+
 function contractShapeHtml(o) {
+  if (o.restId) return `<p class="joke">${esc(o.joke || '')}</p>`;
   return `<div class="shape">
       <div class="shape-row">
         <span class="shape-l">Difficulty</span>

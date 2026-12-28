@@ -140,6 +140,13 @@
 }
 .well.filled .label { color: var(--photo-ink); }
 .well.empty-hint { color: var(--faint); font-size: 20px; }
+.well-energy {
+  min-height: 14px;
+  font-size: 10px; line-height: 14px; text-align: center; white-space: nowrap;
+  color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.well-energy.tired { color: var(--warn); font-weight: 700; }
+.well-energy.out { color: var(--bad); font-weight: 700; }
 .supply-chip {
   display: block; width: 100%; box-sizing: border-box;
   border: 1px dashed rgba(var(--frost-rgb), 0.28);
@@ -162,6 +169,8 @@
 }
 .chance .big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .chance .pct { font: 700 36px/1 var(--font-display); color: var(--ember); }
+.chance .pct.sure { font-size: 24px; color: var(--ok); }
+.chance .bar[hidden] { display: none; }
 .chance .pct-label { font-size: 12px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
 .chance .pct-label[title] { cursor: help; }
 .chance .pct-label .first-star { color: var(--ember); margin-left: 2px; }

@@ -1189,6 +1189,13 @@ namespace nffa::game {
         }
     }
 
+    void SetRecipeKnown(RE::FormID globalId, bool known) {
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (auto* global = data ? data->LookupForm<RE::TESGlobal>(globalId, "NFFAdventures.esp") : nullptr) {
+            global->value = known ? 1.0f : 0.0f;
+        }
+    }
+
     bool ConsumeHaulMenuSession() {
         const bool open = g_haulMenuSession;
         g_haulMenuSession = false;
@@ -1306,8 +1313,15 @@ namespace nffa::game {
             if (take <= 0) {
                 continue;
             }
-            gold += bound->GetGoldValue() * take;
             container->RemoveItem(bound, take, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            if (item.category == "Recipe") {
+                // Knowledge isn't for sale: the note goes to the player.
+                if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+                    player->AddObjectToContainer(bound, nullptr, take, nullptr);
+                }
+                continue;
+            }
+            gold += bound->GetGoldValue() * take;
         }
         return gold;
     }

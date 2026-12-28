@@ -115,6 +115,9 @@
 .offer.family-Social, .report.family-Social {
   --family: #7cbc94; --family-rgb: 124, 188, 148;
 }
+.offer.family-Rest, .report.family-Rest {
+  --family: #e0a4b8; --family-rgb: 224, 164, 184;
+}
 .offer .hero {
   position: relative;
   height: 96px; flex: none;

@@ -45,13 +45,22 @@ const TRAIT_REASON = {
   DivineFavor: 'Divine favor', ArcaneAttuned: 'Arcane attunement', BattleHardened: 'Battle-hardened',
   ShadowSoft: 'Shadow-soft', LuckyCharm: 'Lucky charm', Woodswalker: 'Woodswalker in the wilds',
 };
+// Trait names on their own, where TRAIT_REASON has none or says more than the name.
+const TRAIT_NAME = {
+  HairShift: 'Changed hair', PaleEyes: 'Pale eyes', TattooBrand: 'Brand', TattooRitual: 'Ritual tattoo',
+  SkoomaHabit: 'Skooma habit', AlcoholHabit: 'Drinking habit', GamblingItch: 'Gambling itch', Insomnia: 'Insomnia',
+  TrophyWeapon: 'Trophy weapon', DamagedKit: 'Damaged kit', DraugrTouched: 'Draugr-touched', Haunted: 'Haunted',
+  Frostbitten: 'Frostbitten', FelTouched: 'Fel-touched', DaedraTouched: 'Daedra-touched',
+  SprigganMark: 'Spriggan mark', Woodswalker: 'Woodswalker',
+};
+function traitName(id) { return TRAIT_NAME[id] || TRAIT_REASON[id] || id; }
 const BOND_LABEL = { Friend: 'Friends', Lover: 'Lovers', Married: 'Married', Rival: 'Rivals', Mentor: 'Mentor' };
 
 // Traits, bonds with the staged team and packed supplies, for the contract the preview was made for.
 function powerAdjustOf(f) {
   const p = state.preview;
   const offer = selectedOffer();
-  if (!offer || !p || p.error || p.offerId !== offer.id) return null;
+  if (!f || !offer || !p || p.error || p.offerId !== offer.id) return null;
   return (p.roster || []).find(a => a.formId === f.formId) || null;
 }
 

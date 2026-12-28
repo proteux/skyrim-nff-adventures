@@ -118,6 +118,8 @@ namespace nffa::game {
             mission::Engine::Get().DeliverTalkReveal(speaker);
         }
 
+        bool BuyRound(RE::StaticFunctionTag*, RE::Actor* guest) { return mission::Engine::Get().BuyRound(guest); }
+
         std::int32_t GetRosterTrackCount(RE::StaticFunctionTag*) {
             return mission::Engine::Get().RosterTrackActorCount();
         }
@@ -156,6 +158,7 @@ namespace nffa::game {
         vm->RegisterFunction("GetPendingTalkActor", "NFFAdventures", GetPendingTalkActor);
         vm->RegisterFunction("GetPendingTalkSignature", "NFFAdventures", GetPendingTalkSignature);
         vm->RegisterFunction("DeliverTalkReveal", "NFFAdventures", DeliverTalkReveal);
+        vm->RegisterFunction("BuyRound", "NFFAdventures", BuyRound);
         vm->RegisterFunction("GetRosterTrackCount", "NFFAdventures", GetRosterTrackCount);
         vm->RegisterFunction("GetRosterTrackActor", "NFFAdventures", GetRosterTrackActor);
         vm->RegisterFunction("GetRosterTrackSignature", "NFFAdventures", GetRosterTrackSignature);

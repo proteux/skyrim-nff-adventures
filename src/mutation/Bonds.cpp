@@ -11,27 +11,30 @@ namespace nffa::mutation {
         return p;
     }
 
-    bool HasRomance(const Ledger& L, const std::string& key) {
-        for (const auto& [_, e] : L.bonds) {
-            if (e.a != key && e.b != key) {
-                continue;
-            }
-            if (e.kind == RelKind::Lover || e.kind == RelKind::Married) {
-                return true;
+    bool InRomance(const BondEdge* e) { return e && (e->kind == RelKind::Lover || e->kind == RelKind::Married); }
+
+    bool HasThirdWheel(const Ledger& L, const std::vector<std::string>& memberKeys) {
+        if (memberKeys.size() != 3) {
+            return false;
+        }
+        int couples = 0;
+        for (std::size_t i = 0; i < 3; ++i) {
+            for (std::size_t j = i + 1; j < 3; ++j) {
+                couples += InRomance(L.FindBond(memberKeys[i], memberKeys[j])) ? 1 : 0;
             }
         }
-        return false;
+        return couples == 1;
     }
 
     namespace {
-        void Promote(BondEdge& e, bool romanceOk, bool blockedRomance, bool preferRival) {
+        void Promote(BondEdge& e, bool romance, bool preferRival) {
             if (e.locked && e.kind == RelKind::Married) {
                 return;
             }
             if (e.kind == RelKind::None) {
                 if (preferRival) {
                     e.kind = RelKind::Rival;
-                } else if (romanceOk && !blockedRomance && e.affinity >= AffinityForLevel(2)) {
+                } else if (romance && e.affinity >= AffinityForLevel(2)) {
                     e.kind = RelKind::Lover;
                 } else {
                     e.kind = RelKind::Friend;
@@ -39,8 +42,7 @@ namespace nffa::mutation {
                 e.level = 1;
                 return;
             }
-            if (e.kind == RelKind::Friend && romanceOk && !blockedRomance && e.affinity >= AffinityForLevel(3) &&
-                e.level >= 3) {
+            if (e.kind == RelKind::Friend && romance && e.affinity >= AffinityForLevel(3) && e.level >= 3) {
                 e.kind = RelKind::Lover;
                 e.level = 1;
                 return;
@@ -75,8 +77,8 @@ namespace nffa::mutation {
         }
     }
 
-    BondBumpResult BumpBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romanceOk,
-        bool alreadyInRomanceA, bool alreadyInRomanceB, bool preferRival) {
+    BondBumpResult BumpBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romance,
+        bool preferRival) {
         BondBumpResult out;
         if (keyA.empty() || keyB.empty() || keyA == keyB) {
             return out;
@@ -95,8 +97,7 @@ namespace nffa::mutation {
         }
 
         // Breakup: third-wheel pressure handled by caller reducing affinity on lovers.
-        const bool blocked = alreadyInRomanceA || alreadyInRomanceB;
-        Promote(e, romanceOk, blocked, preferRival);
+        Promote(e, romance, preferRival);
         SyncLevel(e);
 
         // Lover breakup if affinity collapses.
@@ -110,6 +111,62 @@ namespace nffa::mutation {
         out.kindChanged = e.kind != prevKind;
         out.levelChanged = e.level != prevLevel;
         return out;
+    }
+
+    BondBumpResult WarmBond(Ledger& L, const std::string& keyA, const std::string& keyB, float points, bool romance) {
+        if (keyA.empty() || keyB.empty() || keyA == keyB) {
+            return {};
+        }
+        auto& e = L.EnsureBond(keyA, keyB);
+        if (e.kind != RelKind::Rival) {
+            return BumpBond(L, keyA, keyB, points, romance, false);
+        }
+        BondBumpResult out;
+        out.edgeKey = e.edgeKey();
+        e.affinity += points;
+        if (e.affinity >= 0.0f) {
+            e.kind = RelKind::None;
+            e.level = 0;
+            Promote(e, romance, false);
+            SyncLevel(e);
+            out.kindChanged = true;
+        }
+        out.kind = e.kind;
+        out.level = e.level;
+        return out;
+    }
+
+    BondBumpResult SparkRomance(Ledger& L, const std::string& keyA, const std::string& keyB) {
+        if (keyA.empty() || keyB.empty() || keyA == keyB) {
+            return {};
+        }
+        auto& e = L.EnsureBond(keyA, keyB);
+        BondBumpResult out;
+        out.edgeKey = e.edgeKey();
+        if (e.kind != RelKind::Lover && e.kind != RelKind::Married) {
+            e.kind = RelKind::Lover;
+            e.affinity = std::max(e.affinity, AffinityForLevel(2));
+            SyncLevel(e);
+            out.kindChanged = true;
+        }
+        out.kind = e.kind;
+        out.level = e.level;
+        return out;
+    }
+
+    int LeaveCompany(const BondEdge* e) {
+        if (!e) {
+            return 0;
+        }
+        switch (e->kind) {
+        case RelKind::Married:
+        case RelKind::Lover:
+            return 10;
+        case RelKind::Friend:
+            return 1;
+        default:
+            return 0;
+        }
     }
 
     float BondPairBonus(const BondEdge& e) {

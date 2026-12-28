@@ -183,6 +183,7 @@ namespace nffa::mutation {
                 auto* orig = ResolveHair(state.hairOriginal);
                 if (orig && cur != orig) {
                     WriteHairSwap(actor, cur, orig);
+                    state.headRebuilt = true;
                 }
                 state.hairOriginal = {};
                 state.hairChosen = {};
@@ -201,6 +202,7 @@ namespace nffa::mutation {
         auto* cur = CurrentHair(actor);
         if (cur != chosen) {
             WriteHairSwap(actor, cur, chosen);
+            state.headRebuilt = true;
         }
     }
 
