@@ -1,3 +1,11 @@
+Version: 0.64.0
+New: Ten cursed weapons, each with its own name and enchantment. You find each only once
+New: The curse now belongs to the weapon. Whoever carries it is cursed, so take it from them to lift it, or hand it to someone else. A cursed weapon you already have is swapped for one of the new ones
+Change: A cursed weapon now costs 15% Power outside combat missions, up from 8%
+Change: Hagraven's Refund no longer covers cursed trophies, they don't need a cure
+Fix: Taking a trophy weapon from a follower no longer gives them another one
+Fix: Trophy weapons were often not the weapon they should be: a low tier mission could bring back a Daedric Sword
+
 Version: 0.63.0
 New: Followers sent out with less than 40% energy are tired. They get hurt more easily, even when the mission goes well, and may come back with a mutation nobody would want. Staging shows how big the risk is
 New: Every R&R trip has a story to tell in its report

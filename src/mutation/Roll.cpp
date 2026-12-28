@@ -3,38 +3,58 @@
 #include "mutation/CatalogData.h"
 
 #include <algorithm>
+#include <array>
 #include <random>
 
 namespace nffa::mutation {
     namespace {
-        // Vanilla Skyrim.esm weapon locals by rough tier.
-        struct Weap {
-            std::uint32_t id;
-        };
-        Weap PickWeapon(int tier, std::mt19937& rng, bool cursed) {
-            // Iron / Steel / Dwarven / Ebony / Daedric-ish stand-ins.
-            static constexpr std::uint32_t kPool[] = {
-                0x12EB7,   // Iron Sword
-                0x13989,   // Steel Sword
-                0x139B9,   // Orcish Sword
-                0x139A0,   // Dwarven Sword
-                0x139B1,   // Elven Sword
-                0x139AD,   // Glass Sword
-                0x139B2,   // Ebony Sword
-                0x139B6,   // Daedric Sword
-                0x2C66F,   // Ancient Nord Sword
-                0x1397E,   // Hunting Bow
+        // Vanilla Skyrim.esm swords, weakest first.
+        std::uint32_t PickTrophy(int tier, std::mt19937& rng) {
+            static constexpr std::array<std::uint32_t, 7> kPool{
+                0x12EB7,  // Iron Sword
+                0x13989,  // Steel Sword
+                0x13991,  // Orcish Sword
+                0x13999,  // Dwarven Sword
+                0x139A1,  // Elven Sword
+                0x139A9,  // Glass Sword
+                0x139B1,  // Ebony Sword
             };
-            const int n = static_cast<int>(sizeof(kPool) / sizeof(kPool[0]));
-            int idx = std::clamp(tier + static_cast<int>(rng() % 3u) - 1, 0, n - 1);
-            if (cursed) {
-                idx = std::min(n - 1, idx + 2);
-            }
-            return { kPool[idx] };
+            const int idx = tier + static_cast<int>(rng() % 3u) - 1;
+            return kPool[static_cast<std::size_t>(std::clamp(idx, 0, static_cast<int>(kPool.size()) - 1))];
         }
     }
 
-    void AttachGearForMut(FollowerState& state, MutId id, int tier, std::uint32_t seed) {
+    std::vector<std::uint32_t> CursedTaken(const Ledger& ledger) {
+        std::vector<std::uint32_t> out;
+        for (const auto& [_, s] : ledger.followers) {
+            for (const auto& g : s.gear) {
+                if (g.cursed && g.plugin == kCursedPlugin) {
+                    out.push_back(g.localId);
+                }
+            }
+        }
+        return out;
+    }
+
+    std::uint32_t PickCursedWeapon(int tier, std::uint32_t seed, const std::vector<std::uint32_t>& taken) {
+        std::vector<std::uint32_t> fitting;
+        std::vector<std::uint32_t> free;
+        for (const auto& w : kCursedWeapons) {
+            if (std::ranges::contains(taken, w.localId)) {
+                continue;
+            }
+            free.push_back(w.localId);
+            if (w.tier <= tier) {
+                fitting.push_back(w.localId);
+            }
+        }
+        const auto& pool = fitting.empty() ? free : fitting;
+        std::mt19937 rng(seed);
+        return pool.empty() ? 0 : pool[rng() % pool.size()];
+    }
+
+    void AttachGearForMut(FollowerState& state, MutId id, int tier, std::uint32_t seed,
+        const std::vector<std::uint32_t>& cursedTaken) {
         std::mt19937 rng(seed ^ static_cast<std::uint32_t>(id) * 2654435761u);
         if (id == MutId::TrophyWeapon || id == MutId::CursedTrophy || id == MutId::DwemerScrap) {
             GearDelta g;
@@ -42,8 +62,11 @@ namespace nffa::mutation {
             g.plugin = "Skyrim.esm";
             if (id == MutId::DwemerScrap) {
                 g.localId = kDwemerScrapId;
+            } else if (id == MutId::CursedTrophy) {
+                g.plugin = kCursedPlugin;
+                g.localId = PickCursedWeapon(tier, rng(), cursedTaken);
             } else {
-                g.localId = PickWeapon(tier, rng, id == MutId::CursedTrophy).id;
+                g.localId = PickTrophy(tier, rng);
             }
             g.count = 1;
             g.cursed = (id == MutId::CursedTrophy);
@@ -62,6 +85,12 @@ namespace nffa::mutation {
         // Catalog weights with Config's on top.
         std::vector<WeightEntry> Weights(const RollContext& ctx) {
             auto weights = BuildWeights(ctx);
+            const auto dropCurse = [&] {
+                if (PickCursedWeapon(ctx.tier, 0, ctx.cursedTaken) == 0) {
+                    std::erase_if(weights, [](const WeightEntry& e) { return e.id == MutId::CursedTrophy; });
+                }
+            };
+            dropCurse();
             // Config absolute weights: override catalog, or inject muts filtered out by tier/success.
             if (ctx.weightOverrides.empty()) {
                 return weights;
@@ -80,6 +109,7 @@ namespace nffa::mutation {
                 }
             }
             std::erase_if(weights, [](const WeightEntry& e) { return e.weight <= 0.0f; });
+            dropCurse();
             return weights;
         }
     }
@@ -169,7 +199,8 @@ namespace nffa::mutation {
             } else if (!state.Add(chosen)) {
                 break;
             } else {
-                AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u);
+                AttachGearForMut(state, chosen, ctx.tier, ctx.rngSeed + static_cast<std::uint32_t>(n) * 17u,
+                    ctx.cursedTaken);
             }
             out.applied.push_back(chosen);
             const std::uint8_t variant = static_cast<std::uint8_t>(rng() & 1u);

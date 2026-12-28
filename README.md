@@ -112,12 +112,14 @@ An R&R trip can also rid each follower of one mutation, good or bad. Click **+ c
 | Mara's Mending Broth | Facial scar, burn scar, claw scars | Troll Fat, Honeycomb, 2 Red Mountain Flower, 2 Blue Mountain Flower |
 | Bonesetter's Stew | Limp, damaged kit | Giant's Toe, 2 Bone Meal, Garlic, Salt Pile |
 | Eyebright Tonic | Missing eye, Falmer scars, pale eyes | 2 Eye of Sabre Cat, Falmer Ear, Glow Dust |
-| Hagraven's Refund | Hagraven bargain, cursed trophy (the item goes too) | Hagraven Claw, Hagraven Feathers, Briar Heart |
+| Hagraven's Refund | Hagraven bargain | Hagraven Claw, Hagraven Feathers, Briar Heart |
 | Kynareth's Cleansing Tea | Spriggan mark, frostbitten, woodswalker | Spriggan Sap, 3 Snowberries, 2 Lavender |
 | Vigilant's Purgative | Fel-touched, Daedra-touched, zeal for the Daedra | Daedra Heart, 3 Garlic, 2 Salt Pile |
 | Ink-Lifter's Soak | Brand, ritual tattoo, changed hair | Ice Wraith Teeth, 2 Nightshade, Salt Pile |
 | Greybeard's Gruel | Heavy build, zeal for the Divines, divine favor | 3 Wheat, Salt Pile, 2 Juniper Berries |
 | Forget-Me Draught | Any knack (combat, stealth, arcane, digs, people), arcane attunement, lucky charm, trophy weapon (they keep it), Dwemer scrap | Crimson Nirnroot, Void Salts, Lavender |
+
+A cursed weapon needs no cure: whoever carries it has the curse, so take it from them or give it to someone else. It helps in combat and hurts everywhere else. There are ten, and you find each only once.
 
 Contracts with an Alchemy reward bring back one of these nine recipes each time until you know them all, starting with what your followers complained about. The recipe then appears at the cooking pot. If you have Sera sell the rest of a haul, she gives you any recipe that is still in it.
 

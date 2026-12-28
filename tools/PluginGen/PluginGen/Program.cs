@@ -1033,6 +1033,7 @@ var roundBranch = new DialogBranch(Key(0x8C4), SkyrimRelease.SkyrimSE)
 roundTopic.Branch = roundBranch.ToNullableLink();
 
 AddCures();
+AddCursedWeapons();
 
 mod.Factions.Add(innGuestFac);
 mod.Factions.Add(boardTalkFac);
@@ -1548,6 +1549,39 @@ void AddCures()
         mod.Books.Add(note);
         mod.Globals.Add(known);
         Console.WriteLine($"Cure slot {slot}: {name}");
+    }
+}
+
+// Whoever carries one of these has the Cursed Trophy mutation. Saves store the ids, so add new ones at the end. Keep
+// in step with kCursedWeapons in src/mutation/State.h.
+void AddCursedWeapons()
+{
+    // Vanilla weapon, vanilla enchantment, charge.
+    (string Name, uint Weapon, uint Enchantment, ushort Charge)[] weapons =
+    [
+        ("The Quiet Hunger", 0x0139A9, 0x0AA15A, 1500),   // glass sword, absorb 10 health
+        ("Whisper-in-Sleep", 0x0139A6, 0x05B468, 700),    // glass dagger, fear
+        ("Last Light", 0x0139A5, 0x045D4B, 800),          // glass bow, 20 frost
+        ("Widow's Oath", 0x0139B1, 0x0AA15B, 2300),       // ebony sword, absorb 15 health
+        ("Grudgekeeper", 0x0139AB, 0x045C2D, 1000),       // ebony war axe, 20 fire
+        ("The Long Regret", 0x0139AF, 0x0AA164, 900),     // ebony greatsword, absorb 25 stamina
+        ("Mourner's Call", 0x0139AD, 0x05B463, 900),      // ebony bow, soul trap
+        ("Oathbreaker's Due", 0x0139B9, 0x0AA15C, 3200),  // daedric sword, absorb 20 health
+        ("The Hollow Bell", 0x0139B8, 0x05B457, 1200),    // daedric mace, 50 magicka damage
+        ("Red Arrears", 0x0139B4, 0x045C30, 1300),        // daedric battleaxe, 25 fire
+    ];
+    for (var i = 0; i < weapons.Length; i++)
+    {
+        var (name, vanilla, enchantment, charge) = weapons[i];
+        if (skyrimMod.ObjectEffects.All(e => e.FormKey != SkyrimForm(enchantment)))
+            throw new InvalidOperationException($"{name}: no enchantment {enchantment:X6} in Skyrim.esm");
+        var weapon = skyrimMod.Weapons.First(w => w.FormKey == SkyrimForm(vanilla)).Duplicate(Key(0x920 + (uint)i));
+        weapon.EditorID = "nffa_Cursed" + new string(name.Where(char.IsAsciiLetter).ToArray());
+        weapon.Name = name;
+        weapon.ObjectEffect.SetTo(SkyrimForm(enchantment));
+        weapon.EnchantmentAmount = charge;
+        (weapon.Keywords ??= []).Add(SkyrimForm(0x0C27BD)); // MagicDisallowEnchanting: can't be disenchanted
+        mod.Weapons.Add(weapon);
     }
 }
 

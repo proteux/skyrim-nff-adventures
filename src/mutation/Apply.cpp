@@ -1,4 +1,5 @@
 #include "mutation/Apply.h"
+#include "mutation/Roll.h"
 
 #include "Debug.h"
 #include "game/Nff.h"
@@ -298,6 +299,75 @@ namespace nffa::mutation {
             actor->AddObjectToContainer(bound, nullptr, count, nullptr);
         }
 
+        bool IsCursedWeapon(const RE::TESForm* form) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            return form && data && std::ranges::any_of(kCursedWeapons, [&](const CursedWeapon& w) {
+                return data->LookupFormID(w.localId, kCursedPlugin) == form->GetFormID();
+            });
+        }
+
+        bool HoldsCursedWeapon(RE::TESObjectREFR* ref) {
+            if (!ref) {
+                return false;
+            }
+            const auto counts = ref->GetInventoryCounts([](RE::TESBoundObject& o) { return IsCursedWeapon(&o); });
+            return std::ranges::any_of(counts, [](const auto& c) { return c.second > 0; });
+        }
+
+        // Takes one ordinary copy, never one that was enchanted, tempered or renamed.
+        bool TakePlainCopy(RE::TESObjectREFR* ref, const RE::TESBoundObject* item) {
+            if (!ref || !item) {
+                return false;
+            }
+            for (const auto& [form, pair] : ref->GetInventory([&](RE::TESBoundObject& o) { return &o == item; })) {
+                std::int32_t plain = pair.first;
+                RE::ExtraDataList* from = nullptr;
+                if (pair.second && pair.second->extraLists) {
+                    for (auto* list : *pair.second->extraLists) {
+                        if (!list) {
+                            continue;
+                        }
+                        if (list->HasType<RE::ExtraEnchantment>() || list->HasType<RE::ExtraHealth>() ||
+                            list->HasType<RE::ExtraTextDisplayData>()) {
+                            plain -= list->GetCount();
+                        } else if (!from) {
+                            from = list;
+                        }
+                    }
+                }
+                if (plain > 0) {
+                    ref->RemoveItem(form, 1, RE::ITEM_REMOVE_REASON::kRemove, from, nullptr);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Before 0.64 the curse came with an ordinary weapon. Whoever still has it gets one of ours instead; for
+        // the rest the curse is over.
+        void UpgradeOldCurse(RE::Actor* actor, Ledger& ledger, FollowerState& state) {
+            auto* data = RE::TESDataHandler::GetSingleton();
+            const auto old = [](const GearDelta& g) { return g.cursed && g.plugin != kCursedPlugin; };
+            for (auto& g : state.gear) {
+                if (!old(g)) {
+                    continue;
+                }
+                const auto id = PickCursedWeapon(4, actor->GetFormID(), CursedTaken(ledger));
+                auto* form = data ? data->LookupForm(g.localId, g.plugin) : nullptr;
+                auto* item = form ? form->As<RE::TESBoundObject>() : nullptr;
+                if (id != 0 && data->LookupForm(id, kCursedPlugin) &&
+                    (TakePlainCopy(actor, item) || TakePlainCopy(game::NormalOutfitChest(actor), item))) {
+                    g.plugin = kCursedPlugin;
+                    g.localId = id;
+                    g.count = 1;
+                    g.given = false;
+                    g.mutId = MutId::CursedTrophy;
+                    logger::info("Mutation: {} swapped an old cursed weapon for {:03X}", state.key, id);
+                }
+            }
+            std::erase_if(state.gear, old);
+        }
+
         void ApplyGear(RE::Actor* actor, FollowerState& state) {
             auto* data = RE::TESDataHandler::GetSingleton();
             if (!actor || !data) {
@@ -309,7 +379,7 @@ namespace nffa::mutation {
                     RE::TESObjectREFR* container = actor;
                     RE::TESBoundObject* victim = nullptr;
                     for (const auto& [form, pair] : actor->GetInventory()) {
-                        if (form && pair.first > 0 && form->As<RE::TESObjectWEAP>()) {
+                        if (form && pair.first > 0 && form->As<RE::TESObjectWEAP>() && !IsCursedWeapon(form)) {
                             victim = form->As<RE::TESBoundObject>();
                             break;
                         }
@@ -332,7 +402,7 @@ namespace nffa::mutation {
                     g.count = 0;
                     continue;
                 }
-                if (g.localId == 0 || g.count <= 0) {
+                if (g.given || g.localId == 0 || g.count <= 0) {
                     continue;
                 }
                 auto* form = data->LookupForm(g.localId, g.plugin);
@@ -340,17 +410,8 @@ namespace nffa::mutation {
                 if (!bound) {
                     continue;
                 }
-                std::int32_t have = 0;
-                const auto inv = actor->GetInventory();
-                for (const auto& [f, pair] : inv) {
-                    if (f == bound) {
-                        have = pair.first;
-                        break;
-                    }
-                }
-                if (have < g.count) {
-                    AddToActorInventory(actor, bound, g.count - have);
-                }
+                AddToActorInventory(actor, bound, g.count);
+                g.given = true;
             }
         }
 
@@ -488,7 +549,7 @@ namespace nffa::mutation {
             UndoStats(actor, undo);
             state.statsApplied.clear();
             state.muts.clear();
-            state.gear.clear();
+            std::erase_if(state.gear, [](const GearDelta& g) { return !g.cursed; });  // still handed out
             state.pendingTalks.clear();
             state.pendingOverlayStacks.clear();
             state.bodyIntensity = 0.0f;
@@ -590,22 +651,34 @@ namespace nffa::mutation {
             return false;
         }
         UndoStats(actor, effects.undoStats);
-        auto* data = RE::TESDataHandler::GetSingleton();
-        for (const auto& g : effects.removeItems) {
-            auto* form = data ? data->LookupForm(g.localId, g.plugin) : nullptr;
-            auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
-            const auto counts = actor->GetInventoryCounts([&](RE::TESBoundObject& o) { return &o == bound; });
-            const auto it = bound ? counts.find(bound) : counts.end();
-            if (it != counts.end() && it->second > 0 && g.count > 0) {
-                actor->RemoveItem(bound, std::min(g.count, it->second), RE::ITEM_REMOVE_REASON::kRemove, nullptr,
-                    nullptr);
-            }
-        }
         if (effects.restoreOpacity) {
             actor->SetAlpha(1.0f);
         }
         ApplyFollower(actor, state);
         logger::info("Mutation: {} cured of {}", state.key, MutIdName(id));
+        return true;
+    }
+
+    bool SyncCursedWeapon(RE::Actor* actor, Ledger& ledger, const std::string& key) {
+        if (!actor || key.empty()) {
+            return false;
+        }
+        const auto it = ledger.followers.find(key);
+        if (it != ledger.followers.end()) {
+            UpgradeOldCurse(actor, ledger, it->second);
+            if (std::ranges::any_of(it->second.gear, [](const GearDelta& g) { return g.cursed && !g.given; })) {
+                ApplyGear(actor, it->second);
+            }
+        }
+        const bool carrying = HoldsCursedWeapon(actor) || HoldsCursedWeapon(game::NormalOutfitChest(actor));
+        if (it == ledger.followers.end() && !carrying) {
+            return false;
+        }
+        auto& state = ledger.Ensure(key);
+        if (!state.SyncCurse(carrying, static_cast<std::uint8_t>(actor->GetFormID() & 1u))) {
+            return false;
+        }
+        logger::info("Mutation: {} {} a cursed weapon", key, carrying ? "now carries" : "no longer carries");
         return true;
     }
 

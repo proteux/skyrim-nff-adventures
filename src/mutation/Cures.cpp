@@ -108,7 +108,7 @@ namespace nffa::mutation {
                     const auto id = MutIdFromName(idName);
                     if (id == MutId::None) {
                         skip(std::format("\"{}\" is not a mutation", idName));
-                    } else if (IsPermanentMut(id)) {
+                    } else if (!IsCurableMut(id)) {
                         skip(std::format("{} can't be cured", idName));
                     } else if (!std::ranges::contains(c.removes, id)) {
                         c.removes.push_back(id);

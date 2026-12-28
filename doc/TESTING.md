@@ -174,7 +174,7 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] A refreshed follower with a Magic Tattoos mood keeps the tattoo's expression
 - [ ] Post R&R trip: the card is first on the board. Cancel, recall and complete one: gold and packed cures are right each time
 - [ ] **+ cure** lists only what they have told you about. What you don't carry is greyed, with a hint
-- [ ] Cure one each of overlay, hair, eyes, body, limp (`getav speedmult` before and after), Haunted, cursed trophy and boon. Reload and take a booth photo after each
+- [ ] Cure one each of overlay, hair, eyes, body, limp (`getav speedmult` before and after), Haunted and boon. Reload and take a booth photo after each
 - [ ] Limp on a werewolf follower: `getav speedmult` is the same before and after a beast form. Also with FelTouched and `getav fireresist`, and after a second beast form. `BeastForm: … lost actor value` in the log means the change of race wiped one and it was put back
 - [ ] Win an Alchemy contract: the haul has one new recipe note, and the report lists it. A failed or recalled one gives none
 - [ ] Read a recipe note: the guild seal is stamped in the top right corner, and all the text fits on one page, down to "R&R trip". Longest: Forget-Me Draught. Sera's invitation (new game) has the seal too, on two pages
@@ -246,7 +246,7 @@ Needs SKEE BodyMorph (body) or Override + pack textures (overlays).
 | Done | Id | Expect |
 |---|---|---|
 | [ ] | **TrophyWeapon** | Vanilla-ish weapon on the follower. |
-| [ ] | **CursedTrophy** | Cursed weapon + combat score swing. |
+| [ ] | **CursedTrophy** | One of ten named weapons on the follower + combat score swing. Take it: the curse lifts and no second one appears, also after a reload. Give it to someone else: they get the curse. Same through the Normal chest. |
 | [ ] | **DwemerScrap** | Dwemer-flavored weapon; Dig/Dwemer bias. |
 | [ ] | **DamagedKit** | One weapon/armor removed from NFF Normal chest (or actor inv). |
 | [ ] | **SkillQuirkCombat** / **Stealth** / **Arcane** / **Dig** / **Social** | One-shot family XP + score bias; Solo only rolls the quirk matching the mission family. Social also soft-swaps blue eyes. |

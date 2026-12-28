@@ -34,6 +34,7 @@ namespace nffa::mutation {
         // Sent out tired: when nothing else landed, 0..1 for one unwelcome mutation, even on a success. Left out
         // when Config sets the any-chance.
         float tiredChance = 0.0f;
+        std::vector<std::uint32_t> cursedTaken;  // CursedTaken: with none left, no curse is rolled
         // Absolute weight overrides from Config (missing = catalog). 0 excludes; >0 injects even if tier/success filtered.
         std::unordered_map<MutId, float> weightOverrides;
     };

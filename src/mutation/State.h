@@ -21,6 +21,7 @@ namespace nffa::mutation {
         std::int32_t count = 1;
         bool removeInstead = false;  // damaged kit
         bool cursed = false;
+        bool given = false;  // handed over once; if it is gone since, someone took it
         MutId mutId = MutId::None;  // which mutation brought it; None in older saves
     };
 
@@ -65,10 +66,15 @@ namespace nffa::mutation {
                id == MutId::WereReal || id == MutId::WereCosmetic;
     }
 
+    // Comes and goes with an item: whoever carries a cursed weapon has it (FollowerState::SyncCurse).
+    inline bool IsItemBoundMut(MutId id) { return id == MutId::CursedTrophy; }
+
+    inline bool IsCurableMut(MutId id) { return !IsPermanentMut(id) && !IsItemBoundMut(id); }
+
     // What nobody would ask for: exhausted followers bring these home, and cure recipes start with them. Gifts,
     // trophies and a new haircut aren't, and neither is anything permanent: tiredness makes no vampires.
     inline bool IsUnwelcomeMut(MutId id) {
-        if (IsPermanentMut(id)) {
+        if (!IsCurableMut(id)) {
             return false;
         }
         switch (id) {
@@ -119,7 +125,21 @@ namespace nffa::mutation {
         float glowStrength = 1.0f;
     };
 
-    constexpr std::uint32_t kDwemerScrapId = 0x139A0;  // Dwarven Sword, the scrap arm's stand-in
+    constexpr std::uint32_t kDwemerScrapId = 0x13999;     // Dwarven Sword, the scrap arm's stand-in
+    constexpr std::uint32_t kOldDwemerScrapId = 0x139A0;  // what older saves were given: an Elven Mace
+
+    // The cursed weapons, each handed out once. Saves store the ids: add new ones at the end. Keep in step with
+    // AddCursedWeapons in Tools/PluginGen/PluginGen/Program.cs.
+    inline constexpr const char* kCursedPlugin = "NFFAdventures.esp";
+    struct CursedWeapon {
+        std::uint32_t localId = 0;
+        int tier = 3;
+    };
+    inline constexpr std::array kCursedWeapons{
+        CursedWeapon{ 0x920, 3 }, CursedWeapon{ 0x921, 3 }, CursedWeapon{ 0x922, 3 },  // glass
+        CursedWeapon{ 0x923, 4 }, CursedWeapon{ 0x924, 4 }, CursedWeapon{ 0x925, 4 }, CursedWeapon{ 0x926, 4 },  // ebony
+        CursedWeapon{ 0x927, 5 }, CursedWeapon{ 0x928, 5 }, CursedWeapon{ 0x929, 5 },  // daedric
+    };
 
     struct FollowerState {
         std::string key;  // FormRef::key()
@@ -128,6 +148,7 @@ namespace nffa::mutation {
         std::vector<MutId> statsApplied;
         std::vector<GearDelta> gear;
         std::vector<PendingTalk> pendingTalks;  // cleared after reveal dialogue
+        bool curseTold = false;  // has talked about carrying a cursed weapon: only once
         std::vector<OverlayAssignment> overlays;
         // Each entry = paint one more unused overlay candidate for that mut on next apply.
         std::vector<MutId> pendingOverlayStacks;
@@ -172,6 +193,26 @@ namespace nffa::mutation {
             }
             muts.push_back(id);
             needsApply = true;
+            return true;
+        }
+
+        // The curse belongs to the weapon: they have it exactly while they carry one. True when that changed.
+        bool SyncCurse(bool carrying, std::uint8_t variant) {
+            if (carrying == Has(MutId::CursedTrophy)) {
+                return false;
+            }
+            if (carrying) {
+                Add(MutId::CursedTrophy);
+                if (!curseTold) {
+                    pendingTalks.push_back({ TalkKind::Mutation, MutId::CursedTrophy, variant });
+                }
+                return true;
+            }
+            curseTold = curseTold || HasTold(MutId::CursedTrophy);
+            std::erase(muts, MutId::CursedTrophy);
+            std::erase_if(pendingTalks, [](const PendingTalk& t) {
+                return t.kind == TalkKind::Mutation && t.mutId == MutId::CursedTrophy;
+            });
             return true;
         }
 
@@ -269,14 +310,13 @@ namespace nffa::mutation {
     // What is left to undo on the actor after a mutation is gone from the state.
     struct CureEffects {
         std::vector<StatTweak> undoStats;    // subtract these
-        std::vector<GearDelta> removeItems;  // take these back out of their bags
         bool restoreOpacity = false;
     };
 
     // Takes one mutation out of the state. False, with nothing changed, when they don't have it or it is
     // permanent. Appearance and abilities follow the mutation list on the next ApplyFollower.
     inline bool CureState(FollowerState& s, MutId id, CureEffects& out) {
-        if (IsPermanentMut(id) || !s.Has(id)) {
+        if (!IsCurableMut(id) || !s.Has(id)) {
             return false;
         }
         std::erase(s.muts, id);
@@ -305,22 +345,18 @@ namespace nffa::mutation {
         }
         out.restoreOpacity = id == MutId::Haunted;
 
-        // Forget what it brought, or the next apply would hand it out again. Only a cursed weapon is taken back.
+        // Forget what it brought, whether or not they still have it. The item itself is theirs to keep.
         std::erase_if(s.gear, [&](const GearDelta& g) {
             bool ours = g.mutId == id;
             if (g.mutId == MutId::None) {  // older saves
                 switch (id) {
-                case MutId::CursedTrophy: ours = g.cursed; break;
                 case MutId::DamagedKit: ours = g.removeInstead || g.localId == 0; break;
-                case MutId::DwemerScrap: ours = g.localId == kDwemerScrapId; break;
+                case MutId::DwemerScrap: ours = g.localId == kOldDwemerScrapId; break;
                 case MutId::TrophyWeapon:
-                    ours = !g.cursed && !g.removeInstead && g.localId != 0 && g.localId != kDwemerScrapId;
+                    ours = !g.cursed && !g.removeInstead && g.localId != 0 && g.localId != kOldDwemerScrapId;
                     break;
                 default: break;
                 }
-            }
-            if (ours && id == MutId::CursedTrophy) {
-                out.removeItems.push_back(g);
             }
             return ours;
         });
@@ -427,7 +463,7 @@ namespace nffa::mutation {
 
     inline void to_json(nlohmann::json& j, const GearDelta& g) {
         j = nlohmann::json{ { "plugin", g.plugin }, { "formId", g.localId }, { "count", g.count },
-            { "remove", g.removeInstead }, { "cursed", g.cursed } };
+            { "remove", g.removeInstead }, { "cursed", g.cursed }, { "given", g.given } };
         if (g.mutId != MutId::None) {
             j["mut"] = MutIdName(g.mutId);
         }
@@ -439,6 +475,7 @@ namespace nffa::mutation {
         g.count = j.value("count", 1);
         g.removeInstead = j.value("remove", false);
         g.cursed = j.value("cursed", false);
+        g.given = j.value("given", true);  // older saves handed it over without a note
         g.mutId = MutIdFromName(j.value("mut", ""));
     }
 
@@ -516,7 +553,7 @@ namespace nffa::mutation {
             { "wereBeastbloodRank", s.wereBeastbloodRank }, { "raceOriginal", s.raceOriginal },
             { "wereTransformed", s.wereTransformed }, { "wereBeastUntilDays", s.wereBeastUntilDays },
             { "wereBeastCombatLinked", s.wereBeastCombatLinked }, { "wereLastLunarDay", s.wereLastLunarDay },
-            { "wereSpeedApplied", s.wereSpeedApplied }, { "needsApply", s.needsApply },
+            { "wereSpeedApplied", s.wereSpeedApplied }, { "needsApply", s.needsApply }, { "curseTold", s.curseTold },
             { "attractMen", s.attractionToMen }, { "attractWomen", s.attractionToWomen },
             { "withdrawalUntil", s.withdrawalUntilDays }, { "highUntil", s.highUntilDays },
             { "drunkApplied", s.drunkApplied }, { "sweatApplied", s.sweatApplied } };
@@ -640,6 +677,7 @@ namespace nffa::mutation {
             (s.Has(MutId::BodyHeavy) || s.Has(MutId::BodyGaunt) || s.Has(MutId::BodyMuscle))) {
             s.bodyIntensity = 0.5f;
         }
+        s.curseTold = j.value("curseTold", false);
         s.needsApply = j.value("needsApply", false);
         s.attractionToMen = j.value("attractMen", true);
         s.attractionToWomen = j.value("attractWomen", true);

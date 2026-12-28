@@ -4,6 +4,7 @@
 #include "mission/Stamina.h"
 #include "mutation/Bonds.h"
 #include "mutation/Cures.h"
+#include "mutation/CatalogData.h"
 #include "mutation/Roll.h"
 #include "mutation/State.h"
 
@@ -77,12 +78,63 @@ namespace {
         CHECK(fire.size() == 1 && fire[0].actorValue == 41);
     }
 
+    void TestCursedWeapons() {
+        using mutation::MutId;
+        // Each is handed out once; with none left, the curse isn't rolled, even when Config asks for it.
+        mutation::Ledger ledger;
+        mutation::RollContext ctx;
+        ctx.tier = 3;
+        ctx.success = true;
+        ctx.maxMuts = 1;
+        ctx.anyChanceOverride = 1.0f;
+        for (const auto& def : mutation::MutationCatalog()) {
+            ctx.weightOverrides[def.id] = def.id == MutId::CursedTrophy ? 1.0f : 0.0f;
+        }
+        std::set<std::uint32_t> seen;
+        for (std::size_t i = 0; i < mutation::kCursedWeapons.size(); ++i) {
+            ctx.rngSeed = static_cast<std::uint32_t>(i);
+            ctx.cursedTaken = mutation::CursedTaken(ledger);
+            CHECK(ctx.cursedTaken.size() == i);
+            auto& s = ledger.Ensure("mod.esp:" + std::to_string(i));
+            CHECK(mutation::RollForFollower(s, ctx).applied.size() == 1);
+            CHECK(s.gear.size() == 1 && s.gear[0].cursed && !s.gear[0].given);
+            CHECK(s.gear[0].plugin == mutation::kCursedPlugin && seen.insert(s.gear[0].localId).second);
+            CHECK(i >= 3 || s.gear[0].localId <= 0x922);  // tier 3 starts with the glass ones
+        }
+        ctx.cursedTaken = mutation::CursedTaken(ledger);
+        mutation::FollowerState late;
+        CHECK(mutation::RollForFollower(late, ctx).applied.empty() && late.gear.empty());
+
+        // The curse follows the weapon, and each carrier talks about it once.
+        mutation::FollowerState s;
+        CHECK(!s.SyncCurse(false, 0));
+        CHECK(s.SyncCurse(true, 0) && s.Has(MutId::CursedTrophy) && s.pendingTalks.size() == 1);
+        CHECK(!s.SyncCurse(true, 0));
+        CHECK(s.SyncCurse(false, 0) && !s.Has(MutId::CursedTrophy) && s.pendingTalks.empty());
+        CHECK(s.SyncCurse(true, 0) && s.pendingTalks.size() == 1);  // never got to say it
+        s.pendingTalks.clear();
+        CHECK(s.SyncCurse(false, 0));
+        nlohmann::json j = s;
+        s = j.get<mutation::FollowerState>();
+        CHECK(s.SyncCurse(true, 0) && s.pendingTalks.empty());
+
+        // Handed over once: a save remembers it, and older saves count as handed over.
+        mutation::GearDelta g;
+        j = g;
+        CHECK(!j.get<mutation::GearDelta>().given);
+        g.given = true;
+        j = g;
+        CHECK(j.get<mutation::GearDelta>().given);
+        j.erase("given");
+        CHECK(j.get<mutation::GearDelta>().given);
+    }
+
     void TestCureState() {
         using mutation::MutId;
         mutation::FollowerState s;
         s.key = "Skyrim.esm:000001";
         for (auto id : { MutId::Limp, MutId::Haunted, MutId::BodyHeavy, MutId::AlcoholHabit, MutId::SkoomaHabit,
-                 MutId::VampireReal, MutId::CursedTrophy, MutId::TrophyWeapon, MutId::SkillQuirkCombat }) {
+                 MutId::VampireReal, MutId::CursedTrophy, MutId::DwemerScrap, MutId::TrophyWeapon, MutId::SkillQuirkCombat }) {
             s.Add(id);
         }
         s.TakeUnappliedStats();
@@ -93,13 +145,12 @@ namespace {
         s.pendingTalks.push_back({ mutation::TalkKind::Marriage, MutId::None, 0 });
         CHECK(!s.HasTold(MutId::Limp) && s.HasTold(MutId::Haunted) && !s.HasTold(MutId::Insomnia));
 
-        mutation::GearDelta cursed;
-        cursed.localId = 0x111;
-        cursed.cursed = true;
+        mutation::GearDelta scrap;
+        scrap.localId = 0x139A0;
         mutation::GearDelta trophy;
         trophy.localId = 0x222;
         trophy.mutId = MutId::TrophyWeapon;
-        s.gear = { cursed, trophy };  // the first is from an older save, without its mutation
+        s.gear = { scrap, trophy };  // the first is from an older save, without its mutation
 
         const auto cure = [&](MutId id) {
             mutation::CureEffects fx;
@@ -119,11 +170,11 @@ namespace {
         CHECK(s.highUntilDays == 0.0f && s.withdrawalUntilDays == 5.0f);  // still drinks
         cure(MutId::AlcoholHabit);
         CHECK(s.withdrawalUntilDays == 0.0f);
-        fx = cure(MutId::CursedTrophy);
-        CHECK(fx.removeItems.size() == 1 && fx.removeItems[0].localId == 0x111);
+        CHECK(!mutation::CureState(s, MutId::CursedTrophy, fx) && s.Has(MutId::CursedTrophy));  // goes with its weapon
+        cure(MutId::DwemerScrap);
         CHECK(s.gear.size() == 1);
         fx = cure(MutId::TrophyWeapon);
-        CHECK(fx.removeItems.empty() && s.gear.empty());  // theirs to keep, but not handed out again
+        CHECK(s.gear.empty());  // the sword is theirs to keep
         fx = cure(MutId::SkillQuirkCombat);
         CHECK(fx.undoStats.empty());
         CHECK(!mutation::CureState(s, MutId::VampireReal, fx) && s.Has(MutId::VampireReal));
@@ -520,10 +571,10 @@ namespace {
             }
             const bool curable = std::ranges::any_of(*cures,
                 [&](const mutation::CureDef& c) { return std::ranges::contains(c.removes, id); });
-            if (curable == mutation::IsPermanentMut(id)) {
+            if (curable != mutation::IsCurableMut(id)) {
                 std::printf("cure for %s: %s\n", name.c_str(), curable ? "listed" : "missing");
             }
-            CHECK(curable != mutation::IsPermanentMut(id));
+            CHECK(curable == mutation::IsCurableMut(id));
         }
         mutation::LoadCures(text);
         CHECK(mutation::FindCure("skyrim.esm", cures->front().localId, cures->front().removes.front()));
@@ -535,6 +586,7 @@ int RunRestTests() {
     TestStatsOnce();
     TestLostStats();
     TestCureState();
+    TestCursedWeapons();
     TestEnergy();
     TestStrain();
     TestTripBonds();

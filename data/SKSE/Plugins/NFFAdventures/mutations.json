@@ -560,10 +560,10 @@
       "onSuccess": true,
       "onFail": true,
       "group": "Gear",
-      "cryptic": "The new blade hums wrong in the quiet.",
+      "cryptic": "That new weapon hums wrong in the quiet.",
       "reveal": [
-        "This new blade hums wrong in quiet rooms. Sharp, hungry, not entirely mine. I sleep with it sheathed.",
-        "Took a prize that whispers. The power's real. So is the unease. Tell me if it changes how I stand."
+        "This weapon hums wrong in quiet rooms. Hungry, and not entirely mine. Say the word and someone else can carry it.",
+        "This thing I carry whispers. The power's real. So is the unease. Take it off me if it changes how I stand."
       ],
       "tag": "Daedra",
       "tagBias": 2.5
@@ -1268,11 +1268,11 @@
     },
     {
       "name": "Hagraven's Refund",
-      "removes": ["HagravenBargain", "CursedTrophy"],
+      "removes": ["HagravenBargain"],
       "recipe": {
         "slot": 3,
         "look": "bottle",
-        "helps": "a hagraven's bargain and cursed trophies",
+        "helps": "a hagraven's bargain",
         "ingredients": [
           {"name": "Hagraven Claw", "form": "0x06B689", "count": 1},
           {"name": "Hagraven Feathers", "form": "0x03AD66", "count": 1},

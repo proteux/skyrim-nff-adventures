@@ -16,5 +16,11 @@ namespace nffa::mutation {
     RollResult RollForFollower(FollowerState& state, const RollContext& ctx);
 
     // Trophy / damage gear stubs attached when those muts are added.
-    void AttachGearForMut(FollowerState& state, MutId id, int tier, std::uint32_t seed);
+    void AttachGearForMut(FollowerState& state, MutId id, int tier, std::uint32_t seed,
+        const std::vector<std::uint32_t>& cursedTaken = {});
+
+    // Every cursed weapon handed out so far, wherever it is now.
+    std::vector<std::uint32_t> CursedTaken(const Ledger& ledger);
+    // One that nobody was given yet, from this tier or below when there is one. 0 when all are out.
+    std::uint32_t PickCursedWeapon(int tier, std::uint32_t seed, const std::vector<std::uint32_t>& taken);
 }

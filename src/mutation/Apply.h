@@ -12,8 +12,11 @@ namespace nffa::mutation {
     void ApplyFollower(RE::Actor* actor, FollowerState& state);
 
     // Removes one mutation and everything it changed. Skill points they learned stay. False when they don't
-    // have it, or it can't be cured (IsPermanentMut).
+    // have it, or it can't be cured (IsCurableMut).
     bool CureFollower(RE::Actor* actor, FollowerState& state, MutId id);
+
+    // Gives or lifts the curse to match what they carry, their NFF Normal chest included. True when that changed.
+    bool SyncCursedWeapon(RE::Actor* actor, Ledger& ledger, const std::string& key);
 
     // Live vs portrait-booth visual apply. Every appearance mut must go through
     // ApplyAppearanceVisuals — booth is the same pipeline with safer flags, not a parallel list.

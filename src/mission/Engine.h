@@ -232,6 +232,7 @@ namespace nffa::mission {
         void EndLeaveUnlocked(const std::string& key, Energy& energy);
         void PostRestUnlocked();  // the R&R card, first on the board while it is up
         void SyncRecipesUnlocked();
+        void SyncCursesUnlocked();  // whoever carries a cursed weapon has the curse
         nlohmann::json CureRowsUnlocked(std::uint32_t memberFormId) const;
         std::string PackCureUnlocked(RE::TESForm* form, std::uint32_t memberFormId, const std::string& treatMut,
             StagedConsumable& out) const;

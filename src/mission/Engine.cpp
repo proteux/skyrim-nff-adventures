@@ -992,11 +992,13 @@ namespace nffa::mission {
 
     nlohmann::json Engine::PreviewTeam(const std::string& offerId, const std::vector<std::uint32_t>& memberIds) {
         std::lock_guard lock(mx_);
+        SyncCursesUnlocked();
         return PreviewTeamUnlocked(offerId, memberIds);
     }
 
     nlohmann::json Engine::PreviewPending(const std::string& missionId, const std::vector<std::uint32_t>& memberIds) {
         std::lock_guard lock(mx_);
+        SyncCursesUnlocked();
         return PreviewPendingUnlocked(missionId, memberIds);
     }
 
@@ -1403,6 +1405,36 @@ namespace nffa::mission {
         return std::ranges::any_of(mutation::CureCatalog(), [&](const mutation::CureDef& c) {
             return c.recipeSlot >= 0 && !std::ranges::contains(recipesFound_, c.recipeSlot);
         });
+    }
+
+    void Engine::SyncCursesUnlocked() {
+        std::map<std::string, RE::Actor*> who;
+        for (auto* actor : game::EnumerateStoredFollowers()) {
+            who.emplace(ActorKeyUnlocked(actor->GetFormID()), actor);
+        }
+        // Also those NFF no longer lists.
+        for (const auto& [key, st] : mutations_.followers) {
+            if (st.Has(mutation::MutId::CursedTrophy) && !who.contains(key)) {
+                who.emplace(key, ActorFromKeyUnlocked(key));
+            }
+        }
+        bool changed = false;
+        for (const auto& [key, actor] : who) {
+            if (!mutation::SyncCursedWeapon(actor, mutations_, key)) {
+                continue;
+            }
+            changed = true;
+            const bool cursed = mutations_.followers[key].Has(mutation::MutId::CursedTrophy);
+            if (cursed) {
+                CountStat(key, "cursesPassedOn");
+            }
+            const char* name = actor->GetDisplayFullName();
+            mutations_.PushHistory({ NowDays(), NowGameTimestamp(), "", true, name && name[0] ? name : key, key, "mut",
+                cursed ? "CursedTrophy" : "CursedTrophy lifted" });
+        }
+        if (changed) {
+            SyncTalkTrackUnlocked();
+        }
     }
 
     void Engine::SyncRecipesUnlocked() {
@@ -1969,6 +2001,7 @@ namespace nffa::mission {
             ctx.offerTags = tags;
             ctx.rngSeed = seedBase + static_cast<std::uint32_t>(mi) * 97u;
             ctx.maxMuts = 2;
+            ctx.cursedTaken = mutation::CursedTaken(mutations_);
             ctx.tiredChance = StrainChange(strainOf(mi), stamina) / 100.0f;
             if (mutationChancePercent_ >= 0) {
                 ctx.anyChanceOverride = static_cast<float>(mutationChancePercent_) / 100.0f;
@@ -2487,6 +2520,7 @@ namespace nffa::mission {
                     return !m.completed && std::ranges::find(m.memberFormIds, id) != m.memberFormIds.end();
                 });
             });
+        SyncCursesUnlocked();
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
 

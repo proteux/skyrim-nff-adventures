@@ -33,6 +33,7 @@ Each holds an amount and the first and last game day it changed. "Both" means an
 | `trait.<MutId name>` | Both | Times a trait was gained, e.g. `trait.ScarFace`. Repeats count |
 | `talksHeard` | Both | Confessions heard. Also by kind: `.mut`, `.marriage`, `.hemomancy`, `.beastblood`, `.generic` |
 | `beastFormCombat`, `beastFormLunar` | Both | Transformations (not the debug buttons) |
+| `cursesPassedOn` | Both | A follower got the curse by being handed a cursed weapon |
 | `skoomaGiven`, `aleGiven`, `vicesRefused` | Both | Answers to a follower asking for a fix |
 | `vacations` | Both | Times someone ran out of energy and took leave |
 | `tiredMissions` | Both | Missions someone was sent on while tired |
