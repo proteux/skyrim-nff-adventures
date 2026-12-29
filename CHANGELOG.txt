@@ -1,3 +1,16 @@
+Version: 0.66.3
+Change: The spell list is as tall as the resistances and scrolls inside. Each spell has its school's spell tome symbol in front; hover it for the school and level
+
+Version: 0.66.2
+Fix: Followers and contracts keep their order while you look at them, instead of moving when the board updates. They sort again when you change a sort or filter, switch tabs or reopen the board
+Fix: Board updates no longer reset the scroll position of follower cards and reports, or reload a follower's photo because they moved
+
+Version: 0.66.1
+Change: The spell list is more compact and sits next to the resistances. Hover a spell's Power to see if their skill is too low for it
+
+Version: 0.66.0
+New: The Skills tab on a follower's roster card lists their spells, ordered by how much Power each gives on the selected contract's mission type
+
 Version: 0.65.4
 Change: An injured follower's roster card shows their recovery on the same bar as energy and leave
 

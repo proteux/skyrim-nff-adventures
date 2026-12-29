@@ -321,13 +321,11 @@ namespace nffa::mission {
         return best;
     }
 
-    float SpellbookScore(RE::Actor* actor, Family family) {
+    std::vector<KnownSpell> KnownSpells(RE::Actor* actor) {
+        std::vector<KnownSpell> known;
         if (!actor) {
-            return 0.0f;
+            return known;
         }
-        const auto cfg = CurrentScoring();
-        const auto& weights = cfg->spells.schools[static_cast<std::size_t>(family)];
-        std::vector<float> points;
         std::unordered_set<RE::FormID> seen;
 
         const auto consider = [&](RE::SpellItem* spell) {
@@ -346,8 +344,8 @@ namespace nffa::mission {
             if (auto* effect = spell->GetCostliestEffectItem(); effect && effect->baseEffect) {
                 required = effect->baseEffect->GetMinimumSkillLevel();
             }
-            points.push_back(SpellPoints(required, Av(actor, school),
-                weights[static_cast<std::size_t>(it - kSchools.begin())], cfg->spells));
+            known.push_back(
+                { spell, static_cast<std::size_t>(it - kSchools.begin()), required, Av(actor, school) });
         };
 
         if (auto* base = actor->GetActorBase()) {
@@ -360,7 +358,22 @@ namespace nffa::mission {
         for (auto* spell : actor->GetActorRuntimeData().addedSpells) {
             consider(spell);
         }
+        return known;
+    }
+
+    float SpellbookScore(const std::vector<KnownSpell>& known, Family family) {
+        const auto cfg = CurrentScoring();
+        const auto& weights = cfg->spells.schools[static_cast<std::size_t>(family)];
+        std::vector<float> points;
+        points.reserve(known.size());
+        for (const auto& k : known) {
+            points.push_back(SpellPoints(k.required, k.skill, weights[k.school], cfg->spells));
+        }
         return SpellbookPoints(std::move(points), cfg->spells) * cfg->power.spells;
+    }
+
+    float SpellbookScore(RE::Actor* actor, Family family) {
+        return SpellbookScore(KnownSpells(actor), family);
     }
 
     float SkillScore(RE::Actor* actor, Family family) {

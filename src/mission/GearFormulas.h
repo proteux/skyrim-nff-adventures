@@ -117,6 +117,11 @@ namespace nffa::mission {
         return std::clamp(count, 0, pairs ? 2 : 1);
     }
 
+    // Share of a spell's value a caster gets: full once their skill reaches the spell's level.
+    inline float SpellReadiness(std::int32_t requiredSkill, float casterSkill) {
+        return requiredSkill > 0 ? std::clamp(casterSkill / static_cast<float>(requiredSkill), 0.0f, 1.0f) : 1.0f;
+    }
+
     // Points for one spell. requiredSkill is the level of the spell (0/25/50/75/100); a caster short
     // of it gets part of the value.
     inline float SpellPoints(std::int32_t requiredSkill, float casterSkill, float schoolWeight,
@@ -126,9 +131,7 @@ namespace nffa::mission {
                              : requiredSkill >= 50 ? cfg.adept
                              : requiredSkill >= 25 ? cfg.apprentice
                                                    : cfg.novice;
-        const float ready =
-            requiredSkill > 0 ? std::clamp(casterSkill / static_cast<float>(requiredSkill), 0.0f, 1.0f) : 1.0f;
-        return points * ready * schoolWeight;
+        return points * SpellReadiness(requiredSkill, casterSkill) * schoolWeight;
     }
 
     // Only the best few spells count, so a long list of weak ones doesn't add up.

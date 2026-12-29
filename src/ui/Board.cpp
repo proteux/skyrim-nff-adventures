@@ -281,6 +281,35 @@ namespace nffa::ui {
             return out;
         }
 
+        // Same order as SpellScoring::schools.
+        constexpr std::array kSchoolNames{ "Destruction", "Conjuration", "Restoration", "Alteration", "Illusion" };
+
+        // Power of each spell before the school's weight, which depends on the mission type: the page
+        // applies that itself (spellScoring), so the list isn't sent once per type.
+        nlohmann::json SpellsJson(const std::vector<mission::KnownSpell>& known) {
+            const auto cfg = mission::CurrentScoring();
+            nlohmann::json out = nlohmann::json::array();
+            for (const auto& k : known) {
+                const char* name = k.spell->GetName();
+                out.push_back({ { "name", name ? name : "" }, { "school", kSchoolNames[k.school] },
+                    { "required", k.required },
+                    { "power", mission::SpellPoints(k.required, k.skill, 1.0f, cfg->spells) * cfg->power.spells } });
+            }
+            return out;
+        }
+
+        nlohmann::json SpellScoringJson() {
+            const auto cfg = mission::CurrentScoring();
+            nlohmann::json weights = nlohmann::json::object();
+            for (const auto& [name, family] : kFamilies) {
+                auto& row = weights[name] = nlohmann::json::object();
+                for (std::size_t i = 0; i < kSchoolNames.size(); ++i) {
+                    row[kSchoolNames[i]] = cfg->spells.schools[static_cast<std::size_t>(family)][i];
+                }
+            }
+            return { { "slots", static_cast<int>(cfg->spells.slots) }, { "weights", std::move(weights) } };
+        }
+
         void PushPlayerGearJson(std::uint32_t followerId) {
             if (!g_view || !g_mod.v4()) {
                 return;
@@ -375,12 +404,13 @@ namespace nffa::ui {
                 const auto gear = game::MissionKit(actor);
                 const auto power = mission::ScoreMember(actor, mission::Family::Combat, gear);
                 const auto families = FamilyJson(actor);
+                const auto knownSpells = mission::KnownSpells(actor);
                 // Skills and spells depend on the mission type; level and gear don't.
                 const float perSkill = mission::CurrentScoring()->power.perSkillPoint;
                 nlohmann::json powerByFamily = nlohmann::json::object();
                 nlohmann::json spellsByFamily = nlohmann::json::object();
                 for (const auto& [name, family] : kFamilies) {
-                    const float spells = mission::SpellbookScore(actor, family);
+                    const float spells = mission::SpellbookScore(knownSpells, family);
                     spellsByFamily[name] = spells;
                     powerByFamily[name] = power.level + power.gear + spells + families[name].get<float>() * perSkill;
                 }
@@ -415,6 +445,7 @@ namespace nffa::ui {
                     { "outfitPending", game::IsOutfitPending(actor) },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", families }, { "skills", SkillJson(actor, gear) },
+                    { "spells", SpellsJson(knownSpells) },
                     { "equipment", game::AdventureKitJson(actor) },
                     { "hasAdventureKit", game::HasAdventureKit(actor) },
                     { "hasNormalChest", chest != nullptr },
@@ -608,6 +639,7 @@ namespace nffa::ui {
                 const auto cfg = mission::CurrentScoring();
                 j["odds"] = { { "min", cfg->odds.min }, { "max", cfg->odds.max },
                     { "unmetRequirementCost", cfg->team.unmetRequirementCost } };
+                j["spellScoring"] = SpellScoringJson();
                 j["rarityAmount"] = cfg->loot.rarityAmount;
                 j["durationScale"] = cfg->mission.durationScale;
             }
@@ -1546,6 +1578,9 @@ namespace nffa::ui {
             game::NotifyMainQuest("OnBoardOpened");
         }
         eng.ReloadScoring();
+        if (g_mod.v4()) {
+            g_mod.v4()->InvokeJS(g_view, "window.__nffa && window.__nffa.onOpen && window.__nffa.onOpen()");
+        }
         SendState();
     }
 

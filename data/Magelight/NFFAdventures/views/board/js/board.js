@@ -174,7 +174,9 @@ function renderOffers() {
   const root = document.getElementById('offers');
   const count = document.getElementById('boardCount');
   const all = state.data?.offers || [];
-  const offers = filteredOffers();
+  const ui = state.board;
+  const orderKey = JSON.stringify([ui.q, ui.family, ui.zone, ui.tier, ui.reward, ui.sort]);
+  const offers = holdOrder('board', orderKey, filteredOffers(), o => o.id);
   syncFilterClears('boardToolbar');
   renderLootPills();
   if (count) {

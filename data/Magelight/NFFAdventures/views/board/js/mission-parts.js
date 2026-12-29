@@ -84,6 +84,19 @@ function svgGlyph(paths) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`;
 }
 
+// Our own drawings of the symbols on Skyrim's spell tomes: burning hand, Oblivion mark, phoenix,
+// half-bare tree, three rings. Filled, unlike ICON_PATHS, so they read at text size.
+const SCHOOL_GLYPHS = {
+  Destruction: '<path fill-rule="evenodd" d="M4.200 4.500C6 6.500 6.600 8 6.700 10.500V5.500C6.700 4 7.600 3.300 7.600 1.800c1.700 1.700 2.200 3.200 2.100 5V11h1V4.500c0-1.500.8-2.200.9-3.700 1.800 1.700 2.200 3.200 2.100 5V11h1V6.500c0-1.300.6-2 .6-3.400 1.800 1.800 2.200 3.500 1.900 5.500l-.3 3.200c1.300-.5 1.700-1.400 1.600-2.700 1.500 2.100 1.200 4.200-.1 5.800.9-.1 1.700-.7 2.400-1.900.4 4.500-1.900 10-8.700 10-4.900 0-7.400-2.700-7.400-7.500V10C4.700 8 4.600 6.300 4.200 4.500zM11.500 13a3.700 3.700 0 1 0 0 7.400 3.700 3.700 0 1 0 0-7.400zM11.500 14.800a1.900 1.900 0 1 1 0 3.800 1.900 1.900 0 1 1 0-3.800z"/>',
+  Conjuration: '<path d="M4 1.500h16l-1.800 2.300c2.900 6 1.900 13.700-4.200 19.200l-1.500-1.300c3.900-5.400 4.300-12.200 1.300-16.700l-4.600-.2c-1.700 5.300-1.200 11 1.900 15.700l-1.400 1.300C4.400 17.300 3.400 9.900 5.800 3.800z"/><circle cx="12" cy="12" r="2.700"/>',
+  Restoration: '<path d="M12.200 2c1.700-.2 2.900.8 2.600 2.300l-1.100 2.200c3.300 1 6.400.2 9.500-1.700-.2 3.300-1.500 5.100-3.400 5.900 0 1.100-1.300 2.100-2.800 2.200-.2 1.100-1.500 1.800-3 1.700l-.5 1.500c1.300 2.100.6 4.200-1.700 6.900.3-2.500 0-3.700-1.100-5l-.7-3.400c-1.500.1-2.800-.6-3-1.700-1.500-.1-2.800-1.100-2.800-2.200C2.300 9.900 1 8.100.8 4.800c3.100 1.900 6.200 2.700 9.500 1.700.9-.8.4-1.500-1-1.500.4-1.800 1.500-2.800 2.900-3z"/>',
+  Alteration: '<path d="M10.800 8h3.400v9l2.300 5.500h-8l2.300-5.500z"/><circle cx="14.800" cy="5.600" r="4.200"/><circle cx="19.300" cy="6.600" r="3.500"/><circle cx="17" cy="9.500" r="3"/><path fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M11.500 11.500C7 11.500 4 9 1.800 4M6.600 9.800C5.800 7.500 5.600 5.500 5.400 3M9.700 10.800C9.200 8 9 6 8.800 3.500"/>',
+  Illusion: '<g fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="6.800" r="4"/><circle cx="6.800" cy="16" r="4"/><circle cx="17.200" cy="16" r="4"/></g>',
+};
+function schoolGlyphHtml(school) {
+  return `<span class="school-ico">${svgGlyph(SCHOOL_GLYPHS[school] || '')}</span>`;
+}
+
 const ICON_PATHS = {
   Any: '<rect x="4.5" y="4.5" width="6" height="6" rx="1.2"/><rect x="13.5" y="4.5" width="6" height="6" rx="1.2"/><rect x="4.5" y="13.5" width="6" height="6" rx="1.2"/><rect x="13.5" y="13.5" width="6" height="6" rx="1.2"/>',
   Clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',

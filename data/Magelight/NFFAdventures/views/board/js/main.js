@@ -87,6 +87,12 @@ function render() {
 }
 
 function setTab(tab) {
+  // Coming back to a list sorts it again; while it is open the order holds.
+  if (tab !== state.tab && state.data) {
+    releaseOrder(tab);
+    if (tab === 'roster') renderRoster();
+    else if (tab === 'board') renderOffers();
+  }
   state.tab = tab;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
   document.querySelectorAll('.center-pane').forEach(p => {

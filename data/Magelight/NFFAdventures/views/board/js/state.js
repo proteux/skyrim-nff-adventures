@@ -9,6 +9,7 @@ const state = {
   roster: { q: '', status: '', location: '', specialty: '', skill: '', sort: 'name', party: false, nearby: false },
   board: { q: '', family: '', zone: '', tier: '', reward: '', sort: 'tier' }, // reward '' = any loot
   reports: { q: '', outcome: '' },
+  order: {}, // list name -> { key, ids }, see holdOrder
   cardTab: {}, // formId -> general|skills|equipment
   hist: { sub: 'prefs', eventFilter: 'all', eventQ: '', traitQ: '', relQ: '', mutQ: '', statView: 'order', statQ: '' },
   config: { mutQ: '' },

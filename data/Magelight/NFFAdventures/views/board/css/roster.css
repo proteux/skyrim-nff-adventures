@@ -268,6 +268,26 @@
   color: var(--warn); font-weight: 700; font-size: 11px; line-height: 1;
   vertical-align: -1px;
 }
+/* Takes its height from the resistances beside it; the rows scroll inside. */
+.card .spell-list { position: relative; }
+.card .spell-list .fh { display: flex; justify-content: space-between; gap: 8px; }
+.card .spell-rows {
+  position: absolute; top: 22px; right: 3px; bottom: 5px; left: 7px;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; padding-right: 4px;
+}
+.card .spell-row {
+  display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 0 6px;
+  align-items: center; font-size: 10px; line-height: 14px; padding: 2px 0 1px;
+  border-bottom: 1px solid rgba(var(--frost-rgb), 0.12);
+}
+.card .spell-row:last-child { border-bottom: 0; }
+.card .spell-row .school-ico { color: var(--frost); }
+.card .spell-row .school-ico svg { display: block; width: 12px; height: 12px; fill: currentColor; }
+.card .spell-row .lbl { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .spell-row .val { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .spell-row .val.short { color: var(--bad-text); }
+.card .spell-row.spare { opacity: 0.5; }
+.card .spell-none { font-size: 10px; color: var(--faint); margin: 0; }
 .card .equip-panel {
   display: flex; flex-direction: column;
   flex: 1; min-height: 0; gap: 0;

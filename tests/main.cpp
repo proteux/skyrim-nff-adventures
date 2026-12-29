@@ -240,6 +240,9 @@ int main() {
         CHECK(SpellPoints(100, 100.0f, 1.0f, cfg.spells) == 30.0f);
         CHECK(std::fabs(SpellPoints(75, 15.0f, 1.0f, cfg.spells) - 5.0f) < 0.01f);
         CHECK(SpellPoints(50, 60.0f, 0.5f, cfg.spells) == 8.5f);
+        // The board weighs each spell by school itself, so the weight must be a plain factor.
+        CHECK(std::fabs(SpellPoints(50, 30.0f, 0.25f, cfg.spells) -
+                        SpellPoints(50, 30.0f, 1.0f, cfg.spells) * 0.25f) < 0.001f);
         std::vector<float> book(8, 25.0f);
         CHECK(SpellbookPoints(book, cfg.spells) == 200.0f);
         book.insert(book.end(), 50, 5.0f);

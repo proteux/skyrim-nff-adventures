@@ -35,17 +35,39 @@ function roundMap(obj) {
   return out;
 }
 
-// Reuse DOM nodes by key so portraits / zone art don't flash on full pushes.
+// Keep a list in the order the player last saw, so cards don't shuffle while being read. It is sorted
+// again when key (their sort and filters) changes, or after releaseOrder. New items go where they sort;
+// ids that leave keep their place in case they come back.
+function holdOrder(name, key, items, keyOf) {
+  const ids = items.map(i => String(keyOf(i)));
+  const held = state.order[name];
+  if (!held || held.key !== key) {
+    state.order[name] = { key, ids };
+    return items;
+  }
+  ids.forEach((id, i) => {
+    if (held.ids.includes(id)) return;
+    held.ids.splice(i ? held.ids.indexOf(ids[i - 1]) + 1 : 0, 0, id);
+  });
+  const rank = new Map(held.ids.map((id, i) => [id, i]));
+  return items.slice().sort((a, b) => rank.get(String(keyOf(a))) - rank.get(String(keyOf(b))));
+}
+
+function releaseOrder(name) {
+  if (name) delete state.order[name];
+  else state.order = {};
+}
+
+// Reuse DOM nodes by key so portraits / zone art don't flash on full pushes. A node already in place
+// is not touched: taking it out and putting it back loses its scroll position, hover and focus.
 function reconcileKeyed(container, items, keyOf, build, update) {
   const prev = new Map();
   Array.from(container.children).forEach(el => {
     const k = el.dataset.key;
     if (k != null) prev.set(k, el);
   });
-  const seen = new Set();
-  items.forEach(item => {
+  const els = items.map(item => {
     const key = String(keyOf(item));
-    seen.add(key);
     let el = prev.get(key);
     if (el) {
       update(el, item);
@@ -54,9 +76,14 @@ function reconcileKeyed(container, items, keyOf, build, update) {
       el = build(item);
       el.dataset.key = key;
     }
-    container.appendChild(el);
+    return el;
   });
   prev.forEach(el => el.remove());
+  let next = container.firstElementChild;
+  els.forEach(el => {
+    if (el === next) next = next.nextElementSibling;
+    else container.insertBefore(el, next);
+  });
 }
 
 function esc(s) {

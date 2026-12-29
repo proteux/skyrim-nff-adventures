@@ -213,7 +213,51 @@ function allSkillsHtml(f, filterSkill) {
   }).join('');
   const resistRows = RESIST_KEYS.map(k => skillRowHtml(k, skillOf(f, k), filterSkill, '', f.formId)).join('');
   const resists = `<div class="skill-family"><div class="fh">Resistances</div><div class="skills">${resistRows}</div></div>`;
-  return `<div class="skills-grid">${cells}${resists}</div>`;
+  return `<div class="skills-grid">${cells}${resists}<div class="skill-family spell-list"></div></div>`;
+}
+
+const SPELL_LEVELS = [[100, 'Master'], [75, 'Expert'], [50, 'Adept'], [25, 'Apprentice'], [0, 'Novice']];
+
+function spellLevel(required) {
+  return SPELL_LEVELS.find(([min]) => (required || 0) >= min)?.[1] || 'Novice';
+}
+
+// Their spells with the Power each gives on the current mission type, best first. Only the first
+// `slots` count, as in SpellbookPoints (src/mission/GearFormulas.h).
+function rankedSpells(f) {
+  const scoring = state.data?.spellScoring || {};
+  const weights = scoring.weights?.[powerFamily()] || {};
+  return (f.spells || [])
+    .map(s => ({ ...s, value: (Number(s.power) || 0) * (weights[s.school] ?? 0) }))
+    .sort((a, b) => b.value - a.value || (b.required || 0) - (a.required || 0) || (a.name || '').localeCompare(b.name || ''))
+    .map((s, i) => ({ ...s, counts: i < (scoring.slots ?? 0) }));
+}
+
+function spellRowHtml(f, s) {
+  const skill = skillOf(f, s.school);
+  const short = skill < (s.required || 0);
+  const tip = [s.counts ? 'Power from this spell' : 'Not counted: their best spells already fill the list. This is what it would be worth'];
+  if (short) tip.push(`Gives less because their ${SKILL_LABEL[s.school] || s.school} is too low: needs ${s.required}, has ${Math.floor(skill)}`);
+  const kind = `${SKILL_LABEL[s.school] || s.school} · ${spellLevel(s.required)}`;
+  return `<div class="spell-row${s.counts ? '' : ' spare'}">
+    ${schoolGlyphHtml(s.school)}
+    <span class="lbl" title="${esc(`${s.name || 'Unnamed spell'}\n${kind}`)}">${esc(s.name || 'Unnamed spell')}</span>
+    <span class="val${short ? ' short' : ''}" title="${esc(tip.join('\n'))}">${Math.round(s.value * 10) / 10}</span>
+  </div>`;
+}
+
+function spellsHtml(f) {
+  const spells = rankedSpells(f);
+  const slots = state.data?.spellScoring?.slots ?? 0;
+  const rows = spells.length ? spells.map(s => spellRowHtml(f, s)).join('') : '<p class="spell-none">No spells</p>';
+  return `<div class="fh" title="${esc(`${powerFamily()} Power from spells. Only their best ${slots} count.`)}"><span>Spells</span><span>${powerPartsOf(f).spells}</span></div>
+    <div class="spell-rows">${rows}</div>`;
+}
+
+// Mages can know a hundred spells, so the list is only built once their Skills tab is open.
+function fillSpells(card, f) {
+  const box = card.querySelector('.spell-list');
+  if (box && !box.childElementCount && cardTabOf(f.formId) === 'skills') box.innerHTML = spellsHtml(f);
 }
 
 function gearKindHtml(g) {
@@ -388,13 +432,15 @@ function vitalsHtml(f) {
   }).join('')}</div>`;
 }
 
-// What a card shows. If this is unchanged the card is patched, not rebuilt.
+// What a card shows. If this is unchanged the card is patched, not rebuilt. Status and location are
+// left out because updateRosterCard patches them.
 function rosterCardSig(f) {
   return JSON.stringify({
     formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
     powerFamily: powerFamily(), power: powerHtml(f), powerParts: powerPartsOf(f), outfitPending: !!f.outfitPending, suits: f.suits,
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
+    spells: f.spells || [], spellScoring: state.data?.spellScoring || null,
     equipment: (f.equipment || []).map(e => ({
       name: e.name, copy: e.copy || '', effects: e.effects || [], kind: e.kind, count: e.count, value: Math.round(e.value || 0),
       formId: e.formId || 0, equipped: !!e.equipped, inReserve: !!e.inReserve, offHand: !!e.offHand, pair: !!e.pair, wornPlain: !!e.wornPlain, slots: e.slots || '',
@@ -402,8 +448,6 @@ function rosterCardSig(f) {
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,
-    status: f.status,
-    location: f.location || '',
     health: Math.round(f.health || 0),
     stamina: Math.round(f.stamina || 0),
     magicka: Math.round(f.magicka || 0),
@@ -473,6 +517,7 @@ function bindRosterCard(el, f) {
       state.cardTab[f.formId] = next;
       el.querySelectorAll('.card-tab').forEach(t => t.classList.toggle('on', t.dataset.ctab === next));
       el.querySelectorAll('.card-pane').forEach(p => p.classList.toggle('on', p.dataset.cpane === next));
+      fillSpells(el, f);
     };
   });
   el.querySelectorAll('.skill-row .star[data-skill]').forEach(btn => {
@@ -515,6 +560,9 @@ function bindRosterCard(el, f) {
   });
 }
 
+// Parts of a card that scroll on their own; a rebuild puts them back where they were.
+const CARD_SCROLLERS = ['[data-cpane="general"]', '[data-cpane="skills"]', '.spell-rows', '.equip-scroll'];
+
 function fillRosterCard(el, f) {
   const disabled = !canStageFollower(f);
   const specialty = f.specialty || 'Combat';
@@ -525,6 +573,7 @@ function fillRosterCard(el, f) {
   el.dataset.fid = String(f.formId);
   el.tabIndex = disabled ? -1 : 0;
   el.title = stageTitle(f);
+  const scrolls = CARD_SCROLLERS.map(s => el.querySelector(s)?.scrollTop || 0);
   el.innerHTML = `
     <div class="body">
       <div class="head">
@@ -570,8 +619,10 @@ function fillRosterCard(el, f) {
       </div>
     </div>`;
   el.dataset.sig = rosterCardSig(f);
+  fillSpells(el, f);
   patchEnergy(el, f);
   patchKitLock(el, f);
+  CARD_SCROLLERS.forEach((s, i) => { const box = scrolls[i] && el.querySelector(s); if (box) box.scrollTop = scrolls[i]; });
   bindRosterCard(el, f);
 }
 
@@ -661,7 +712,9 @@ function renderRoster() {
   const count = document.getElementById('rosterCount');
   const all = state.data?.roster || [];
   syncRosterLocationSelect();
-  const list = filteredRoster();
+  const ui = state.roster;
+  const orderKey = JSON.stringify([ui.q, ui.status, ui.location, ui.specialty, ui.skill, ui.sort]);
+  const list = holdOrder('roster', orderKey, filteredRoster(), f => f.formId);
   syncFilterClears('rosterToolbar');
 
   if (count) {
