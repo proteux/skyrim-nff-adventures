@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "game/CritLootName.h"
 #include "game/Nff.h"
+#include "game/OutfitKit.h"
 #include "mission/Chance.h"
 #include "mission/CharacterLevel.h"
 #include "mission/GearLoot.h"
@@ -473,7 +474,7 @@ namespace nffa::game {
                 if (!actor || scoring.power.gear <= 0.0f) {
                     continue;
                 }
-                const auto owned = mission::CollectKit(actor, NormalOutfitChest(actor));
+                const auto owned = CollectPinnedKit(actor);
                 auto best = mission::PickBestKit(owned);
                 // A shield they own but have no hand for still counts here, or they'd keep being given more.
                 const auto isShield = [](const auto& copy) { return copy.form->IsShield(); };
@@ -489,7 +490,18 @@ namespace nffa::game {
                     }
                 }
                 mission::OwnedKit kit;
+                for (const auto& copy : best.weapons) {
+                    if (copy.pinned) {
+                        kit.weaponLocked = true;
+                        if (mission::GearClassOf(copy.form) == mission::GearClass::TwoHanded) {
+                            kit.lockedSlots |= mission::SlotBit(39);  // no hand for a shield
+                        }
+                    }
+                }
                 for (const auto& copy : best.armor) {
+                    if (copy.pinned) {
+                        kit.lockedSlots |= static_cast<std::uint32_t>(copy.form->GetSlotMask().get());
+                    }
                     kit.armor.push_back({ copy.form->GetFormID(),
                         static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value / scoring.power.gear });
                 }

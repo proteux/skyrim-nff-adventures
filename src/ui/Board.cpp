@@ -1303,13 +1303,15 @@ namespace nffa::ui {
                 PushOutfitKitJson(ParseFormId(req.text));
                 return;
             }
-            if (cmd == "sendKit" || cmd == "recallKit") {
+            if (cmd == "sendKit" || cmd == "recallKit" || cmd == "pinKit") {
                 std::uint32_t followerId = 0;
                 std::uint32_t itemId = 0;
                 std::string copy;
                 std::int32_t count = 1;
+                bool pin = false;
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    pin = j.value("pin", false);
                     followerId = j.value("formId", 0u);
                     if (followerId == 0 && j.contains("formId") && j["formId"].is_string()) {
                         followerId = ParseFormId(j["formId"].get<std::string>());
@@ -1334,32 +1336,40 @@ namespace nffa::ui {
                     copy = j.value("copy", "");
                     count = j.value("count", 1);
                 } catch (...) {
-                    Notify(cmd == "sendKit" ? "Could not send kit piece" : "Could not recall kit piece");
+                    Notify(cmd == "sendKit"  ? "Could not send kit piece"
+                           : cmd == "pinKit" ? "Could not pin kit piece"
+                                             : "Could not recall kit piece");
                     return;
                 }
                 if (KitLocked(followerId)) {
                     return;
                 }
-                bool recalledWorn = false;
+                bool needsRefresh = false;
                 const auto result =
-                    cmd == "sendKit" ? game::SendToAdventureKit(followerId, itemId, copy, count)
-                                     : game::RecallFromAdventureKit(followerId, itemId, copy, count, recalledWorn);
-                const bool moved = result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
-                Notify(result.c_str());
+                    cmd == "sendKit"  ? game::SendToAdventureKit(followerId, itemId, copy, count)
+                    : cmd == "pinKit" ? game::SetGearPin({ followerId, itemId, copy }, pin, needsRefresh)
+                                      : game::RecallFromAdventureKit(followerId, itemId, copy, count, needsRefresh);
+                const bool changed =
+                    result == "ok" || result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
+                if (result != "ok") {
+                    Notify(result.c_str());
+                }
                 if (cmd == "sendKit") {
                     PushPlayerGearJson(followerId);
                 }
-                if (!moved) {
+                if (!changed) {
                     SendState();
                     PushOutfitKitJson(followerId);
                     return;
                 }
-                eng.CountStat(followerId, cmd == "sendKit" ? "gearGiven" : "gearTaken");
+                if (cmd != "pinKit") {
+                    eng.CountStat(followerId, cmd == "sendKit" ? "gearGiven" : "gearTaken");
+                }
                 auto* follower = game::ActorByFormId(followerId);
                 auto* movedForm = RE::TESForm::LookupByID(itemId);
                 // Rebuild Normal outfit only when armor landed in the chest (weapons stay in inv).
                 const bool dressChest = follower && game::HasNormalOutfitChest(follower) && movedForm &&
-                                        movedForm->As<RE::TESObjectARMO>() && (cmd == "sendKit" || recalledWorn);
+                                        movedForm->As<RE::TESObjectARMO>() && (cmd == "sendKit" || needsRefresh);
                 if (dressChest) {
                     game::RefreshAdventureOutfit(followerId, [followerId](std::string refresh) {
                         game::RunOnGame([followerId, refresh = std::move(refresh)] {

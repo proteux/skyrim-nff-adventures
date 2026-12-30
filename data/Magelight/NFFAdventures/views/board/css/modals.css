@@ -71,4 +71,6 @@
 #kitModal .kit-foot, #supplyModal .kit-foot { display: flex; justify-content: flex-end; gap: 8px; }
 #kitModal .kit-fav { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12px; color: var(--muted); }
 #kitModal .kit-fav label { cursor: pointer; }
+#kitModal .kit-item.locked { opacity: 0.55; cursor: default; }
+#kitModal .kit-item .lock-note { grid-column: 1 / -1; color: var(--ember); font-size: 10px; }
 #kitModal .kit-item .fav { color: var(--ember); }

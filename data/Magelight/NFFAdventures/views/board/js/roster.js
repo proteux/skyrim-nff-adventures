@@ -283,6 +283,7 @@ function wornPlainHtml(g, text) {
 
 // Gain or loss over what they wear in the same slots. Worn pieces have none.
 function changeHtml(g) {
+  if (g.lockedBy) return `<span class="change locked" title="${esc(g.lockedBy)} is pinned">Locked</span>`;
   if (g.change == null) return '<span class="change"></span>';
   const n = Math.round(g.change);
   const cls = n > 0 ? ' up' : n < 0 ? ' down' : '';
@@ -312,9 +313,10 @@ function kitHint(f) {
 // Runs on every tick, so the buttons unlock as the player reaches them.
 function patchKitLock(card, f) {
   const reason = kitLockReason(f);
-  card.querySelectorAll('.send-kit, .apply-kit, .keep-best, .recall').forEach(btn => {
-    btn.disabled = !!reason || (btn.classList.contains('recall') && !(f.hasAdventureKit && btn.dataset.recall));
-    btn.title = reason || btn.dataset.tip || '';
+  card.querySelectorAll('.send-kit, .apply-kit, .keep-best, .recall, .pin').forEach(btn => {
+    const pinned = btn.dataset.pinned === '1';
+    btn.disabled = !!reason || pinned || (btn.classList.contains('recall') && !(f.hasAdventureKit && btn.dataset.recall));
+    btn.title = reason || (pinned ? 'Unpin it first' : btn.dataset.tip) || '';
   });
   const hint = card.querySelector('.kit-hint');
   if (hint) hint.textContent = kitHint(f);
@@ -322,9 +324,16 @@ function patchKitLock(card, f) {
 
 function equippedTagHtml(e) {
   if (!e.equipped) return '';
-  return e.inReserve
+  return (e.pinned ? '<span> · </span><span class="worn-tag">Pinned</span>' : '') + (e.inReserve
     ? '<span> · </span><span class="backup-tag">Backup</span>'
-    : `<span> · </span><span class="worn-tag">Equipped${e.pair ? ' ×2' : e.offHand ? ', off hand' : ''}</span>`;
+    : `<span> · </span><span class="worn-tag">Equipped${e.pair ? ' ×2' : e.offHand ? ', off hand' : ''}</span>`);
+}
+
+const PIN_TIP = 'Always use this as their best gear, whatever its Power. Locks its slot for other gear';
+
+function pinHtml(e, fid) {
+  if (!e.canPin) return '<span></span>';
+  return `<button type="button" class="pin${e.pinned ? ' on' : ''}" data-pin="${esc(fid)}" data-copy="${esc(e.copy || '')}" aria-pressed="${!!e.pinned}" data-tip="${esc(e.pinned ? 'Go back to using whatever has the most Power' : PIN_TIP)}">${e.pinned ? 'Unpin' : 'Pin'}</button>`;
 }
 
 function equipmentHtml(f) {
@@ -338,7 +347,8 @@ function equipmentHtml(f) {
         return `<div class="equip-row${e.equipped && !e.inReserve ? ' worn' : ''}" data-item="${esc(fid)}">
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
       <span class="val" title="${e.inReserve ? 'Kept as a backup. They switch to it by distance in a fight, but missions don’t count it in their Power' : e.offHand ? 'Power from this piece. A weapon in the off hand counts for less' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
-      <button type="button" class="recall" data-recall="${esc(fid)}" data-copy="${esc(e.copy || '')}" data-tip="Return to your inventory">Recall</button>
+      ${pinHtml(e, fid)}
+      <button type="button" class="recall" data-recall="${esc(fid)}" data-pinned="${e.pinned ? '1' : ''}" data-copy="${esc(e.copy || '')}" data-tip="Return to your inventory">Recall</button>
       <span class="meta">${gearKindHtml(e)}${wornPlainHtml(e, 'plain when worn')}${equippedTagHtml(e)}</span>
       ${effectsHtml(e)}
     </div>`;
@@ -445,6 +455,7 @@ function rosterCardSig(f) {
       name: e.name, copy: e.copy || '', effects: e.effects || [], kind: e.kind, count: e.count, value: Math.round(e.value || 0),
       formId: e.formId || 0, equipped: !!e.equipped, inReserve: !!e.inReserve, offHand: !!e.offHand, pair: !!e.pair, wornPlain: !!e.wornPlain, slots: e.slots || '',
       type: e.type || '', suits: e.suits ?? null, change: e.change == null ? null : Math.round(e.change),
+      pinned: !!e.pinned, canPin: !!e.canPin, lockedBy: e.lockedBy || '',
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,
@@ -556,6 +567,14 @@ function bindRosterCard(el, f) {
       const itemFormId = Number(btn.dataset.recall || 0);
       if (!itemFormId) return;
       call('recallKit', { formId: f.formId, itemFormId, copy: btn.dataset.copy || '', count: 1 });
+    };
+  });
+  el.querySelectorAll('.pin[data-pin]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const itemFormId = Number(btn.dataset.pin || 0);
+      if (!itemFormId) return;
+      call('pinKit', { formId: f.formId, itemFormId, copy: btn.dataset.copy || '', pin: !btn.classList.contains('on') });
     };
   });
 }

@@ -1,3 +1,6 @@
+Version: 0.67.0
+New: Pin a follower's gear on their Equipment tab. A pinned piece always counts as their best gear, whatever its Power, and can't be recalled. Its slot is locked for other gear until you unpin it. Handy for a follower dressed for resistances
+
 Version: 0.66.5
 Fix: A follower card's Skills tab no longer goes blank while the cursor is over it
 

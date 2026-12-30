@@ -67,11 +67,12 @@ function renderKitModalList() {
   }
   list.innerHTML = gear.map(g => {
     const count = g.count > 1 ? ` ×${g.count}` : '';
-    return `<button type="button" class="kit-item" data-item="${esc(String(g.formId || 0))}" data-copy="${esc(g.copy || '')}">
+    return `<button type="button" class="kit-item${g.lockedBy ? ' locked' : ''}"${g.lockedBy ? ' disabled' : ''} data-item="${esc(String(g.formId || 0))}" data-copy="${esc(g.copy || '')}">
       <span class="nm">${g.favorite ? '<span class="fav" title="Favorited">★</span> ' : ''}${esc(g.name || 'Unknown')}${count}</span>
       <span class="val" title="Power if they wear it">${Math.round(g.value || 0)}</span>
       ${changeHtml(g)}
       <span class="meta">${gearKindHtml(g)}${wornPlainHtml(g, 'enchanting and tempering count on missions only')}</span>
+      ${g.lockedBy ? `<span class="lock-note">Locked: ${esc(g.lockedBy)} is pinned</span>` : ''}
       ${effectsHtml(g)}
     </button>`;
   }).join('');

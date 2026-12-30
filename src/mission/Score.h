@@ -3,6 +3,8 @@
 #include "mission/GearFormulas.h"
 #include "mission/Types.h"
 
+#include <functional>
+
 namespace nffa::mission {
     struct MemberPower {
         std::uint32_t formId = 0;
@@ -29,6 +31,7 @@ namespace nffa::mission {
         const RE::ExtraDataList* list = nullptr;
         float share = 1.0f;  // below 1 for an off-hand weapon
         GearUse use = GearUse::Main;
+        bool pinned = false;  // by the player: always used, whatever it is worth
 
         float Power() const { return value * share; }
     };
@@ -51,8 +54,11 @@ namespace nffa::mission {
     float GearPoints(RE::TESForm* form);
     // Armor from normalChest, else inventory. Weapons always from inventory. Chest armor counts with its
     // custom enchantments and tempering, though the copy NFF dresses them in is a plain one.
-    Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest);
+    // isPinned marks the copies the player pinned.
+    using PinTest = std::function<bool(const RE::TESForm* form, const RE::ExtraDataList* list)>;
+    Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest, const PinTest& isPinned = {});
     // Best non-overlapping armor, and the weapons (with or without a shield) from PlanWeapons, main one first.
+    // Pinned pieces always make it.
     Kit PickBestKit(const Kit& kit);
     // What they have on right now. Worn flags also cover followers who are away. With a Normal
     // chest, armor counts only while the chest still holds it: recalling a piece leaves a worn copy.

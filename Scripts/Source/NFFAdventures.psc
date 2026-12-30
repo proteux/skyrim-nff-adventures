@@ -7,6 +7,8 @@ Bool Function SellHaulRemainder(Actor akSpeaker) Global Native
 Bool Function ClaimFromSpeaker(Actor akSpeaker) Global Native
 Bool Function NffIsPresent() Global Native
 Function CacheNormalChest(Actor akActor, ObjectReference akChest) Global Native
+; The forms without empty entries, and without armor that would take a pinned piece's place.
+Form[] Function WithoutLockedGear(Actor akActor, Form[] akForms) Global Native
 Function CacheHomeChest(Actor akActor, ObjectReference akChest) Global Native
 Function CacheHomeMarker(Actor akActor, ObjectReference akMarker) Global Native
 Int Function BeginStoredRoster() Global Native

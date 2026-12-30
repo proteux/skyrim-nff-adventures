@@ -229,7 +229,7 @@ namespace nffa::mission {
             // topUp adds armor only, to someone already filled, around what they were given.
             void Fill(const OwnedKit& member, int index, bool upgradesOnly, bool topUp = false) {
                 if (index != index_ || !topUp) {
-                    taken_ = 0;
+                    taken_ = member.lockedSlots;
                 }
                 index_ = index;
                 upgradesOnly_ = upgradesOnly;
@@ -238,7 +238,7 @@ namespace nffa::mission {
                     style = member.wearer.lightArmor > member.wearer.heavyArmor ? GearClass::LightArmor
                                                                                 : GearClass::HeavyArmor;
                 }
-                if (!topUp) {
+                if (!topUp && !member.weaponLocked) {
                     AddWeapon(member, style == GearClass::Cloth);
                 }
                 if (style == GearClass::Cloth) {
@@ -482,6 +482,9 @@ namespace nffa::mission {
             const auto& member = index < 0 ? nobody : team[static_cast<std::size_t>(index)];
             for (int tries = 0; tries < 50 && roller.out.ids.empty(); ++tries) {
                 roller.Fill(member, index, false);
+            }
+            if (roller.out.ids.empty() && member.lockedSlots != 0) {
+                roller.Fill(nobody, -1, false);  // they have pinned everything it could replace
             }
         }
         // A small set or a lone loose piece can leave the haul short of minPieces: top up from

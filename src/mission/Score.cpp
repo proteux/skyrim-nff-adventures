@@ -159,10 +159,10 @@ namespace nffa::mission {
     }
 
     namespace {
-        // The copies that can be used at once, best first.
+        // The copies that can be used at once, pinned ones first, then the best.
         template <class T>
         std::vector<GearCopy<T>> UsableBest(T* form, std::int32_t count, const RE::InventoryEntryData* entry,
-            const Wearer& who) {
+            const Wearer& who, const PinTest& isPinned) {
             const GearValuer valuer(form, who);
             if (!valuer.valid || count <= 0) {
                 return {};
@@ -170,8 +170,12 @@ namespace nffa::mission {
             const auto usable = UsableCopies(count, valuer.pairs);
             std::vector<GearCopy<T>> copies;
             const auto add = [&](std::int32_t n, const RE::ExtraDataList* list) {
-                copies.insert(copies.end(), static_cast<std::size_t>(UsableCopies(n, valuer.pairs)),
-                    GearCopy<T>{ form, valuer.Value(list), list });
+                if (n <= 0) {
+                    return;
+                }
+                GearCopy<T> copy{ form, valuer.Value(list), list };
+                copy.pinned = isPinned && isPinned(form, list);
+                copies.insert(copies.end(), static_cast<std::size_t>(UsableCopies(n, valuer.pairs)), copy);
             };
             auto plain = count;
             if (entry && entry->extraLists) {
@@ -184,7 +188,9 @@ namespace nffa::mission {
                 }
             }
             add(plain, nullptr);
-            std::ranges::stable_sort(copies, [](const auto& a, const auto& b) { return a.value > b.value; });
+            std::ranges::stable_sort(copies, [](const auto& a, const auto& b) {
+                return a.pinned != b.pinned ? a.pinned : a.value > b.value;
+            });
             if (copies.size() > static_cast<std::size_t>(usable)) {
                 copies.resize(static_cast<std::size_t>(usable));
             }
@@ -255,7 +261,7 @@ namespace nffa::mission {
         return kit;
     }
 
-    Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
+    Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest, const PinTest& isPinned) {
         Kit kit;
         if (!actor) {
             return kit;
@@ -265,7 +271,7 @@ namespace nffa::mission {
         if (normalChest) {
             for (const auto& [form, pair] : normalChest->GetInventory()) {
                 if (auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr) {
-                    kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who));
+                    kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who, isPinned));
                 }
             }
         }
@@ -273,9 +279,9 @@ namespace nffa::mission {
             auto* armor = form && !normalChest ? form->As<RE::TESObjectARMO>() : nullptr;
             auto* weap = form ? form->As<RE::TESObjectWEAP>() : nullptr;
             if (armor) {
-                kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who));
+                kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who, isPinned));
             } else if (weap) {
-                kit.weapons.append_range(UsableBest(weap, pair.first, pair.second.get(), who));
+                kit.weapons.append_range(UsableBest(weap, pair.first, pair.second.get(), who, isPinned));
             }
         }
         return kit;
@@ -287,7 +293,7 @@ namespace nffa::mission {
         std::vector<model::ArmorPiece> pieces;
         pieces.reserve(kit.armor.size());
         for (const auto& copy : kit.armor) {
-            pieces.push_back({ static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value });
+            pieces.push_back({ static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value, copy.pinned });
         }
         for (const auto i : model::PickWearableSet(pieces)) {
             best.armor.push_back(kit.armor[i]);
@@ -296,12 +302,13 @@ namespace nffa::mission {
         std::vector<WeaponOption> options;
         options.reserve(kit.weapons.size());
         for (const auto& copy : kit.weapons) {
-            options.push_back({ GearClassOf(copy.form), copy.value });
+            options.push_back({ GearClassOf(copy.form), copy.value, copy.pinned });
         }
         const auto shield = std::ranges::find_if(best.armor, [](const auto& copy) { return copy.form->IsShield(); });
         const float offHand = CurrentScoring()->gear.offHand;
         const auto plan =
-            PlanWeapons(options, shield != best.armor.end() ? shield->value : 0.0f, kit.dualWields, offHand);
+            PlanWeapons(options, shield != best.armor.end() ? shield->value : 0.0f, kit.dualWields, offHand,
+                shield != best.armor.end() && shield->pinned);
         if (shield != best.armor.end()) {
             if (plan.shield == ShieldUse::None) {
                 best.armor.erase(shield);
@@ -312,7 +319,7 @@ namespace nffa::mission {
         const auto keep = [&](int i, GearUse use, float share) {
             if (i >= 0) {
                 const auto& copy = kit.weapons[static_cast<std::size_t>(i)];
-                best.weapons.push_back({ copy.form, copy.value, copy.list, share, use });
+                best.weapons.push_back({ copy.form, copy.value, copy.list, share, use, copy.pinned });
             }
         };
         keep(plan.main, GearUse::Main, 1.0f);

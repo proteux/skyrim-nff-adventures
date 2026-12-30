@@ -503,6 +503,10 @@ String Function RefreshNormalOutfitFromChest(Actor akTarget)
 		i += 1
 	EndWhile
 
+	; With the stronger piece in the outfit too, the engine could dress them in that instead of a pinned one.
+	pieces = NFFAdventures.WithoutLockedGear(akTarget, pieces)
+	count = pieces.Length
+
 	; Pin NDND pick to this kit before SetOutfit so a later enforce cannot revert.
 	SyncNdndNormalPick(akTarget, pieces, count)
 
