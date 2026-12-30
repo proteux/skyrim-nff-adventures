@@ -71,6 +71,14 @@
 #kitModal .kit-foot, #supplyModal .kit-foot { display: flex; justify-content: flex-end; gap: 8px; }
 #kitModal .kit-fav { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12px; color: var(--muted); }
 #kitModal .kit-fav label { cursor: pointer; }
-#kitModal .kit-item.locked { opacity: 0.55; cursor: default; }
-#kitModal .kit-item .lock-note { grid-column: 1 / -1; color: var(--ember); font-size: 10px; }
+/* Their slot is taken by a locked piece: dimmed, except for the line that says so. */
+#kitModal .kit-item.locked { cursor: default; }
+#kitModal .kit-item.locked:hover { border-color: transparent; background: rgba(var(--hi-rgb), 0.03); }
+#kitModal .kit-item.locked > :not(.meta) { opacity: 0.5; }
+#kitModal .kit-item.locked .meta, #kitModal .kit-item.locked .meta .unsuited { color: var(--ember); }
+#kitModal .kit-item.locked .meta svg {
+  flex: none; width: 11px; height: 11px; margin-right: 4px; align-self: center;
+  fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round;
+}
+#kitModal .kit-item.locked .meta rect { fill: currentColor; }
 #kitModal .kit-item .fav { color: var(--ember); }

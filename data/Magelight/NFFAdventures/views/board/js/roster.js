@@ -281,9 +281,12 @@ function wornPlainHtml(g, text) {
     : '';
 }
 
+function slotLockedHtml(e) {
+  return `<span class="change" title="${esc(e.lockedBy)} is locked in this slot">Slot locked</span>`;
+}
+
 // Gain or loss over what they wear in the same slots. Worn pieces have none.
 function changeHtml(g) {
-  if (g.lockedBy) return `<span class="change locked" title="${esc(g.lockedBy)} is pinned">Locked</span>`;
   if (g.change == null) return '<span class="change"></span>';
   const n = Math.round(g.change);
   const cls = n > 0 ? ' up' : n < 0 ? ' down' : '';
@@ -316,7 +319,7 @@ function patchKitLock(card, f) {
   card.querySelectorAll('.send-kit, .apply-kit, .keep-best, .recall, .pin').forEach(btn => {
     const pinned = btn.dataset.pinned === '1';
     btn.disabled = !!reason || pinned || (btn.classList.contains('recall') && !(f.hasAdventureKit && btn.dataset.recall));
-    btn.title = reason || (pinned ? 'Unpin it first' : btn.dataset.tip) || '';
+    btn.title = reason || (pinned ? 'Unlock it first' : btn.dataset.tip) || '';
   });
   const hint = card.querySelector('.kit-hint');
   if (hint) hint.textContent = kitHint(f);
@@ -324,16 +327,19 @@ function patchKitLock(card, f) {
 
 function equippedTagHtml(e) {
   if (!e.equipped) return '';
-  return (e.pinned ? '<span> · </span><span class="worn-tag">Pinned</span>' : '') + (e.inReserve
+  return e.inReserve
     ? '<span> · </span><span class="backup-tag">Backup</span>'
-    : `<span> · </span><span class="worn-tag">Equipped${e.pair ? ' ×2' : e.offHand ? ', off hand' : ''}</span>`);
+    : `<span> · </span><span class="worn-tag">Equipped${e.pair ? ' ×2' : e.offHand ? ', off hand' : ''}</span>`;
 }
 
-const PIN_TIP = 'Always use this as their best gear, whatever its Power. Locks its slot for other gear';
+// The padlock shows the state; its tooltip says what a click does. The shackle opens and closes in CSS.
+const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="shackle" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="9.5" rx="2"/></svg>';
 
-function pinHtml(e, fid) {
-  if (!e.canPin) return '<span></span>';
-  return `<button type="button" class="pin${e.pinned ? ' on' : ''}" data-pin="${esc(fid)}" data-copy="${esc(e.copy || '')}" aria-pressed="${!!e.pinned}" data-tip="${esc(e.pinned ? 'Go back to using whatever has the most Power' : PIN_TIP)}">${e.pinned ? 'Unpin' : 'Pin'}</button>`;
+function lockHtml(e, fid) {
+  if (!e.canPin) return '';
+  const tip = e.pinned ? 'Locked: always used, whatever its Power. Click to unlock'
+    : 'Lock: always use this, whatever its Power, and keep other gear out of its slot';
+  return `<button type="button" class="pin${e.pinned ? ' on' : ''}" data-pin="${esc(fid)}" data-copy="${esc(e.copy || '')}" aria-pressed="${!!e.pinned}" aria-label="Lock ${esc(e.name || 'item')}" data-tip="${esc(tip)}">${LOCK_ICON}</button>`;
 }
 
 function equipmentHtml(f) {
@@ -345,9 +351,9 @@ function equipmentHtml(f) {
         const count = e.count > 1 ? ` ×${e.count}` : '';
         const fid = e.formId != null ? String(e.formId) : '';
         return `<div class="equip-row${e.equipped && !e.inReserve ? ' worn' : ''}" data-item="${esc(fid)}">
+      ${lockHtml(e, fid)}
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
-      <span class="val" title="${e.inReserve ? 'Kept as a backup. They switch to it by distance in a fight, but missions don’t count it in their Power' : e.offHand ? 'Power from this piece. A weapon in the off hand counts for less' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
-      ${pinHtml(e, fid)}
+      <span class="val" title="${e.inReserve ? 'Kept as a backup. They switch to it by distance in a fight, but missions don’t count it in their Power' : e.offHand ? 'Power from this piece. A weapon in the off hand counts for less' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + (e.lockedBy ? slotLockedHtml(e) : changeHtml(e))}</span>
       <button type="button" class="recall" data-recall="${esc(fid)}" data-pinned="${e.pinned ? '1' : ''}" data-copy="${esc(e.copy || '')}" data-tip="Return to your inventory">Recall</button>
       <span class="meta">${gearKindHtml(e)}${wornPlainHtml(e, 'plain when worn')}${equippedTagHtml(e)}</span>
       ${effectsHtml(e)}
@@ -384,6 +390,12 @@ function cardTabOf(formId) {
 // Filter value for followers whose place is unknown.
 const ROSTER_AWAY = '__away__';
 
+// Everyone has some of each skill, so low ones are left out. Most have no resistance at all, and one
+// enchanted piece often gives under 25%, so any that shows on the card counts.
+function skillFilterMin(key) {
+  return RESIST_KEYS.includes(key) ? 0.5 : 25;
+}
+
 function filteredRoster() {
   const ui = state.roster;
   const q = (ui.q || '').trim().toLowerCase();
@@ -396,7 +408,7 @@ function filteredRoster() {
     list = list.filter(f => (f.location || '').trim() === ui.location);
   }
   if (ui.specialty) list = list.filter(f => f.specialty === ui.specialty);
-  if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= 25);
+  if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= skillFilterMin(ui.skill));
   // Nearby / Active Party are visibility-only (applyRosterVisibility) so ticks don't rebuild cards.
 
   const sort = ui.sort || 'name';
@@ -495,6 +507,7 @@ function bindRosterCard(el, f) {
   const disabled = !canStageFollower(f);
   el.onclick = disabled ? null : () => toggleMember(f.formId);
   el.onkeydown = disabled ? null : (e) => {
+    if (e.target !== el) return;  // keys on a button inside belong to that button
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); }
   };
   const shot = el.querySelector('.shot');
@@ -592,6 +605,7 @@ function fillRosterCard(el, f) {
   el.dataset.fid = String(f.formId);
   el.tabIndex = disabled ? -1 : 0;
   el.title = stageTitle(f);
+  const lock = el.contains(document.activeElement) ? document.activeElement.closest('.pin') : null;
   const scrolls = CARD_SCROLLERS.map(s => el.querySelector(s)?.scrollTop || 0);
   el.innerHTML = `
     <div class="body">
@@ -643,6 +657,11 @@ function fillRosterCard(el, f) {
   patchKitLock(el, f);
   CARD_SCROLLERS.forEach((s, i) => { const box = scrolls[i] && el.querySelector(s); if (box) box.scrollTop = scrolls[i]; });
   bindRosterCard(el, f);
+  // Toggling a lock rebuilds the card; keep keyboard focus on it.
+  if (lock) {
+    [...el.querySelectorAll('.pin')]
+      .find(b => b.dataset.pin === lock.dataset.pin && b.dataset.copy === lock.dataset.copy)?.focus({ preventScroll: true });
+  }
 }
 
 function updateRosterCard(el, f) {

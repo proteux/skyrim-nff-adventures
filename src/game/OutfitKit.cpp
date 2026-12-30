@@ -115,7 +115,9 @@ namespace nffa::game {
         Pins PinsIn(const mission::Kit& kit);
 
         // Gain or loss in Power if they use this instead of whatever it pushes out. value: its own Power.
-        float ChangeFrom(const mission::Kit& worn, const RE::TESForm* form, float value, float offHandShare) {
+        // locked: a pin keeps it out, so this is what they miss.
+        float ChangeFrom(const mission::Kit& worn, const RE::TESForm* form, float value, float offHandShare,
+            bool locked) {
             const auto* armor = form->As<RE::TESObjectARMO>();
             const RE::TESForm* pinnedWeapon = nullptr;
             bool shieldPinned = false;
@@ -127,10 +129,11 @@ namespace nffa::game {
             }
             const auto cls = mission::GearClassOf(form);
             // Next to these pins it can only be a backup, which adds no Power.
-            if (armor ? armor->IsShield() && pinnedWeapon && mission::TakesBothHands(mission::GearClassOf(pinnedWeapon))
-                      : (shieldPinned && mission::TakesBothHands(cls)) ||
-                            (pinnedWeapon && !(cls == mission::GearClass::OneHanded && worn.dualWields &&
-                                                 mission::GearClassOf(pinnedWeapon) == cls))) {
+            if (!locked &&
+                (armor ? armor->IsShield() && pinnedWeapon && mission::TakesBothHands(mission::GearClassOf(pinnedWeapon))
+                       : (shieldPinned && mission::TakesBothHands(cls)) ||
+                             (pinnedWeapon && !(cls == mission::GearClass::OneHanded && worn.dualWields &&
+                                                  mission::GearClassOf(pinnedWeapon) == cls)))) {
                 return 0.0f;
             }
             float replaced = 0.0f;
@@ -340,10 +343,10 @@ namespace nffa::game {
             };
             if (ctx.hasActor) {
                 row["suits"] = std::lround(mission::Suitability(mission::GearClassOf(form), ctx.who, ctx.cfg) * 100.0f);
-                if (auto lockedBy = ctx.pins.LockedBy(form); !lockedBy.empty()) {
+                auto lockedBy = ctx.pins.LockedBy(form);
+                row["change"] = ChangeFrom(ctx.kit, form, value, ctx.cfg.offHand, !lockedBy.empty());
+                if (!lockedBy.empty()) {
                     row["lockedBy"] = std::move(lockedBy);
-                } else {
-                    row["change"] = ChangeFrom(ctx.kit, form, value, ctx.cfg.offHand);
                 }
             }
             return row;
@@ -1043,7 +1046,7 @@ namespace nffa::game {
         auto* form = RE::TESForm::LookupByID(pin.item);
         auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
         if (!bound || !IsSendableGear(bound)) {
-            return "That item cannot be pinned";
+            return "That item cannot be locked";
         }
         auto* container = KitContainerFor(actor, bound);
         if (on) {
@@ -1206,7 +1209,7 @@ namespace nffa::game {
             return "No player";
         }
         if (const auto lockedBy = PinsIn(KeptKit(actor)).LockedBy(bound); !lockedBy.empty()) {
-            return std::format("Locked: {} is pinned", lockedBy);
+            return std::format("{} is locked in that slot", lockedBy);
         }
         const auto moved = MoveCopies(player, container, bound, count, copy);
         if (moved < 1) {
@@ -1251,7 +1254,7 @@ namespace nffa::game {
             if (std::ranges::any_of(g_pins, [&](const GearPin& pin) {
                     return pin.follower == followerFormId && pin.item == itemFormId && pin.copy == copy;
                 })) {
-                return "Unpin it first";
+                return "Unlock it first";
             }
         }
         const bool wasWorn = IsWearing(actor, bound);

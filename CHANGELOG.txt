@@ -1,3 +1,14 @@
+Version: 0.67.3
+Change: When you send gear, pieces for a locked slot keep their place in the list and show their Power change. They are greyed out, with a yellow padlock on the slot line
+
+Version: 0.67.2
+Fix: Filtering the roster by a resistance now shows everyone who has any of it. It used to hide followers below 25
+
+Version: 0.67.1
+Change: The Pin button on the Equipment tab is now a small padlock in front of each piece. Click it to lock or unlock
+Fix: The scrollbar on the Equipment tab no longer covers the Recall buttons
+Fix: Enter or Space on a button in a roster card no longer stages the follower instead
+
 Version: 0.67.0
 New: Pin a follower's gear on their Equipment tab. A pinned piece always counts as their best gear, whatever its Power, and can't be recalled. Its slot is locked for other gear until you unpin it. Handy for a follower dressed for resistances
 

@@ -1337,7 +1337,7 @@ namespace nffa::ui {
                     count = j.value("count", 1);
                 } catch (...) {
                     Notify(cmd == "sendKit"  ? "Could not send kit piece"
-                           : cmd == "pinKit" ? "Could not pin kit piece"
+                           : cmd == "pinKit" ? "Could not lock kit piece"
                                              : "Could not recall kit piece");
                     return;
                 }
