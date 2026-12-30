@@ -24,8 +24,10 @@ namespace nffa::game {
     RE::TESObjectREFR* HomeMarker(RE::Actor* actor);
     void CacheHomeMarker(RE::Actor* actor, RE::TESObjectREFR* marker);
     // Papyrus rebuilds from NFF party aliases + homeActors + outfitActors.
-    void BeginStoredRoster();
-    void RegisterStoredFollower(RE::Actor* actor);
+    // Readers keep the last complete list until Commit (RosterPasses.h).
+    std::int32_t BeginStoredRoster();
+    void RegisterStoredFollower(RE::Actor* actor, std::int32_t pass);
+    void CommitStoredRoster(std::int32_t pass);
     std::vector<RE::Actor*> EnumerateStoredFollowers();
     // Living followers other than Sera, who can be hired before her quest starts.
     int CountFollowersForInvite();

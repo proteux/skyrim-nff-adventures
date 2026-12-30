@@ -161,6 +161,7 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Bring stuck followers to me (Config) and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
 - [ ] Sleep past the end of a mission and of the leave after it in one go
 - [ ] Energy goes up at home, and not while in the party. Recall a mission early: costs only part, never leave
+- [ ] Leave the board open on the Roster for 5 minutes with a big roster: it never shows "No followers", and no cards vanish and come back. Dismiss or recruit someone, then reopen the board: they are listed correctly
 - [ ] Roster sorted by Energy or Power, one card's Equipment list scrolled down: leave it open while a mission ends, and stage someone. No card changes place and the list stays scrolled. Switching tabs, changing the sort, or closing and reopening the board sorts again
 - [ ] Roster card → Skills: their spells are listed next to the resistances, highest Power first, and the counted ones add up to the spells part of the Power tooltip. Spells past the best 8 are dimmed. The list is as tall as the resistances and scrolls inside, and the school symbols show. Selecting a contract of another type reorders them
 - [ ] Roster card of someone on leave: the energy row above the tabs reads **On leave** with the time left, the bar fills as days pass, and hovering explains energy. It goes back to **Energy 100%** when leave ends

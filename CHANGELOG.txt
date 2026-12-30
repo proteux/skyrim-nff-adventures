@@ -1,3 +1,6 @@
+Version: 0.66.4
+Fix: The roster no longer goes blank with "No followers" for a moment while the board is open
+
 Version: 0.66.3
 Change: The spell list is as tall as the resistances and scrolls inside. Each spell has its school's spell tome symbol in front; hover it for the school and level
 

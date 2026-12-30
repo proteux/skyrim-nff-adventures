@@ -1,6 +1,9 @@
 #include "game/Nff.h"
 
 #include "Debug.h"
+#include "game/RosterPasses.h"
+
+#include <chrono>
 
 namespace nffa::game {
     namespace {
@@ -10,6 +13,11 @@ namespace nffa::game {
         std::unordered_map<std::uint32_t, RE::TESObjectREFR*> g_homeMarkers;
         std::mutex g_rosterMx;
         std::vector<std::uint32_t> g_roster;
+        // Seconds since 1970, so ids differ between sessions.
+        RosterPasses g_passes{ static_cast<std::int32_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
+                .count() &
+            0x7FFFFFFF) };
 
         RE::TESFaction* LookupNffFaction(RE::FormID localId) {
             auto* data = RE::TESDataHandler::GetSingleton();
@@ -128,12 +136,19 @@ namespace nffa::game {
         return nullptr;
     }
 
-    void BeginStoredRoster() {
+    std::int32_t BeginStoredRoster() {
         std::lock_guard lock(g_rosterMx);
-        g_roster.clear();
+        return g_passes.Begin();
     }
 
-    void RegisterStoredFollower(RE::Actor* actor) {
+    void CommitStoredRoster(std::int32_t pass) {
+        std::lock_guard lock(g_rosterMx);
+        if (auto ids = g_passes.Commit(pass)) {
+            g_roster = std::move(*ids);
+        }
+    }
+
+    void RegisterStoredFollower(RE::Actor* actor, std::int32_t pass) {
         // Papyrus feeds party aliases / homeActors / outfitActors — trust that source.
         // Do not require storedFac: that faction is only set when an NFF outfit exists.
         if (!actor || !NffPresent() || actor->IsPlayerRef() || actor->IsDead()) {
@@ -141,9 +156,7 @@ namespace nffa::game {
         }
         const auto id = actor->GetFormID();
         std::lock_guard lock(g_rosterMx);
-        if (!InRosterUnlocked(id)) {
-            g_roster.push_back(id);
-        }
+        g_passes.Add(pass, id);
     }
 
     std::vector<RE::Actor*> EnumerateStoredFollowers() {

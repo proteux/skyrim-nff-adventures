@@ -301,7 +301,8 @@ Function CompleteObjective(Int index)
 EndFunction
 
 Function CacheFollowerChests()
-	NFFAdventures.BeginStoredRoster()
+	; Followers are read from the last complete list until CommitStoredRoster.
+	Int pass = NFFAdventures.BeginStoredRoster()
 
 	; NFF's own UI lists party aliases + home-base followers. Outfit sets (storedFac /
 	; outfitActors) are a separate optional layer — without them a follower still shows
@@ -316,7 +317,7 @@ Function CacheFollowerChests()
 			If slot
 				Actor a = slot.GetActorReference()
 				If a
-					NFFAdventures.RegisterStoredFollower(a)
+					NFFAdventures.RegisterStoredFollower(a, pass)
 				EndIf
 			EndIf
 			i += 1
@@ -332,7 +333,7 @@ Function CacheFollowerChests()
 		While i < n
 			Actor a = homes.homeActors[i] as Actor
 			If a
-				NFFAdventures.RegisterStoredFollower(a)
+				NFFAdventures.RegisterStoredFollower(a, pass)
 				If homes.nwsFF_HomeFac && a.IsInFaction(homes.nwsFF_HomeFac) && homes.nwsHomeMarkers
 					Int hq = a.GetFactionRank(homes.nwsFF_HomeFac)
 					If hq >= 0 && hq < homes.nwsHomeMarkers.Length
@@ -355,7 +356,7 @@ Function CacheFollowerChests()
 		While i < n
 			Actor a = sets.outfitActors[i] as Actor
 			If a && a.IsInFaction(sets.nwsFF_storedFac)
-				NFFAdventures.RegisterStoredFollower(a)
+				NFFAdventures.RegisterStoredFollower(a, pass)
 				Int slot = a.GetFactionRank(sets.nwsFF_storedFac)
 				If slot >= 0
 					ObjectReference chest = sets.nwsFFOutfitChestList.GetAt(slot) as ObjectReference
@@ -369,6 +370,8 @@ Function CacheFollowerChests()
 			i += 1
 		EndWhile
 	EndIf
+
+	NFFAdventures.CommitStoredRoster(pass)
 
 	; BoardTalkFac stays on Sera only (open-board / haul dialog).
 	NFFAdventures.SyncGuildMasterTalk()

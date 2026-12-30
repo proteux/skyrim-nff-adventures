@@ -77,11 +77,13 @@ namespace nffa::game {
             CacheHomeMarker(actor, marker);
         }
 
-        void BeginStoredRosterNative(RE::StaticFunctionTag*) { BeginStoredRoster(); }
+        std::int32_t BeginStoredRosterNative(RE::StaticFunctionTag*) { return BeginStoredRoster(); }
 
-        void RegisterStoredFollowerNative(RE::StaticFunctionTag*, RE::Actor* actor) {
-            RegisterStoredFollower(actor);
+        void RegisterStoredFollowerNative(RE::StaticFunctionTag*, RE::Actor* actor, std::int32_t pass) {
+            RegisterStoredFollower(actor, pass);
         }
+
+        void CommitStoredRosterNative(RE::StaticFunctionTag*, std::int32_t pass) { CommitStoredRoster(pass); }
 
         void SyncGuildMasterTalkNative(RE::StaticFunctionTag*) {
             SyncBoardTalkToSera(mission::Engine::Get().StarterNpcId());
@@ -148,6 +150,7 @@ namespace nffa::game {
         vm->RegisterFunction("CacheHomeMarker", "NFFAdventures", CacheHomeMarkerNative);
         vm->RegisterFunction("BeginStoredRoster", "NFFAdventures", BeginStoredRosterNative);
         vm->RegisterFunction("RegisterStoredFollower", "NFFAdventures", RegisterStoredFollowerNative);
+        vm->RegisterFunction("CommitStoredRoster", "NFFAdventures", CommitStoredRosterNative);
         vm->RegisterFunction("SyncGuildMasterTalk", "NFFAdventures", SyncGuildMasterTalkNative);
         vm->RegisterFunction("TickEngine", "NFFAdventures", TickEngine);
         vm->RegisterFunction("GetTutorialStep", "NFFAdventures", GetTutorialStep);

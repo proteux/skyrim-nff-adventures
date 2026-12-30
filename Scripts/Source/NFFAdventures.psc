@@ -9,8 +9,9 @@ Bool Function NffIsPresent() Global Native
 Function CacheNormalChest(Actor akActor, ObjectReference akChest) Global Native
 Function CacheHomeChest(Actor akActor, ObjectReference akChest) Global Native
 Function CacheHomeMarker(Actor akActor, ObjectReference akMarker) Global Native
-Function BeginStoredRoster() Global Native
-Function RegisterStoredFollower(Actor akActor) Global Native
+Int Function BeginStoredRoster() Global Native
+Function RegisterStoredFollower(Actor akActor, Int aiPass) Global Native
+Function CommitStoredRoster(Int aiPass) Global Native
 Function SyncGuildMasterTalk() Global Native
 Function TickEngine() Global Native
 Int Function GetTutorialStep() Global Native
