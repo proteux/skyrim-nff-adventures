@@ -1,3 +1,9 @@
+Version: 0.67.5
+Fix: Resistances from a follower's race and perks also count while they are far away from you
+
+Version: 0.67.4
+Fix: Followers far away from you showed no resistance from their gear, and missions that ask for a resistance didn't count it
+
 Version: 0.67.3
 Change: When you send gear, pieces for a locked slot keep their place in the list and show their Power change. They are greyed out, with a yellow padlock on the slot line
 

@@ -4,6 +4,7 @@
 #include "mission/Chance.h"
 #include "mission/GearFormulas.h"
 #include "mission/Progression.h"
+#include "mission/Resist.h"
 #include "mission/Scoring.h"
 #include "mission/SkillFocus.h"
 #include "mission/WeaponPick.h"
@@ -65,6 +66,67 @@ namespace nffa::mission {
                 }
             }
             return sum;
+        }
+
+        // Spells from their own record and any added in play (not their race's).
+        template <class Fn>
+        void ForEachOwnSpell(RE::Actor* actor, Fn&& fn) {
+            const auto* base = actor->GetActorBase();
+            if (const auto* data = base && base->actorEffects ? base->actorEffects : nullptr; data && data->spells) {
+                for (std::uint32_t i = 0; i < data->numSpells; ++i) {
+                    fn(data->spells[i]);
+                }
+            }
+            for (auto* spell : actor->GetActorRuntimeData().addedSpells) {
+                fn(spell);
+            }
+        }
+
+        // Always-on abilities: race, own record, added in play, and perks.
+        std::unordered_set<const RE::SpellItem*> AbilitiesOf(RE::Actor* actor) {
+            std::unordered_set<const RE::SpellItem*> out;
+            const auto consider = [&](const RE::SpellItem* spell) {
+                if (spell && spell->GetSpellType() == RE::MagicSystem::SpellType::kAbility) {
+                    out.insert(spell);
+                }
+            };
+            ForEachOwnSpell(actor, consider);
+            if (const auto* race = actor->GetRace(); race && race->actorEffects && race->actorEffects->spells) {
+                for (std::uint32_t i = 0; i < race->actorEffects->numSpells; ++i) {
+                    consider(race->actorEffects->spells[i]);
+                }
+            }
+            const auto* base = actor->GetActorBase();
+            if (!base || !base->perks) {
+                return out;
+            }
+            std::unordered_set<const RE::BGSPerk*> perks;
+            for (std::uint32_t i = 0; i < base->perkCount; ++i) {
+                if (const auto* perk = base->perks[i].perk) {
+                    perks.insert(perk);
+                }
+            }
+            // Each rank is a perk of its own: with several listed, only the highest counts.
+            const auto hasHigherRank = [&](const RE::BGSPerk* perk) {
+                int guard = 0;
+                for (const auto* next = perk->nextPerk; next && next != perk && guard < 32; next = next->nextPerk, ++guard) {
+                    if (perks.contains(next)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            for (const auto* perk : perks) {
+                if (hasHigherRank(perk)) {
+                    continue;
+                }
+                for (const auto* entry : perk->perkEntries) {
+                    if (entry && entry->GetType() == RE::PERK_ENTRY_TYPE::kAbility) {
+                        consider(static_cast<const RE::BGSAbilityPerkEntry*>(entry)->ability);
+                    }
+                }
+            }
+            return out;
         }
 
         // One item form, ready to value any of its copies in Power.
@@ -355,16 +417,7 @@ namespace nffa::mission {
                 { spell, static_cast<std::size_t>(it - kSchools.begin()), required, Av(actor, school) });
         };
 
-        if (auto* base = actor->GetActorBase()) {
-            if (auto* data = base->actorEffects; data && data->spells) {
-                for (std::uint32_t i = 0; i < data->numSpells; ++i) {
-                    consider(data->spells[i]);
-                }
-            }
-        }
-        for (auto* spell : actor->GetActorRuntimeData().addedSpells) {
-            consider(spell);
-        }
+        ForEachOwnSpell(actor, consider);
         return known;
     }
 
@@ -463,23 +516,42 @@ namespace nffa::mission {
         const auto resistOf = [&](const RE::TESObjectARMO* armor, const RE::ExtraDataList* list) {
             return ResistFrom(EnchantmentOf(armor, list), av);
         };
-        // The copy they have on (ExtraWorn / ExtraWornLeft), or null for a plain one.
-        const auto wornList = [](const RE::InventoryEntryData* entry) -> const RE::ExtraDataList* {
-            if (entry && entry->extraLists) {
-                for (const auto* list : *entry->extraLists) {
-                    if (list && (list->HasType<RE::ExtraWorn>() || list->HasType<RE::ExtraWornLeft>())) {
-                        return list;
+        float value = owner->GetActorValue(av);
+        std::unordered_set<const RE::Effect*> listed;
+        // Take off what worn armor adds now. The game drops these effects while an actor is far away, so
+        // go by the effects themselves: what they have on may not be in the value.
+        if (auto* target = actor->AsMagicTarget()) {
+            if (auto* effects = target->GetActiveEffectList()) {
+                for (const auto* active : *effects) {
+                    if (active) {
+                        listed.insert(active->effect);
                     }
+                    const auto* base = active && active->effect ? active->effect->baseEffect : nullptr;
+                    if (!base || base->data.primaryAV != av || !active->source || !active->source->IsArmor() ||
+                        active->flags.any(RE::ActiveEffect::Flag::kInactive, RE::ActiveEffect::Flag::kDispelled)) {
+                        continue;
+                    }
+                    const float magnitude = std::fabs(active->magnitude);
+                    value -= base->IsDetrimental() ? -magnitude : magnitude;
                 }
             }
-            return nullptr;
-        };
-        float value = owner->GetActorValue(av);  // current: includes what they have on
-        for (const auto& [form, pair] : actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); })) {
-            const auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr;
-            if (armor && pair.second && pair.second->IsWorn()) {
-                value -= resistOf(armor, wornList(pair.second.get()));
+        }
+        // It drops their abilities too (race, perks), so put those back.
+        if (const bool loaded = actor->Is3DLoaded(); !loaded) {
+            std::vector<AbilityResist> abilities;
+            for (const auto* spell : AbilitiesOf(actor)) {
+                for (const auto* effect : spell->effects) {
+                    const auto* base = effect ? effect->baseEffect : nullptr;
+                    if (!base || base->data.primaryAV != av) {
+                        continue;
+                    }
+                    const float magnitude = effect->effectItem.magnitude;
+                    abilities.push_back({ base->IsDetrimental() ? -magnitude : magnitude,
+                        effect->conditions.head != nullptr || base->conditions.head != nullptr,
+                        listed.contains(effect) });
+                }
             }
+            value += DroppedAbilities(loaded, abilities);
         }
         for (const auto& copy : gear.armor) {
             value += resistOf(copy.form, copy.list);

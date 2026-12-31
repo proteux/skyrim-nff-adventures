@@ -23,3 +23,5 @@
 - potion that lets them decrease mission time
 - relationships are kind of static
     - when two become lovers there's a chance the third becomes a rival
+- achievements
+    - 30/60/90 missions, ability to pin 1/2/3 missions for later

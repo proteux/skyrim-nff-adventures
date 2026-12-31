@@ -10,6 +10,7 @@
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
 #include "mission/Pins.h"
+#include "mission/Resist.h"
 #include "mission/WeaponPick.h"
 #include "model/EffectText.h"
 #include "model/ArmorPick.h"
@@ -567,6 +568,18 @@ int main() {
         CHECK(IsResistanceAv(40));
         CHECK(IsResistanceAv(44));
         CHECK(!IsResistanceAv(33));  // OneHanded
+        {
+            using nffa::mission::AbilityResist;
+            using nffa::mission::DroppedAbilities;
+            const AbilityResist perk{ 30.0f };
+            CHECK(DroppedAbilities(false, { perk }) == 30.0f);
+            CHECK(DroppedAbilities(true, { perk }) == 0.0f);  // already in the game's value
+            CHECK(DroppedAbilities(false, {}) == 0.0f);
+            // Listed (running or switched off): the game has decided about it.
+            CHECK(DroppedAbilities(false, { { .amount = 30.0f, .listed = true } }) == 0.0f);
+            CHECK(DroppedAbilities(false, { { .amount = 30.0f, .conditional = true } }) == 0.0f);
+            CHECK(DroppedAbilities(false, { { 50.0f }, { -20.0f }, { 10.0f, true } }) == 30.0f);
+        }
         {
             std::uint32_t av = 0;
             const char* label = nullptr;

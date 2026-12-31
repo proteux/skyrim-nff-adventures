@@ -123,6 +123,7 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Custom follower with built-in armor you can't take: still listed as Equipped
 - [ ] NFF Normal outfit: send a necklace you enchanted with a resistance. Its Power and that resistance go up by the same amount as for a follower without an outfit, and don't change after **Apply outfit**. The row says so in the Send window (count on missions only) and on the card (plain when worn)
 - [ ] Recall it: Power and resistance drop back, and you get the enchanted copy
+- [ ] Follower wearing resistance gear: their Skills tab shows the same resistance next to you and in another hold, and the roster's resistance filter finds them in both places. Also for a Nord (frost) and a follower with a resistance perk
 
 ### Dual wielding
 
