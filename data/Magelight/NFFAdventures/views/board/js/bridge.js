@@ -1,6 +1,10 @@
 // window.__nffa: what src/ui/Board.cpp calls to push data in.
 
 window.__nffa = {
+  // The player opened the board; a snapshot follows.
+  onOpen() {
+    releaseOrder();
+  },
   // Full board snapshot — open + UI actions. C++ also escalates Tick→State on structure changes.
   setState(s) {
     state.data = s;

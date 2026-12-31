@@ -176,7 +176,13 @@ function reportClaimHtml(r) {
   return `<div class="report-claim">Haul waiting — settle with ${esc(gmName())}</div>`;
 }
 
+// What a card shows. If this is unchanged the card is left alone.
+function reportSig(r) {
+  return JSON.stringify([r, reportCrew(r), gmName(), !!state.data?.recipesMissing]);
+}
+
 function fillReportCard(el, r) {
+  el.dataset.sig = reportSig(r);
   const outcome = reportOutcome(r);
   const parts = offerTitleParts(r);
   const family = (r.zone || r.tier) ? missionKind(r) : '';
@@ -278,13 +284,14 @@ function renderReports() {
     return;
   }
 
-  root.innerHTML = '';
-  const grid = document.createElement('div');
-  grid.className = 'reports-grid';
-  list.forEach(r => {
-    const el = document.createElement('article');
-    fillReportCard(el, r);
-    grid.appendChild(el);
-  });
-  root.appendChild(grid);
+  let grid = root.querySelector('.reports-grid');
+  if (!grid) {
+    root.innerHTML = '';
+    grid = document.createElement('div');
+    grid.className = 'reports-grid';
+    root.appendChild(grid);
+  }
+  reconcileKeyed(grid, list, r => r.missionId,
+    r => { const el = document.createElement('article'); fillReportCard(el, r); return el; },
+    (el, r) => { if (el.dataset.sig !== reportSig(r)) fillReportCard(el, r); });
 }

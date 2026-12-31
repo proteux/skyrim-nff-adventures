@@ -7,6 +7,7 @@
 #include "game/ScriptCheck.h"
 #include "game/Task.h"
 #include "mission/GearLoot.h"
+#include "mission/Pins.h"
 #include "mission/Score.h"
 #include "mission/Scoring.h"
 #include "mission/WeaponPick.h"
@@ -89,9 +90,52 @@ namespace nffa::game {
             }
         }
 
-        // Gain or loss in Power if they use this instead of whatever it pushes out. value: its own Power.
-        float ChangeFrom(const mission::Kit& worn, const RE::TESForm* form, float value, float offHandShare) {
+        // Its own lock: kits are also read under the engine's.
+        std::mutex g_pinMx;
+        std::vector<GearPin> g_pins;
+
+        mission::PinnedPiece PieceOf(const RE::TESForm* form) {
             const auto* armor = form->As<RE::TESObjectARMO>();
+            return { mission::GearClassOf(form),
+                armor ? static_cast<std::uint32_t>(armor->GetSlotMask().get()) : 0u };
+        }
+
+        // The pinned pieces they really have.
+        struct Pins {
+            std::vector<mission::PinnedPiece> pieces;
+            std::vector<std::string> names;
+            bool dualWields = false;
+
+            // Name of the pin that leaves no use for this, or empty. Not for pinned copies.
+            std::string LockedBy(const RE::TESForm* form) const {
+                const auto i = pieces.empty() ? -1 : mission::LockingPin(pieces, PieceOf(form), dualWields);
+                return i < 0 ? std::string{} : names[static_cast<std::size_t>(i)];
+            }
+        };
+        Pins PinsIn(const mission::Kit& kit);
+
+        // Gain or loss in Power if they use this instead of whatever it pushes out. value: its own Power.
+        // locked: a pin keeps it out, so this is what they miss.
+        float ChangeFrom(const mission::Kit& worn, const RE::TESForm* form, float value, float offHandShare,
+            bool locked) {
+            const auto* armor = form->As<RE::TESObjectARMO>();
+            const RE::TESForm* pinnedWeapon = nullptr;
+            bool shieldPinned = false;
+            for (const auto& copy : worn.weapons) {
+                pinnedWeapon = copy.pinned ? copy.form : pinnedWeapon;
+            }
+            for (const auto& copy : worn.armor) {
+                shieldPinned |= copy.pinned && copy.form->IsShield();
+            }
+            const auto cls = mission::GearClassOf(form);
+            // Next to these pins it can only be a backup, which adds no Power.
+            if (!locked &&
+                (armor ? armor->IsShield() && pinnedWeapon && mission::TakesBothHands(mission::GearClassOf(pinnedWeapon))
+                       : (shieldPinned && mission::TakesBothHands(cls)) ||
+                             (pinnedWeapon && !(cls == mission::GearClass::OneHanded && worn.dualWields &&
+                                                  mission::GearClassOf(pinnedWeapon) == cls)))) {
+                return 0.0f;
+            }
             float replaced = 0.0f;
             if (armor) {
                 const auto mask = static_cast<std::uint32_t>(armor->GetSlotMask().get());
@@ -126,9 +170,9 @@ namespace nffa::game {
             for (const auto& copy : worn.armor) {
                 shield += copy.form->IsShield() ? copy.Power() : 0.0f;
             }
-            const auto cls = mission::GearClassOf(form);
             if (cls == mission::GearClass::OneHanded && mainOneHanded) {
-                return mission::OneHandedChange(value, main, offHand, shield, worn.dualWields, offHandShare);
+                return mission::OneHandedChange(value, main, offHand, shield, worn.dualWields && !shieldPinned,
+                    offHandShare, pinnedWeapon != nullptr);
             }
             return value - replaced - (mission::TakesBothHands(cls) ? shield : 0.0f);
         }
@@ -137,6 +181,7 @@ namespace nffa::game {
         struct RowContext {
             mission::Wearer who;
             mission::Kit kit;  // what missions score
+            Pins pins;
             bool hasActor = false;
             mission::GearScoring cfg = mission::CurrentScoring()->gear;
 
@@ -145,6 +190,7 @@ namespace nffa::game {
                     hasActor = true;
                     who = mission::WearerOf(actor);
                     kit = MissionKit(actor);
+                    pins = PinsIn(kit);
                 }
             }
         };
@@ -168,7 +214,7 @@ namespace nffa::game {
             const auto* health = list->GetByType<RE::ExtraHealth>();
             const auto* text = list->GetByType<RE::ExtraTextDisplayData>();
             const auto enchantment = extra && extra->enchantment ? extra->enchantment->GetFormID() : 0u;
-            const auto temper = health ? std::lround(health->health * 100.0f) : 100;
+            const auto temper = health ? std::lround(health->health * 100.0f) : 100;  // pins save this format
             std::string_view name;
             // Without the "(Fine)" part, which the game only adds once it has shown the item.
             if (text && text->ownerInstance == RE::ExtraTextDisplayData::DisplayDataType::kCustomName) {
@@ -177,7 +223,7 @@ namespace nffa::game {
             if (enchantment == 0 && temper == 100 && name.empty()) {
                 return {};
             }
-            return std::format("{:X}.{}.{:X}", enchantment, temper, std::hash<std::string_view>{}(name));
+            return mission::MakeCopyKey(enchantment, std::format("{}.{:X}", temper, mission::NameHash(name)));
         }
 
         // Identical copies of one item.
@@ -226,6 +272,22 @@ namespace nffa::game {
             const auto* health = list ? list->GetByType<RE::ExtraHealth>() : nullptr;
             const std::string_view temper = health ? model::TemperName(health->health) : "";
             return temper.empty() ? name : std::format("{} ({})", name, temper);
+        }
+
+        Pins PinsIn(const mission::Kit& kit) {
+            Pins pins;
+            pins.dualWields = kit.dualWields;
+            const auto add = [&](const auto& copies) {
+                for (const auto& copy : copies) {
+                    if (copy.pinned) {
+                        pins.pieces.push_back(PieceOf(copy.form));
+                        pins.names.push_back(CopyName(copy.form, copy.list));
+                    }
+                }
+            };
+            add(kit.armor);
+            add(kit.weapons);
+            return pins;
         }
 
         // What its enchantment does, one line per effect, as the game words it.
@@ -281,7 +343,11 @@ namespace nffa::game {
             };
             if (ctx.hasActor) {
                 row["suits"] = std::lround(mission::Suitability(mission::GearClassOf(form), ctx.who, ctx.cfg) * 100.0f);
-                row["change"] = ChangeFrom(ctx.kit, form, value, ctx.cfg.offHand);
+                auto lockedBy = ctx.pins.LockedBy(form);
+                row["change"] = ChangeFrom(ctx.kit, form, value, ctx.cfg.offHand, !lockedBy.empty());
+                if (!lockedBy.empty()) {
+                    row["lockedBy"] = std::move(lockedBy);
+                }
             }
             return row;
         }
@@ -484,7 +550,7 @@ namespace nffa::game {
                 }
             }
             RE::ExtraDataList* copy = nullptr;
-            if (const auto& entry = it->second.second; !key.empty() && entry && entry->extraLists) {
+            if (const auto& entry = it->second.second; entry && entry->extraLists) {
                 for (auto* list : *entry->extraLists) {
                     if (list && CopyKey(list) == key && !(hand == Hand::Left && list->HasType<RE::ExtraWorn>())) {
                         copy = list;
@@ -556,7 +622,7 @@ namespace nffa::game {
 
         // What Take unused leaves them with: the best kit out of the pieces the board can move.
         mission::Kit KeptKit(RE::Actor* actor) {
-            auto kit = mission::CollectKit(actor, NormalOutfitChest(actor));
+            auto kit = CollectPinnedKit(actor);
             std::erase_if(kit.armor, [](const auto& copy) { return !IsSendableGear(copy.form); });
             std::erase_if(kit.weapons, [](const auto& copy) { return !IsSendableGear(copy.form); });
             return mission::PickBestKit(kit);
@@ -597,10 +663,14 @@ namespace nffa::game {
                 best.armor.clear();
             }
             const auto worn = mission::CollectWornKit(actor, nullptr);
-            // By value as well as form: they may be wearing a plain copy of an improved piece.
-            const auto isOn = [](const auto& copies, const auto& want) {
-                return std::ranges::any_of(
-                    copies, [&](const auto& w) { return w.form == want.form && w.value >= want.value; });
+            // By value as well as form: they may be wearing a plain copy of an improved piece. A pinned piece must
+            // be that very copy.
+            const auto matches = [](const auto& w, const auto& want) {
+                return w.form == want.form &&
+                       (want.pinned ? CopyKey(w.list) == CopyKey(want.list) : w.value >= want.value);
+            };
+            const auto isOn = [&](const auto& copies, const auto& want) {
+                return std::ranges::any_of(copies, [&](const auto& w) { return matches(w, want); });
             };
 
             std::string names;
@@ -614,28 +684,30 @@ namespace nffa::game {
             std::vector<std::string> weaponKeys;
             std::ranges::transform(best.armor, std::back_inserter(armorKeys), [](const auto& c) { return CopyKey(c.list); });
             std::ranges::transform(best.weapons, std::back_inserter(weaponKeys), [](const auto& c) { return CopyKey(c.list); });
+            std::vector<bool> armorOn;
+            std::ranges::transform(
+                best.armor, std::back_inserter(armorOn), [&](const auto& c) { return isOn(worn.armor, c); });
+            // Each needs its own worn copy: the pair can be two of the same item.
+            auto inHand = worn.weapons;
+            const bool weaponsOn = std::ranges::all_of(best.weapons, [&](const auto& want) {
+                const auto it = std::ranges::find_if(inHand, [&](const auto& w) { return matches(w, want); });
+                if (it == inHand.end()) {
+                    return false;
+                }
+                inHand.erase(it);
+                return true;
+            });
             for (std::size_t i = 0; i < best.armor.size(); ++i) {
-                if (!isOn(worn.armor, best.armor[i])) {
+                if (!armorOn[i]) {
                     wear(best.armor[i].form, armorKeys[i]);
                 }
             }
             if (best.weapons.size() > 1) {
-                // Each needs its own worn copy: the pair can be two of the same item.
-                auto inHand = worn.weapons;
-                const bool bothOn = std::ranges::all_of(best.weapons, [&](const auto& want) {
-                    const auto it = std::ranges::find_if(
-                        inHand, [&](const auto& w) { return w.form == want.form && w.value >= want.value; });
-                    if (it == inHand.end()) {
-                        return false;
-                    }
-                    inHand.erase(it);
-                    return true;
-                });
-                if (!bothOn) {
+                if (!weaponsOn) {
                     wear(best.weapons[0].form, weaponKeys[0], Hand::Right);
                     wear(best.weapons[1].form, weaponKeys[1], Hand::Left);
                 }
-            } else if (!best.weapons.empty() && !isOn(worn.weapons, best.weapons.front())) {
+            } else if (!best.weapons.empty() && !weaponsOn) {
                 wear(best.weapons.front().form, weaponKeys.front());
             }
             if (!names.empty()) {
@@ -889,6 +961,7 @@ namespace nffa::game {
             float value = 0.0f;
             bool main = false;
             bool offHand = false;
+            bool pinned = false;
         };
         std::map<std::pair<RE::FormID, std::string>, Kept> kept;
         const auto add = [&](const auto& copies) {
@@ -897,6 +970,7 @@ namespace nffa::game {
                 k.value += copy.Power();  // an identical pair is one row
                 k.main |= copy.use == mission::GearUse::Main;
                 k.offHand |= copy.use == mission::GearUse::OffHand;
+                k.pinned |= copy.pinned;
             }
         };
         const auto kit = WithFixedGear(KeptKit(actor), actor);
@@ -908,12 +982,105 @@ namespace nffa::game {
             row["equipped"] = on;
             row["inReserve"] = on && !it->second.main && !it->second.offHand;
             row["offHand"] = on && it->second.offHand;
+            row["pinned"] = on && it->second.pinned;
             row["pair"] = on && it->second.offHand && it->second.main;
             if (on) {
                 row["value"] = it->second.value;
                 row.erase("change");
+                row.erase("lockedBy");
             }
         }
+    }
+
+    mission::Kit CollectPinnedKit(RE::Actor* actor) {
+        std::vector<GearPin> pins;
+        if (actor) {
+            std::lock_guard lock(g_pinMx);
+            std::ranges::copy_if(g_pins, std::back_inserter(pins),
+                [id = actor->GetFormID()](const auto& pin) { return pin.follower == id; });
+        }
+        mission::PinTest isPinned;
+        if (!pins.empty()) {
+            isPinned = [pins = std::move(pins)](const RE::TESForm* form, const RE::ExtraDataList* list) {
+                return std::ranges::any_of(
+                    pins, [&](const auto& pin) { return pin.item == form->GetFormID() && pin.copy == CopyKey(list); });
+            };
+        }
+        return mission::CollectKit(actor, NormalOutfitChest(actor), isPinned);
+    }
+
+    std::vector<GearPin> GearPins() {
+        std::lock_guard lock(g_pinMx);
+        return g_pins;
+    }
+
+    void RestoreGearPins(std::vector<GearPin> pins) {
+        std::lock_guard lock(g_pinMx);
+        g_pins = std::move(pins);
+    }
+
+    std::vector<RE::TESForm*> WithoutLockedGear(RE::Actor* actor, const std::vector<RE::TESForm*>& forms) {
+        const auto kit = actor ? KeptKit(actor) : mission::Kit{};
+        const auto pins = PinsIn(kit);
+        std::vector<RE::TESForm*> out;
+        for (auto* form : forms) {
+            if (!form) {
+                continue;
+            }
+            // An outfit holds item types, so a pinned copy keeps its type in.
+            const bool pinned =
+                std::ranges::any_of(kit.armor, [&](const auto& copy) { return copy.pinned && copy.form == form; });
+            if (pinned || !form->As<RE::TESObjectARMO>() || pins.LockedBy(form).empty()) {
+                out.push_back(form);
+            }
+        }
+        return out;
+    }
+
+    std::string SetGearPin(const GearPin& pin, bool on, bool& outNeedsOutfitRefresh) {
+        outNeedsOutfitRefresh = false;
+        auto* actor = ActorByFormId(pin.follower);
+        if (!actor || !IsNffFollower(actor)) {
+            return "Not an NFF follower";
+        }
+        auto* form = RE::TESForm::LookupByID(pin.item);
+        auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
+        if (!bound || !IsSendableGear(bound)) {
+            return "That item cannot be locked";
+        }
+        auto* container = KitContainerFor(actor, bound);
+        if (on) {
+            const auto inv = container->GetInventory([&](RE::TESBoundObject& obj) { return &obj == bound; });
+            const auto it = inv.find(bound);
+            if (it == inv.end() || it->second.first <= 0 ||
+                !std::ranges::contains(StacksOf(it->second.first, it->second.second.get(), false), pin.copy, &Stack::key)) {
+                return "Not in their adventure kit";
+            }
+        }
+        {
+            std::lock_guard lock(g_pinMx);
+            std::erase_if(g_pins, [&](const GearPin& old) {
+                if (old.follower != pin.follower) {
+                    return false;
+                }
+                if (old.item == pin.item && old.copy == pin.copy) {
+                    return true;
+                }
+                const auto* other = on ? RE::TESForm::LookupByID(old.item) : nullptr;
+                return other && mission::PinsClash(PieceOf(other), PieceOf(bound));
+            });
+            if (on) {
+                g_pins.push_back(pin);
+            }
+        }
+        logger::info("OutfitKit: {} {:08X} '{}' on {:08X}", on ? "pinned" : "unpinned", pin.item, bound->GetName(),
+            pin.follower);
+        if (container != static_cast<RE::TESObjectREFR*>(actor)) {
+            outNeedsOutfitRefresh = true;
+        } else {
+            EquipOrQueue(actor, on ? "pinned gear," : "unpinned gear,");
+        }
+        return "ok";
     }
 
     mission::Kit MissionKit(RE::Actor* actor) {
@@ -958,6 +1125,9 @@ namespace nffa::game {
             }
         }
         MarkEquipped(arr, actor);
+        for (auto& row : arr) {
+            row["canPin"] = IsSendableGear(RE::TESForm::LookupByID(row.value("formId", 0u)));
+        }
         // Items the board can't move are listed only while they add Power.
         arr.erase(std::remove_if(arr.begin(), arr.end(),
                       [](const nlohmann::json& row) {
@@ -1038,6 +1208,9 @@ namespace nffa::game {
         if (!player) {
             return "No player";
         }
+        if (const auto lockedBy = PinsIn(KeptKit(actor)).LockedBy(bound); !lockedBy.empty()) {
+            return std::format("{} is locked in that slot", lockedBy);
+        }
         const auto moved = MoveCopies(player, container, bound, count, copy);
         if (moved < 1) {
             return "You no longer have that one free to send";
@@ -1075,6 +1248,14 @@ namespace nffa::game {
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) {
             return "No player";
+        }
+        {
+            std::lock_guard lock(g_pinMx);
+            if (std::ranges::any_of(g_pins, [&](const GearPin& pin) {
+                    return pin.follower == followerFormId && pin.item == itemFormId && pin.copy == copy;
+                })) {
+                return "Unlock it first";
+            }
         }
         const bool wasWorn = IsWearing(actor, bound);
         const auto take = MoveCopies(container, player, bound, count, copy);

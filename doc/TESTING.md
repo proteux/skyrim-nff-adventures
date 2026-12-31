@@ -123,6 +123,7 @@ Use followers without an NFF outfit unless noted. Log: `KeepGear: installed` at 
 - [ ] Custom follower with built-in armor you can't take: still listed as Equipped
 - [ ] NFF Normal outfit: send a necklace you enchanted with a resistance. Its Power and that resistance go up by the same amount as for a follower without an outfit, and don't change after **Apply outfit**. The row says so in the Send window (count on missions only) and on the card (plain when worn)
 - [ ] Recall it: Power and resistance drop back, and you get the enchanted copy
+- [ ] Follower wearing resistance gear: their Skills tab shows the same resistance next to you and in another hold, and the roster's resistance filter finds them in both places. Also for a Nord (frost) and a follower with a resistance perk
 
 ### Dual wielding
 
@@ -161,6 +162,10 @@ Debug builds: pick followers on the Roster, then History → Debug → **Energy 
 - [ ] Bring stuck followers to me (Config) and Reset all state while someone is on leave. Repeat with a custom follower with their own AI
 - [ ] Sleep past the end of a mission and of the leave after it in one go
 - [ ] Energy goes up at home, and not while in the party. Recall a mission early: costs only part, never leave
+- [ ] Leave the board open on the Roster for 5 minutes with a big roster: it never shows "No followers", and no cards vanish and come back. Dismiss or recruit someone, then reopen the board: they are listed correctly
+- [ ] Roster sorted by Energy or Power, one card's Equipment list scrolled down: leave it open while a mission ends, and stage someone. No card changes place and the list stays scrolled. Switching tabs, changing the sort, or closing and reopening the board sorts again
+- [ ] Roster cards on Skills and on Equipment, for available followers and one on a mission: move the cursor on, across and off each, scroll the lists, and stage and unstage. Nothing goes blank
+- [ ] Roster card → Skills: their spells are listed next to the resistances, highest Power first, and the counted ones add up to the spells part of the Power tooltip. Spells past the best 8 are dimmed. The list is as tall as the resistances and scrolls inside, and the school symbols show. Selecting a contract of another type reorders them
 - [ ] Roster card of someone on leave: the energy row above the tabs reads **On leave** with the time left, the bar fills as days pass, and hovering explains energy. It goes back to **Energy 100%** when leave ends
 - [ ] Sera runs out: she stays where she lives and hauls can still be claimed
 - [ ] `drainScale` 0 in `scoring.json`: missions cost nothing

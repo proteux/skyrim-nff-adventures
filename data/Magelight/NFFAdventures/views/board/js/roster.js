@@ -213,7 +213,51 @@ function allSkillsHtml(f, filterSkill) {
   }).join('');
   const resistRows = RESIST_KEYS.map(k => skillRowHtml(k, skillOf(f, k), filterSkill, '', f.formId)).join('');
   const resists = `<div class="skill-family"><div class="fh">Resistances</div><div class="skills">${resistRows}</div></div>`;
-  return `<div class="skills-grid">${cells}${resists}</div>`;
+  return `<div class="skills-grid">${cells}${resists}<div class="skill-family spell-list"></div></div>`;
+}
+
+const SPELL_LEVELS = [[100, 'Master'], [75, 'Expert'], [50, 'Adept'], [25, 'Apprentice'], [0, 'Novice']];
+
+function spellLevel(required) {
+  return SPELL_LEVELS.find(([min]) => (required || 0) >= min)?.[1] || 'Novice';
+}
+
+// Their spells with the Power each gives on the current mission type, best first. Only the first
+// `slots` count, as in SpellbookPoints (src/mission/GearFormulas.h).
+function rankedSpells(f) {
+  const scoring = state.data?.spellScoring || {};
+  const weights = scoring.weights?.[powerFamily()] || {};
+  return (f.spells || [])
+    .map(s => ({ ...s, value: (Number(s.power) || 0) * (weights[s.school] ?? 0) }))
+    .sort((a, b) => b.value - a.value || (b.required || 0) - (a.required || 0) || (a.name || '').localeCompare(b.name || ''))
+    .map((s, i) => ({ ...s, counts: i < (scoring.slots ?? 0) }));
+}
+
+function spellRowHtml(f, s) {
+  const skill = skillOf(f, s.school);
+  const short = skill < (s.required || 0);
+  const tip = [s.counts ? 'Power from this spell' : 'Not counted: their best spells already fill the list. This is what it would be worth'];
+  if (short) tip.push(`Gives less because their ${SKILL_LABEL[s.school] || s.school} is too low: needs ${s.required}, has ${Math.floor(skill)}`);
+  const kind = `${SKILL_LABEL[s.school] || s.school} · ${spellLevel(s.required)}`;
+  return `<div class="spell-row${s.counts ? '' : ' spare'}">
+    ${schoolGlyphHtml(s.school)}
+    <span class="lbl" title="${esc(`${s.name || 'Unnamed spell'}\n${kind}`)}">${esc(s.name || 'Unnamed spell')}</span>
+    <span class="val${short ? ' short' : ''}" title="${esc(tip.join('\n'))}">${Math.round(s.value * 10) / 10}</span>
+  </div>`;
+}
+
+function spellsHtml(f) {
+  const spells = rankedSpells(f);
+  const slots = state.data?.spellScoring?.slots ?? 0;
+  const rows = spells.length ? spells.map(s => spellRowHtml(f, s)).join('') : '<p class="spell-none">No spells</p>';
+  return `<div class="fh" title="${esc(`${powerFamily()} Power from spells. Only their best ${slots} count.`)}"><span>Spells</span><span>${powerPartsOf(f).spells}</span></div>
+    <div class="spell-rows">${rows}</div>`;
+}
+
+// Mages can know a hundred spells, so the list is only built once their Skills tab is open.
+function fillSpells(card, f) {
+  const box = card.querySelector('.spell-list');
+  if (box && !box.childElementCount && cardTabOf(f.formId) === 'skills') box.innerHTML = spellsHtml(f);
 }
 
 function gearKindHtml(g) {
@@ -235,6 +279,10 @@ function wornPlainHtml(g, text) {
   return g.wornPlain
     ? `<span title="Your enchanting and tempering count on missions. While they travel with you, their NFF outfit dresses them in a plain copy"> · ${text}</span>`
     : '';
+}
+
+function slotLockedHtml(e) {
+  return `<span class="change" title="${esc(e.lockedBy)} is locked in this slot">Slot locked</span>`;
 }
 
 // Gain or loss over what they wear in the same slots. Worn pieces have none.
@@ -268,9 +316,10 @@ function kitHint(f) {
 // Runs on every tick, so the buttons unlock as the player reaches them.
 function patchKitLock(card, f) {
   const reason = kitLockReason(f);
-  card.querySelectorAll('.send-kit, .apply-kit, .keep-best, .recall').forEach(btn => {
-    btn.disabled = !!reason || (btn.classList.contains('recall') && !(f.hasAdventureKit && btn.dataset.recall));
-    btn.title = reason || btn.dataset.tip || '';
+  card.querySelectorAll('.send-kit, .apply-kit, .keep-best, .recall, .pin').forEach(btn => {
+    const pinned = btn.dataset.pinned === '1';
+    btn.disabled = !!reason || pinned || (btn.classList.contains('recall') && !(f.hasAdventureKit && btn.dataset.recall));
+    btn.title = reason || (pinned ? 'Unlock it first' : btn.dataset.tip) || '';
   });
   const hint = card.querySelector('.kit-hint');
   if (hint) hint.textContent = kitHint(f);
@@ -283,6 +332,16 @@ function equippedTagHtml(e) {
     : `<span> · </span><span class="worn-tag">Equipped${e.pair ? ' ×2' : e.offHand ? ', off hand' : ''}</span>`;
 }
 
+// The padlock shows the state; its tooltip says what a click does. The shackle opens and closes in CSS.
+const LOCK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="shackle" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="9.5" rx="2"/></svg>';
+
+function lockHtml(e, fid) {
+  if (!e.canPin) return '';
+  const tip = e.pinned ? 'Locked: always used, whatever its Power. Click to unlock'
+    : 'Lock: always use this, whatever its Power, and keep other gear out of its slot';
+  return `<button type="button" class="pin${e.pinned ? ' on' : ''}" data-pin="${esc(fid)}" data-copy="${esc(e.copy || '')}" aria-pressed="${!!e.pinned}" aria-label="Lock ${esc(e.name || 'item')}" data-tip="${esc(tip)}">${LOCK_ICON}</button>`;
+}
+
 function equipmentHtml(f) {
   const hasKit = !!f.hasAdventureKit;
   const hasChest = !!f.hasNormalChest;
@@ -292,9 +351,10 @@ function equipmentHtml(f) {
         const count = e.count > 1 ? ` ×${e.count}` : '';
         const fid = e.formId != null ? String(e.formId) : '';
         return `<div class="equip-row${e.equipped && !e.inReserve ? ' worn' : ''}" data-item="${esc(fid)}">
+      ${lockHtml(e, fid)}
       <span class="lbl">${esc(e.name || 'Unknown')}${count}</span>
-      <span class="val" title="${e.inReserve ? 'Kept as a backup. They switch to it by distance in a fight, but missions don’t count it in their Power' : e.offHand ? 'Power from this piece. A weapon in the off hand counts for less' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + changeHtml(e)}</span>
-      <button type="button" class="recall" data-recall="${esc(fid)}" data-copy="${esc(e.copy || '')}" data-tip="Return to your inventory">Recall</button>
+      <span class="val" title="${e.inReserve ? 'Kept as a backup. They switch to it by distance in a fight, but missions don’t count it in their Power' : e.offHand ? 'Power from this piece. A weapon in the off hand counts for less' : e.equipped ? 'Power from this piece' : 'Power if equipped'}">${Math.round(e.value || 0)}${e.equipped ? '' : ' ' + (e.lockedBy ? slotLockedHtml(e) : changeHtml(e))}</span>
+      <button type="button" class="recall" data-recall="${esc(fid)}" data-pinned="${e.pinned ? '1' : ''}" data-copy="${esc(e.copy || '')}" data-tip="Return to your inventory">Recall</button>
       <span class="meta">${gearKindHtml(e)}${wornPlainHtml(e, 'plain when worn')}${equippedTagHtml(e)}</span>
       ${effectsHtml(e)}
     </div>`;
@@ -330,6 +390,12 @@ function cardTabOf(formId) {
 // Filter value for followers whose place is unknown.
 const ROSTER_AWAY = '__away__';
 
+// Everyone has some of each skill, so low ones are left out. Most have no resistance at all, and one
+// enchanted piece often gives under 25%, so any that shows on the card counts.
+function skillFilterMin(key) {
+  return RESIST_KEYS.includes(key) ? 0.5 : 25;
+}
+
 function filteredRoster() {
   const ui = state.roster;
   const q = (ui.q || '').trim().toLowerCase();
@@ -342,7 +408,7 @@ function filteredRoster() {
     list = list.filter(f => (f.location || '').trim() === ui.location);
   }
   if (ui.specialty) list = list.filter(f => f.specialty === ui.specialty);
-  if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= 25);
+  if (ui.skill) list = list.filter(f => skillOf(f, ui.skill) >= skillFilterMin(ui.skill));
   // Nearby / Active Party are visibility-only (applyRosterVisibility) so ticks don't rebuild cards.
 
   const sort = ui.sort || 'name';
@@ -388,22 +454,23 @@ function vitalsHtml(f) {
   }).join('')}</div>`;
 }
 
-// What a card shows. If this is unchanged the card is patched, not rebuilt.
+// What a card shows. If this is unchanged the card is patched, not rebuilt. Status and location are
+// left out because updateRosterCard patches them.
 function rosterCardSig(f) {
   return JSON.stringify({
     formIdHex: f.formIdHex, portraitRev: f.portraitRev || 0, name: f.name, level: f.level,
     powerFamily: powerFamily(), power: powerHtml(f), powerParts: powerPartsOf(f), outfitPending: !!f.outfitPending, suits: f.suits,
     pillar: f.pillar, specialty: f.specialty,
     families: roundMap(f.families), skills: roundMap(f.skills),
+    spells: f.spells || [], spellScoring: state.data?.spellScoring || null,
     equipment: (f.equipment || []).map(e => ({
       name: e.name, copy: e.copy || '', effects: e.effects || [], kind: e.kind, count: e.count, value: Math.round(e.value || 0),
       formId: e.formId || 0, equipped: !!e.equipped, inReserve: !!e.inReserve, offHand: !!e.offHand, pair: !!e.pair, wornPlain: !!e.wornPlain, slots: e.slots || '',
       type: e.type || '', suits: e.suits ?? null, change: e.change == null ? null : Math.round(e.change),
+      pinned: !!e.pinned, canPin: !!e.canPin, lockedBy: e.lockedBy || '',
     })),
     hasAdventureKit: !!f.hasAdventureKit,
     hasNormalChest: !!f.hasNormalChest,
-    status: f.status,
-    location: f.location || '',
     health: Math.round(f.health || 0),
     stamina: Math.round(f.stamina || 0),
     magicka: Math.round(f.magicka || 0),
@@ -440,6 +507,7 @@ function bindRosterCard(el, f) {
   const disabled = !canStageFollower(f);
   el.onclick = disabled ? null : () => toggleMember(f.formId);
   el.onkeydown = disabled ? null : (e) => {
+    if (e.target !== el) return;  // keys on a button inside belong to that button
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMember(f.formId); }
   };
   const shot = el.querySelector('.shot');
@@ -473,6 +541,7 @@ function bindRosterCard(el, f) {
       state.cardTab[f.formId] = next;
       el.querySelectorAll('.card-tab').forEach(t => t.classList.toggle('on', t.dataset.ctab === next));
       el.querySelectorAll('.card-pane').forEach(p => p.classList.toggle('on', p.dataset.cpane === next));
+      fillSpells(el, f);
     };
   });
   el.querySelectorAll('.skill-row .star[data-skill]').forEach(btn => {
@@ -513,7 +582,18 @@ function bindRosterCard(el, f) {
       call('recallKit', { formId: f.formId, itemFormId, copy: btn.dataset.copy || '', count: 1 });
     };
   });
+  el.querySelectorAll('.pin[data-pin]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const itemFormId = Number(btn.dataset.pin || 0);
+      if (!itemFormId) return;
+      call('pinKit', { formId: f.formId, itemFormId, copy: btn.dataset.copy || '', pin: !btn.classList.contains('on') });
+    };
+  });
 }
+
+// Parts of a card that scroll on their own; a rebuild puts them back where they were.
+const CARD_SCROLLERS = ['[data-cpane="general"]', '[data-cpane="skills"]', '.spell-rows', '.equip-scroll'];
 
 function fillRosterCard(el, f) {
   const disabled = !canStageFollower(f);
@@ -525,6 +605,8 @@ function fillRosterCard(el, f) {
   el.dataset.fid = String(f.formId);
   el.tabIndex = disabled ? -1 : 0;
   el.title = stageTitle(f);
+  const lock = el.contains(document.activeElement) ? document.activeElement.closest('.pin') : null;
+  const scrolls = CARD_SCROLLERS.map(s => el.querySelector(s)?.scrollTop || 0);
   el.innerHTML = `
     <div class="body">
       <div class="head">
@@ -570,9 +652,16 @@ function fillRosterCard(el, f) {
       </div>
     </div>`;
   el.dataset.sig = rosterCardSig(f);
+  fillSpells(el, f);
   patchEnergy(el, f);
   patchKitLock(el, f);
+  CARD_SCROLLERS.forEach((s, i) => { const box = scrolls[i] && el.querySelector(s); if (box) box.scrollTop = scrolls[i]; });
   bindRosterCard(el, f);
+  // Toggling a lock rebuilds the card; keep keyboard focus on it.
+  if (lock) {
+    [...el.querySelectorAll('.pin')]
+      .find(b => b.dataset.pin === lock.dataset.pin && b.dataset.copy === lock.dataset.copy)?.focus({ preventScroll: true });
+  }
 }
 
 function updateRosterCard(el, f) {
@@ -661,7 +750,9 @@ function renderRoster() {
   const count = document.getElementById('rosterCount');
   const all = state.data?.roster || [];
   syncRosterLocationSelect();
-  const list = filteredRoster();
+  const ui = state.roster;
+  const orderKey = JSON.stringify([ui.q, ui.status, ui.location, ui.specialty, ui.skill, ui.sort]);
+  const list = holdOrder('roster', orderKey, filteredRoster(), f => f.formId);
   syncFilterClears('rosterToolbar');
 
   if (count) {

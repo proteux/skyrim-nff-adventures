@@ -9,6 +9,8 @@
 #include "mission/SkillFocus.h"
 #include "mission/TravelMath.h"
 #include "mission/Types.h"
+#include "mission/Pins.h"
+#include "mission/Resist.h"
 #include "mission/WeaponPick.h"
 #include "model/EffectText.h"
 #include "model/ArmorPick.h"
@@ -51,6 +53,7 @@
 int RunCopyTests();  // copies.cpp; returns how many failed
 int RunUserMutationTests();  // user_mutations.cpp
 int RunRestTests();  // rest.cpp
+int RunRosterTests();  // roster.cpp
 
 namespace {
     int failures = 0;
@@ -220,6 +223,66 @@ int main() {
             CHECK((plan({ { Staff, 20.0f }, { Staff, 18.0f } }, 5.0f, true) ==
                    WeaponPlan{ 0, -1, -1, ShieldUse::Worn }));
 
+            // Pinned: the weapon leads whatever it is worth, and the shield is always worn.
+            const auto pinPlan = [](const std::vector<nffa::mission::WeaponOption>& w, float shield, bool dual,
+                                     bool shieldPinned) { return PlanWeapons(w, shield, dual, 0.5f, shieldPinned); };
+            CHECK((pinPlan({ { OneHanded, 50.0f }, { OneHanded, 5.0f, true } }, 0.0f, true, false) ==
+                   WeaponPlan{ 1, 0 }));
+            CHECK((pinPlan({ { OneHanded, 50.0f }, { OneHanded, 5.0f, true } }, 0.0f, false, false) == WeaponPlan{ 1 }));
+            CHECK((pinPlan({ { OneHanded, 50.0f }, { OneHanded, 40.0f }, { TwoHanded, 5.0f, true }, { Bow, 9.0f } },
+                       8.0f, true, false) == WeaponPlan{ 2, -1, 3 }));
+            CHECK((pinPlan({ { OneHanded, 50.0f }, { Bow, 5.0f, true }, { Bow, 60.0f } }, 8.0f, true, false) ==
+                   WeaponPlan{ 1, -1, 0, ShieldUse::Backup }));
+            CHECK((pinPlan({ { OneHanded, 50.0f }, { Staff, 5.0f, true } }, 8.0f, true, false) ==
+                   WeaponPlan{ 1, -1, -1, ShieldUse::Worn }));
+            CHECK((pinPlan({ { TwoHanded, 50.0f }, { OneHanded, 9.0f }, { OneHanded, 8.0f }, { Bow, 60.0f } }, 0.0f,
+                       true, true) == WeaponPlan{ 1, -1, 3, ShieldUse::Worn }));
+            CHECK((pinPlan({ { TwoHanded, 50.0f } }, 1.0f, false, true) == WeaponPlan{ -1, -1, 0, ShieldUse::Worn }));
+            CHECK((pinPlan({}, 1.0f, false, true) == WeaponPlan{ -1, -1, -1, ShieldUse::Worn }));
+
+            using nffa::mission::LockingPin;
+            using nffa::mission::PinnedPiece;
+            using nffa::mission::PinsClash;
+            using nffa::mission::SlotBit;
+            const PinnedPiece ring{ Cloth, SlotBit(36) };
+            const PinnedPiece robe{ Cloth, SlotBit(31) | SlotBit(32) };
+            const PinnedPiece hood{ Cloth, SlotBit(31) };
+            const PinnedPiece shieldPiece{ Shield, SlotBit(39) };
+            const PinnedPiece sword{ OneHanded };
+            const PinnedPiece axe{ TwoHanded };
+            const PinnedPiece bow{ Bow };
+            const PinnedPiece staff{ Staff };
+            CHECK(PinsClash(ring, ring) && PinsClash(robe, hood) && !PinsClash(ring, robe) && !PinsClash(ring, sword));
+            CHECK(PinsClash(sword, bow) && PinsClash(axe, shieldPiece) && PinsClash(shieldPiece, bow));
+            CHECK(!PinsClash(sword, shieldPiece) && !PinsClash(shieldPiece, staff));
+
+            CHECK(LockingPin({}, ring, true) == -1);
+            CHECK(LockingPin({ hood, ring }, ring, false) == 1);
+            CHECK(LockingPin({ hood }, robe, false) == 0 && LockingPin({ hood }, ring, false) == -1);
+            CHECK(LockingPin({ ring }, sword, false) == -1);
+            CHECK(LockingPin({ sword }, sword, false) == 0 && LockingPin({ sword }, sword, true) == -1);
+            CHECK(LockingPin({ sword }, axe, true) == 0 && LockingPin({ sword }, staff, true) == 0);
+            CHECK(LockingPin({ sword }, bow, false) == -1 && LockingPin({ sword }, shieldPiece, false) == -1);
+            CHECK(LockingPin({ staff }, sword, true) == 0);
+            CHECK(LockingPin({ axe }, shieldPiece, false) == 0 && LockingPin({ axe }, bow, false) == -1);
+            CHECK(LockingPin({ bow }, bow, false) == 0 && LockingPin({ bow }, axe, false) == -1);
+            CHECK(LockingPin({ bow }, shieldPiece, false) == -1);
+            CHECK(LockingPin({ shieldPiece }, axe, true) == 0 && LockingPin({ shieldPiece }, sword, true) == -1);
+            CHECK(LockingPin({ shieldPiece }, bow, false) == -1 && LockingPin({ shieldPiece }, shieldPiece, false) == 0);
+            CHECK(LockingPin({ shieldPiece, sword }, sword, true) == 1);  // no free hand
+
+            using nffa::mission::MakeCopyKey;
+            using nffa::mission::NameHash;
+            using nffa::mission::SplitCopyKey;
+            CHECK(NameHash("") == 0xCBF29CE484222325ull && NameHash("a") == 0xAF63DC4C8601EC8Cull);
+            std::uint32_t enchantment = 1;
+            std::string rest;
+            CHECK(MakeCopyKey(0xFF00ABCDu, "160.1F") == "FF00ABCD.160.1F");
+            CHECK(SplitCopyKey("FF00ABCD.160.1F", enchantment, rest) && enchantment == 0xFF00ABCDu && rest == "160.1F");
+            CHECK(SplitCopyKey("0.160.1F", enchantment, rest) && enchantment == 0);
+            CHECK(!SplitCopyKey("", enchantment, rest) && !SplitCopyKey("xyz.1", enchantment, rest));
+
+            CHECK(OneHandedChange(24.0f, 20.0f, 10.0f, 0.0f, true, 0.5f, true) == 7.0f);  // the pinned main one stays
             CHECK(OneHandedChange(15.0f, 20.0f, 0.0f, 0.0f, false, 0.5f) == -5.0f);
             CHECK(OneHandedChange(16.0f, 20.0f, 0.0f, 0.0f, true, 0.5f) == 8.0f);    // empty off hand
             CHECK(OneHandedChange(16.0f, 20.0f, 10.0f, 0.0f, true, 0.5f) == 3.0f);   // better second weapon
@@ -240,6 +303,9 @@ int main() {
         CHECK(SpellPoints(100, 100.0f, 1.0f, cfg.spells) == 30.0f);
         CHECK(std::fabs(SpellPoints(75, 15.0f, 1.0f, cfg.spells) - 5.0f) < 0.01f);
         CHECK(SpellPoints(50, 60.0f, 0.5f, cfg.spells) == 8.5f);
+        // The board weighs each spell by school itself, so the weight must be a plain factor.
+        CHECK(std::fabs(SpellPoints(50, 30.0f, 0.25f, cfg.spells) -
+                        SpellPoints(50, 30.0f, 1.0f, cfg.spells) * 0.25f) < 0.001f);
         std::vector<float> book(8, 25.0f);
         CHECK(SpellbookPoints(book, cfg.spells) == 200.0f);
         book.insert(book.end(), 50, 5.0f);
@@ -502,6 +568,18 @@ int main() {
         CHECK(IsResistanceAv(40));
         CHECK(IsResistanceAv(44));
         CHECK(!IsResistanceAv(33));  // OneHanded
+        {
+            using nffa::mission::AbilityResist;
+            using nffa::mission::DroppedAbilities;
+            const AbilityResist perk{ 30.0f };
+            CHECK(DroppedAbilities(false, { perk }) == 30.0f);
+            CHECK(DroppedAbilities(true, { perk }) == 0.0f);  // already in the game's value
+            CHECK(DroppedAbilities(false, {}) == 0.0f);
+            // Listed (running or switched off): the game has decided about it.
+            CHECK(DroppedAbilities(false, { { .amount = 30.0f, .listed = true } }) == 0.0f);
+            CHECK(DroppedAbilities(false, { { .amount = 30.0f, .conditional = true } }) == 0.0f);
+            CHECK(DroppedAbilities(false, { { 50.0f }, { -20.0f }, { 10.0f, true } }) == 30.0f);
+        }
         {
             std::uint32_t av = 0;
             const char* label = nullptr;
@@ -841,6 +919,26 @@ int main() {
         }
         CHECK(ebonyHauls > 180);
         CHECK(repeats < ebonyHauls / 10);
+
+        // Nothing is picked for pinned slots, but the haul is never empty.
+        std::vector<OwnedKit> pinned(1);
+        pinned[0].weaponLocked = true;
+        pinned[0].lockedSlots = SlotBit(32) | SlotBit(33);
+        for (int i = 0; i < 300; ++i) {
+            const auto roll = RollGearHaul(tables, pinned, 3, 2, 1.0f, cfg, rng);
+            CHECK(!roll.ids.empty());
+            for (std::size_t k = 0; k < roll.ids.size(); ++k) {
+                if (roll.owners[k] == 0) {
+                    const auto p = pieceOf(roll.ids[k]);
+                    CHECK(p != armor.end() && (p->mask & pinned[0].lockedSlots) == 0);
+                }
+            }
+        }
+        pinned[0].lockedSlots = ~0u;
+        for (int i = 0; i < 50; ++i) {
+            const auto roll = RollGearHaul(tables, pinned, 3, 2, 1.0f, cfg, rng);
+            CHECK(!roll.ids.empty() && std::ranges::all_of(roll.owners, [](int o) { return o == -1; }));
+        }
 
         // A poor performance brings less; a full team still gets something.
         const std::vector<OwnedKit> full{ started[1] };
@@ -2040,6 +2138,10 @@ int main() {
         CHECK((PickWearableSet({ { bit(32) | bit(46), 40.0f }, { bit(46), 12.0f } }) == Keep{ 0 }));
         CHECK((PickWearableSet({ { bit(36), 12.0f }, { bit(36), 14.0f }, { bit(36), 13.0f } }) == Keep{ 1 }));  // one ring
         CHECK(PickWearableSet({ { 0u, 50.0f } }).empty());
+        // Pinned pieces come first, and push out whatever shares a slot with them.
+        CHECK((PickWearableSet({ { bit(36), 50.0f }, { bit(36), 1.0f, true } }) == Keep{ 1 }));
+        CHECK((PickWearableSet({ { bit(31) | bit(32), 90.0f }, { bit(31), 1.0f, true }, { bit(32), 40.0f } }) ==
+               Keep{ 1, 2 }));
 
         using nffa::model::EffectNumber;
         using nffa::model::EffectText;
@@ -2436,6 +2538,7 @@ int main() {
     failures += RunCopyTests();
     failures += RunUserMutationTests();
     failures += RunRestTests();
+    failures += RunRosterTests();
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

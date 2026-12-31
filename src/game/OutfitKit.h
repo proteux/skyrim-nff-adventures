@@ -20,6 +20,8 @@ namespace nffa::game {
     // "inReserve": the board's Backup, which missions don't score. "offHand": a dual wielder's second weapon,
     // valued at its share; "pair" if it is another copy of the first, so one row stands for both.
     void MarkEquipped(nlohmann::json& rows, RE::Actor* actor);
+    // Everything they carry that can go in a kit, with the copies the player pinned marked.
+    mission::Kit CollectPinnedKit(RE::Actor* actor);
     // The gear a mission scores: the part of their best kit that can be on at the same time.
     mission::Kit MissionKit(RE::Actor* actor);
     // Sent gear is waiting for them to be nearby (or free) to put it on.
@@ -29,6 +31,7 @@ namespace nffa::game {
     // enchantment does.
     // Sendable gear in the player's inventory, valued for this follower: "value" is its Power on
     // them, "suits" how well it matches their skills (%), "change" the gain over what they wear.
+    // "lockedBy" names the pinned piece that leaves no use for this one; only set if there is one.
     // Favorited gear is included and marked "favorite"; the board hides it unless asked.
     nlohmann::json PlayerGearJson(RE::Actor* follower);
     // Their best armor style, how well heavy and light armor suit them (%), and if they can dual wield.
@@ -39,7 +42,23 @@ namespace nffa::game {
     std::string SendToAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId, const std::string& copy,
                                    std::int32_t count = 1);
 
-    // Move one stack from the kit container back to the player. If they were wearing it, their next
+    // Gear the player pinned: always part of their best kit, and nothing that would replace it can be sent. Names one
+    // exact copy ("copy" as in the gear rows), and only counts while they have it.
+    struct GearPin {
+        std::uint32_t follower = 0;
+        std::uint32_t item = 0;
+        std::string copy;
+    };
+    // Pin or unpin a piece in their kit. A pin it clashes with is replaced. Returns "ok" or a message for the
+    // player. The caller refreshes the outfit when asked to.
+    std::string SetGearPin(const GearPin& pin, bool on, bool& outNeedsOutfitRefresh);
+    // For the cosave. Safe under the engine's lock.
+    std::vector<GearPin> GearPins();
+    void RestoreGearPins(std::vector<GearPin> pins);
+    // forms without the armor their pins leave no use for, so the engine can't choose it over a pinned piece.
+    std::vector<RE::TESForm*> WithoutLockedGear(RE::Actor* actor, const std::vector<RE::TESForm*>& forms);
+
+    // Move one stack from the kit container back to the player. Refuses a pinned piece. If they were wearing it, their next
     // best piece goes on; with a Normal chest the caller refreshes the outfit for that.
     std::string RecallFromAdventureKit(std::uint32_t followerFormId, std::uint32_t itemFormId,
                                        const std::string& copy, std::int32_t count,

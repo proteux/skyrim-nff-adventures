@@ -4,6 +4,7 @@
 #include "mission/Chance.h"
 #include "mission/GearFormulas.h"
 #include "mission/Progression.h"
+#include "mission/Resist.h"
 #include "mission/Scoring.h"
 #include "mission/SkillFocus.h"
 #include "mission/WeaponPick.h"
@@ -65,6 +66,67 @@ namespace nffa::mission {
                 }
             }
             return sum;
+        }
+
+        // Spells from their own record and any added in play (not their race's).
+        template <class Fn>
+        void ForEachOwnSpell(RE::Actor* actor, Fn&& fn) {
+            const auto* base = actor->GetActorBase();
+            if (const auto* data = base && base->actorEffects ? base->actorEffects : nullptr; data && data->spells) {
+                for (std::uint32_t i = 0; i < data->numSpells; ++i) {
+                    fn(data->spells[i]);
+                }
+            }
+            for (auto* spell : actor->GetActorRuntimeData().addedSpells) {
+                fn(spell);
+            }
+        }
+
+        // Always-on abilities: race, own record, added in play, and perks.
+        std::unordered_set<const RE::SpellItem*> AbilitiesOf(RE::Actor* actor) {
+            std::unordered_set<const RE::SpellItem*> out;
+            const auto consider = [&](const RE::SpellItem* spell) {
+                if (spell && spell->GetSpellType() == RE::MagicSystem::SpellType::kAbility) {
+                    out.insert(spell);
+                }
+            };
+            ForEachOwnSpell(actor, consider);
+            if (const auto* race = actor->GetRace(); race && race->actorEffects && race->actorEffects->spells) {
+                for (std::uint32_t i = 0; i < race->actorEffects->numSpells; ++i) {
+                    consider(race->actorEffects->spells[i]);
+                }
+            }
+            const auto* base = actor->GetActorBase();
+            if (!base || !base->perks) {
+                return out;
+            }
+            std::unordered_set<const RE::BGSPerk*> perks;
+            for (std::uint32_t i = 0; i < base->perkCount; ++i) {
+                if (const auto* perk = base->perks[i].perk) {
+                    perks.insert(perk);
+                }
+            }
+            // Each rank is a perk of its own: with several listed, only the highest counts.
+            const auto hasHigherRank = [&](const RE::BGSPerk* perk) {
+                int guard = 0;
+                for (const auto* next = perk->nextPerk; next && next != perk && guard < 32; next = next->nextPerk, ++guard) {
+                    if (perks.contains(next)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            for (const auto* perk : perks) {
+                if (hasHigherRank(perk)) {
+                    continue;
+                }
+                for (const auto* entry : perk->perkEntries) {
+                    if (entry && entry->GetType() == RE::PERK_ENTRY_TYPE::kAbility) {
+                        consider(static_cast<const RE::BGSAbilityPerkEntry*>(entry)->ability);
+                    }
+                }
+            }
+            return out;
         }
 
         // One item form, ready to value any of its copies in Power.
@@ -159,10 +221,10 @@ namespace nffa::mission {
     }
 
     namespace {
-        // The copies that can be used at once, best first.
+        // The copies that can be used at once, pinned ones first, then the best.
         template <class T>
         std::vector<GearCopy<T>> UsableBest(T* form, std::int32_t count, const RE::InventoryEntryData* entry,
-            const Wearer& who) {
+            const Wearer& who, const PinTest& isPinned) {
             const GearValuer valuer(form, who);
             if (!valuer.valid || count <= 0) {
                 return {};
@@ -170,8 +232,12 @@ namespace nffa::mission {
             const auto usable = UsableCopies(count, valuer.pairs);
             std::vector<GearCopy<T>> copies;
             const auto add = [&](std::int32_t n, const RE::ExtraDataList* list) {
-                copies.insert(copies.end(), static_cast<std::size_t>(UsableCopies(n, valuer.pairs)),
-                    GearCopy<T>{ form, valuer.Value(list), list });
+                if (n <= 0) {
+                    return;
+                }
+                GearCopy<T> copy{ form, valuer.Value(list), list };
+                copy.pinned = isPinned && isPinned(form, list);
+                copies.insert(copies.end(), static_cast<std::size_t>(UsableCopies(n, valuer.pairs)), copy);
             };
             auto plain = count;
             if (entry && entry->extraLists) {
@@ -184,7 +250,9 @@ namespace nffa::mission {
                 }
             }
             add(plain, nullptr);
-            std::ranges::stable_sort(copies, [](const auto& a, const auto& b) { return a.value > b.value; });
+            std::ranges::stable_sort(copies, [](const auto& a, const auto& b) {
+                return a.pinned != b.pinned ? a.pinned : a.value > b.value;
+            });
             if (copies.size() > static_cast<std::size_t>(usable)) {
                 copies.resize(static_cast<std::size_t>(usable));
             }
@@ -255,7 +323,7 @@ namespace nffa::mission {
         return kit;
     }
 
-    Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest) {
+    Kit CollectKit(RE::Actor* actor, RE::TESObjectREFR* normalChest, const PinTest& isPinned) {
         Kit kit;
         if (!actor) {
             return kit;
@@ -265,7 +333,7 @@ namespace nffa::mission {
         if (normalChest) {
             for (const auto& [form, pair] : normalChest->GetInventory()) {
                 if (auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr) {
-                    kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who));
+                    kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who, isPinned));
                 }
             }
         }
@@ -273,9 +341,9 @@ namespace nffa::mission {
             auto* armor = form && !normalChest ? form->As<RE::TESObjectARMO>() : nullptr;
             auto* weap = form ? form->As<RE::TESObjectWEAP>() : nullptr;
             if (armor) {
-                kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who));
+                kit.armor.append_range(UsableBest(armor, pair.first, pair.second.get(), who, isPinned));
             } else if (weap) {
-                kit.weapons.append_range(UsableBest(weap, pair.first, pair.second.get(), who));
+                kit.weapons.append_range(UsableBest(weap, pair.first, pair.second.get(), who, isPinned));
             }
         }
         return kit;
@@ -287,7 +355,7 @@ namespace nffa::mission {
         std::vector<model::ArmorPiece> pieces;
         pieces.reserve(kit.armor.size());
         for (const auto& copy : kit.armor) {
-            pieces.push_back({ static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value });
+            pieces.push_back({ static_cast<std::uint32_t>(copy.form->GetSlotMask().get()), copy.value, copy.pinned });
         }
         for (const auto i : model::PickWearableSet(pieces)) {
             best.armor.push_back(kit.armor[i]);
@@ -296,12 +364,13 @@ namespace nffa::mission {
         std::vector<WeaponOption> options;
         options.reserve(kit.weapons.size());
         for (const auto& copy : kit.weapons) {
-            options.push_back({ GearClassOf(copy.form), copy.value });
+            options.push_back({ GearClassOf(copy.form), copy.value, copy.pinned });
         }
         const auto shield = std::ranges::find_if(best.armor, [](const auto& copy) { return copy.form->IsShield(); });
         const float offHand = CurrentScoring()->gear.offHand;
         const auto plan =
-            PlanWeapons(options, shield != best.armor.end() ? shield->value : 0.0f, kit.dualWields, offHand);
+            PlanWeapons(options, shield != best.armor.end() ? shield->value : 0.0f, kit.dualWields, offHand,
+                shield != best.armor.end() && shield->pinned);
         if (shield != best.armor.end()) {
             if (plan.shield == ShieldUse::None) {
                 best.armor.erase(shield);
@@ -312,7 +381,7 @@ namespace nffa::mission {
         const auto keep = [&](int i, GearUse use, float share) {
             if (i >= 0) {
                 const auto& copy = kit.weapons[static_cast<std::size_t>(i)];
-                best.weapons.push_back({ copy.form, copy.value, copy.list, share, use });
+                best.weapons.push_back({ copy.form, copy.value, copy.list, share, use, copy.pinned });
             }
         };
         keep(plan.main, GearUse::Main, 1.0f);
@@ -321,13 +390,11 @@ namespace nffa::mission {
         return best;
     }
 
-    float SpellbookScore(RE::Actor* actor, Family family) {
+    std::vector<KnownSpell> KnownSpells(RE::Actor* actor) {
+        std::vector<KnownSpell> known;
         if (!actor) {
-            return 0.0f;
+            return known;
         }
-        const auto cfg = CurrentScoring();
-        const auto& weights = cfg->spells.schools[static_cast<std::size_t>(family)];
-        std::vector<float> points;
         std::unordered_set<RE::FormID> seen;
 
         const auto consider = [&](RE::SpellItem* spell) {
@@ -346,21 +413,27 @@ namespace nffa::mission {
             if (auto* effect = spell->GetCostliestEffectItem(); effect && effect->baseEffect) {
                 required = effect->baseEffect->GetMinimumSkillLevel();
             }
-            points.push_back(SpellPoints(required, Av(actor, school),
-                weights[static_cast<std::size_t>(it - kSchools.begin())], cfg->spells));
+            known.push_back(
+                { spell, static_cast<std::size_t>(it - kSchools.begin()), required, Av(actor, school) });
         };
 
-        if (auto* base = actor->GetActorBase()) {
-            if (auto* data = base->actorEffects; data && data->spells) {
-                for (std::uint32_t i = 0; i < data->numSpells; ++i) {
-                    consider(data->spells[i]);
-                }
-            }
-        }
-        for (auto* spell : actor->GetActorRuntimeData().addedSpells) {
-            consider(spell);
+        ForEachOwnSpell(actor, consider);
+        return known;
+    }
+
+    float SpellbookScore(const std::vector<KnownSpell>& known, Family family) {
+        const auto cfg = CurrentScoring();
+        const auto& weights = cfg->spells.schools[static_cast<std::size_t>(family)];
+        std::vector<float> points;
+        points.reserve(known.size());
+        for (const auto& k : known) {
+            points.push_back(SpellPoints(k.required, k.skill, weights[k.school], cfg->spells));
         }
         return SpellbookPoints(std::move(points), cfg->spells) * cfg->power.spells;
+    }
+
+    float SpellbookScore(RE::Actor* actor, Family family) {
+        return SpellbookScore(KnownSpells(actor), family);
     }
 
     float SkillScore(RE::Actor* actor, Family family) {
@@ -443,23 +516,42 @@ namespace nffa::mission {
         const auto resistOf = [&](const RE::TESObjectARMO* armor, const RE::ExtraDataList* list) {
             return ResistFrom(EnchantmentOf(armor, list), av);
         };
-        // The copy they have on (ExtraWorn / ExtraWornLeft), or null for a plain one.
-        const auto wornList = [](const RE::InventoryEntryData* entry) -> const RE::ExtraDataList* {
-            if (entry && entry->extraLists) {
-                for (const auto* list : *entry->extraLists) {
-                    if (list && (list->HasType<RE::ExtraWorn>() || list->HasType<RE::ExtraWornLeft>())) {
-                        return list;
+        float value = owner->GetActorValue(av);
+        std::unordered_set<const RE::Effect*> listed;
+        // Take off what worn armor adds now. The game drops these effects while an actor is far away, so
+        // go by the effects themselves: what they have on may not be in the value.
+        if (auto* target = actor->AsMagicTarget()) {
+            if (auto* effects = target->GetActiveEffectList()) {
+                for (const auto* active : *effects) {
+                    if (active) {
+                        listed.insert(active->effect);
                     }
+                    const auto* base = active && active->effect ? active->effect->baseEffect : nullptr;
+                    if (!base || base->data.primaryAV != av || !active->source || !active->source->IsArmor() ||
+                        active->flags.any(RE::ActiveEffect::Flag::kInactive, RE::ActiveEffect::Flag::kDispelled)) {
+                        continue;
+                    }
+                    const float magnitude = std::fabs(active->magnitude);
+                    value -= base->IsDetrimental() ? -magnitude : magnitude;
                 }
             }
-            return nullptr;
-        };
-        float value = owner->GetActorValue(av);  // current: includes what they have on
-        for (const auto& [form, pair] : actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); })) {
-            const auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr;
-            if (armor && pair.second && pair.second->IsWorn()) {
-                value -= resistOf(armor, wornList(pair.second.get()));
+        }
+        // It drops their abilities too (race, perks), so put those back.
+        if (const bool loaded = actor->Is3DLoaded(); !loaded) {
+            std::vector<AbilityResist> abilities;
+            for (const auto* spell : AbilitiesOf(actor)) {
+                for (const auto* effect : spell->effects) {
+                    const auto* base = effect ? effect->baseEffect : nullptr;
+                    if (!base || base->data.primaryAV != av) {
+                        continue;
+                    }
+                    const float magnitude = effect->effectItem.magnitude;
+                    abilities.push_back({ base->IsDetrimental() ? -magnitude : magnitude,
+                        effect->conditions.head != nullptr || base->conditions.head != nullptr,
+                        listed.contains(effect) });
+                }
             }
+            value += DroppedAbilities(loaded, abilities);
         }
         for (const auto& copy : gear.armor) {
             value += resistOf(copy.form, copy.list);

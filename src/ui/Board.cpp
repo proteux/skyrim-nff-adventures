@@ -281,6 +281,35 @@ namespace nffa::ui {
             return out;
         }
 
+        // Same order as SpellScoring::schools.
+        constexpr std::array kSchoolNames{ "Destruction", "Conjuration", "Restoration", "Alteration", "Illusion" };
+
+        // Power of each spell before the school's weight, which depends on the mission type: the page
+        // applies that itself (spellScoring), so the list isn't sent once per type.
+        nlohmann::json SpellsJson(const std::vector<mission::KnownSpell>& known) {
+            const auto cfg = mission::CurrentScoring();
+            nlohmann::json out = nlohmann::json::array();
+            for (const auto& k : known) {
+                const char* name = k.spell->GetName();
+                out.push_back({ { "name", name ? name : "" }, { "school", kSchoolNames[k.school] },
+                    { "required", k.required },
+                    { "power", mission::SpellPoints(k.required, k.skill, 1.0f, cfg->spells) * cfg->power.spells } });
+            }
+            return out;
+        }
+
+        nlohmann::json SpellScoringJson() {
+            const auto cfg = mission::CurrentScoring();
+            nlohmann::json weights = nlohmann::json::object();
+            for (const auto& [name, family] : kFamilies) {
+                auto& row = weights[name] = nlohmann::json::object();
+                for (std::size_t i = 0; i < kSchoolNames.size(); ++i) {
+                    row[kSchoolNames[i]] = cfg->spells.schools[static_cast<std::size_t>(family)][i];
+                }
+            }
+            return { { "slots", static_cast<int>(cfg->spells.slots) }, { "weights", std::move(weights) } };
+        }
+
         void PushPlayerGearJson(std::uint32_t followerId) {
             if (!g_view || !g_mod.v4()) {
                 return;
@@ -375,12 +404,13 @@ namespace nffa::ui {
                 const auto gear = game::MissionKit(actor);
                 const auto power = mission::ScoreMember(actor, mission::Family::Combat, gear);
                 const auto families = FamilyJson(actor);
+                const auto knownSpells = mission::KnownSpells(actor);
                 // Skills and spells depend on the mission type; level and gear don't.
                 const float perSkill = mission::CurrentScoring()->power.perSkillPoint;
                 nlohmann::json powerByFamily = nlohmann::json::object();
                 nlohmann::json spellsByFamily = nlohmann::json::object();
                 for (const auto& [name, family] : kFamilies) {
-                    const float spells = mission::SpellbookScore(actor, family);
+                    const float spells = mission::SpellbookScore(knownSpells, family);
                     spellsByFamily[name] = spells;
                     powerByFamily[name] = power.level + power.gear + spells + families[name].get<float>() * perSkill;
                 }
@@ -415,6 +445,7 @@ namespace nffa::ui {
                     { "outfitPending", game::IsOutfitPending(actor) },
                     { "pillar", power.pillar }, { "specialty", PillarName(power.pillar) },
                     { "families", families }, { "skills", SkillJson(actor, gear) },
+                    { "spells", SpellsJson(knownSpells) },
                     { "equipment", game::AdventureKitJson(actor) },
                     { "hasAdventureKit", game::HasAdventureKit(actor) },
                     { "hasNormalChest", chest != nullptr },
@@ -608,6 +639,7 @@ namespace nffa::ui {
                 const auto cfg = mission::CurrentScoring();
                 j["odds"] = { { "min", cfg->odds.min }, { "max", cfg->odds.max },
                     { "unmetRequirementCost", cfg->team.unmetRequirementCost } };
+                j["spellScoring"] = SpellScoringJson();
                 j["rarityAmount"] = cfg->loot.rarityAmount;
                 j["durationScale"] = cfg->mission.durationScale;
             }
@@ -1271,13 +1303,15 @@ namespace nffa::ui {
                 PushOutfitKitJson(ParseFormId(req.text));
                 return;
             }
-            if (cmd == "sendKit" || cmd == "recallKit") {
+            if (cmd == "sendKit" || cmd == "recallKit" || cmd == "pinKit") {
                 std::uint32_t followerId = 0;
                 std::uint32_t itemId = 0;
                 std::string copy;
                 std::int32_t count = 1;
+                bool pin = false;
                 try {
                     const auto j = nlohmann::json::parse(req.text.empty() ? "{}" : req.text);
+                    pin = j.value("pin", false);
                     followerId = j.value("formId", 0u);
                     if (followerId == 0 && j.contains("formId") && j["formId"].is_string()) {
                         followerId = ParseFormId(j["formId"].get<std::string>());
@@ -1302,32 +1336,40 @@ namespace nffa::ui {
                     copy = j.value("copy", "");
                     count = j.value("count", 1);
                 } catch (...) {
-                    Notify(cmd == "sendKit" ? "Could not send kit piece" : "Could not recall kit piece");
+                    Notify(cmd == "sendKit"  ? "Could not send kit piece"
+                           : cmd == "pinKit" ? "Could not lock kit piece"
+                                             : "Could not recall kit piece");
                     return;
                 }
                 if (KitLocked(followerId)) {
                     return;
                 }
-                bool recalledWorn = false;
+                bool needsRefresh = false;
                 const auto result =
-                    cmd == "sendKit" ? game::SendToAdventureKit(followerId, itemId, copy, count)
-                                     : game::RecallFromAdventureKit(followerId, itemId, copy, count, recalledWorn);
-                const bool moved = result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
-                Notify(result.c_str());
+                    cmd == "sendKit"  ? game::SendToAdventureKit(followerId, itemId, copy, count)
+                    : cmd == "pinKit" ? game::SetGearPin({ followerId, itemId, copy }, pin, needsRefresh)
+                                      : game::RecallFromAdventureKit(followerId, itemId, copy, count, needsRefresh);
+                const bool changed =
+                    result == "ok" || result.rfind("Sent to", 0) == 0 || result.rfind("Recalled", 0) == 0;
+                if (result != "ok") {
+                    Notify(result.c_str());
+                }
                 if (cmd == "sendKit") {
                     PushPlayerGearJson(followerId);
                 }
-                if (!moved) {
+                if (!changed) {
                     SendState();
                     PushOutfitKitJson(followerId);
                     return;
                 }
-                eng.CountStat(followerId, cmd == "sendKit" ? "gearGiven" : "gearTaken");
+                if (cmd != "pinKit") {
+                    eng.CountStat(followerId, cmd == "sendKit" ? "gearGiven" : "gearTaken");
+                }
                 auto* follower = game::ActorByFormId(followerId);
                 auto* movedForm = RE::TESForm::LookupByID(itemId);
                 // Rebuild Normal outfit only when armor landed in the chest (weapons stay in inv).
                 const bool dressChest = follower && game::HasNormalOutfitChest(follower) && movedForm &&
-                                        movedForm->As<RE::TESObjectARMO>() && (cmd == "sendKit" || recalledWorn);
+                                        movedForm->As<RE::TESObjectARMO>() && (cmd == "sendKit" || needsRefresh);
                 if (dressChest) {
                     game::RefreshAdventureOutfit(followerId, [followerId](std::string refresh) {
                         game::RunOnGame([followerId, refresh = std::move(refresh)] {
@@ -1546,6 +1588,9 @@ namespace nffa::ui {
             game::NotifyMainQuest("OnBoardOpened");
         }
         eng.ReloadScoring();
+        if (g_mod.v4()) {
+            g_mod.v4()->InvokeJS(g_view, "window.__nffa && window.__nffa.onOpen && window.__nffa.onOpen()");
+        }
         SendState();
     }
 

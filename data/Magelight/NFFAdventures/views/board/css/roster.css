@@ -30,14 +30,14 @@
     rgba(var(--shade-rgb), 0.28);
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
   position: relative;
+  /* Just under 1 so Ultralight draws the card and its scrolling lists as one group, as it does for
+     disabled cards, which never went blank under the cursor on the Skills tab. Looks the same as 1. */
+  opacity: 0.999;
 }
-.card:hover:not(.disabled) {
-  border-color: rgba(var(--frost-rgb), 0.5);
-  /* No transform here: in Ultralight the equipment list went blank when the hover ended. */
-  box-shadow: 0 8px 22px rgba(var(--shade-rgb), 0.35);
-}
+/* Border only, at once: no transform, shadow or transition. Ultralight blanks the lists inside
+   (Skills, Equipment) when the card is restyled around them. */
+.card:hover:not(.disabled) { border-color: rgba(var(--frost-rgb), 0.5); }
 .card.selected {
   border-color: var(--ember);
   box-shadow: 0 0 0 1px rgba(var(--ember-rgb), 0.35), 0 8px 22px rgba(var(--shade-rgb), 0.35);
@@ -268,6 +268,26 @@
   color: var(--warn); font-weight: 700; font-size: 11px; line-height: 1;
   vertical-align: -1px;
 }
+/* Takes its height from the resistances beside it; the rows scroll inside. */
+.card .spell-list { position: relative; }
+.card .spell-list .fh { display: flex; justify-content: space-between; gap: 8px; }
+.card .spell-rows {
+  position: absolute; top: 22px; right: 3px; bottom: 5px; left: 7px;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; padding-right: 4px;
+}
+.card .spell-row {
+  display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 0 6px;
+  align-items: center; font-size: 10px; line-height: 14px; padding: 2px 0 1px;
+  border-bottom: 1px solid rgba(var(--frost-rgb), 0.12);
+}
+.card .spell-row:last-child { border-bottom: 0; }
+.card .spell-row .school-ico { color: var(--frost); }
+.card .spell-row .school-ico svg { display: block; width: 12px; height: 12px; fill: currentColor; }
+.card .spell-row .lbl { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .spell-row .val { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card .spell-row .val.short { color: var(--bad-text); }
+.card .spell-row.spare { opacity: 0.5; }
+.card .spell-none { font-size: 10px; color: var(--faint); margin: 0; }
 .card .equip-panel {
   display: flex; flex-direction: column;
   flex: 1; min-height: 0; gap: 0;
@@ -276,17 +296,18 @@
   flex: 1; min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  padding-right: 2px;
+  scrollbar-gutter: stable;
+  padding-right: 10px;
 }
 .card .equip-list { display: flex; flex-direction: column; gap: 5px; }
 .card .equip-row {
-  display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: center;
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 2px 6px; align-items: center;
   font-size: 11px; padding: 4px 0;
   border-bottom: 1px solid rgba(var(--frost-rgb), 0.08);
 }
 .card .equip-row:last-child { border-bottom: 0; }
-.card .equip-row .lbl { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 1 / -1; }
+.card .equip-row .lbl { grid-column: 2; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .equip-row .meta { color: var(--faint); font-size: 10px; grid-column: 2 / -1; }
 .card .equip-row .meta, #kitModal .kit-item .meta { display: flex; min-width: 0; white-space: pre; }
 .card .equip-row .meta .slots, #kitModal .kit-item .meta .slots { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #kitModal .kit-item .meta { grid-column: 1 / -1; grid-row: 2; }
@@ -294,6 +315,7 @@
   grid-column: 1 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--frost); font-size: 10px;
 }
+.card .equip-row .fx { grid-column: 2 / -1; }
 #kitModal .kit-item .change { grid-column: 3; min-width: 34px; text-align: right; }
 .change { color: var(--faint); font-weight: 700; font-variant-numeric: tabular-nums; }
 .change.up { color: var(--ok-text); }
@@ -308,6 +330,19 @@
   border: 1px solid rgba(var(--frost-rgb), 0.28); background: rgba(var(--shade-rgb), 0.25);
   color: var(--ink); cursor: pointer;
 }
+/* The padlock looks small, but ::after makes it a comfortable target. */
+.card .equip-row .pin {
+  grid-column: 1; grid-row: 1; position: relative; width: 18px; height: 18px; padding: 2px;
+  border: 0; border-radius: 4px; background: none; color: var(--muted); opacity: 0.55; cursor: pointer;
+  transition: color 0.12s, opacity 0.12s, background 0.12s;
+}
+.card .equip-row .pin::after { content: ""; position: absolute; inset: -5px -4px; }
+.card .equip-row .pin svg { display: block; width: 14px; height: 14px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.card .equip-row .pin .shackle { transform: translate(0, -2px) rotate(28deg); transform-origin: 16px 11px; transition: transform 0.12s; }
+.card .equip-row .pin.on { color: var(--ember); opacity: 1; }
+.card .equip-row .pin.on .shackle { transform: none; }
+.card .equip-row .pin.on rect { fill: currentColor; }
+.card .equip-row .pin:not(:disabled):hover, .card .equip-row .pin:focus-visible { color: var(--ember); opacity: 1; background: rgba(var(--ember-rgb), 0.14); }
 .card .equip-row .recall:hover { border-color: var(--ember-dim); color: var(--ember); }
 .card .equip-empty { font-size: 12px; color: var(--faint); margin: 4px 0 0; }
 .card .equip-head {
@@ -318,6 +353,8 @@
 .card .equip-pending { font-size: 10px; color: var(--ember); margin: 0 0 6px; line-height: 1.35; }
 .card .equip-row:not(.worn) .lbl, .card .equip-row:not(.worn) .val { opacity: 0.6; }
 .card .equip-row .recall:disabled { opacity: 0.45; cursor: default; }
+.card .equip-row .pin:disabled { opacity: 0.3; cursor: default; }
+.card .equip-row .pin.on:disabled { opacity: 0.75; }
 .card .equip-footer {
   flex: none;
   padding-top: 8px;

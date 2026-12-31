@@ -3,6 +3,7 @@
 #include "Debug.h"
 #include "game/BoardTalk.h"
 #include "game/Nff.h"
+#include "game/OutfitKit.h"
 #include "game/Park.h"
 #include "game/Task.h"
 #include "game/TutorialNotify.h"
@@ -77,11 +78,18 @@ namespace nffa::game {
             CacheHomeMarker(actor, marker);
         }
 
-        void BeginStoredRosterNative(RE::StaticFunctionTag*) { BeginStoredRoster(); }
-
-        void RegisterStoredFollowerNative(RE::StaticFunctionTag*, RE::Actor* actor) {
-            RegisterStoredFollower(actor);
+        std::vector<RE::TESForm*> WithoutLockedGearNative(
+            RE::StaticFunctionTag*, RE::Actor* actor, std::vector<RE::TESForm*> forms) {
+            return WithoutLockedGear(actor, forms);
         }
+
+        std::int32_t BeginStoredRosterNative(RE::StaticFunctionTag*) { return BeginStoredRoster(); }
+
+        void RegisterStoredFollowerNative(RE::StaticFunctionTag*, RE::Actor* actor, std::int32_t pass) {
+            RegisterStoredFollower(actor, pass);
+        }
+
+        void CommitStoredRosterNative(RE::StaticFunctionTag*, std::int32_t pass) { CommitStoredRoster(pass); }
 
         void SyncGuildMasterTalkNative(RE::StaticFunctionTag*) {
             SyncBoardTalkToSera(mission::Engine::Get().StarterNpcId());
@@ -144,10 +152,12 @@ namespace nffa::game {
         vm->RegisterFunction("ClaimFromSpeaker", "NFFAdventures", ClaimFromSpeaker);
         vm->RegisterFunction("NffIsPresent", "NFFAdventures", NffIsPresent);
         vm->RegisterFunction("CacheNormalChest", "NFFAdventures", CacheNormalChestNative);
+        vm->RegisterFunction("WithoutLockedGear", "NFFAdventures", WithoutLockedGearNative);
         vm->RegisterFunction("CacheHomeChest", "NFFAdventures", CacheHomeChestNative);
         vm->RegisterFunction("CacheHomeMarker", "NFFAdventures", CacheHomeMarkerNative);
         vm->RegisterFunction("BeginStoredRoster", "NFFAdventures", BeginStoredRosterNative);
         vm->RegisterFunction("RegisterStoredFollower", "NFFAdventures", RegisterStoredFollowerNative);
+        vm->RegisterFunction("CommitStoredRoster", "NFFAdventures", CommitStoredRosterNative);
         vm->RegisterFunction("SyncGuildMasterTalk", "NFFAdventures", SyncGuildMasterTalkNative);
         vm->RegisterFunction("TickEngine", "NFFAdventures", TickEngine);
         vm->RegisterFunction("GetTutorialStep", "NFFAdventures", GetTutorialStep);

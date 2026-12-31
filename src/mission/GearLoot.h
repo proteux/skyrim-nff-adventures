@@ -51,6 +51,9 @@ namespace nffa::mission {
         float weapon = 0.0f;
         float spells = 0.0f;
         Wearer wearer;
+        // Pinned gear keeps these: nothing new could be used there.
+        std::uint32_t lockedSlots = 0;
+        bool weaponLocked = false;
     };
 
     struct GearRoll {

@@ -18,6 +18,7 @@
 #include "mission/Consumable.h"
 #include "mission/ConsumableFormulas.h"
 #include "mission/PhaseDelay.h"
+#include "mission/Pins.h"
 #include "mission/Progression.h"
 #include "mission/Rest.h"
 #include "mission/Score.h"
@@ -361,6 +362,7 @@ namespace nffa::mission {
     void Engine::RevertForLoad() {
         game::RestoreWaitingOutfits({});
         game::RestoreWaitingEquips({});
+        game::RestoreGearPins({});
         auto members = WipeState();
         for (auto id : members) {
             game::CancelDepart(id);
@@ -3534,6 +3536,19 @@ namespace nffa::mission {
         for (const auto& ref : game::WaitingEquipRefs()) {
             j["waitingEquips"].push_back({ { "actor", ref } });
         }
+        j["gearPins"] = nlohmann::json::array();
+        for (const auto& pin : game::GearPins()) {
+            nlohmann::json row = { { "actor", FormRefOrLegacy(pin.follower) }, { "item", FormRefOrLegacy(pin.item) } };
+            std::uint32_t enchantment = 0;
+            std::string rest;
+            if (SplitCopyKey(pin.copy, enchantment, rest)) {
+                row["copy"] = rest;
+                if (enchantment != 0) {
+                    row["enchantment"] = FormRefOrLegacy(enchantment);
+                }
+            }
+            j["gearPins"].push_back(std::move(row));
+        }
         j["mutations"] = mutation::LedgerToJson(mutations_);
         j["stats"] = stats::StatsToJson(stats_);
         return j;
@@ -3981,6 +3996,28 @@ namespace nffa::mission {
             }
             game::RestoreWaitingEquips(equips);
         }
+        std::vector<game::GearPin> pins;
+        if (const auto it = j.find("gearPins"); it != j.end() && it->is_array()) {
+            for (const auto& node : *it) {
+                try {
+                    game::GearPin pin{ parseId(node.at("actor")), parseId(node.at("item")), {} };
+                    if (const auto rest = node.value("copy", ""); !rest.empty()) {
+                        const bool enchanted = node.contains("enchantment");
+                        const auto enchantment = enchanted ? parseId(node["enchantment"]) : 0u;
+                        if (enchanted && enchantment == 0) {
+                            continue;  // its mod is gone, and so is that copy
+                        }
+                        pin.copy = MakeCopyKey(enchantment, rest);
+                    }
+                    if (pin.follower != 0 && pin.item != 0) {
+                        pins.push_back(std::move(pin));
+                    }
+                } catch (const std::exception& e) {
+                    logger::warn("Load: skipped a pinned item: {}", e.what());
+                }
+            }
+        }
+        game::RestoreGearPins(std::move(pins));
         mutations_.clear();
         if (j.contains("mutations")) {
             mutation::LedgerFromJson(j["mutations"], mutations_);
