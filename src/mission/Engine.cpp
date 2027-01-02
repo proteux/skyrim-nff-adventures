@@ -55,6 +55,39 @@
 
 namespace nffa::mission {
     namespace {
+        // Logs a tick long enough to drop a frame, with its slowest step, at most once a minute.
+        class TickTimer {
+        public:
+            // Ends the step that ran since the last call.
+            void Step(const char* name) {
+                const auto now = Clock::now();
+                if (now - last_ > slowest_) {
+                    slowest_ = now - last_;
+                    name_ = name;
+                }
+                last_ = now;
+            }
+
+            ~TickTimer() {
+                using Ms = std::chrono::duration<double, std::milli>;
+                static Clock::time_point nextLog{};
+                const auto now = Clock::now();
+                if (now - start_ < std::chrono::milliseconds(10) || now < nextLog) {
+                    return;
+                }
+                nextLog = now + std::chrono::minutes(1);
+                logger::warn("Slow tick: {:.1f} ms, of which {} {:.1f} ms ({} followers)", Ms(now - start_).count(),
+                    name_, Ms(slowest_).count(), game::EnumerateStoredFollowers().size());
+            }
+
+        private:
+            using Clock = std::chrono::steady_clock;
+            Clock::time_point start_ = Clock::now();
+            Clock::time_point last_ = start_;
+            Clock::duration slowest_{};
+            const char* name_ = "";
+        };
+
         std::string MintPortraitScope() {
             std::mt19937 rng(static_cast<std::uint32_t>(
                                  std::chrono::steady_clock::now().time_since_epoch().count()) ^
@@ -2524,16 +2557,23 @@ namespace nffa::mission {
     }
 
     void Engine::Tick() {
+        TickTimer timer;
         game::TickDepart();
         game::TickReturn();
+        timer.Step("travel");
         game::TickOutfits();
+        timer.Step("outfits");
         std::lock_guard lock(mx_);
+        timer.Step("lock");
         mutation::TickAppearanceWrites(mutations_);
+        timer.Step("appearance");
         mutation::TickFaceTints(
             mutations_, [this](const std::string& key) -> RE::Actor* { return ActorFromKeyUnlocked(key); });
+        timer.Step("face tints");
         mutation::TickBeastForms(mutations_, [this](const std::string& key) -> RE::Actor* {
             return ActorFromKeyUnlocked(key);
         });
+        timer.Step("beast forms");
         mutation::TickVices(
             mutations_, [this](const std::string& key) -> RE::Actor* { return ActorFromKeyUnlocked(key); },
             [this](std::uint32_t id) {
@@ -2541,9 +2581,12 @@ namespace nffa::mission {
                     return !m.completed && std::ranges::find(m.memberFormIds, id) != m.memberFormIds.end();
                 });
             });
+        timer.Step("vices");
         SyncCursesUnlocked();
+        timer.Step("curses");
         ClearInjuryIfDueUnlocked();
         RefreshOffersUnlocked(false);
+        timer.Step("offers");
 
         // Only a real party rejoin counts as recall. NFF packages / AI can drag parked
         // followers out of the hold — shove them back; do not forfeit the mission.
@@ -2592,7 +2635,9 @@ namespace nffa::mission {
             }
         }
         std::erase_if(active_, [](const ActiveMission& m) { return m.completed && (m.claimed || m.recalled || !m.success); });
+        timer.Step("missions");
         TickEnergyUnlocked();
+        timer.Step("energy");
         SyncHaulReadyUnlocked();
         // Do not SyncTalkTrack every tick — TalkFollowers early-outs on signature, but skip the Papyrus hop.
     }
