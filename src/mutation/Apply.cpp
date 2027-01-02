@@ -18,6 +18,7 @@
 #include "portrait/SKEEBodyMorph.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 
 namespace nffa::mutation {
@@ -299,11 +300,18 @@ namespace nffa::mutation {
             actor->AddObjectToContainer(bound, nullptr, count, nullptr);
         }
 
+        // Runs for every item of every follower on every tick. LookupFormID searches the whole plugin list by
+        // name, so the IDs are looked up once; the load order can't change while the game runs.
         bool IsCursedWeapon(const RE::TESForm* form) {
-            auto* data = RE::TESDataHandler::GetSingleton();
-            return form && data && std::ranges::any_of(kCursedWeapons, [&](const CursedWeapon& w) {
-                return data->LookupFormID(w.localId, kCursedPlugin) == form->GetFormID();
-            });
+            static const auto ids = [] {
+                std::array<RE::FormID, kCursedWeapons.size()> out{};
+                if (auto* data = RE::TESDataHandler::GetSingleton()) {
+                    std::ranges::transform(kCursedWeapons, out.begin(),
+                        [data](const CursedWeapon& w) { return data->LookupFormID(w.localId, kCursedPlugin); });
+                }
+                return out;
+            }();
+            return form && form->GetFormID() != 0 && std::ranges::contains(ids, form->GetFormID());
         }
 
         bool HoldsCursedWeapon(RE::TESObjectREFR* ref) {

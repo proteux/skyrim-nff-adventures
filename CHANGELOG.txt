@@ -1,125 +1,36 @@
+Version: 0.67.6
+Fix: The game stuttered about once a second with many followers and a large load order
+
 Version: 0.67.5
-Fix: Resistances from a follower's race and perks also count while they are far away from you
-
-Version: 0.67.4
-Fix: Followers far away from you showed no resistance from their gear, and missions that ask for a resistance didn't count it
-
-Version: 0.67.3
-Change: When you send gear, pieces for a locked slot keep their place in the list and show their Power change. They are greyed out, with a yellow padlock on the slot line
-
-Version: 0.67.2
-Fix: Filtering the roster by a resistance now shows everyone who has any of it. It used to hide followers below 25
-
-Version: 0.67.1
-Change: The Pin button on the Equipment tab is now a small padlock in front of each piece. Click it to lock or unlock
-Fix: The scrollbar on the Equipment tab no longer covers the Recall buttons
-Fix: Enter or Space on a button in a roster card no longer stages the follower instead
-
-Version: 0.67.0
-New: Pin a follower's gear on their Equipment tab. A pinned piece always counts as their best gear, whatever its Power, and can't be recalled. Its slot is locked for other gear until you unpin it. Handy for a follower dressed for resistances
-
-Version: 0.66.5
-Fix: A follower card's Skills tab no longer goes blank while the cursor is over it
-
-Version: 0.66.4
-Fix: The roster no longer goes blank with "No followers" for a moment while the board is open
-
-Version: 0.66.3
-Change: The spell list is as tall as the resistances and scrolls inside. Each spell has its school's spell tome symbol in front; hover it for the school and level
-
-Version: 0.66.2
-Fix: Followers and contracts keep their order while you look at them, instead of moving when the board updates. They sort again when you change a sort or filter, switch tabs or reopen the board
-Fix: Board updates no longer reset the scroll position of follower cards and reports, or reload a follower's photo because they moved
-
-Version: 0.66.1
-Change: The spell list is more compact and sits next to the resistances. Hover a spell's Power to see if their skill is too low for it
-
-Version: 0.66.0
+New: Followers now have energy. Every mission uses some, more on higher tiers, and followers with more Stamina last longer. It comes back in about four days at home. The roster shows it, and staging shows what a mission will cost
+New: Followers sent out with less than 40% energy are tired. They get hurt more easily, even when the mission goes well, and may come back with a mutation nobody would want. Staging shows how big the risk is
+New: Followers who run out of energy finish the mission, then take at least four days off at an inn somewhere in Skyrim. Friends and lovers on leave share an inn. Visit them and buy a round, and they are back a day sooner
+New: R&R trips, like skiing with the Greybeards. A rare, expensive card on the board that brings up to three followers back at full energy, even if they are on leave. It always goes well, brings them closer together, and has a story to tell in its report
+New: Followers come back from a trip refreshed and happy. Their next 3 missions use 30% to 50% less energy, depending on the trip's rarity. One refreshed follower is enough for the whole team
+New: Cure mutations. Pack the right food, drink or potion on an R&R trip, and a follower loses one mutation they have told you about. Everything except vampirism and lycanthropy can be cured. The README lists the cures
+New: Nine cures you cook yourself. Contracts that pay in Alchemy bring back one recipe at a time until you know them all
+New: Ten cursed weapons, each with its own name and enchantment. You find each only once. The curse belongs to the weapon, so take it from a follower to lift it, or hand it to someone else. A cursed weapon you already have is swapped for one of the new ones
+New: Lock a follower's gear with the padlock on their Equipment tab. A locked piece always counts as their best gear, whatever its Power, and can't be recalled. Handy for a follower dressed for resistances
 New: The Skills tab on a follower's roster card lists their spells, ordered by how much Power each gives on the selected contract's mission type
-
-Version: 0.65.4
-Change: An injured follower's roster card shows their recovery on the same bar as energy and leave
-
-Version: 0.65.3
-Fix: A new hairstyle could leave smeared war paint on a follower's face. Their own makeup stays now, and faces already smeared are repaired on load
-
-Version: 0.65.2
-Fix: Missions and R&R trips could only be planned with a full team of three. One or two followers are enough again
-
-Version: 0.65.1
+New: Config has a button that brings stuck followers to you, for anyone who didn't come back from a mission or came back invisible
+New: Change how energy works in scoring.json, and which item cures what in mutations.json, including items from other mods. The README explains both
 Change: Followers can have any number of partners, and marry more than one
 Change: Close friends now have a 25% chance of becoming lovers each time they go out together. It used to be certain
 Change: A couple no longer drifts apart on a team of three if the third is with one of them too
-
-Version: 0.65.0
-New: Friends and lovers who are on leave at the same time stay at the same inn, up to three at each
-
-Version: 0.64.0
-New: Ten cursed weapons, each with its own name and enchantment. You find each only once
-New: The curse now belongs to the weapon. Whoever carries it is cursed, so take it from them to lift it, or hand it to someone else. A cursed weapon you already have is swapped for one of the new ones
 Change: A cursed weapon now costs 15% Power outside combat missions, up from 8%
-Change: Hagraven's Refund no longer covers cursed trophies, they don't need a cure
-Fix: Taking a trophy weapon from a follower no longer gives them another one
-Fix: Trophy weapons were often not the weapon they should be: a low tier mission could bring back a Daedric Sword
-
-Version: 0.63.0
-New: Followers sent out with less than 40% energy are tired. They get hurt more easily, even when the mission goes well, and may come back with a mutation nobody would want. Staging shows how big the risk is
-New: Every R&R trip has a story to tell in its report
-New: R&R trips bring followers closer together, and rivals can make up. Strange things happen on a pub crawl
-New: Followers on leave can go on an R&R trip
-New: Buy a follower on leave a round at their inn, and they are back a day sooner
-New: A notification when an R&R trip is on the board
-New: tiredBelow, tiredInjury and tiredChange in scoring.json change what being tired does
-Change: Leave now takes four days, plus the time it takes to win back the energy they used beyond empty. An injury on that mission adds to it
-Change: Only the best R&R boon on a team uses up a mission, so followers who took a trip together can stay together and get all of theirs
-Change: Sleeping or waiting no longer makes R&R trips rarer, and one always turns up after about two days without
-Change: Alchemy contracts teach cures for unwelcome mutations first
-
-Version: 0.62.2
-Fix: Followers without an NFF home no longer appear next to you when their leave ends
-Fix: Werewolf followers keep their speed and resistances from mutations after a beast form, and don't get faster each time
-Fix: Followers with a drinking habit go to bed at night while on leave at an inn
-
-Version: 0.62.1
-Fix: Sera can now tell you what happened to her on a mission, so her mutations can be cured too
-
-Version: 0.62.0
-New: Followers come back from an R&R trip refreshed: their next 3 missions use less energy, 30% for a Rare trip, 40% for Epic and 50% for Legendary. One refreshed follower is enough for the whole team. Boons don't add up, only the best one counts
-New: Refreshed followers look happy until it wears off
-New: The roster shows who is refreshed and for how many missions, and staging shows the saving
-New: boonPercent and boonMissions in scoring.json change how strong it is and how long it lasts
-Fix: Pack a cure on an R&R trip was always empty, even with the right item in your bags
-
-Version: 0.61.6
+Change: Followers and contracts keep their order and scroll position while you look at them, instead of moving when the board updates. They sort again when you change a sort or filter, switch tabs or reopen the board
 Change: Roster cards list Health, Magicka, Stamina, in the same order as your own bars
-Change: The energy bar on a roster card is now above the tabs, so it shows on all of them
-Change: The guild seal on recipe notes is now a dark red stamp in the top right corner, and Sera's invitation has it too
-Fix: The end of a recipe note was pushed onto a second page
-
-Version: 0.61.5
-New: Recipe notes carry the Adventurer's Guild seal
-
-Version: 0.61.4
-Change: On the roster, the energy bar now counts down the time left while someone is on leave, and hovering over it explains how energy works
-
-Version: 0.61.3
-Fix: Followers on leave ran off to their NFF home instead of staying at their inn
-
-Version: 0.61.2
-New: Config has a button that brings stuck followers to you, for anyone who didn't come back from a mission or came back invisible. Followers on a mission or on leave stay where they are
-Change: New picture for the mud spa trip
-
-Version: 0.61.1
-New: Every R&R trip has its own picture on the board
-
-Version: 0.61.0
-New: Followers now have energy. Every mission uses some, more on higher tiers, and followers with more Stamina last longer. It comes back in about four days at home. Someone who runs out finishes the mission, then takes about five days off at an inn somewhere in Skyrim, where you can visit them
-New: R&R trips, like skiing with the Greybeards. A rare, expensive card on the board that brings up to three followers back at full energy. It always goes well
-New: An R&R trip can also cure a follower of one mutation they have told you about, if you pack the right food, drink or potion. Everything except vampirism and lycanthropy can be cured. The README lists the cures
-New: Nine cures you cook yourself. Contracts that pay in Alchemy bring back one recipe at a time until you know them all
-New: You can choose which item cures what in mutations.json, including items from other mods
-New: The roster shows each follower's energy, can sort by it, and shows who is on leave and where. Staging shows what a mission will cost them
+Fix: Followers far away from you showed no resistance from their gear, race or perks, and missions that ask for a resistance didn't count it
+Fix: Filtering the roster by a resistance now shows everyone who has any of it. It used to hide followers below 25
 Fix: Mutations that change speed or resistances, like a limp, were added again each time that follower gained another mutation. Each now counts once. Extra amounts already in a save stay
+Fix: Werewolf followers keep their speed and resistances from mutations after a beast form, and don't get faster each time
+Fix: A new hairstyle could leave smeared war paint on a follower's face. Their own makeup stays now, and faces already smeared are repaired on load
+Fix: Trophy weapons were often not the weapon they should be: a low tier mission could bring back a Daedric Sword
+Fix: Taking a trophy weapon from a follower no longer gives them another one
+Fix: Sera can now tell you what happened to her on a mission
+Fix: The roster no longer goes blank with "No followers" for a moment while the board is open
+Fix: The scrollbar on the Equipment tab no longer covers the Recall buttons
+Fix: Enter or Space on a button in a roster card no longer stages the follower instead
 
 Version: 0.60.0
 New: The Send window and followers' equipment show what an item's enchantment does, and its real name if you renamed or tempered it. Search in the Send window also finds enchantments
